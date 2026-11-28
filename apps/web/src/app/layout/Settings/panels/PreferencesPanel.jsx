@@ -231,6 +231,23 @@ export default function PreferencesPanel() {
             onChange={(v) => update('preferences', { dateFormat: v })}
           />
         </div>
+
+        <div className="settings-options-row">
+          <div className="settings-options-text">
+            <span className="settings-options-label">Daily trading time</span>
+            <span className="settings-options-desc">
+              Set your preferred daily session time. Use "Jump to next" in charts to navigate to the next date with data at this time.
+            </span>
+          </div>
+          <input
+            type="time"
+            value={p.dailyTradingTime || ''}
+            onChange={(e) => update('preferences', { dailyTradingTime: e.target.value || null })}
+            className="settings-time-input"
+            step="60"
+            aria-label="Daily trading session time"
+          />
+        </div>
       </section>
 
       <section className="settings-section">

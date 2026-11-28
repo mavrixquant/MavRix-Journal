@@ -28,6 +28,7 @@ export const DEFAULT_SETTINGS = Object.freeze({
     timeFormat: '24h',
     dateFormat: 'iso',
     confirmDestructive: true,
+    dailyTradingTime: null,
     lastAcknowledgedChangelogVersion: null,
     lastAcknowledgedChangelogAt: null,
   },

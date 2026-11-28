@@ -1,10 +1,11 @@
 import { useEffect, useState } from 'react';
-import { Pause, Play, RotateCcw, StepBack, StepForward } from 'lucide-react';
+import { Pause, Play, RotateCcw, StepBack, StepForward, SkipForward } from 'lucide-react';
 import { BACKTEST_INTERVALS } from '@mavrix/shared';
 import { tradeTimeToUtcSeconds } from '@/shared/trading/tradeTime';
 import IndicatorMenu from '@/features/charts/components/IndicatorMenu';
 import { SPEEDS } from '../hooks/useReplayEngine';
-import { INTERVAL_SECONDS, dayKey, clockOf } from '../../lib/time';
+import { INTERVAL_SECONDS, dayKey, clockOf, snapToBar } from '../../lib/time';
+import { useSettings } from '@/app/layout/Settings/SettingsProvider';
 
 function ProgressSlider({ idx, last, min, onCommit, disabled }) {
   const [val, setVal] = useState(idx);
@@ -40,9 +41,12 @@ function ProgressSlider({ idx, last, min, onCommit, disabled }) {
 export default function ReplayToolbar({
   engine, baseInterval, viewInterval, onViewInterval, tz, currentBar, onArm, tool, disabled, range,
   indicators, onToggleIndicator, onClearIndicators, indicatorsOpen, onIndicatorsOpenChange,
+  bars,
 }) {
   const [date, setDate] = useState('');
   const [time, setTime] = useState('');
+  const { settings } = useSettings();
+  const dailyTradingTime = settings?.preferences?.dailyTradingTime;
 
   useEffect(() => {
     if (!currentBar) return;
@@ -65,8 +69,58 @@ export default function ReplayToolbar({
     if (utc != null) engine.jumpToTime(utc);
   };
 
+  // Find next date with data at the user's daily trading time
+  const jumpToNextDailyTradingTime = () => {
+    if (!dailyTradingTime || !bars?.length || !range) return;
+
+    const currentDateStr = dayKey(currentBar?.utc * 1000, tz) || range.min;
+    const barsArray = bars;
+
+    // Build a set of dates that have bars
+    const datesWithData = new Set();
+    for (const bar of barsArray) {
+      datesWithData.add(dayKey(bar.utc * 1000, tz));
+    }
+
+    // Get sorted unique dates
+    const sortedDates = Array.from(datesWithData).sort();
+    if (!sortedDates.length) return;
+
+    // Find current date index
+    const currentIdx = sortedDates.indexOf(currentDateStr);
+    const startIdx = currentIdx >= 0 ? currentIdx + 1 : 0;
+
+    // Search forward for next date with data at the daily trading time
+    for (let i = startIdx; i < sortedDates.length; i++) {
+      const dateStr = sortedDates[i];
+      const utc = tradeTimeToUtcSeconds(dateStr, dailyTradingTime, tz);
+      if (utc != null) {
+        // Check if there's a bar at or near this time
+        const targetIdx = snapToBar(barsArray, utc);
+        if (targetIdx >= 0 && targetIdx < barsArray.length) {
+          engine.jumpToTime(utc);
+          return;
+        }
+      }
+    }
+
+    // If not found after current date, wrap around and search from beginning
+    for (let i = 0; i <= (currentIdx >= 0 ? currentIdx : 0); i++) {
+      const dateStr = sortedDates[i];
+      const utc = tradeTimeToUtcSeconds(dateStr, dailyTradingTime, tz);
+      if (utc != null) {
+        const targetIdx = snapToBar(barsArray, utc);
+        if (targetIdx >= 0 && targetIdx < barsArray.length) {
+          engine.jumpToTime(utc);
+          return;
+        }
+      }
+    }
+  };
+
   const noBars = engine.last < 0;
   const off = disabled || noBars;
+  const canJumpToDaily = !!dailyTradingTime && bars?.length > 0 && range;
 
   return (
     <div className="rp-bar" role="toolbar" aria-label="Replay controls">
@@ -104,6 +158,19 @@ export default function ReplayToolbar({
         <input type="date" value={date} min={range?.min} max={range?.max} onChange={(e) => setDate(e.target.value)} aria-label="Jump to date" title={range ? `Available ${range.min} → ${range.max}` : undefined} />
         <input type="time" value={time} onChange={(e) => setTime(e.target.value)} aria-label="Jump to time" />
         <button type="submit" className="rp-btn" disabled={off || !engine.writable}>Go</button>
+        {canJumpToDaily && (
+          <button
+            type="button"
+            className="rp-btn rp-btn-daily"
+            onClick={jumpToNextDailyTradingTime}
+            disabled={off || !engine.writable}
+            title={`Jump to next ${dailyTradingTime}`}
+            aria-label={`Jump to next daily trading time (${dailyTradingTime})`}
+          >
+            <SkipForward size={14} />
+            <span>Next {dailyTradingTime}</span>
+          </button>
+        )}
       </form>
 
       <div className="rp-seg" role="group" aria-label="Timeframe">

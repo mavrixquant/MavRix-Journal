@@ -312,6 +312,7 @@ export default function ReplayChartPage() {
             tz={tz} currentBar={engine.currentBar} onArm={armTool} tool={tool} disabled={loading} range={dateRange}
             indicators={indicators} onToggleIndicator={toggleIndicator} onClearIndicators={clearIndicators}
             indicatorsOpen={indOpen} onIndicatorsOpenChange={setIndOpen}
+            bars={barsQ.bars}
           />
 
           <div className="mk-body">
