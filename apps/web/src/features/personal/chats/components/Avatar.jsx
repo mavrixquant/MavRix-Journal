@@ -4,25 +4,9 @@
  * (so people are recognisable at a glance in long lists).
  */
 
-export function initialsOf(user) {
-  if (!user) return '?';
-  const a = (user.firstName || '').trim();
-  const b = (user.lastName || '').trim();
-  if (a && b) return (a[0] + b[0]).toUpperCase();
-  if (a) return a.slice(0, 2).toUpperCase();
-  if (user.username) return user.username.slice(0, 2).toUpperCase();
-  if (user.email) return user.email.slice(0, 2).toUpperCase();
-  return '?';
-}
+import { initialsOf, displayNameOf } from '@/shared/ui/avatar-utils';
 
-export function displayNameOf(user) {
-  if (!user) return 'Unknown';
-  const a = (user.firstName || '').trim();
-  const b = (user.lastName || '').trim();
-  if (a && b) return `${a} ${b}`;
-  if (a) return a;
-  return user.username || user.email || 'Unknown';
-}
+export { initialsOf, displayNameOf };
 
 function hueOf(seed) {
   let h = 7;

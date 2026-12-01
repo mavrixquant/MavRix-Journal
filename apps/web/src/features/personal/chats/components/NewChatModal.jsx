@@ -7,6 +7,7 @@ import EmptyState from '@/shared/components/EmptyState';
 import { useChatUserSearch, useCreateConversation } from '@/shared/api/chat';
 import { useFriends } from '@/shared/api/friends';
 import { useFocusTrap } from '../hooks/useFocusTrap';
+import { initialsOf, displayNameOf } from '@/shared/ui/avatar-utils';
 
 const CSS = `
   .ncm-overlay {
@@ -166,26 +167,6 @@ const CSS = `
     .ncm-user, .ncm-close { transition: none !important; }
   }
 `;
-
-function initialsOf(user) {
-  if (!user) return '?';
-  const a = (user.firstName || '').trim();
-  const b = (user.lastName || '').trim();
-  if (a && b) return (a[0] + b[0]).toUpperCase();
-  if (a) return a.slice(0, 2).toUpperCase();
-  if (user.username) return user.username.slice(0, 2).toUpperCase();
-  if (user.email) return user.email.slice(0, 2).toUpperCase();
-  return '?';
-}
-
-function displayNameOf(user) {
-  if (!user) return 'Unknown';
-  const a = (user.firstName || '').trim();
-  const b = (user.lastName || '').trim();
-  if (a && b) return `${a} ${b}`;
-  if (a) return a;
-  return user.username || 'Unknown';
-}
 
 export default function NewChatModal({ isOpen, onClose, onCreated, onOpenAddFriend }) {
   const [term, setTerm] = useState('');

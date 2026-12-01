@@ -26,32 +26,13 @@ import {
 import { useCreateConversation } from '@/shared/api/chat';
 import Alert from '@/shared/components/Alert';
 import BlockConfirmModal from './BlockConfirmModal';
+import { initialsOf, displayNameOf } from '@/shared/ui/avatar-utils';
 
 const ROLE_LABELS = {
   owner: { label: 'Owner', icon: Crown },
   moderator: { label: 'Moderator', icon: ShieldCheck },
   member: null,
 };
-
-function initialsOf(u) {
-  if (!u) return '?';
-  const a = (u.firstName || '').trim();
-  const b = (u.lastName || '').trim();
-  if (a && b) return (a[0] + b[0]).toUpperCase();
-  if (a) return a.slice(0, 2).toUpperCase();
-  if (u.username) return u.username.slice(0, 2).toUpperCase();
-  if (u.email) return u.email.slice(0, 2).toUpperCase();
-  return '?';
-}
-
-function displayNameOf(u) {
-  if (!u) return 'Unknown';
-  const a = (u.firstName || '').trim();
-  const b = (u.lastName || '').trim();
-  if (a && b) return `${a} ${b}`;
-  if (a) return a;
-  return u.username || 'Unknown';
-}
 
 export default function MemberProfilePopover({
   member,

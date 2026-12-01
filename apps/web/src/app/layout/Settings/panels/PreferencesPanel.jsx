@@ -14,6 +14,7 @@ import {
   PopoverContent,
   PopoverTrigger,
 } from '@/shared/ui/popover';
+import { Toggle } from '@/shared/ui/toggle';
 
 const LANDING = [
   { value: 'journal',    label: 'Journal'    },
@@ -48,20 +49,6 @@ function Segmented({ value, options, onChange }) {
         </button>
       ))}
     </div>
-  );
-}
-
-
-function Toggle({ on, onChange, label }) {
-  return (
-    <button
-      type="button"
-      role="switch"
-      aria-checked={on}
-      aria-label={label}
-      className={`settings-switch${on ? ' is-on' : ''}`}
-      onClick={() => onChange(!on)}
-    />
   );
 }
 
@@ -114,7 +101,6 @@ function TimezonePicker({ value, onChange }) {
               No timezones match.
             </Command.Empty>
 
-            {}
             <Command.Item
               value={`auto browser ${browserTz} ${getTimezoneOffsetString(browserTz)}`}
               onSelect={() => { onChange('auto'); setOpen(false); }}
@@ -128,7 +114,9 @@ function TimezonePicker({ value, onChange }) {
                 {getTimezoneOffsetString(browserTz)}
               </span>
               {isAuto && <Check size={12} className="settings-tz-item-check" />}
-            </Command.Item>              {zones.map((z) => {
+            </Command.Item>
+
+            {zones.map((z) => {
                 const isCurrent = value === z.value;
                 return (
                   <Command.Item
@@ -192,7 +180,6 @@ export default function PreferencesPanel() {
           Display formats and timezone for timestamps across the app.
         </p>
 
-        {}
         <div className="settings-options-row">
           <div className="settings-options-text">
             <span className="settings-options-label">Time zone</span>

@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react';
 import { X, ShieldOff } from 'lucide-react';
 import { toast } from 'sonner';
 
+import { displayNameOf } from '@/shared/ui/avatar-utils';
 import Portal from '@/shared/components/Portal';
 import { useBlockUser } from '@/shared/api/friends';
 import { useFocusTrap } from '../hooks/useFocusTrap';
@@ -168,15 +169,6 @@ const CSS = `
     .bcm2-btn, .bcm2-btn-danger, .bcm2-close { transition: none !important; }
   }
 `;
-
-function displayNameOf(u) {
-  if (!u) return 'this user';
-  const a = (u.firstName || '').trim();
-  const b = (u.lastName || '').trim();
-  if (a && b) return `${a} ${b}`;
-  if (a) return a;
-  return u.email || 'this user';
-}
 
 export default function BlockConfirmModal({ isOpen, user, onClose, onBlocked }) {
   const [reason, setReason] = useState('');

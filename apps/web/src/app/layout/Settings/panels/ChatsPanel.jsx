@@ -1,45 +1,13 @@
-
 import { useState } from 'react';
 import { ShieldOff, ShieldCheck, Loader2 } from 'lucide-react';
 import { toast } from 'sonner';
 
 import { useSettings } from '../SettingsProvider';
 import { useBlocks, useUnblockUser } from '@/shared/api/friends';
+import { initialsOf, displayNameOf } from '@/shared/ui/avatar-utils';
+import { Toggle } from '@/shared/ui/toggle';
 import Alert from '@/shared/components/Alert';
 
-
-function Toggle({ on, onChange, label }) {
-  return (
-    <button
-      type="button"
-      role="switch"
-      aria-checked={on}
-      aria-label={label}
-      className={`settings-switch${on ? ' is-on' : ''}`}
-      onClick={() => onChange(!on)}
-    />
-  );
-}
-
-
-function initialsOf(u) {
-  if (!u) return '?';
-  const a = (u.firstName || '').trim();
-  const b = (u.lastName || '').trim();
-  if (a && b) return (a[0] + b[0]).toUpperCase();
-  if (a) return a.slice(0, 2).toUpperCase();
-  if (u.email) return u.email.slice(0, 2).toUpperCase();
-  return '?';
-}
-
-function displayNameOf(u) {
-  if (!u) return 'Unknown';
-  const a = (u.firstName || '').trim();
-  const b = (u.lastName || '').trim();
-  if (a && b) return `${a} ${b}`;
-  if (a) return a;
-  return u.email || 'Unknown';
-}
 
 function BlockedUsersSection() {
   const { data: blocks = [], isLoading } = useBlocks();

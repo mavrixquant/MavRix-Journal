@@ -9,24 +9,7 @@ import { useUpdateConversation, useClearChat } from '@/shared/api/chat';
 import Alert from '@/shared/components/Alert';
 import BlockConfirmModal from './BlockConfirmModal';
 import MaveAiAvatar from './MaveAiAvatar';
-
-function initialsOf(u) {
-  if (!u) return '?';
-  const a = (u.firstName || '').trim(); const b = (u.lastName || '').trim();
-  if (a && b) return (a[0] + b[0]).toUpperCase();
-  if (a) return a.slice(0, 2).toUpperCase();
-  if (u.username) return u.username.slice(0, 2).toUpperCase();
-  if (u.email) return u.email.slice(0, 2).toUpperCase();
-  return '?';
-}
-
-function displayNameOf(u) {
-  if (!u) return 'Unknown';
-  const a = (u.firstName || '').trim(); const b = (u.lastName || '').trim();
-  if (a && b) return `${a} ${b}`;
-  if (a) return a;
-  return u.username || 'Unknown';
-}
+import { initialsOf, displayNameOf } from '@/shared/ui/avatar-utils';
 
 export default function DmProfilePanel({ peer, conversation, onClose }) {
   const peerId = peer?.id;

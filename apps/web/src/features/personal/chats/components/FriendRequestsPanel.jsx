@@ -2,6 +2,7 @@
 import { X, Check, Inbox } from 'lucide-react';
 import { toast } from 'sonner';
 
+import { initialsOf, displayNameOf } from '@/shared/ui/avatar-utils';
 import Portal from '@/shared/components/Portal';
 import EmptyState from '@/shared/components/EmptyState';
 import {
@@ -130,26 +131,6 @@ const CSS = `
     .frm2-btn, .frm2-close { transition: none !important; }
   }
 `;
-
-function initialsOf(u) {
-  if (!u) return '?';
-  const a = (u.firstName || '').trim();
-  const b = (u.lastName || '').trim();
-  if (a && b) return (a[0] + b[0]).toUpperCase();
-  if (a) return a.slice(0, 2).toUpperCase();
-  if (u.username) return u.username.slice(0, 2).toUpperCase();
-  if (u.email) return u.email.slice(0, 2).toUpperCase();
-  return '?';
-}
-
-function displayNameOf(u) {
-  if (!u) return 'Unknown';
-  const a = (u.firstName || '').trim();
-  const b = (u.lastName || '').trim();
-  if (a && b) return `${a} ${b}`;
-  if (a) return a;
-  return u.username || 'Unknown';
-}
 
 function relativeTime(iso) {
   if (!iso) return '';

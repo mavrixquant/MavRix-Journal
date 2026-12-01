@@ -25,6 +25,7 @@ import {
   AlertDialog, AlertDialogContent, AlertDialogDescription, AlertDialogFooter,
   AlertDialogHeader, AlertDialogTitle, AlertDialogAction, AlertDialogCancel,
 } from '@/shared/ui/alert-dialog';
+import { initialsOf, displayNameOf } from '@/shared/ui/avatar-utils';
 
 const CSS = `
   .agm-overlay {
@@ -484,25 +485,6 @@ const CSS = `
     .agm-btn, .agm-color, .agm-vis-tile, .agm-icon-btn, .agm-close, .agm-tab, .agm-member { transition: none !important; }
   }
 `;
-
-function initialsOf(user) {
-  if (!user) return '?';
-  const a = (user.firstName || '').trim();
-  const b = (user.lastName || '').trim();
-  if (a && b) return (a[0] + b[0]).toUpperCase();
-  if (a) return a.slice(0, 2).toUpperCase();
-  if (user.email) return user.email.slice(0, 2).toUpperCase();
-  return '?';
-}
-
-function displayNameOf(user) {
-  if (!user) return 'Unknown';
-  const a = (user.firstName || '').trim();
-  const b = (user.lastName || '').trim();
-  if (a && b) return `${a} ${b}`;
-  if (a) return a;
-  return user.email || 'Unknown';
-}
 
 const ROLE_LABELS = { owner: 'Owner', moderator: 'Mod', member: 'Member' };
 
