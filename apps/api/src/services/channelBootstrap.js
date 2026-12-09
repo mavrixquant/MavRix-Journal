@@ -5,7 +5,7 @@
 // Trades. They are ordinary `type='group'` rows flagged isDefault = true.
 //
 //   ensureDefaultChannels()       — on boot. Creates missing defaults, then
-//                                   catches every non-AI user up.
+//                                   catches every user up.
 //   addUserToDefaultChannels(id)  — on signup / login. Ensures this one user
 //                                   is a member of every default channel.
 //
@@ -60,9 +60,8 @@ async function findOrCreateChannel(spec, adminId) {
   return created.id;
 }
 
-async function joinAllNonAiUsers(channelId) {
+async function joinAllUsers(channelId) {
   const users = await prisma.user.findMany({
-    where: { isAi: false },
     select: { id: true },
   });
   if (users.length === 0) return 0;
@@ -117,7 +116,7 @@ export async function ensureDefaultChannels() {
   for (const spec of DEFAULT_CHANNELS) {
     try {
       const channelId = await findOrCreateChannel(spec, admin?.id);
-      const added = await joinAllNonAiUsers(channelId);
+      const added = await joinAllUsers(channelId);
       totalAdded += added;
       if (added > 0) {
         console.log(`[channels] joined ${added} user(s) to #${spec.name}`);

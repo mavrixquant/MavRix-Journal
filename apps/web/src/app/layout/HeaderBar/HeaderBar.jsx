@@ -6,7 +6,6 @@ import {
   Settings,
   Bug,
   Shield,
-  Sparkles,
   Bell,
 } from 'lucide-react';
 
@@ -58,7 +57,6 @@ export default function HeaderBar({
   onMobileMenuClick,
   onAccountClick,
   onSettingsClick,
-  onMaveAiClick,
   onReportBugClick,
   onNotificationsClick,
   onLogout,
@@ -174,14 +172,6 @@ export default function HeaderBar({
             </Link>
           </HBTooltip>
         )}
-
-        <IconButton
-          icon={<Sparkles size={16} />}
-          label="Mave AI"
-          text="Mave AI"
-          variant="accent"
-          onClick={onMaveAiClick}
-        />
 
         <IconButton
           icon={<Bell size={16} />}

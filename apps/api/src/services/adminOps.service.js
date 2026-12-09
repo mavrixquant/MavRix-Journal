@@ -119,10 +119,10 @@ export async function broadcast(actor, { message, level = 'info', sendEmail = fa
     ts: Date.now(),
     sentBy: actor.email,
   });
-  // Persistent notifications for every non-banned, non-AI user.
+  // Persistent notifications for every non-banned user.
   try {
     const recipients = await prisma.user.findMany({
-      where: { isBanned: false, isAi: false },
+      where: { isBanned: false },
       select: { id: true },
     });
     const notifTitle =

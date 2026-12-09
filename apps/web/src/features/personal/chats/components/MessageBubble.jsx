@@ -1,6 +1,5 @@
 import { Pencil, MoreHorizontal, CornerUpLeft, Check, CheckCheck, Clock } from 'lucide-react';
 import { formatTime } from '@/shared/format/datetime';
-import MaveAiAvatar from './MaveAiAvatar';
 import SystemMessage from './SystemMessage';
 import MessageBody from './MessageBody';
 import Avatar, { displayNameOf } from './Avatar';
@@ -41,11 +40,10 @@ export default function MessageBubble({
   onReply, onContextMenu, canEdit, replyParent, onJumpToReply,
   onTouchStart, onTouchMove, onTouchEnd, onTouchCancel,
 }) {
-  const isSystem = message.kind === 'system' || message.kind === 'ai_switch';
-  if (isSystem) return <SystemMessage body={message.body} kind={message.kind} />;
+  const isSystem = message.kind === 'system';
+  if (isSystem) return <SystemMessage body={message.body} />;
 
   const isDeleted = !!message.deleted;
-  const isAi = message.sender?.isAi;
   const showSenderName = !isOwn && isGroup && isFirstInGroup;
   const showHover = !message._optimistic && !isDeleted && !isEditing;
 
@@ -90,7 +88,7 @@ export default function MessageBubble({
     >
       {!isOwn && (
         isFirstInGroup ? (
-          isAi ? <MaveAiAvatar size={34} /> : <Avatar user={message.sender} size={34} />
+          <Avatar user={message.sender} size={34} />
         ) : (
           <div className="msg-avatar-spacer" aria-hidden />
         )
@@ -98,7 +96,7 @@ export default function MessageBubble({
 
       <div className="msg-col">
         {showSenderName && (
-          <div className="msg-sender">{isAi ? 'Mave AI' : displayNameOf(message.sender)}</div>
+          <div className="msg-sender">{displayNameOf(message.sender)}</div>
         )}
 
         {isEditing ? (

@@ -69,17 +69,10 @@ export default function ChatsPage() {
     setSearchParams(next, { replace: true });
   }, [searchParams, setSearchParams]);
 
-  const { data: allConversations = [], isLoading } = useChatConversations();
+  const { data: conversations = [], isLoading } = useChatConversations();
   const { data: friendRequestsData } = useFriendRequests();
   const friendRequestCount = friendRequestsData?.incoming?.length ?? 0;
   const isAdmin = user?.role === 'admin' || user?.role === 'superadmin';
-
-  // Mave AI conversations are filtered out at the source — AI lives in the
-  // dedicated sidebar, not in Chats.
-  const conversations = useMemo(
-    () => allConversations.filter((c) => !c.isAi),
-    [allConversations]
-  );
 
   useEffect(() => {
     if (activeTab !== 'dms' && activeTab !== 'groups') {

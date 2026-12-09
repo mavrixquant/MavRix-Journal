@@ -136,7 +136,6 @@ export async function getStatus(userId) {
 export async function setupTotp(userId) {
   const user = await prisma.user.findUnique({ where: { id: userId } });
   if (!user) throw new HttpError(404, 'User not found');
-  if (user.isAi) throw new HttpError(403, 'AI accounts cannot enable 2FA');
 
   const secret = generateTotpSecret();
   const { encrypted, iv, tag } = encryptSecret(secret);
@@ -236,7 +235,6 @@ export async function disableTotp(userId, { password, code }) {
 export async function enableEmail(userId) {
   const user = await prisma.user.findUnique({ where: { id: userId } });
   if (!user) throw new HttpError(404, 'User not found');
-  if (user.isAi) throw new HttpError(403, 'AI accounts cannot enable 2FA');
 
   const otp = numericOtp();
   const hash = await hashPassword(otp);

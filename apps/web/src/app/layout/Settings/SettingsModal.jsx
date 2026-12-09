@@ -9,7 +9,6 @@ import {
   Database,
   Info,
   X,
-  Sparkles,
 } from 'lucide-react';
 
 import Portal from '@/shared/components/Portal';
@@ -22,7 +21,6 @@ import NotificationsPanel from './panels/NotificationsPanel';
 import ChatsPanel         from './panels/ChatsPanel';
 import DataPanel          from './panels/DataPanel';
 import AboutPanel         from './panels/AboutPanel';
-import MaveAiPanel        from './panels/MaveAiPanel';
 
 import './SettingsModal.css';
 
@@ -41,13 +39,6 @@ const TABS = [
     title: 'Security',
     subtitle: 'Password, two-factor authentication, and connected accounts.',
     icon: Shield,
-  },
-  {
-    id: 'mave-ai',
-    label: 'Mave AI',
-    title: 'Mave AI Assistant',
-    subtitle: 'Configure your personal AI assistant and API keys.',
-    icon: Sparkles,
   },
   {
     id: 'appearance',
@@ -98,7 +89,6 @@ function renderPanel(id) {
   switch (id) {
     case 'account':       return <AccountPanel />;
     case 'security':      return <SecurityPanel />;
-    case 'mave-ai':       return <MaveAiPanel />;
     case 'appearance':    return <AppearancePanel />;
     case 'preferences':   return <PreferencesPanel />;
     case 'notifications': return <NotificationsPanel />;

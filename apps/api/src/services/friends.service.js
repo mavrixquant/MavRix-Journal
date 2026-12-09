@@ -1,15 +1,10 @@
 // ============================================================================
 // Friends service.
-//
-// Mave AI's 3 personas are NOT friends. They are reachable only via the
-// dedicated Mave AI sidebar, not through the friends / chat-DM system.
-// `areFriends(user, ai)` returns false. Blocking AI is rejected defensively.
 // ============================================================================
 
 import { prisma } from '../lib/prisma.js';
 import { HttpError } from '../middleware/error.js';
 import { broadcastToUser } from '../lib/broadcaster.js';
-import { isAnyMaveAiId } from './maveAiBootstrap.js';
 import { pushNotification, markFriendRequestNotificationFromSenderRead } from './notifications.service.js';
 
 const PUBLIC_USER_SELECT = {
@@ -56,7 +51,6 @@ function dmKeyFor(a, b) {
 
 export async function areFriends(a, b) {
   if (!a || !b || a === b) return false;
-  if (isAnyMaveAiId(a) || isAnyMaveAiId(b)) return false;
   const [userAId, userBId] = canonicalPair(a, b);
   const row = await prisma.friendship.findUnique({
     where: { userAId_userBId: { userAId, userBId } },
@@ -67,7 +61,6 @@ export async function areFriends(a, b) {
 
 export async function isBlockedEither(a, b) {
   if (!a || !b || a === b) return false;
-  if (isAnyMaveAiId(a) || isAnyMaveAiId(b)) return false;
   const row = await prisma.userBlock.findFirst({
     where: { OR: [{ blockerId: a, blockedId: b }, { blockerId: b, blockedId: a }] },
     select: { id: true },
@@ -122,14 +115,10 @@ export async function listFriends(userId) {
     }
   }
 
-  // Mave AI personas are NOT included in the friends list anymore — they
-  // live in the dedicated Mave AI sidebar, not the Friends tab.
   return visibleRows.map(({ friendship, peer }) => {
     const dm = dmMap.get(peer.id);
     return {
       ...serializePublicUser(peer),
-      isAi: false,
-      aiPersona: null,
       friendshipId: friendship.id,
       friendsSince: friendship.createdAt,
       conversationId: dm?.conversationId ?? null,
@@ -270,9 +259,9 @@ export async function sendFriendRequest(userId, { toUserId, username, message })
 
   const target = await prisma.user.findUnique({
     where: { id: targetId },
-    select: { id: true, isBanned: true, emailVerified: true, isAi: true },
+    select: { id: true, isBanned: true, emailVerified: true },
   });
-  if (!target || target.isBanned || target.isAi) throw new HttpError(404, 'User not found');
+  if (!target || target.isBanned) throw new HttpError(404, 'User not found');
   if (!target.emailVerified) throw new HttpError(403, 'This user has not verified their email yet');
 
   if (await isBlockedEither(userId, targetId)) {
@@ -429,10 +418,6 @@ export async function removeFriend(userId, friendId) {
   if (!friendId) throw new HttpError(400, 'friendId is required');
   if (friendId === userId) throw new HttpError(400, 'Cannot remove yourself');
 
-  if (isAnyMaveAiId(friendId)) {
-    throw new HttpError(403, 'Mave AI cannot be removed from your friends list.');
-  }
-
   const [userAId, userBId] = canonicalPair(userId, friendId);
   const existing = await prisma.friendship.findUnique({
     where: { userAId_userBId: { userAId, userBId } },
@@ -450,10 +435,6 @@ export async function removeFriend(userId, friendId) {
 export async function blockUser(userId, targetId, reason) {
   if (!targetId) throw new HttpError(400, 'userId is required');
   if (targetId === userId) throw new HttpError(400, 'Cannot block yourself');
-
-  if (isAnyMaveAiId(targetId)) {
-    throw new HttpError(403, 'Mave AI cannot be blocked.');
-  }
 
   const target = await prisma.user.findUnique({ where: { id: targetId }, select: { id: true } });
   if (!target) throw new HttpError(404, 'User not found');

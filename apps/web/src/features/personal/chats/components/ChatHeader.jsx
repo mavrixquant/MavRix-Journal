@@ -1,6 +1,5 @@
-import { ArrowLeft, Info, Sparkles } from 'lucide-react';
+import { ArrowLeft, Info } from 'lucide-react';
 import GroupAvatar from './GroupAvatar';
-import MaveAiAvatar from './MaveAiAvatar';
 import Avatar, { displayNameOf } from './Avatar';
 
 export default function ChatHeader({
@@ -12,7 +11,6 @@ export default function ChatHeader({
   panelOpen = false,
 }) {
   const isGroup = !!conversation?.isGroup;
-  const isAi = !!conversation?.isAi;
   const peer = conversation?.peer;
   const isTyping = typingUserIds.length > 0 && showTypingInThread;
 
@@ -25,7 +23,6 @@ export default function ChatHeader({
       const vis = conversation?.visibility === 'private' ? 'Private' : 'Public';
       return `${mc} member${mc === 1 ? '' : 's'} · ${vis}`;
     }
-    if (isAi) return 'AI Assistant';
     if (peer?.username) return '@' + peer.username;
     return '';
   })();
@@ -38,8 +35,6 @@ export default function ChatHeader({
 
       {isGroup ? (
         <GroupAvatar group={conversation} size={42} />
-      ) : isAi ? (
-        <MaveAiAvatar size={42} />
       ) : (
         <Avatar user={peer} size={42} />
       )}
@@ -47,7 +42,6 @@ export default function ChatHeader({
       <div className="chat-header-text">
         <h3 className="chat-header-name">{name}</h3>
         <span className={`chat-header-sub${isTyping ? ' is-typing' : ''}`}>
-          {isAi && !isTyping && <Sparkles size={11} aria-hidden />}
           {subText}
           {isTyping && (
             <span className="typing-dots is-inline" aria-hidden>

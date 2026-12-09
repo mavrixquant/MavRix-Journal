@@ -5,7 +5,6 @@ import { formatDayLabel, dayKey } from '@/shared/format/datetime';
 import MessageBubble from './MessageBubble';
 import TypingIndicator from './TypingIndicator';
 import ThreadSkeleton from './ThreadSkeleton';
-import MaveAiTyping from './MaveAiTyping';
 import { displayNameOf } from './Avatar';
 
 const GROUP_WINDOW_MS = 5 * 60 * 1000;
@@ -19,11 +18,9 @@ export default function MessageList({
   messages,
   currentUserId,
   isGroup,
-  isAi = false,
   headerName,
   typingUserIds = [],
   showTypingInThread = true,
-  waitingForAi = false,
   timeFormat,
   timezone,
   hasNextPage,
@@ -108,14 +105,14 @@ export default function MessageList({
       const isFirstInGroup =
         !prev ||
         prev.senderId !== msg.senderId ||
-        prev.kind === 'system' || prev.kind === 'ai_switch' ||
+        prev.kind === 'system' ||
         dayKey(prev.createdAt, timezone) !== day ||
         t - new Date(prev.createdAt).getTime() > GROUP_WINDOW_MS;
 
       const isLastInGroup =
         !next ||
         next.senderId !== msg.senderId ||
-        next.kind === 'system' || next.kind === 'ai_switch' ||
+        next.kind === 'system' ||
         dayKey(next.createdAt, timezone) !== day ||
         new Date(next.createdAt).getTime() - t > GROUP_WINDOW_MS;
 
@@ -147,7 +144,7 @@ export default function MessageList({
   }
 
   if (messages.length === 0) {
-    const chips = isAi ? [] : isGroup ? QUICK_GROUP : QUICK_DM;
+    const chips = isGroup ? QUICK_GROUP : QUICK_DM;
     const Icon = isGroup ? Users : MessageSquare;
     return (
       <div className="chat-messages-scroll" ref={scrollRef}>
@@ -251,8 +248,6 @@ export default function MessageList({
           })}
         </section>
       ))}
-
-      {waitingForAi && <MaveAiTyping />}
 
       {typingUserIds.length > 0 && showTypingInThread && (
         <TypingIndicator

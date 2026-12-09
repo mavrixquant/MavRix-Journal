@@ -240,7 +240,7 @@ export async function deleteRelease(actor, id) {
 
 async function broadcastRelease(actor, row) {
   const recipients = await prisma.user.findMany({
-    where: { isAi: false, isBanned: false },
+    where: { isBanned: false },
     select: { id: true },
   });
   if (recipients.length === 0) return { recipients: 0 };

@@ -19,7 +19,6 @@ import {
 } from '../lib/mailer.js';
 import { verifyGoogleAccessToken } from '../lib/google.js';
 import { invalidateSvCache } from '../lib/session.js';
-import { ensureAiDmForUser } from './maveAiBootstrap.js';
 import { addUserToDefaultChannels } from './channelBootstrap.js';
 import { signTwoFactorSession } from '../lib/jwt.js';
 import { enabledMethods } from './twoFactor.service.js';
@@ -72,19 +71,7 @@ function assertNotBanned(user) {
   }
 }
 
-function assertNotAi(user) {
-  if (user.isAi || user.role === 'ai') {
-    throw new HttpError(403, 'This account is reserved.');
-  }
-}
-
-function scheduleAiDmForUser(userId) {
-  ensureAiDmForUser(userId).catch((err) => {
-    console.warn(
-      `[mave-ai] failed to ensure DM for new user ${userId}:`,
-      err?.message || err
-    );
-  });
+function scheduleDefaultChannelsForUser(userId) {
   addUserToDefaultChannels(userId).catch((err) => {
     console.warn(
       `[channels] failed to add new user ${userId} to default channels:`,
@@ -126,7 +113,7 @@ export async function signup({ email, password, firstName, lastName }) {
 
   await sendVerificationEmail({ to: user.email, token: verifyToken });
 
-  scheduleAiDmForUser(user.id);
+  scheduleDefaultChannelsForUser(user.id);
 
   return { user: publicUser(user), ...issueTokens(user) };
 }
@@ -142,7 +129,6 @@ export async function login({ identifier, password }) {
   }
 
   assertNotBanned(user);
-  assertNotAi(user);
 
   const ok = await verifyPassword(password, user.passwordHash);
   if (!ok) throw new HttpError(401, 'Invalid credentials');
@@ -167,7 +153,7 @@ export async function login({ identifier, password }) {
     data: { lastLoginAt: new Date() },
   });
 
-  scheduleAiDmForUser(updated.id);
+  scheduleDefaultChannelsForUser(updated.id);
 
   return { user: publicUser(updated), ...issueTokens(updated) };
 }
@@ -224,7 +210,6 @@ export async function refresh(refreshToken) {
   if (!user) throw new HttpError(401, 'User no longer exists');
 
   assertNotBanned(user);
-  assertNotAi(user);
 
   const tokenSv = Number.isFinite(payload.sv) ? payload.sv : 0;
   if (tokenSv !== user.tokenVersion) {
@@ -262,7 +247,6 @@ export async function loginWithGoogle(accessToken) {
     where: { googleId: g.googleId },
   });
   if (byGoogle) {
-    assertNotAi(byGoogle);
     assertNotBanned(byGoogle);
 
     if (byGoogle.twoFactorEnabled) {
@@ -283,13 +267,12 @@ export async function loginWithGoogle(accessToken) {
       where: { id: byGoogle.id },
       data: { lastLoginAt: new Date() },
     });
-    scheduleAiDmForUser(updated.id);
+    scheduleDefaultChannelsForUser(updated.id);
     return { user: publicUser(updated), ...issueTokens(updated) };
   }
 
   const byEmail = await prisma.user.findUnique({ where: { email: g.email } });
   if (byEmail) {
-    assertNotAi(byEmail);
     assertNotBanned(byEmail);
     if (!byEmail.emailVerified) {
       throw new HttpError(
@@ -320,7 +303,7 @@ export async function loginWithGoogle(accessToken) {
         lastLoginAt: new Date(),
       },
     });
-    scheduleAiDmForUser(linked.id);
+    scheduleDefaultChannelsForUser(linked.id);
     return { user: publicUser(linked), ...issueTokens(linked) };
   }
 
@@ -348,7 +331,7 @@ export async function loginWithGoogle(accessToken) {
     return u;
   });
 
-  scheduleAiDmForUser(created.id);
+  scheduleDefaultChannelsForUser(created.id);
 
   return { user: publicUser(created), ...issueTokens(created) };
 }
@@ -404,7 +387,6 @@ export async function requestPasswordReset(email) {
   const user = await prisma.user.findUnique({ where: { email } });
 
   if (!user) return { ok: true };
-  if (user.isAi) return { ok: true };
 
   const otp = generateOtp();
   const resetTokenExpiry = new Date(Date.now() + OTP_TTL_MS);
@@ -426,7 +408,7 @@ export async function verifyResetOtp(email, otp) {
   }
 
   const user = await prisma.user.findUnique({ where: { email: id } });
-  if (!user || user.isAi) throw new HttpError(400, 'Invalid or expired code');
+  if (!user) throw new HttpError(400, 'Invalid or expired code');
   if (!user.resetToken || !user.resetTokenExpiry) {
     throw new HttpError(400, 'Invalid or expired code');
   }
@@ -459,7 +441,7 @@ export async function confirmPasswordReset(email, otp, newPassword) {
   }
 
   const user = await prisma.user.findUnique({ where: { email: id } });
-  if (!user || user.isAi) throw new HttpError(400, 'Invalid or expired code');
+  if (!user) throw new HttpError(400, 'Invalid or expired code');
   if (!user.resetToken || !user.resetTokenExpiry) {
     throw new HttpError(400, 'Invalid or expired code');
   }
@@ -503,10 +485,9 @@ export async function setUsername(userId, username) {
   }
   const existing = await prisma.user.findUnique({
     where: { id: userId },
-    select: { id: true, username: true, isAi: true },
+    select: { id: true, username: true },
   });
   if (!existing) throw new HttpError(404, 'User not found');
-  if (existing.isAi) throw new HttpError(403, 'Cannot modify AI accounts');
   if (existing.username) {
     throw new HttpError(
       409,
@@ -542,7 +523,6 @@ export async function setPassword(userId, newPassword) {
 
   const user = await prisma.user.findUnique({ where: { id: userId } });
   if (!user) throw new HttpError(404, 'User not found');
-  if (user.isAi) throw new HttpError(403, 'Cannot set password for AI accounts');
   if (user.passwordHash) {
     throw new HttpError(409, 'Password already set. Use change-password instead.');
   }
@@ -564,7 +544,6 @@ export async function changePassword(userId, oldPassword, newPassword) {
 
   const user = await prisma.user.findUnique({ where: { id: userId } });
   if (!user) throw new HttpError(404, 'User not found');
-  if (user.isAi) throw new HttpError(403, 'Cannot change password for AI accounts');
   if (!user.passwordHash) {
     throw new HttpError(400, 'No password set. Use set-password instead.');
   }
@@ -593,7 +572,6 @@ const USERNAME_COOLDOWN_MS = 3 * 24 * 60 * 60 * 1000;
 export async function updateProfile(userId, { firstName, lastName, username }) {
   const user = await prisma.user.findUnique({ where: { id: userId } });
   if (!user) throw new HttpError(404, 'User not found');
-  if (user.isAi) throw new HttpError(403, 'Cannot modify AI accounts');
 
   const data = {};
 

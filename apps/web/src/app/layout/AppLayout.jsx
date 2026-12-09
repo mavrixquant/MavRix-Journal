@@ -13,7 +13,6 @@ import { Sheet, SheetContent, SheetTitle } from '@/shared/ui/sheet';
 import { useHotkey } from '@/shared/hooks/useHotkey';
 import { useSSEBridge } from '@/shared/api/sse';
 import { PageHeaderProvider } from './PageHeaderProvider';
-import MaveAiSidebar from '@/features/mave-ai/MaveAiSidebar';
 import BugReportModal from '@/features/bug-report/BugReportModal';
 import NotificationsSidebar from '@/app/layout/Notifications/NotificationsSidebar';
 import ChangelogModal from '@/features/changelog/ChangelogModal';
@@ -43,7 +42,6 @@ export default function AppLayout() {
 
   const [mobileOpen, setMobileOpen] = useState(false);
   const [settings, setSettings] = useState({ open: false, tab: 'account' });
-  const [maveAiOpen, setMaveAiOpen] = useState(false);
   const [bugReportOpen, setBugReportOpen] = useState(false);
   const [notificationsOpen, setNotificationsOpen] = useState(false);
   const [bannerDismissed, setBannerDismissed] = useState(true);
@@ -102,9 +100,6 @@ export default function AppLayout() {
   const closeSettings = () =>
     setSettings((s) => ({ ...s, open: false }));
 
-  const openMaveAi = () => setMaveAiOpen(true);
-  const closeMaveAi = () => setMaveAiOpen(false);
-
   const openBugReport = () => setBugReportOpen(true);
   const closeBugReport = () => setBugReportOpen(false);
 
@@ -156,7 +151,6 @@ export default function AppLayout() {
               onMobileMenuClick={() => setMobileOpen(true)}
               onAccountClick={() => openSettings('account')}
               onSettingsClick={() => openSettings('preferences')}
-              onMaveAiClick={openMaveAi}
               onReportBugClick={openBugReport}
               onNotificationsClick={openNotifications}
               onLogout={handleLogout}
@@ -172,8 +166,6 @@ export default function AppLayout() {
             initialTab={settings.tab}
             onClose={closeSettings}
           />
-
-          <MaveAiSidebar isOpen={maveAiOpen} onClose={closeMaveAi} />
 
           <BugReportModal
             isOpen={bugReportOpen}

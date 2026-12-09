@@ -84,12 +84,9 @@ export default function FriendsTab({
 
   const pendingIncoming = (requests?.incoming || []).length;
 
-  // No AI rows in the friends tab — AI lives in its own sidebar.
   const sortedFriends = useMemo(
     () =>
-      friends
-        .filter((f) => !f.isAi)
-        .sort((a, b) => displayNameOf(a).localeCompare(displayNameOf(b))),
+      [...friends].sort((a, b) => displayNameOf(a).localeCompare(displayNameOf(b))),
     [friends]
   );
 

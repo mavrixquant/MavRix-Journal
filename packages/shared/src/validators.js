@@ -263,12 +263,6 @@ export const updateConversationSchema = z.object({
   isArchived: z.boolean().optional(),
 });
 
-export const aiCredentialSchema = z.object({
-  provider: z.enum(['openai', 'anthropic', 'gemini', 'groq', 'deepseek']),
-  apiKey: z.string().trim().min(10).max(500),
-  model: z.string().trim().max(100).optional().nullable(),
-});
-
 
 // Password management schemas
 export const setPasswordSchema = z.object({

@@ -14,9 +14,8 @@
 // unless Redis is enabled — acceptable trade-off (extra notification swept
 // away instantly via markRead).
 //
-// Each user holds a SET of conversation ids because the app legitimately
-// mounts two MessageThreads at once: the ChatsPage thread and the Mave AI
-// sidebar thread.
+// Each user holds a SET of conversation ids in case multiple threads are
+// mounted at once.
 //
 // TTL is a safety net — if a client crashes without sending active:false,
 // the entry expires. Normal cleanup is explicit on unmount.

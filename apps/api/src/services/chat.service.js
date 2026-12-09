@@ -1,22 +1,12 @@
 // ============================================================================
-// Chat service — DMs, groups, friends-aware, Mave AI (Guide / Trainer / Chat).
-//
-// Mave AI is REACHABLE here (via the dedicated sidebar), but AI users are
-// NOT friends. `extras.isFriend` is set to false for AI DMs. Messaging still
-// works because sendMessage() explicitly bypasses friend checks for AI.
+// Chat service — DMs, groups, friends-aware.
 // ============================================================================
 
 import { prisma } from '../lib/prisma.js';
 import { HttpError } from '../middleware/error.js';
 import { broadcastToUser } from '../lib/broadcaster.js';
-import { triggerAiResponse, stopAiForConversation } from './ai.service.js';
 import { pushNotification, markChatNotificationsReadByConversation } from './notifications.service.js';
 import { setViewing as setPresence, isViewing } from '../lib/presence.js';
-import {
-  getPersonaForAiId,
-  isAnyMaveAiId,
-  ensureAiDmForUser,
-} from './maveAiBootstrap.js';
 import {
   areFriends,
   isBlockedEither,
@@ -39,7 +29,6 @@ const PUBLIC_USER_SELECT = {
   firstName: true,
   lastName: true,
   photoUrl: true,
-  isAi: true,
 };
 
 function serializePublicUser(u) {
@@ -50,7 +39,6 @@ function serializePublicUser(u) {
     firstName: u.firstName,
     lastName: u.lastName,
     photoUrl: u.photoUrl,
-    isAi: !!u.isAi,
     email: u.email || null,
   };
 }
@@ -123,9 +111,7 @@ function serializeConversation(c, userId, participantRow, extras = {}) {
 
   if (!isGroup) {
     base.isFriend = !!extras.isFriend;
-    base.isAi = !!extras.isAi;
-    base.aiPersona = extras.aiPersona || null;
-    if (!extras.isFriend && !extras.isAi && typeof extras.messagesRemaining === 'number') {
+    if (!extras.isFriend && typeof extras.messagesRemaining === 'number') {
       base.messagesRemaining = extras.messagesRemaining;
     }
   }
@@ -175,7 +161,7 @@ async function assertAccessibleConversation(userId, conversationId) {
 
   if (conv.type === 'dm') {
     const peerId = conv.participants.find((p) => p.userId !== userId)?.userId;
-    if (peerId && !isAnyMaveAiId(peerId) && (await isBlockedEither(userId, peerId))) {
+    if (peerId && (await isBlockedEither(userId, peerId))) {
       throw new HttpError(404, 'Conversation not found');
     }
   }
@@ -206,7 +192,6 @@ export async function searchUsers(userId, q, { scope = 'friends' } = {}) {
       where: {
         isBanned: false,
         emailVerified: true,
-        isAi: false,
         id: { not: userId },
         OR: [
           { username: { contains: q2, mode: 'insensitive' } },
@@ -242,14 +227,14 @@ export async function getOrCreateDm(userId, peerId) {
 
   const peer = await prisma.user.findUnique({
     where: { id: peerId },
-    select: { id: true, isBanned: true, emailVerified: true, isAi: true },
+    select: { id: true, isBanned: true, emailVerified: true },
   });
-  if (!peer || (peer.isBanned && !peer.isAi)) throw new HttpError(404, 'User not found');
-  if (!peer.emailVerified && !peer.isAi) {
+  if (!peer || peer.isBanned) throw new HttpError(404, 'User not found');
+  if (!peer.emailVerified) {
     throw new HttpError(403, 'This user has not verified their email');
   }
 
-  if (!peer.isAi && (await isBlockedEither(userId, peerId))) {
+  if (await isBlockedEither(userId, peerId)) {
     throw new HttpError(403, 'Cannot message this user');
   }
 
@@ -266,13 +251,11 @@ export async function getOrCreateDm(userId, peerId) {
 
   if (existing) {
     const myRow = await assertParticipant(userId, existing.id);
-    const friend = peer.isAi ? false : await areFriends(userId, peerId);
+    const friend = await areFriends(userId, peerId);
     const extras = {
       isFriend: friend,
-      isAi: peer.isAi,
-      aiPersona: peer.isAi ? getPersonaForAiId(peerId) : null,
     };
-    if (!friend && !peer.isAi) {
+    if (!friend) {
       const sent = await prisma.message.count({
         where: { conversationId: existing.id, senderId: userId, deletedAt: null },
       });
@@ -297,29 +280,15 @@ export async function getOrCreateDm(userId, peerId) {
   });
 
   const myRow = await assertParticipant(userId, created.id);
-  const friend = peer.isAi ? false : await areFriends(userId, peerId);
+  const friend = await areFriends(userId, peerId);
 
   return serializeConversation(created, userId, myRow, {
     isFriend: friend,
-    isAi: peer.isAi,
-    aiPersona: peer.isAi ? getPersonaForAiId(peerId) : null,
-    messagesRemaining: (friend || peer.isAi) ? undefined : NON_FRIEND_MESSAGE_LIMIT,
+    messagesRemaining: friend ? undefined : NON_FRIEND_MESSAGE_LIMIT,
   });
 }
 
 export async function listConversations(userId) {
-  // Best-effort — do not fail the whole list if DM creation races
-  try {
-    for (const persona of ['guide', 'trainer', 'chat']) {
-      await ensureAiDmForUser(userId, persona);
-    }
-  } catch (err) {
-    console.warn(
-      '[mave-ai] ensureAiDmForUser failed in listConversations:',
-      err?.message || err
-    );
-  }
-
   const rows = await prisma.conversationParticipant.findMany({
     where: { userId },
     include: {
@@ -350,7 +319,7 @@ export async function listConversations(userId) {
     .filter((r) => {
       if (r.conversation.type !== 'dm') return false;
       const peerId = r.conversation.participants.find((p) => p.userId !== userId)?.userId;
-      return peerId && !isAnyMaveAiId(peerId) && !friendStatus[peerId]?.isFriend;
+      return peerId && !friendStatus[peerId]?.isFriend;
     })
     .map((r) => r.conversation.id);
 
@@ -373,7 +342,6 @@ export async function listConversations(userId) {
     if (c.type !== 'dm') return true;
     const peerId = c.participants.find((p) => p.userId !== userId)?.userId;
     if (!peerId) return false;
-    if (isAnyMaveAiId(peerId)) return true;
     return !blockedSet.has(peerId);
   });
 
@@ -408,26 +376,16 @@ export async function listConversations(userId) {
   return visibleRows.map((p) => {
     const c = p.conversation;
     const extras = {
-      isAi: false,
-      aiPersona: null,
       lastVisible: lastVisibleMap.get(c.id) || null,
     };
 
     if (c.type === 'dm') {
       const peerId = c.participants.find((x) => x.userId !== userId)?.userId;
-      const isAi = isAnyMaveAiId(peerId);
-      extras.isAi = isAi;
-
-      if (isAi) {
-        extras.aiPersona = getPersonaForAiId(peerId);
-        extras.isFriend = false;
-      } else {
-        const fs = friendStatus[peerId];
-        extras.isFriend = !!fs?.isFriend;
-        if (!extras.isFriend) {
-          const sent = sentMap.get(c.id) || 0;
-          extras.messagesRemaining = Math.max(0, NON_FRIEND_MESSAGE_LIMIT - sent);
-        }
+      const fs = friendStatus[peerId];
+      extras.isFriend = !!fs?.isFriend;
+      if (!extras.isFriend) {
+        const sent = sentMap.get(c.id) || 0;
+        extras.messagesRemaining = Math.max(0, NON_FRIEND_MESSAGE_LIMIT - sent);
       }
     }
 
@@ -448,26 +406,18 @@ export async function getConversation(userId, conversationId) {
   });
   if (!c) throw new HttpError(404, 'Conversation not found');
 
-  const extras = { isAi: false, aiPersona: null };
+  const extras = {};
 
   if (c.type === 'dm') {
     const peerId = c.participants.find((p) => p.userId !== userId)?.userId;
     if (peerId) {
-      const isAi = isAnyMaveAiId(peerId);
-      extras.isAi = isAi;
-
-      if (isAi) {
-        extras.aiPersona = getPersonaForAiId(peerId);
-        extras.isFriend = false;
-      } else {
-        const friend = await areFriends(userId, peerId);
-        extras.isFriend = friend;
-        if (!friend) {
-          const sent = await prisma.message.count({
-            where: { conversationId, senderId: userId, deletedAt: null },
-          });
-          extras.messagesRemaining = Math.max(0, NON_FRIEND_MESSAGE_LIMIT - sent);
-        }
+      const friend = await areFriends(userId, peerId);
+      extras.isFriend = friend;
+      if (!friend) {
+        const sent = await prisma.message.count({
+          where: { conversationId, senderId: userId, deletedAt: null },
+        });
+        extras.messagesRemaining = Math.max(0, NON_FRIEND_MESSAGE_LIMIT - sent);
       }
     }
   }
@@ -477,19 +427,6 @@ export async function getConversation(userId, conversationId) {
 
 export async function updateConversation(userId, conversationId, patch) {
   await assertAccessibleConversation(userId, conversationId);
-
-  if (patch.isArchived === true) {
-    const conv = await prisma.conversation.findUnique({
-      where: { id: conversationId },
-      select: { type: true, participants: { select: { userId: true } } },
-    });
-    if (
-      conv?.type === 'dm' &&
-      conv.participants.some((p) => isAnyMaveAiId(p.userId))
-    ) {
-      throw new HttpError(403, 'Mave AI conversations cannot be archived.');
-    }
-  }
 
   const data = {};
   if (typeof patch.isPinned === 'boolean') data.isPinned = patch.isPinned;
@@ -507,40 +444,6 @@ export async function updateConversation(userId, conversationId, patch) {
 export async function clearChat(userId, conversationId) {
   await assertAccessibleConversation(userId, conversationId);
 
-  const conv = await prisma.conversation.findUnique({
-    where: { id: conversationId },
-    select: {
-      type: true,
-      participants: { select: { userId: true } },
-    },
-  });
-  if (!conv) throw new HttpError(404, 'Conversation not found');
-
-  const isAiConversation =
-    conv.type === 'dm' &&
-    conv.participants.some((p) => isAnyMaveAiId(p.userId));
-
-  if (isAiConversation) {
-    await prisma.$transaction([
-      prisma.message.deleteMany({ where: { conversationId } }),
-      prisma.conversation.update({
-        where: { id: conversationId },
-        data: {
-          lastMessageText: null,
-          lastMessageById: null,
-          lastMessageAt: new Date(),
-        },
-      }),
-      prisma.conversationParticipant.update({
-        where: { conversationId_userId: { conversationId, userId } },
-        data: { unreadCount: 0, lastReadAt: new Date(), lastReadMsgId: null },
-      }),
-    ]);
-
-    broadcastToUser(userId, 'chat:cleared', { conversationId, scope: 'all' });
-    return { ok: true, scope: 'all' };
-  }
-
   await prisma.$executeRaw`
     UPDATE "messages"
     SET "deletedForIds" = array_append("deletedForIds", ${userId})
@@ -555,74 +458,6 @@ export async function clearChat(userId, conversationId) {
 
   broadcastToUser(userId, 'chat:cleared', { conversationId, scope: 'me' });
   return { ok: true, scope: 'me' };
-}
-
-// ---------------------------------------------------------------------------
-// Reset AI memory
-//
-// Distinct from clearChat: only valid for AI DMs, and additionally aborts
-// any in-flight generation so a stale response can't orphan into the freshly
-// emptied thread. Deletes every message (hard delete) — the AI's context
-// builder reads from `messages`, so an empty table = an empty mind.
-// ---------------------------------------------------------------------------
-
-export async function resetAiMemory(userId, conversationId) {
-  await assertAccessibleConversation(userId, conversationId);
-
-  const conv = await prisma.conversation.findUnique({
-    where: { id: conversationId },
-    select: {
-      type: true,
-      participants: { select: { userId: true } },
-    },
-  });
-  if (!conv) throw new HttpError(404, 'Conversation not found');
-
-  const aiId = conv.participants.find((p) => isAnyMaveAiId(p.userId))?.userId;
-  if (conv.type !== 'dm' || !aiId) {
-    throw new HttpError(400, 'This conversation is not with an AI assistant.');
-  }
-
-  // Cancel any in-flight AI generation so it doesn't create a stray reply
-  // after we wipe the thread. The abort propagates asynchronously via the
-  // fetch reject chain in ai.service.js.
-  let wasRunning = false;
-  try {
-    const stopResult = stopAiForConversation(conversationId, userId);
-    wasRunning = !!stopResult?.wasRunning;
-  } catch {
-    // best-effort
-  }
-
-  // If the AI was mid-generation, give it a beat to persist its
-  // "Interrupted" system message so our delete catches it too.
-  if (wasRunning) {
-    await new Promise((r) => setTimeout(r, 150));
-  }
-
-  const clearedCount = await prisma.$transaction(async (tx) => {
-    const deleted = await tx.message.deleteMany({ where: { conversationId } });
-
-    await tx.conversation.update({
-      where: { id: conversationId },
-      data: {
-        lastMessageText: null,
-        lastMessageById: null,
-        lastMessageAt: new Date(),
-      },
-    });
-
-    await tx.conversationParticipant.update({
-      where: { conversationId_userId: { conversationId, userId } },
-      data: { unreadCount: 0, lastReadAt: new Date(), lastReadMsgId: null },
-    });
-
-    return deleted.count;
-  });
-
-  broadcastToUser(userId, 'chat:cleared', { conversationId, scope: 'all' });
-
-  return { ok: true, clearedCount };
 }
 
 // ---------------------------------------------------------------------------
@@ -684,7 +519,7 @@ export async function sendMessage(userId, conversationId, { body, replyToId }) {
 
   if (conv?.type === 'dm') {
     const peerId = conv.participants.find((p) => p.userId !== userId)?.userId;
-    if (peerId && !isAnyMaveAiId(peerId)) {
+    if (peerId) {
       const friend = await areFriends(userId, peerId);
       if (!friend) {
         const sent = await prisma.message.count({
@@ -756,7 +591,7 @@ export async function sendMessage(userId, conversationId, { body, replyToId }) {
     return { message: created, participantIds: rows.map((r) => r.userId) };
   });
 
-  // Persistent notifications for recipients (skip sender + AI personas).
+  // Persistent notifications for recipients (skip sender).
   const senderName =
     [message.sender?.firstName, message.sender?.lastName].filter(Boolean).join(' ').trim() ||
     message.sender?.username ||
@@ -765,7 +600,7 @@ export async function sendMessage(userId, conversationId, { body, replyToId }) {
   const notifTitle = conv?.type === 'dm' ? senderName : `${senderName} in group`;
   await Promise.all(
     participantIds
-      .filter((pid) => pid !== userId && !isAnyMaveAiId(pid))
+      .filter((pid) => pid !== userId)
       // Skip creation entirely for recipients with the thread open — the
       // message still arrives via SSE and their client's markRead effect
       // sweeps any older notifications. Zero bell-badge flicker.
@@ -784,13 +619,6 @@ export async function sendMessage(userId, conversationId, { body, replyToId }) {
   const payload = { conversationId, message: serializeMessage(message) };
   for (const pid of participantIds) {
     broadcastToUser(pid, 'chat:message:new', payload);
-  }
-  // Trigger AI reply if peer is an AI persona
-  if (conv?.type === 'dm') {
-    const peerId = conv.participants.find((p) => p.userId !== userId)?.userId;
-    if (peerId && isAnyMaveAiId(peerId)) {
-      triggerAiResponse(conversationId, userId, peerId);
-    }
   }
 
   return serializeMessage(message);

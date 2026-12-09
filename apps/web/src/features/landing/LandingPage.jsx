@@ -340,14 +340,6 @@ const LD = `
   .ld-lvl { display: flex; align-items: center; gap: 10px; font-family: var(--f-mono); font-size: 11.5px; padding: 3px 0; }
   .ld-lvl i { flex: 1; height: 0; border-top: 1.5px dashed; opacity: .75; }
 
-  /* mave */
-  .ld-msg { max-width: 88%; padding: 11px 14px; border-radius: 12px; font-size: 13.5px; line-height: 1.55; animation: ldFadeUp .4s var(--ease-expo) both; }
-  .ld-msg.u { align-self: flex-end; background: var(--accent-soft); border: 1px solid var(--accent-soft2); border-bottom-right-radius: 4px; }
-  .ld-msg.a { align-self: flex-start; background: rgba(255,255,255,.045); border: 1px solid var(--line); border-bottom-left-radius: 4px; color: rgba(242,244,248,.88); }
-  .ld-prov { font-family: var(--f-mono); font-size: 11.5px; padding: 5px 10px; border-radius: 6px; border: 1px solid var(--line); color: rgba(242,244,248,.52); background: rgba(255,255,255,.022); transition: border-color .24s, color .24s, background .24s, box-shadow .24s; display: inline-flex; gap: 6px; align-items: center; }
-  .ld-prov.on { color: #fff; border-color: var(--accent); background: var(--accent-soft); box-shadow: 0 0 18px -4px var(--accent); }
-  .ld-prov.dead { color: var(--loss); border-color: rgba(244,88,102,.35); text-decoration: line-through; opacity: .75; }
-
   /* security + pricing + faq */
   .ld-sec-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 18px; }
   .ld-plan { display: grid; grid-template-columns: repeat(2, 1fr); gap: 22px; max-width: 980px; margin: 0 auto; }
@@ -1379,50 +1371,6 @@ function StrategyCards() {
   );
 }
 
-/* ---------- Mave AI ---------- */
-const PERSONAS = {
-  Guide: { blurb: 'App help', msgs: [['u', 'Where do I see which session is bleeding money?'], ['a', 'Analyse → Edge Explorer → slice by Session. Sort by net and the biggest leak sits at the top.']] },
-  Trainer: { blurb: 'Trading coach', msgs: [['u', 'I keep taking trades right after two losses.'], ['a', 'Open Analyse → Risk & Behavior. The revenge-trading detector compares trades taken soon after a loss. If expectancy drops there, a two-loss stop is a rule backed by your own data.']] },
-  Chat: { blurb: 'General', msgs: [['u', 'Explain Kelly in one line.'], ['a', 'It is the bet fraction that maximizes long-run growth. Win probability minus loss probability divided by payoff ratio. Most traders size at a fraction of it.']] },
-};
-const PROVIDERS = ['OpenRouter', 'Groq', 'Gemini', 'DeepSeek', 'OpenAI', 'Anthropic'];
-
-function MaveAI() {
-  const [persona, setPersona] = useState('Trainer');
-  const [active, setActive] = useState(0);
-  useEffect(() => {
-    const id = setInterval(() => setActive((v) => (v + 1) % PROVIDERS.length), 1500);
-    return () => clearInterval(id);
-  }, []);
-  const dead = 2;
-  const cur = active === dead ? (active + 1) % PROVIDERS.length : active;
-  return (
-    <div className="ld-split" style={{ gridTemplateColumns: '1.1fr 1fr' }}>
-      <div className="ld-panel ld-pad ld-reveal" style={{ display: 'flex', flexDirection: 'column' }}>
-        <div className="ld-chips" style={{ marginBottom: 18 }}>
-          {Object.keys(PERSONAS).map((p) => <button key={p} className={`ld-chip ${persona === p ? 'on' : ''}`} onClick={() => setPersona(p)}>{p}</button>)}
-          <span className="ld-label" style={{ alignSelf: 'center', marginLeft: 6 }}>{PERSONAS[persona].blurb}</span>
-        </div>
-        <div key={persona} style={{ display: 'flex', flexDirection: 'column', gap: 10, flex: 1, minHeight: 190 }}>
-          {PERSONAS[persona].msgs.map(([w, t], i) => <div key={i} className={`ld-msg ${w}`} style={{ animationDelay: `${i * 0.5}s` }}>{t}</div>)}
-        </div>
-        <div className="ld-mono" style={{ marginTop: 14, fontSize: 11, color: 'var(--faint)' }}>Example conversation</div>
-      </div>
-      <div className="ld-panel ld-pad ld-reveal">
-        <div className="ld-ico"><Icon name="key" /></div>
-        <h3 className="ld-panel-title">Bring your own key. Never hit a wall.</h3>
-        <p className="ld-panel-copy" style={{ marginBottom: 18 }}>Requests rotate across every saved provider and model. One exhausted key never breaks the conversation.</p>
-        <div className="ld-chips" style={{ marginBottom: 14 }}>
-          {PROVIDERS.map((p, i) => <span key={p} className={`ld-prov ${i === cur ? 'on' : ''} ${i === dead ? 'dead' : ''}`}>{p}</span>)}
-        </div>
-        <div className="ld-mono" style={{ fontSize: 11.5, color: 'var(--faint)', lineHeight: 1.7 }}>
-          LRU round-robin · rate-limited keys skipped<br />Stop button · reset-memory per persona<br />Free tier: shared hourly limit. BYOK removes it.
-        </div>
-      </div>
-    </div>
-  );
-}
-
 /* ---------- static data ---------- */
 const SECURITY = [
   ['lock', 'Two-factor authentication', 'TOTP via Google Authenticator, 1Password or Authy, or email OTP. 10 downloadable backup codes and a 12-hour re-auth window.'],
@@ -1433,7 +1381,7 @@ const SECURITY = [
   ['check', 'Reproducible metrics', 'Every number is recomputed from your raw trades. No black boxes.'],
 ];
 
-const FREE = ['Journal dashboard, Analyse and Trade logs', 'CSV / XLSX import, custom columns', 'Sessions and Economic Calendar', '9 trading calculators', 'Accounts and Strategies playbook', 'Chats and Mave AI (shared hourly limit)', '2FA and Google SSO'];
+const FREE = ['Journal dashboard, Analyse and Trade logs', 'CSV / XLSX import, custom columns', 'Sessions and Economic Calendar', '9 trading calculators', 'Accounts and Strategies playbook', 'Chats, channels and direct messaging', '2FA and Google SSO'];
 const PRO = ['Everything in Free', 'Backtester Dashboard (R-mode, R:R sweep)', 'Test logs for Backtest accounts', 'Monte Carlo Simulator, 3 methods, up to 100k runs', 'GEX Levels for NQ and ES', 'Chart with trade boxes and indicators'];
 
 const FAQ = [
@@ -1491,7 +1439,6 @@ export default function Landing() {
     { label: 'R:R Simulator', hint: 'G R', icon: 'bolt', run: () => scrollTo('#sim') },
     { label: 'Monte Carlo', hint: 'G M', icon: 'gear', run: () => scrollTo('#mc') },
     { label: 'Utilities', hint: 'G U', icon: 'chart', run: () => scrollTo('#tools') },
-    { label: 'Mave AI', hint: 'G A', icon: 'chat', run: () => scrollTo('#ai') },
     { label: 'Security', hint: 'G S', icon: 'lock', run: () => scrollTo('#security') },
     { label: 'Free vs Pro', hint: 'G P', icon: 'check', run: () => scrollTo('#pricing') },
     { label: 'FAQ', hint: 'G Q', icon: 'book', run: () => scrollTo('#faq') },
@@ -1570,7 +1517,7 @@ export default function Landing() {
       <section className="ld-sec" style={{ paddingBottom: 40 }}>
         <div className="ld-wrap">
           <div className="ld-panel ld-stats ld-reveal">
-            {[[12, '', 0, 'dashboard panels, drag and resize'], [9, '', 0, 'production calculators'], [3, '', 0, 'Monte Carlo methods'], [100, 'k', 0, 'simulation runs per test'], [6, '', 0, 'AI providers, bring your own key']].map(([end, suf, dec, label]) => (
+            {[[12, '', 0, 'dashboard panels, drag and resize'], [9, '', 0, 'production calculators'], [3, '', 0, 'Monte Carlo methods'], [100, 'k', 0, 'simulation runs per test']].map(([end, suf, dec, label]) => (
               <div key={label} className="ld-stat">
                 <div className="n"><Counter end={end} suffix={suf} decimals={dec} /></div>
                 <div className="l">{label}</div>
@@ -1683,17 +1630,6 @@ export default function Landing() {
           <SecHead eyebrow="Strategies" title="A playbook that tracks its own edge." sub="Write the rules once, tag trades to a strategy, and see each one's win rate and net P&L on its detail page." />
           <StrategyCards />
           <p className="ld-sample ld-reveal" style={{ textAlign: 'center', marginTop: 16 }}>Sample strategies · {S.n} sample trades</p>
-        </div>
-      </section>
-
-      {/* AI */}
-      <section id="ai" className="ld-sec">
-        <div className="ld-wrap">
-          <SecHead eyebrow="Mave AI · Chats" title="A trading coach in the header bar." sub="Three personas, six providers, one conversation that keeps working. Plus DMs and group chats for your desk." />
-          <MaveAI />
-          <div className="ld-meta-line ld-reveal">
-            Friend requests · Public &amp; private groups · Typing indicators · Read receipts · Edit within 15 min · Pin · Mute · Archive
-          </div>
         </div>
       </section>
 

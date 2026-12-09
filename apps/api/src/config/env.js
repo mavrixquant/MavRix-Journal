@@ -76,28 +76,6 @@ export const env = {
     },
   },
 
-  ai: {
-    masterKey: optional('MAVE_AI_MASTER_KEY'),
-    providerPriority: optional('MAVE_AI_PROVIDER_PRIORITY', 'openrouter,groq,gemini,deepseek')
-      .split(',')
-      .map((s) => s.trim())
-      .filter(Boolean),
-
-    keys: {
-      openrouter: optional('MAVE_AI_OPENROUTER_KEY'),
-      groq:       optional('MAVE_AI_GROQ_KEY'),
-      gemini:     optional('MAVE_AI_GEMINI_KEY'),
-      deepseek:   optional('MAVE_AI_DEEPSEEK_KEY'),
-      openai:     optional('MAVE_AI_OPENAI_KEY'),
-      anthropic:  optional('MAVE_AI_ANTHROPIC_KEY'),
-    },
-
-    historyLimit:     Number(optional('MAVE_AI_HISTORY_LIMIT', 20)),
-    userRatePerHour:  Number(optional('MAVE_AI_USER_RATE_PER_HOUR', 20)),
-    maxTokens:        Number(optional('MAVE_AI_MAX_TOKENS', 1024)),
-    requestTimeoutMs: Number(optional('MAVE_AI_TIMEOUT_MS', 30_000)),
-  },
-
   twoFactor: {
     encryptionKey: optional('TWO_FACTOR_ENCRYPTION_KEY'),
     issuer: optional('TOTP_ISSUER', 'MavRix Journal'),
@@ -110,9 +88,6 @@ export const env = {
 };
 
 // FIXED 2026-11-18 — startup validation for required secrets and config.
-if (!env.ai.masterKey) {
-  warn('config', 'MAVE_AI_MASTER_KEY is not set. BYOK encryption will fail at runtime.');
-}
 if (!env.twoFactor.encryptionKey) {
   warn('config', 'TWO_FACTOR_ENCRYPTION_KEY is not set. TOTP secret encryption will fail at runtime.');
 }

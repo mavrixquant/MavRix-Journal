@@ -2,7 +2,6 @@ export default function RoleBadge({ role }) {
   const cls =
     role === 'superadmin' ? 'rb-super'
     : role === 'admin'    ? 'rb-admin'
-    : role === 'ai'       ? 'rb-ai'
     : 'rb-user';
 
   return (
@@ -36,11 +35,6 @@ const CSS = `
     color: #4DA6FF;
     background: rgba(77,166,255,.10);
     border-color: rgba(77,166,255,.30);
-  }
-  .rb-ai {
-    color: #B388FF;
-    background: rgba(179,136,255,.10);
-    border-color: rgba(179,136,255,.30);
   }
   .rb-user {
     color: #949CAB;

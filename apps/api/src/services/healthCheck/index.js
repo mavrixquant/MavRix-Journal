@@ -2,7 +2,7 @@
 // Health-check orchestrator.
 //
 // New in this version:
-//   • 9 additional phases (version, ai, notifications, bugReports, twoFactor,
+//   • 8 additional phases (version, notifications, bugReports, twoFactor,
 //     adminMarketData, adminReleases, adminCalendar).
 //   • Wrapping the whole run in begin()/end() of the healthCheckMode flag,
 //     which suppresses real emails and persistent notifications for the
@@ -29,7 +29,6 @@ import * as gexPhase         from './phases/gex.js';
 import * as adminPhase       from './phases/admin.js';
 import * as ssePhase         from './phases/sse.js';
 import * as versionPhase     from './phases/version.js';
-import * as aiPhase          from './phases/ai.js';
 import * as notificationsPhase from './phases/notifications.js';
 import * as bugReportsPhase  from './phases/bugReports.js';
 import * as twoFactorPhase   from './phases/twoFactor.js';
@@ -48,7 +47,6 @@ const PHASE_REGISTRY = {
   calendar:       calendarPhase,
   marketData:     marketDataPhase,
   gex:            gexPhase,
-  ai:             aiPhase,
   notifications:  notificationsPhase,
   bugReports:     bugReportsPhase,
   twoFactor:      twoFactorPhase,
@@ -71,7 +69,6 @@ export const PHASE_META = {
   calendar:        { label: 'Calendar',           description: 'Events · currencies · meta',               est: 4  },
   marketData:      { label: 'Market Data',        description: 'Catalog · bars · validation',              est: 5  },
   gex:             { label: 'GEX Levels',         description: 'List · get',                               est: 2  },
-  ai:              { label: 'Mave AI',            description: 'Providers · settings (no external calls)', est: 4  },
   notifications:   { label: 'Notifications',      description: 'List · unread · read · delete',            est: 7  },
   bugReports:      { label: 'Bug Reports',        description: 'Create · validation (email suppressed)',   est: 3  },
   twoFactor:       { label: 'Two-Factor',         description: 'Status · TOTP setup (no enable)',          est: 4  },

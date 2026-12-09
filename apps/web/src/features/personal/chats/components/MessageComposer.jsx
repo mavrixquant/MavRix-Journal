@@ -7,7 +7,6 @@ import {
   Archive,
   ArchiveRestore,
   Loader2,
-  Square,
   Smile,
   CornerUpLeft,
   X,
@@ -38,10 +37,6 @@ export default function MessageComposer({
   isArchived = false,
   onUnarchive,
   unarchiving = false,
-
-  waitingForAi = false,
-  onStopAi,
-  stoppingAi = false,
 
   replyTo = null,
   onCancelReply,
@@ -249,13 +244,7 @@ export default function MessageComposer({
         <textarea
           ref={textareaRef}
           className="composer-textarea"
-          placeholder={
-            waitingForAi
-              ? 'Mave AI is thinking — you can draft your next message…'
-              : disabled
-                ? 'You cannot reply here'
-                : 'Write a message…'
-          }
+          placeholder={disabled ? 'You cannot reply here' : 'Write a message…'}
           value={text}
           onChange={handleChange}
           onKeyDown={handleKeyDown}
@@ -265,29 +254,16 @@ export default function MessageComposer({
           aria-label="Message input"
         />
 
-        {waitingForAi ? (
-          <button
-            type="button"
-            className="composer-stop"
-            onClick={onStopAi}
-            disabled={stoppingAi || !onStopAi}
-            aria-label="Stop AI response"
-            title="Stop AI response"
-          >
-            {stoppingAi ? <Loader2 size={17} className="composer-spinner" /> : <Square size={14} fill="currentColor" />}
-          </button>
-        ) : (
-          <button
-            type="button"
-            className="composer-send"
-            onClick={submit}
-            disabled={!canSend}
-            aria-label="Send message"
-            title={enterToSend ? 'Send (Enter)' : 'Send (Ctrl+Enter)'}
-          >
-            {isSending ? <Loader2 size={17} className="composer-spinner" /> : <ArrowUp size={19} strokeWidth={2.6} />}
-          </button>
-        )}
+        <button
+          type="button"
+          className="composer-send"
+          onClick={submit}
+          disabled={!canSend}
+          aria-label="Send message"
+          title={enterToSend ? 'Send (Enter)' : 'Send (Ctrl+Enter)'}
+        >
+          {isSending ? <Loader2 size={17} className="composer-spinner" /> : <ArrowUp size={19} strokeWidth={2.6} />}
+        </button>
       </div>
 
       <div className="composer-foot">

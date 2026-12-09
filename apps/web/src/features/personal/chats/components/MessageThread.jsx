@@ -12,7 +12,6 @@ import {
   useDeleteMessage,
   useSendTyping,
   useUpdateConversation,
-  useStopAi,
   setConversationViewing,
 } from '@/shared/api/chat';
 import { useSendFriendRequest, useFriendStatus } from '@/shared/api/friends';
@@ -27,7 +26,6 @@ import GroupSettingsModal from './GroupSettingsModal';
 import { displayNameOf } from './Avatar';
 
 const EDIT_WINDOW_MS = 15 * 60 * 1000;
-const AI_WAITING_WINDOW_MS = 60 * 1000;
 const PANEL_STORAGE_PREFIX = 'mavrix:chat:panel:';
 
 
@@ -62,20 +60,17 @@ export default function MessageThread({
   const deleteMessage = useDeleteMessage();
   const sendTyping = useSendTyping();
   const updateConversation = useUpdateConversation();
-  const stopAi = useStopAi();
 
   const isGroup = !!conversation?.isGroup;
-  const isAi = !!conversation?.isAi;
   const peer = conversation?.peer;
 
   const { data: friendStatus } = useFriendStatus(peer?.id, {
-    enabled: !isGroup && !isAi && !!peer?.id,
+    enabled: !isGroup && !!peer?.id,
   });
   const sendFriendRequest = useSendFriendRequest();
 
   const isLocked =
     !isGroup &&
-    !isAi &&
     conversation &&
     conversation.isFriend === false &&
     typeof conversation.messagesRemaining === 'number' &&
@@ -149,34 +144,12 @@ export default function MessageThread({
     return all;
   }, [data]);
 
-  // Force re-render every 15s so the AI-waiting indicator expires promptly.
+  // Refresh periodically so the edit window expires promptly.
   const [nowTs, setNowTs] = useState(() => Date.now());
   useEffect(() => {
-    const iv = setInterval(() => setNowTs(Date.now()), 15_000);
+    const iv = setInterval(() => setNowTs(Date.now()), 30_000);
     return () => clearInterval(iv);
   }, []);
-
-  // BUG FIX: use Date.now() at compute time — the previous version used a
-  // stale `nowTs` and could go negative for freshly-sent messages, hiding
-  // the "thinking" indicator for up to 30s.
-  const waitingForAi = useMemo(() => {
-    if (!isAi) return false;
-    if (!currentUserId) return false;
-    if (messages.length === 0) return false;
-    const last = messages[messages.length - 1];
-    if (last.senderId !== currentUserId) return false;
-    if (last.kind === 'system' || last.kind === 'ai_switch') return false;
-    const createdMs = new Date(last.createdAt).getTime();
-    if (!Number.isFinite(createdMs)) return false;
-    const age = Math.max(0, nowTs - createdMs);
-    return age < AI_WAITING_WINDOW_MS;
-     
-  }, [isAi, currentUserId, messages, nowTs]);
-
-  const handleStopAi = useCallback(() => {
-    if (!conversationId || !isAi) return;
-    stopAi.mutate(conversationId);
-  }, [conversationId, isAi, stopAi]);
 
   const scrollRef = useRef(null);
   const sentinelRef = useRef(null);
@@ -209,11 +182,11 @@ export default function MessageThread({
     const el = scrollRef.current;
     if (!el) return;
     const n = messages.length;
-    if ((n > lastCountRef.current && atBottomRef.current) || waitingForAi) {
+    if (n > lastCountRef.current && atBottomRef.current) {
       requestAnimationFrame(() => { el.scrollTop = el.scrollHeight; });
     }
     lastCountRef.current = n;
-  }, [messages.length, waitingForAi]);
+  }, [messages.length]);
 
   // Keep the "is typing" row visible when the user is already at the bottom.
   const typingCount = showTypingInThread ? typingUserIds.length : 0;
@@ -443,11 +416,9 @@ export default function MessageThread({
             messages={messages}
             currentUserId={currentUserId}
             isGroup={isGroup}
-            isAi={isAi}
             headerName={isGroup ? (conversation.name || 'this group') : displayNameOf(peer)}
             typingUserIds={typingUserIds}
             showTypingInThread={showTypingInThread}
-            waitingForAi={waitingForAi}
             timeFormat={timeFormat}
             timezone={timezone}
             hasNextPage={hasNextPage}
@@ -485,9 +456,6 @@ export default function MessageThread({
           isArchived={isArchived}
           onUnarchive={handleUnarchive}
           unarchiving={updateConversation.isPending}
-          waitingForAi={waitingForAi}
-          onStopAi={handleStopAi}
-          stoppingAi={stopAi.isPending}
           replyTo={replyTo}
           onCancelReply={cancelReply}
         />

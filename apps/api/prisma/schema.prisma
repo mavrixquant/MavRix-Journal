@@ -40,8 +40,6 @@ model User {
 
   preferences Json @default("{}")
 
-  isAi Boolean @default(false)
-
   // --- Two-Factor Authentication ---
   twoFactorEnabled        Boolean   @default(false)
   twoFactorEmailEnabled   Boolean   @default(false)
@@ -76,8 +74,6 @@ model User {
   blocksInitiated    UserBlock[]     @relation("UserBlockBlocker")
   blocksReceived     UserBlock[]     @relation("UserBlockBlocked")
 
-  aiCredentials AiCredential[]
-
   bugReports    BugReport[]
   notifications Notification[]
   startedImportJobs MarketImportJob[] @relation("ImportJobStarter")
@@ -85,7 +81,6 @@ model User {
   @@index([role])
   @@index([plan])
   @@index([isBanned])
-  @@index([isAi])
   @@index([twoFactorEnabled])
   @@map("users")
 }
@@ -419,26 +414,6 @@ model UserBlock {
   @@index([blockerId])
   @@index([blockedId])
   @@map("user_blocks")
-}
-
-model AiCredential {
-  id           String    @id @default(cuid())
-  userId       String
-  provider     String
-  encryptedKey String
-  keyIv        String
-  keyTag       String
-  model        String?
-  models       Json      @default("[]")
-  lastUsedAt   DateTime?
-  createdAt    DateTime  @default(now())
-  updatedAt    DateTime  @updatedAt
-
-  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
-
-  @@unique([userId, provider])
-  @@index([userId])
-  @@map("ai_credentials")
 }
 
 // ---------------------------------------------------------------------------

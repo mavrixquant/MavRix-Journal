@@ -13,7 +13,6 @@ import { csrfGuard } from './middleware/csrf.js';
 import { errorHandler, notFound } from './middleware/error.js';
 import { startCalendarSync, stopCalendarSync } from './lib/calendarSync.js';
 import { ensureSuperadmin } from './lib/adminBootstrap.js';
-import { ensureMaveAi } from './services/maveAiBootstrap.js';
 import { ensureDefaultChannels } from './services/channelBootstrap.js';
 import { markInterruptedJobs } from './services/adminMarketData.service.js';
 import logger, { log, warn, error } from './lib/logger.js';
@@ -56,7 +55,6 @@ app.use(errorHandler);
 const server = app.listen(env.port, async () => {
   log('api', `listening on http://localhost:${env.port} (${env.nodeEnv})`);
   try { await ensureSuperadmin(); } catch (err) { log('admin', 'bootstrap failed', err); }
-  try { await ensureMaveAi(); } catch (err) { log('mave-ai', 'bootstrap failed', err); }
   try { await ensureDefaultChannels(); } catch (err) { log('channels', 'bootstrap failed', err); }
   try { await markInterruptedJobs(); } catch (err) { log('market-data', 'boot sweep failed', err); }
   if (env.calendar.syncEnabled) startCalendarSync();

@@ -270,7 +270,6 @@ export async function upsertGexDay(actor, payload, { overwrite = false } = {}) {
   try {
     const recipients = await prisma.user.findMany({
       where: {
-        isAi: false,
         isBanned: false,
         OR: [{ plan: 'pro' }, { role: { in: ['admin', 'superadmin'] } }],
       },
