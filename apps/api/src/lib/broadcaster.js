@@ -5,10 +5,20 @@
 // Redis pub/sub when USE_REDIS_BROADCAST=true
 // ============================================================================
 
-// MOCKED — in-memory, data lost on container sleep
-const USE_REDIS = false;
-const redis = null;
-const sub = null;
+import Redis from 'ioredis';
+
+const USE_REDIS = process.env.USE_REDIS_BROADCAST === 'true';
+
+let redis;
+let sub;
+if (USE_REDIS) {
+  redis = new Redis(process.env.REDIS_URL);
+  redis.on('error', (err) => console.error('[Redis] Broadcaster error:', err));
+
+  // Subscriber for cross-process messages
+  sub = new Redis(process.env.REDIS_URL);
+  sub.on('error', (err) => console.error('[Redis] Broadcaster sub error:', err));
+}
 
 const clients = new Map(); // userId -> Set<Response>
 
