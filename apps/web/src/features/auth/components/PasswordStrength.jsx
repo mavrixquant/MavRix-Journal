@@ -8,7 +8,7 @@ const CHECKS = [
 ];
 
 const LABELS = ['Very weak', 'Weak', 'Fair', 'Good', 'Strong'];
-const COLORS = ['#ef4444', '#f97316', '#eab308', '#84cc16', '#22c55e'];
+const COLORS = ['#F45866', '#F45866', '#E4B45A', '#4DA6FF', '#18D49E'];
 
 export default function PasswordStrength({ password = '' }) {
   const score = useMemo(
@@ -27,9 +27,9 @@ export default function PasswordStrength({ password = '' }) {
             style={{
               flex: 1,
               height: 4,
-              borderRadius: 999,
+              borderRadius: 4,
               background: i < score ? COLORS[score] : 'rgba(255,255,255,.08)',
-              transition: 'background-color .25s ease',
+              transition: 'background-color .22s ease',
             }}
           />
         ))}
@@ -39,15 +39,16 @@ export default function PasswordStrength({ password = '' }) {
           display: 'flex',
           justifyContent: 'space-between',
           alignItems: 'center',
-          fontFamily: "'IBM Plex Mono', ui-monospace, monospace",
+          fontFamily: "var(--font-mono, 'JetBrains Mono', ui-monospace, monospace)",
           fontSize: 10.5,
           letterSpacing: '.02em',
+          fontVariantNumeric: 'tabular-nums',
         }}
       >
-        <span style={{ color: score ? COLORS[score] : '#545E6E', fontWeight: 700 }}>
+        <span style={{ color: score ? COLORS[score] : '#596173', fontWeight: 700 }}>
           {LABELS[score]}
         </span>
-        <span style={{ color: '#545E6E' }}>
+        <span style={{ color: '#596173' }}>
           {score}/4 criteria met
         </span>
       </div>

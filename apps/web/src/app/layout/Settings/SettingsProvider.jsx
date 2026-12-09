@@ -17,7 +17,7 @@ const WRITE_DEBOUNCE_MS = 600;
 
 export const DEFAULT_SETTINGS = Object.freeze({
   appearance: {
-    accentColor: '#F59E0B',
+    accentColor: '#E4B45A',
     density: 'comfortable',
     fontSize: 'medium',
     reduceMotion: 'auto',
@@ -109,13 +109,13 @@ function hexToRgb(hex) {
 
 function hexA(hex, alpha) {
   const rgb = hexToRgb(hex);
-  if (!rgb) return `rgba(245,158,11,${alpha})`;
+  if (!rgb) return `rgba(228,180,90,${alpha})`;
   return `rgba(${rgb.r},${rgb.g},${rgb.b},${alpha})`;
 }
 
 function lighten(hex, amount = 60) {
   const rgb = hexToRgb(hex);
-  if (!rgb) return '#FDE68A';
+  if (!rgb) return '#F6DA98';
   const clamp = (v) => Math.max(0, Math.min(255, v));
   const r = clamp(rgb.r + amount);
   const g = clamp(rgb.g + amount);

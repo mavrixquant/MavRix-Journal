@@ -44,12 +44,13 @@ const CSS = `
     justify-content: space-between;
     gap: 12px;
     padding: 14px 4px 0;
-    font-family: 'IBM Plex Mono', ui-monospace, monospace;
+    font-family: 'JetBrains Mono', ui-monospace, monospace;
+    font-variant-numeric: tabular-nums;
     font-size: 11.5px;
-    color: #8892A3;
+    color: #949CAB;
   }
-  .pg-info strong { color: #E7E9EE; font-weight: 700; }
-  .pg-total { color: #545E6E; }
+  .pg-info strong { color: #EEF0F5; font-weight: 700; }
+  .pg-total { color: #5B6474; }
   .pg-btns { display: inline-flex; gap: 6px; }
   .pg-btn {
     display: inline-flex;
@@ -59,7 +60,7 @@ const CSS = `
     border-radius: 8px;
     border: 1px solid rgba(255,255,255,.1);
     background: rgba(255,255,255,.03);
-    color: #8892A3;
+    color: #949CAB;
     font-family: inherit;
     font-size: 11.5px;
     font-weight: 600;

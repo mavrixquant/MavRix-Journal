@@ -14,9 +14,9 @@ const CSS = `
 
   .abp-card {
     border-radius: 14px;
-    background: linear-gradient(180deg, rgba(15,18,26,.72), rgba(15,18,26,.55));
+    background: linear-gradient(180deg, rgba(16,18,23,.86), rgba(11,13,18,.78));
     border: 1px solid rgba(255,255,255,.08);
-    box-shadow: 0 20px 50px -30px rgba(0,0,0,.9);
+    box-shadow: 0 20px 50px -30px rgba(0,0,0,.9), inset 0 1px 0 rgba(255,255,255,.06);
     overflow: hidden;
   }
   .abp-card-head {
@@ -25,7 +25,7 @@ const CSS = `
     display: flex; align-items: center; gap: 10px;
   }
   .abp-card-title {
-    font-size: 13px; font-weight: 700; color: #E7E9EE;
+    font-size: 13px; font-weight: 700; color: #EEF0F5;
   }
   .abp-card-body { padding: 18px; display: flex; flex-direction: column; gap: 16px; }
 
@@ -38,14 +38,14 @@ const CSS = `
     border-radius: 10px;
     border: 1px solid rgba(255,255,255,.1);
     background: rgba(255,255,255,.025);
-    color: #8892A3;
-    font-family: 'IBM Plex Mono', ui-monospace, monospace;
+    color: #949CAB;
+    font-family: 'JetBrains Mono', ui-monospace, monospace;
     font-size: 11.5px; font-weight: 600;
     cursor: pointer;
     transition: all .18s;
   }
   .abp-level:hover:not(:disabled) {
-    color: #E7E9EE;
+    color: #EEF0F5;
     border-color: rgba(255,255,255,.22);
   }
   .abp-level:disabled { opacity: .5; cursor: not-allowed; }
@@ -62,21 +62,21 @@ const CSS = `
     box-shadow: 0 0 24px -8px color-mix(in srgb, var(--accent) 55%, transparent);
   }
   .abp-level.is-active[data-level="critical"] {
-    color: #f87171;
-    border-color: rgba(239,68,68,.55);
-    background: rgba(239,68,68,.10);
-    box-shadow: 0 0 24px -8px rgba(239,68,68,.55);
+    color: #F45866;
+    border-color: rgba(244,88,102,.55);
+    background: rgba(244,88,102,.10);
+    box-shadow: 0 0 24px -8px rgba(244,88,102,.55);
   }
 
   .abp-textarea {
     width: 100%;
     min-height: 130px;
     padding: 12px 14px;
-    background: rgba(10,13,19,.6);
+    background: rgba(6,7,9,.65);
     border: 1px solid rgba(255,255,255,.1);
     border-radius: 10px;
-    color: #E7E9EE;
-    font-family: 'Inter', sans-serif;
+    color: #EEF0F5;
+    font-family: var(--font-sans, 'Plus Jakarta Sans', sans-serif);
     font-size: 13.5px;
     line-height: 1.6;
     outline: none;
@@ -91,9 +91,10 @@ const CSS = `
   .abp-textarea:disabled { opacity: .55; cursor: not-allowed; }
   .abp-charcount {
     display: flex; justify-content: flex-end;
-    font-family: 'IBM Plex Mono', ui-monospace, monospace;
+    font-family: 'JetBrains Mono', ui-monospace, monospace;
+    font-variant-numeric: tabular-nums;
     font-size: 10.5px;
-    color: #545E6E;
+    color: #5B6474;
   }
 
   .abp-email-toggle {
@@ -111,29 +112,29 @@ const CSS = `
   }
   .abp-email-text {
     display: flex; flex-direction: column; gap: 2px;
-    font-family: 'IBM Plex Mono', ui-monospace, monospace;
+    font-family: 'JetBrains Mono', ui-monospace, monospace;
   }
   .abp-email-label {
-    font-size: 11.5px; font-weight: 700; color: #E7E9EE;
+    font-size: 11.5px; font-weight: 700; color: #EEF0F5;
   }
   .abp-email-desc {
-    font-size: 10.5px; color: #8892A3; line-height: 1.55;
+    font-size: 10.5px; color: #949CAB; line-height: 1.55;
   }
 
   .abp-warn {
     display: flex; gap: 10px;
     padding: 12px 14px;
     border-radius: 10px;
-    background: rgba(239,68,68,.06);
-    border: 1px solid rgba(239,68,68,.28);
-    color: #fca5a5;
-    font-family: 'IBM Plex Mono', ui-monospace, monospace;
+    background: rgba(244,88,102,.06);
+    border: 1px solid rgba(244,88,102,.28);
+    color: #FF8A95;
+    font-family: 'JetBrains Mono', ui-monospace, monospace;
     font-size: 11.5px; line-height: 1.6;
   }
   .abp-warn-icon {
     flex-shrink: 0;
     margin-top: 1px;
-    color: #f87171;
+    color: #F45866;
   }
 
   .abp-foot {
@@ -145,21 +146,21 @@ const CSS = `
     border-radius: 10px;
     border: 1px solid rgba(255,255,255,.1);
     background: rgba(255,255,255,.03);
-    color: #8892A3;
-    font-family: 'IBM Plex Mono', ui-monospace, monospace;
+    color: #949CAB;
+    font-family: 'JetBrains Mono', ui-monospace, monospace;
     font-size: 11.5px; font-weight: 600;
     cursor: pointer;
     transition: all .18s;
   }
   .abp-btn:hover:not(:disabled) {
-    color: #E7E9EE;
+    color: #EEF0F5;
     border-color: rgba(255,255,255,.22);
     background: rgba(255,255,255,.06);
   }
   .abp-btn:disabled { opacity: .4; cursor: not-allowed; }
   .abp-btn-primary {
     background: linear-gradient(135deg, var(--accent), var(--accent-2));
-    color: #0D1117; border: none; font-weight: 700;
+    color: #060709; border: none; font-weight: 700;
     box-shadow: 0 10px 30px -8px color-mix(in srgb, var(--accent) 55%, transparent);
   }
   .abp-btn-primary:hover:not(:disabled) { transform: translateY(-1px); }
@@ -168,7 +169,7 @@ const CSS = `
     padding: 14px 16px;
     border-radius: 10px;
     border: 1px solid;
-    font-family: 'IBM Plex Mono', ui-monospace, monospace;
+    font-family: 'JetBrains Mono', ui-monospace, monospace;
     font-size: 12px;
     line-height: 1.55;
     white-space: pre-wrap;
@@ -185,14 +186,14 @@ const CSS = `
     color: var(--accent-2);
   }
   .abp-preview.critical {
-    background: rgba(239,68,68,.08);
-    border-color: rgba(239,68,68,.42);
-    color: #fca5a5;
+    background: rgba(244,88,102,.08);
+    border-color: rgba(244,88,102,.42);
+    color: #FF8A95;
   }
   .abp-preview-label {
     font-size: 9.5px; font-weight: 700;
     letter-spacing: .14em; text-transform: uppercase;
-    color: #545E6E;
+    color: #5B6474;
     margin-bottom: 8px;
   }
 `;
@@ -318,8 +319,8 @@ export default function AdminBroadcastPage() {
                 </span>
                 {showBanner && (
                   <div style={{ marginTop: 8, display: 'flex', alignItems: 'center', gap: 8 }}>
-                    <Clock size={12} style={{ color: '#8892A3' }} />
-                    <span style={{ fontSize: 11, color: '#8892A3' }}>Expires in:</span>
+                    <Clock size={12} style={{ color: '#949CAB' }} />
+                    <span style={{ fontSize: 11, color: '#949CAB' }}>Expires in:</span>
                     <select
                       value={bannerExpiresIn}
                       onChange={(e) => setBannerExpiresIn(e.target.value)}
@@ -328,9 +329,9 @@ export default function AdminBroadcastPage() {
                         padding: '4px 8px',
                         borderRadius: 6,
                         border: '1px solid rgba(255,255,255,0.12)',
-                        background: '#0F121A',
-                        color: '#E7E9EE',
-                        fontFamily: "'IBM Plex Mono', monospace",
+                        background: '#0B0D12',
+                        color: '#EEF0F5',
+                        fontFamily: "'JetBrains Mono', monospace",
                         fontSize: 11,
                         outline: 'none',
                         cursor: 'pointer',

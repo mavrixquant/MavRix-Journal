@@ -19,7 +19,7 @@ function TwoFaModal({ title, subtitle, onClose, children, busy, footer }) {
       <div
         style={{
           position: 'fixed', inset: 0, zIndex: 2000,
-          background: 'rgba(4,6,9,.72)', backdropFilter: 'blur(10px)',
+          background: 'rgba(6,7,9,.78)', backdropFilter: 'blur(10px)',
           display: 'flex', alignItems: 'center', justifyContent: 'center',
           padding: 16,
         }}
@@ -28,19 +28,19 @@ function TwoFaModal({ title, subtitle, onClose, children, busy, footer }) {
         <div
           style={{
             width: '100%', maxWidth: 480,
-            background: 'linear-gradient(180deg, #12161F, #0C1017)',
-            border: '1px solid rgba(255,255,255,.085)',
+            background: 'linear-gradient(180deg, #151820, #101217)',
+            border: '1px solid rgba(255,255,255,.1)',
             borderRadius: 16,
-            color: '#E7E9EE',
-            fontFamily: 'Inter, ui-sans-serif, system-ui, sans-serif',
+            color: '#EEF0F5',
+            fontFamily: "var(--font-sans, 'Plus Jakarta Sans', system-ui, sans-serif)",
             overflow: 'hidden',
-            boxShadow: '0 40px 100px -30px rgba(0,0,0,.95), 0 0 0 1px var(--accent-soft)',
+            boxShadow: 'inset 0 1px 0 rgba(255,255,255,.06), 0 40px 100px -30px rgba(0,0,0,.95)',
           }}
         >
-          <div style={{ padding: '18px 22px 14px', borderBottom: '1px solid rgba(255,255,255,.05)' }}>
-            <h3 style={{ margin: 0, fontSize: 15, fontWeight: 700 }}>{title}</h3>
+          <div style={{ padding: '18px 22px 14px', borderBottom: '1px solid rgba(255,255,255,.06)' }}>
+            <h3 style={{ margin: 0, fontFamily: "var(--font-display, 'Outfit', sans-serif)", fontSize: 16, fontWeight: 700 }}>{title}</h3>
             {subtitle && (
-              <p style={{ margin: '4px 0 0', fontFamily: "'IBM Plex Mono', monospace", fontSize: 10.5, color: '#8892A3' }}>
+              <p style={{ margin: '4px 0 0', fontFamily: "var(--font-mono, 'JetBrains Mono', monospace)", fontSize: 10.5, color: '#949CAB' }}>
                 {subtitle}
               </p>
             )}
@@ -70,17 +70,17 @@ function ModalBtn({ children, variant = 'ghost', onClick, disabled, loading }) {
       style={{
         display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: 7,
         padding: '9px 16px', borderRadius: 10,
-        fontFamily: "'IBM Plex Mono', monospace",
+        fontFamily: "'JetBrains Mono', monospace",
         fontSize: 11.5, letterSpacing: '.02em',
         cursor: disabled || loading ? 'not-allowed' : 'pointer',
         opacity: disabled || loading ? 0.5 : 1,
-        border: isPrimary ? 'none' : isDanger ? '1px solid rgba(239,68,68,.32)' : '1px solid rgba(255,255,255,.1)',
+        border: isPrimary ? 'none' : isDanger ? '1px solid rgba(244,88,102,.32)' : '1px solid rgba(255,255,255,.1)',
         background: isPrimary
           ? 'linear-gradient(135deg, var(--accent), var(--accent-2))'
           : isDanger
-            ? 'rgba(239,68,68,.05)'
+            ? 'rgba(244,88,102,.05)'
             : 'rgba(255,255,255,.03)',
-        color: isPrimary ? '#0D1117' : isDanger ? '#f87171' : '#8892A3',
+        color: isPrimary ? '#060709' : isDanger ? '#F45866' : '#949CAB',
         fontWeight: isPrimary ? 700 : 600,
         transition: 'all .2s',
         whiteSpace: 'nowrap',
@@ -179,7 +179,7 @@ function TotpSetupModal({ onClose, onDone }) {
       }
     >
       {error && (
-        <div style={{ padding: '9px 12px', borderRadius: 10, background: 'rgba(239,68,68,.08)', border: '1px solid rgba(239,68,68,.28)', color: '#fca5a5', fontFamily: "'IBM Plex Mono', monospace", fontSize: 11.5 }}>
+        <div style={{ padding: '9px 12px', borderRadius: 10, background: 'rgba(244,88,102,.08)', border: '1px solid rgba(244,88,102,.28)', color: '#FF8A95', fontFamily: "'JetBrains Mono', monospace", fontSize: 11.5 }}>
           {error}
         </div>
       )}
@@ -190,7 +190,7 @@ function TotpSetupModal({ onClose, onDone }) {
             <img src={data.qrDataUrl} alt="TOTP QR code" style={{ width: 240, height: 240 }} />
           </div>
           <div>
-            <div style={{ fontFamily: "'IBM Plex Mono', monospace", fontSize: 9.5, fontWeight: 700, letterSpacing: '.14em', textTransform: 'uppercase', color: '#545E6E', marginBottom: 6 }}>
+            <div style={{ fontFamily: "'JetBrains Mono', monospace", fontSize: 9.5, fontWeight: 700, letterSpacing: '.14em', textTransform: 'uppercase', color: '#5B6474', marginBottom: 6 }}>
               Or enter manually
             </div>
             <div style={{ display: 'flex', gap: 6 }}>
@@ -200,21 +200,21 @@ function TotpSetupModal({ onClose, onDone }) {
                 style={{
                   flex: 1, padding: '9px 12px', borderRadius: 10,
                   border: '1px solid rgba(255,255,255,.1)',
-                  background: 'rgba(10,13,19,.6)',
-                  color: '#E7E9EE',
-                  fontFamily: "'IBM Plex Mono', monospace",
+                  background: 'rgba(6,7,9,.7)',
+                  color: '#EEF0F5',
+                  fontFamily: "'JetBrains Mono', monospace",
                   fontSize: 12,
                   outline: 'none',
                 }}
               />
               <button type="button" onClick={copySecret}
-                style={{ padding: '0 12px', borderRadius: 10, border: '1px solid rgba(255,255,255,.1)', background: 'rgba(255,255,255,.03)', color: '#8892A3', cursor: 'pointer' }}>
+                style={{ padding: '0 12px', borderRadius: 10, border: '1px solid rgba(255,255,255,.1)', background: 'rgba(255,255,255,.03)', color: '#949CAB', cursor: 'pointer' }}>
                 <Copy size={13} />
               </button>
             </div>
           </div>
           <div>
-            <div style={{ fontFamily: "'IBM Plex Mono', monospace", fontSize: 9.5, fontWeight: 700, letterSpacing: '.14em', textTransform: 'uppercase', color: '#545E6E', marginBottom: 8 }}>
+            <div style={{ fontFamily: "'JetBrains Mono', monospace", fontSize: 9.5, fontWeight: 700, letterSpacing: '.14em', textTransform: 'uppercase', color: '#5B6474', marginBottom: 8 }}>
               6-digit code from your app
             </div>
             <OtpInput value={code} onChange={setCode} length={6} disabled={busy} autoFocus />
@@ -224,12 +224,12 @@ function TotpSetupModal({ onClose, onDone }) {
 
       {step === 'codes' && (
         <>
-          <div style={{ padding: 14, borderRadius: 12, background: 'rgba(10,13,19,.6)', border: '1px solid rgba(255,255,255,.08)', display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8, fontFamily: "'IBM Plex Mono', monospace", fontSize: 13, color: '#E7E9EE' }}>
+          <div style={{ padding: 14, borderRadius: 12, background: 'rgba(6,7,9,.7)', border: '1px solid rgba(255,255,255,.08)', display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8, fontFamily: "'JetBrains Mono', monospace", fontSize: 13, color: '#EEF0F5' }}>
             {backupCodes.map((c) => (
               <div key={c} style={{ padding: '4px 8px', borderBottom: '1px dashed rgba(255,255,255,.05)' }}>{c}</div>
             ))}
           </div>
-          <div style={{ fontFamily: "'IBM Plex Mono', monospace", fontSize: 11.5, color: '#f87171', padding: '10px 12px', background: 'rgba(239,68,68,.06)', border: '1px solid rgba(239,68,68,.2)', borderRadius: 10, lineHeight: 1.6 }}>
+          <div style={{ fontFamily: "'JetBrains Mono', monospace", fontSize: 11.5, color: '#F45866', padding: '10px 12px', background: 'rgba(244,88,102,.06)', border: '1px solid rgba(244,88,102,.2)', borderRadius: 10, lineHeight: 1.6 }}>
             You will not see these again. Lose your authenticator and these codes and you will be locked out.
           </div>
         </>
@@ -289,19 +289,19 @@ function EmailSetupModal({ onClose, onDone }) {
       }
     >
       {error && (
-        <div style={{ padding: '9px 12px', borderRadius: 10, background: 'rgba(239,68,68,.08)', border: '1px solid rgba(239,68,68,.28)', color: '#fca5a5', fontFamily: "'IBM Plex Mono', monospace", fontSize: 11.5 }}>
+        <div style={{ padding: '9px 12px', borderRadius: 10, background: 'rgba(244,88,102,.08)', border: '1px solid rgba(244,88,102,.28)', color: '#FF8A95', fontFamily: "'JetBrains Mono', monospace", fontSize: 11.5 }}>
           {error}
         </div>
       )}
       {step === 'sending' && (
-        <div style={{ textAlign: 'center', color: '#8892A3', fontFamily: "'IBM Plex Mono', monospace", fontSize: 12, padding: 20 }}>
+        <div style={{ textAlign: 'center', color: '#949CAB', fontFamily: "'JetBrains Mono', monospace", fontSize: 12, padding: 20 }}>
           <Loader2 size={16} className="settings-spin" style={{ marginBottom: 6 }} />
           <div>Sending code…</div>
         </div>
       )}
       {step === 'input' && (
         <div>
-          <div style={{ fontFamily: "'IBM Plex Mono', monospace", fontSize: 9.5, fontWeight: 700, letterSpacing: '.14em', textTransform: 'uppercase', color: '#545E6E', marginBottom: 8 }}>
+          <div style={{ fontFamily: "'JetBrains Mono', monospace", fontSize: 9.5, fontWeight: 700, letterSpacing: '.14em', textTransform: 'uppercase', color: '#5B6474', marginBottom: 8 }}>
             6-digit code
           </div>
           <OtpInput value={code} onChange={setCode} length={6} disabled={busy} autoFocus />
@@ -349,12 +349,12 @@ function DisableModal({ method, onClose, onDone }) {
       }
     >
       {error && (
-        <div style={{ padding: '9px 12px', borderRadius: 10, background: 'rgba(239,68,68,.08)', border: '1px solid rgba(239,68,68,.28)', color: '#fca5a5', fontFamily: "'IBM Plex Mono', monospace", fontSize: 11.5 }}>
+        <div style={{ padding: '9px 12px', borderRadius: 10, background: 'rgba(244,88,102,.08)', border: '1px solid rgba(244,88,102,.28)', color: '#FF8A95', fontFamily: "'JetBrains Mono', monospace", fontSize: 11.5 }}>
           {error}
         </div>
       )}
       <div>
-        <div style={{ fontFamily: "'IBM Plex Mono', monospace", fontSize: 9.5, fontWeight: 700, letterSpacing: '.14em', textTransform: 'uppercase', color: '#545E6E', marginBottom: 6 }}>
+        <div style={{ fontFamily: "'JetBrains Mono', monospace", fontSize: 9.5, fontWeight: 700, letterSpacing: '.14em', textTransform: 'uppercase', color: '#5B6474', marginBottom: 6 }}>
           Password
         </div>
         <input
@@ -362,12 +362,12 @@ function DisableModal({ method, onClose, onDone }) {
           value={password}
           autoFocus
           onChange={(e) => setPassword(e.target.value)}
-          style={{ width: '100%', padding: '9px 12px', borderRadius: 10, border: '1px solid rgba(255,255,255,.1)', background: 'rgba(10,13,19,.6)', color: '#E7E9EE', fontFamily: "'IBM Plex Mono', monospace", fontSize: 13, outline: 'none', boxSizing: 'border-box' }}
+          style={{ width: '100%', padding: '9px 12px', borderRadius: 10, border: '1px solid rgba(255,255,255,.1)', background: 'rgba(6,7,9,.7)', color: '#EEF0F5', fontFamily: "'JetBrains Mono', monospace", fontSize: 13, outline: 'none', boxSizing: 'border-box' }}
         />
       </div>
       {needsCode && (
         <div>
-          <div style={{ fontFamily: "'IBM Plex Mono', monospace", fontSize: 9.5, fontWeight: 700, letterSpacing: '.14em', textTransform: 'uppercase', color: '#545E6E', marginBottom: 8 }}>
+          <div style={{ fontFamily: "'JetBrains Mono', monospace", fontSize: 9.5, fontWeight: 700, letterSpacing: '.14em', textTransform: 'uppercase', color: '#5B6474', marginBottom: 8 }}>
             Authenticator code
           </div>
           <OtpInput value={code} onChange={setCode} length={6} disabled={busy} />
@@ -431,12 +431,12 @@ function RegenerateCodesModal({ onClose, onDone }) {
       }
     >
       {error && (
-        <div style={{ padding: '9px 12px', borderRadius: 10, background: 'rgba(239,68,68,.08)', border: '1px solid rgba(239,68,68,.28)', color: '#fca5a5', fontFamily: "'IBM Plex Mono', monospace", fontSize: 11.5 }}>
+        <div style={{ padding: '9px 12px', borderRadius: 10, background: 'rgba(244,88,102,.08)', border: '1px solid rgba(244,88,102,.28)', color: '#FF8A95', fontFamily: "'JetBrains Mono', monospace", fontSize: 11.5 }}>
           {error}
         </div>
       )}
       {newCodes ? (
-        <div style={{ padding: 14, borderRadius: 12, background: 'rgba(10,13,19,.6)', border: '1px solid rgba(255,255,255,.08)', display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8, fontFamily: "'IBM Plex Mono', monospace", fontSize: 13, color: '#E7E9EE' }}>
+        <div style={{ padding: 14, borderRadius: 12, background: 'rgba(6,7,9,.7)', border: '1px solid rgba(255,255,255,.08)', display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8, fontFamily: "'JetBrains Mono', monospace", fontSize: 13, color: '#EEF0F5' }}>
           {newCodes.map((c) => (
             <div key={c} style={{ padding: '4px 8px', borderBottom: '1px dashed rgba(255,255,255,.05)' }}>{c}</div>
           ))}
@@ -444,17 +444,17 @@ function RegenerateCodesModal({ onClose, onDone }) {
       ) : (
         <>
           <div>
-            <div style={{ fontFamily: "'IBM Plex Mono', monospace", fontSize: 9.5, fontWeight: 700, letterSpacing: '.14em', textTransform: 'uppercase', color: '#545E6E', marginBottom: 6 }}>Password</div>
+            <div style={{ fontFamily: "'JetBrains Mono', monospace", fontSize: 9.5, fontWeight: 700, letterSpacing: '.14em', textTransform: 'uppercase', color: '#5B6474', marginBottom: 6 }}>Password</div>
             <input
               type="password"
               value={password}
               autoFocus
               onChange={(e) => setPassword(e.target.value)}
-              style={{ width: '100%', padding: '9px 12px', borderRadius: 10, border: '1px solid rgba(255,255,255,.1)', background: 'rgba(10,13,19,.6)', color: '#E7E9EE', fontFamily: "'IBM Plex Mono', monospace", fontSize: 13, outline: 'none', boxSizing: 'border-box' }}
+              style={{ width: '100%', padding: '9px 12px', borderRadius: 10, border: '1px solid rgba(255,255,255,.1)', background: 'rgba(6,7,9,.7)', color: '#EEF0F5', fontFamily: "'JetBrains Mono', monospace", fontSize: 13, outline: 'none', boxSizing: 'border-box' }}
             />
           </div>
           <div>
-            <div style={{ fontFamily: "'IBM Plex Mono', monospace", fontSize: 9.5, fontWeight: 700, letterSpacing: '.14em', textTransform: 'uppercase', color: '#545E6E', marginBottom: 8 }}>Authenticator code</div>
+            <div style={{ fontFamily: "'JetBrains Mono', monospace", fontSize: 9.5, fontWeight: 700, letterSpacing: '.14em', textTransform: 'uppercase', color: '#5B6474', marginBottom: 8 }}>Authenticator code</div>
             <OtpInput value={code} onChange={setCode} length={6} disabled={busy} />
           </div>
         </>
@@ -497,7 +497,7 @@ export default function TwoFactorSection() {
         </p>
 
         {loading ? (
-          <div style={{ display: 'flex', alignItems: 'center', gap: 8, padding: 14, color: '#8892A3', fontFamily: "'IBM Plex Mono', monospace", fontSize: 12 }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 8, padding: 14, color: '#949CAB', fontFamily: "'JetBrains Mono', monospace", fontSize: 12 }}>
             <Loader2 size={13} className="settings-spin" /> Checking status…
           </div>
         ) : (

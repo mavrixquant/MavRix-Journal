@@ -23,24 +23,24 @@ function GoogleMark() {
 const PASSWORD_CSS = `
   .pw-modal-overlay {
     position: fixed; inset: 0; z-index: 2000;
-    background: rgba(4,6,9,.72);
+    background: rgba(6,7,9,.78);
     backdrop-filter: blur(10px);
     display: flex; align-items: center; justify-content: center;
     padding: 16px;
     animation: pwFade .18s ease;
   }
   .pw-modal {
-    --line: rgba(255,255,255,.085); --line-soft: rgba(255,255,255,.05);
-    --ink-1: #E7E9EE; --ink-2: #8892A3; --ink-3: #545E6E;
+    --line: rgba(255,255,255,.09); --line-soft: rgba(255,255,255,.055);
+    --ink-1: #EEF0F5; --ink-2: #949CAB; --ink-3: #5B6474;
     width: 100%; max-width: 440px; max-height: calc(100vh - 32px);
     display: flex; flex-direction: column;
-    background: linear-gradient(180deg, #12161F, #0C1017);
+    background: linear-gradient(180deg, #151820, #101217);
     border: 1px solid var(--line);
     border-radius: 16px;
-    box-shadow: 0 40px 100px -30px rgba(0,0,0,.95), 0 0 0 1px var(--accent-soft);
+    box-shadow: inset 0 1px 0 rgba(255,255,255,.06), 0 40px 100px -30px rgba(0,0,0,.95);
     color: var(--ink-1); overflow: hidden; position: relative;
-    animation: pwPop .28s cubic-bezier(.2,.8,.25,1);
-    font-family: Inter, ui-sans-serif, system-ui, -apple-system, sans-serif;
+    animation: pwPop .24s var(--ease-out, cubic-bezier(0.16, 1, 0.3, 1));
+    font-family: var(--font-sans, 'Plus Jakarta Sans', system-ui, sans-serif);
   }
   .pw-modal-head {
     padding: 18px 22px 14px;
@@ -58,7 +58,7 @@ const PASSWORD_CSS = `
   .pw-modal-title { margin: 0; font-size: 15px; font-weight: 700; }
   .pw-modal-sub {
     margin: 3px 0 0;
-    font-family: 'IBM Plex Mono', monospace;
+    font-family: 'JetBrains Mono', monospace;
     font-size: 10.5px; color: var(--ink-3); line-height: 1.5;
   }
   .pw-modal-close {
@@ -76,16 +76,16 @@ const PASSWORD_CSS = `
   }
   .pw-field { display: flex; flex-direction: column; gap: 6px; }
   .pw-label {
-    font-family: 'IBM Plex Mono', monospace;
+    font-family: 'JetBrains Mono', monospace;
     font-size: 10px; font-weight: 700; letter-spacing: .14em;
     text-transform: uppercase; color: var(--ink-3);
   }
   .pw-input {
     width: 100%; padding: 10px 12px;
-    background: rgba(10,13,19,.6);
-    border: 1px solid rgba(255,255,255,.1);
+    background: rgba(6,7,9,.7);
+    border: 1px solid rgba(255,255,255,.11);
     border-radius: 10px; color: var(--ink-1);
-    font-size: 13px; font-family: 'IBM Plex Mono', monospace;
+    font-size: 13px; font-family: 'JetBrains Mono', monospace;
     outline: none; box-sizing: border-box;
   }
   .pw-input:focus {
@@ -95,10 +95,10 @@ const PASSWORD_CSS = `
   .pw-input:disabled { opacity: .55; cursor: not-allowed; }
   .pw-error {
     padding: 10px 12px; border-radius: 10px;
-    background: rgba(239,68,68,.08);
-    border: 1px solid rgba(239,68,68,.28);
-    color: #fca5a5;
-    font-family: 'IBM Plex Mono', monospace; font-size: 11.5px; line-height: 1.55;
+    background: rgba(244,88,102,.08);
+    border: 1px solid rgba(244,88,102,.28);
+    color: #FF8A95;
+    font-family: 'JetBrains Mono', monospace; font-size: 11.5px; line-height: 1.55;
   }
   .pw-forgot-row {
     display: flex; justify-content: space-between; align-items: center;
@@ -107,7 +107,7 @@ const PASSWORD_CSS = `
   .pw-forgot-btn {
     display: inline-flex; align-items: center; gap: 5px;
     background: none; border: none; color: var(--ink-2);
-    font-family: 'IBM Plex Mono', monospace; font-size: 11px;
+    font-family: 'JetBrains Mono', monospace; font-size: 11px;
     cursor: pointer; padding: 2px 4px; border-radius: 5px;
   }
   .pw-forgot-btn:hover:not(:disabled) { color: var(--accent); }
@@ -122,7 +122,7 @@ const PASSWORD_CSS = `
     padding: 9px 18px; border-radius: 10px;
     border: 1px solid rgba(255,255,255,.1);
     background: rgba(255,255,255,.03); color: var(--ink-2);
-    font-family: 'IBM Plex Mono', monospace;
+    font-family: 'JetBrains Mono', monospace;
     font-size: 11.5px; font-weight: 600; cursor: pointer;
   }
   .pw-btn:hover:not(:disabled) {
@@ -132,12 +132,16 @@ const PASSWORD_CSS = `
   .pw-btn:disabled { opacity: .45; cursor: not-allowed; }
   .pw-btn-primary {
     background: linear-gradient(135deg, var(--accent), var(--accent-2));
-    color: #0D1117; border: none; font-weight: 700;
+    color: #060709; border: none; font-weight: 700;
     box-shadow: 0 10px 30px -8px color-mix(in srgb, var(--accent) 55%, transparent);
   }
   .pw-btn-primary:hover:not(:disabled) { transform: translateY(-1px); }
   @keyframes pwFade { from { opacity: 0; } to { opacity: 1; } }
   @keyframes pwPop { from { opacity: 0; transform: translateY(-10px) scale(.97); } to { opacity: 1; transform: none; } }
+  @media (prefers-reduced-motion: reduce) {
+    .pw-modal-overlay, .pw-modal { animation: none !important; }
+    .pw-btn-primary:hover:not(:disabled) { transform: none; }
+  }
 `;
 
 function PasswordModal({

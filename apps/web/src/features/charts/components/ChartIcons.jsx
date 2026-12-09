@@ -23,8 +23,8 @@ function FibIcon() {
 function RiskRewardIcon() {
   return (
     <svg {...S} aria-hidden>
-      <rect x="3" y="2.5" width="10" height="5" rx="1" fill="rgba(53,196,161,.25)" stroke="#35C4A1" />
-      <rect x="3" y="7.5" width="10" height="3.5" rx="1" fill="rgba(255,92,92,.25)" stroke="#FF5C5C" />
+      <rect x="3" y="2.5" width="10" height="5" rx="1" fill="rgba(24,212,158,.25)" stroke="#18D49E" />
+      <rect x="3" y="7.5" width="10" height="3.5" rx="1" fill="rgba(244,88,102,.25)" stroke="#F45866" />
       <path d="M2 7.5h12" />
     </svg>
   );

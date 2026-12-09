@@ -61,7 +61,7 @@ function RPreview({ form, initialR = 1 }) {
         const win = !slHit && mfe >= target;
         const rAchieved = slHit ? 0 : +(mfe / sl).toFixed(2);
         const result = slHit ? 'loss' : win ? 'win' : 'loss';
-        const color = result === 'win' ? '#35C4A1' : '#FF5C5C';
+        const color = result === 'win' ? '#18D49E' : '#F45866';
         return (
           <div className="at-r-rows">
             <div className="at-r-row">
@@ -72,7 +72,7 @@ function RPreview({ form, initialR = 1 }) {
             </div>
             <div className="at-r-row">
               <span className="at-r-label">SL hit?</span>
-              <span style={{ color: slHit ? '#FF5C5C' : 'var(--ink-2)' }}>
+              <span style={{ color: slHit ? '#F45866' : 'var(--ink-2)' }}>
                 {slHit ? `Yes (MAE ${mae} >= SL ${sl})` : `No (MAE ${mae} < SL ${sl})`}
               </span>
             </div>
@@ -111,7 +111,7 @@ const EMPTY = {
 const CSS = `
   .at-overlay {
     position: fixed; inset: 0;
-    background: rgba(4,6,9,.72);
+    background: rgba(6,7,9,.78);
     backdrop-filter: blur(10px);
     display: flex; align-items: center; justify-content: center;
     z-index: 1000; padding: 16px;
@@ -121,18 +121,19 @@ const CSS = `
      
     --line: rgba(255,255,255,.085);
     --line-soft: rgba(255,255,255,.05);
-    --ink-1: #E7E9EE; --ink-2: #8892A3; --ink-3: #545E6E;
+    --ink-1: #EEF0F5; --ink-2: #949CAB; --ink-3: #5B6474;
     width: 100%; max-width: 620px; max-height: 90vh; max-height: 90dvh;
     display: flex; flex-direction: column;
-    background: linear-gradient(180deg, #12161F, #0C1017);
+    background: linear-gradient(180deg, #151820, #0B0D12);
     border: 1px solid var(--line);
     border-radius: 18px;
     box-shadow: 0 40px 100px -30px rgba(0,0,0,.95),
-                0 0 0 1px var(--accent-soft);
+                0 0 0 1px var(--accent-soft),
+                inset 0 1px 0 rgba(255,255,255,.06);
     color: var(--ink-1);
-    font-family: Inter, ui-sans-serif, system-ui, -apple-system, sans-serif;
+    font-family: var(--font-sans, 'Plus Jakarta Sans', ui-sans-serif, system-ui, -apple-system, sans-serif);
     overflow: hidden;
-    animation: atModalIn .28s cubic-bezier(.2,.8,.25,1);
+    animation: atModalIn .28s var(--ease-out, cubic-bezier(0.16, 1, 0.3, 1));
   }
   .at-head {
     padding: 18px 22px 14px;
@@ -148,10 +149,10 @@ const CSS = `
     background-size: 200% 100%;
     animation: atGrad 4s linear infinite;
   }
-  .at-title { font-size: 16px; font-weight: 700; margin: 0; letter-spacing: -.01em; }
+  .at-title { font-family: var(--font-display, 'Outfit', system-ui, sans-serif); font-size: 16px; font-weight: 700; margin: 0; letter-spacing: -.015em; }
   .at-sub {
     margin: 4px 0 0; font-size: 11.5px; color: var(--ink-2);
-    font-family: 'IBM Plex Mono', ui-monospace, monospace;
+    font-family: 'JetBrains Mono', ui-monospace, monospace;
   }
   .at-close {
     background: none; border: none; color: var(--ink-2);
@@ -166,11 +167,11 @@ const CSS = `
   }
   .at-body::-webkit-scrollbar { width: 8px; }
   .at-body::-webkit-scrollbar-thumb {
-    background: rgba(255,255,255,.08); border-radius: 99px;
+    background: rgba(255,255,255,.08); border-radius: 4px;
   }
   .at-label {
     display: block; margin-bottom: 6px;
-    font-family: 'IBM Plex Mono', ui-monospace, monospace;
+    font-family: 'JetBrains Mono', ui-monospace, monospace;
     font-size: 10px; font-weight: 700; letter-spacing: .14em;
     text-transform: uppercase; color: var(--ink-3);
   }
@@ -182,10 +183,10 @@ const CSS = `
   }
   .at-input, .at-select, .at-textarea {
     width: 100%; padding: 9px 12px;
-    background: rgba(10,13,19,.6);
+    background: rgba(6,7,9,.7);
     border: 1px solid rgba(255,255,255,.1);
     border-radius: 10px; color: var(--ink-1);
-    font-size: 13px; font-family: 'IBM Plex Mono', ui-monospace, monospace;
+    font-size: 13px; font-family: 'JetBrains Mono', ui-monospace, monospace;
     outline: none; box-sizing: border-box; transition: all .2s;
   }
   .at-input::placeholder, .at-textarea::placeholder { color: var(--ink-3); }
@@ -201,13 +202,13 @@ const CSS = `
   }
   .at-select {
     appearance: none; -webkit-appearance: none;
-    background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 20 20' fill='%23545E6E'><path d='M5.293 7.293a1 1 0 011.414 0L10 10.586l3.293-3.293a1 1 0 111.414 1.414l-4 4a1 1 0 01-1.414 0l-4-4a1 1 0 010-1.414z'/></svg>");
+    background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 20 20' fill='%235B6474'><path d='M5.293 7.293a1 1 0 011.414 0L10 10.586l3.293-3.293a1 1 0 111.414 1.414l-4 4a1 1 0 01-1.414 0l-4-4a1 1 0 010-1.414z'/></svg>");
     background-repeat: no-repeat; background-position: right 10px center;
     padding-right: 32px; cursor: pointer;
   }
   .at-textarea {
     resize: vertical; min-height: 62px;
-    font-family: Inter, ui-sans-serif, system-ui, sans-serif;
+    font-family: var(--font-sans, 'Plus Jakarta Sans', ui-sans-serif, system-ui, sans-serif);
   }
   .at-grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
   .at-grid-3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 12px; }
@@ -218,7 +219,7 @@ const CSS = `
     display: flex; flex-direction: column; gap: 12px;
   }
   .at-section-title {
-    font-family: 'IBM Plex Mono', ui-monospace, monospace;
+    font-family: 'JetBrains Mono', ui-monospace, monospace;
     font-size: 10px; font-weight: 700; letter-spacing: .14em;
     text-transform: uppercase; color: var(--accent);
   }
@@ -228,7 +229,7 @@ const CSS = `
     border-radius: 8px;
     background: rgba(255,255,255,.02);
     border: 1px dashed rgba(255,255,255,.12);
-    font-family: 'IBM Plex Mono', monospace;
+    font-family: 'JetBrains Mono', monospace;
     font-size: 11.5px;
     color: var(--ink-2);
     cursor: pointer;
@@ -240,7 +241,7 @@ const CSS = `
   }
   .at-field-hint {
     margin: 6px 0 0;
-    font-family: 'IBM Plex Mono', ui-monospace, monospace;
+    font-family: 'JetBrains Mono', ui-monospace, monospace;
     font-size: 10.5px;
     color: var(--ink-3);
     line-height: 1.55;
@@ -265,7 +266,7 @@ const CSS = `
     flex-wrap: wrap;
   }
   .at-r-head-label {
-    font-family: 'IBM Plex Mono', ui-monospace, monospace;
+    font-family: 'JetBrains Mono', ui-monospace, monospace;
     font-size: 9.5px;
     font-weight: 700;
     letter-spacing: .14em;
@@ -286,7 +287,7 @@ const CSS = `
     border: none;
     background: transparent;
     color: var(--ink-2);
-    font-family: 'IBM Plex Mono', ui-monospace, monospace;
+    font-family: 'JetBrains Mono', ui-monospace, monospace;
     font-size: 10.5px;
     font-weight: 600;
     cursor: pointer;
@@ -299,7 +300,7 @@ const CSS = `
   }
   .at-r-target.is-active {
     background: linear-gradient(135deg, var(--accent), var(--accent-2));
-    color: #0D1117;
+    color: #060709;
     font-weight: 700;
     box-shadow: 0 2px 8px -4px color-mix(in srgb, var(--accent) 60%, transparent);
   }
@@ -308,7 +309,7 @@ const CSS = `
     border-radius: 8px;
     background: rgba(255,255,255,.015);
     border: 1px dashed rgba(255,255,255,.1);
-    font-family: 'IBM Plex Mono', ui-monospace, monospace;
+    font-family: 'JetBrains Mono', ui-monospace, monospace;
     font-size: 11px;
     color: var(--ink-3);
     line-height: 1.55;
@@ -318,7 +319,7 @@ const CSS = `
     display: flex;
     flex-direction: column;
     gap: 6px;
-    font-family: 'IBM Plex Mono', ui-monospace, monospace;
+    font-family: 'JetBrains Mono', ui-monospace, monospace;
     font-size: 11.5px;
   }
   .at-r-row {
@@ -328,7 +329,7 @@ const CSS = `
     gap: 10px;
   }
   .at-r-label {
-    font-family: 'IBM Plex Mono', ui-monospace, monospace;
+    font-family: 'JetBrains Mono', ui-monospace, monospace;
     font-size: 9.5px;
     font-weight: 700;
     letter-spacing: .14em;
@@ -337,8 +338,8 @@ const CSS = `
   }
   .at-r-badge {
     padding: 3px 10px;
-    border-radius: 99px;
-    font-family: 'IBM Plex Mono', ui-monospace, monospace;
+    border-radius: 5px;
+    font-family: 'JetBrains Mono', ui-monospace, monospace;
     font-size: 10.5px;
     font-weight: 700;
     border: 1px solid;
@@ -346,10 +347,10 @@ const CSS = `
   }
   .at-error {
     padding: 10px 12px; border-radius: 10px;
-    background: rgba(255,92,92,.08);
-    border: 1px solid rgba(255,92,92,.28);
-    color: #fca5a5;
-    font-family: 'IBM Plex Mono', ui-monospace, monospace;
+    background: rgba(244,88,102,.08);
+    border: 1px solid rgba(244,88,102,.28);
+    color: #FF8A95;
+    font-family: 'JetBrains Mono', ui-monospace, monospace;
     font-size: 11.5px; line-height: 1.55;
   }
   .at-foot {
@@ -362,9 +363,9 @@ const CSS = `
     padding: 9px 16px; border-radius: 10px;
     border: 1px solid rgba(255,255,255,.1);
     background: rgba(255,255,255,.03); color: var(--ink-2);
-    font-family: 'IBM Plex Mono', ui-monospace, monospace;
+    font-family: 'JetBrains Mono', ui-monospace, monospace;
     font-size: 11.5px; font-weight: 600; letter-spacing: .02em;
-    cursor: pointer; transition: all .22s cubic-bezier(.2,.8,.25,1);
+    cursor: pointer; transition: all .22s var(--ease-out, cubic-bezier(0.16, 1, 0.3, 1));
     white-space: nowrap;
   }
   .at-btn:hover:not(:disabled) {
@@ -373,18 +374,18 @@ const CSS = `
   }
   .at-btn:disabled { opacity: .4; cursor: not-allowed; transform: none; }
   .at-btn-cancel {
-    border-color: rgba(255,92,92,.28);
-    background: rgba(255,92,92,.05); color: #FF7676;
+    border-color: rgba(244,88,102,.28);
+    background: rgba(244,88,102,.05); color: #F45866;
   }
   .at-btn-cancel:hover:not(:disabled) {
-    background: rgba(255,92,92,.12);
-    border-color: rgba(255,92,92,.55); color: #fca5a5;
+    background: rgba(244,88,102,.12);
+    border-color: rgba(244,88,102,.55); color: #FF8A95;
   }
   .at-btn-primary {
     position: relative; padding: 9px 18px;
     border: none; overflow: hidden;
     background: linear-gradient(135deg, var(--accent), var(--accent-2));
-    color: #0D1117; font-weight: 700;
+    color: #060709; font-weight: 700;
     box-shadow: 0 10px 30px -8px color-mix(in srgb, var(--accent) 55%, transparent),
                 inset 0 1px 0 rgba(255,255,255,.4);
   }
@@ -402,15 +403,15 @@ const CSS = `
   .at-btn-primary:disabled {
     background: linear-gradient(135deg,
                 color-mix(in srgb, var(--accent) 32%, transparent), color-mix(in srgb, var(--accent-2) 28%, transparent));
-    color: rgba(10,13,19,.55); box-shadow: none;
+    color: rgba(6,7,9,.55); box-shadow: none;
   }
   .at-btn-primary:disabled::after { display: none; }
 
   .at-spinner {
     width: 12px;
     height: 12px;
-    border: 2px solid rgba(13, 17, 23, .28);
-    border-top-color: #0D1117;
+    border: 2px solid rgba(6, 7, 9, .28);
+    border-top-color: #060709;
     border-radius: 50%;
     animation: atSpin .7s linear infinite;
     display: inline-block;

@@ -26,16 +26,16 @@ const CSS = `
   .cgm2-modal {
     --line: rgba(255,255,255,.085);
     --line-soft: rgba(255,255,255,.05);
-    --ink-1: #E7E9EE; --ink-2: #8892A3; --ink-3: #545E6E;
+    --ink-1: #EEF0F5; --ink-2: #949CAB; --ink-3: #5B6474;
     width: 100%; max-width: 520px; max-height: 88vh; max-height: 88dvh;
     display: flex; flex-direction: column;
-    background: linear-gradient(180deg, #12161F, #0C1017);
+    background: linear-gradient(180deg, #151820, #0B0D12);
     border: 1px solid var(--line);
     border-radius: 16px;
-    box-shadow: 0 40px 100px -30px rgba(0,0,0,.95), 0 0 0 1px var(--accent-soft);
+    box-shadow: inset 0 1px 0 rgba(255,255,255,.06), 0 40px 100px -30px rgba(0,0,0,.95), 0 0 0 1px var(--accent-soft);
     color: var(--ink-1); overflow: hidden; position: relative;
-    animation: cgm2Pop .28s cubic-bezier(.2,.8,.25,1);
-    font-family: Inter, ui-sans-serif, system-ui, -apple-system, sans-serif;
+    animation: cgm2Pop .28s cubic-bezier(0.16, 1, 0.3, 1);
+    font-family: var(--font-sans);
   }
   .cgm2-modal::before {
     content: ''; position: absolute;
@@ -53,7 +53,7 @@ const CSS = `
   .cgm2-title { margin: 0; font-size: 15px; font-weight: 700; letter-spacing: -.01em; }
   .cgm2-sub {
     margin: 3px 0 0;
-    font-family: 'IBM Plex Mono', ui-monospace, monospace;
+    font-family: 'JetBrains Mono', ui-monospace, monospace;
     font-size: 10.5px; color: var(--ink-3); letter-spacing: .02em;
   }
   .cgm2-close {
@@ -73,13 +73,13 @@ const CSS = `
   }
   .cgm2-body::-webkit-scrollbar { width: 6px; }
   .cgm2-body::-webkit-scrollbar-thumb {
-    background: rgba(255,255,255,.08); border-radius: 99px;
+    background: rgba(255,255,255,.1); border-radius: 4px;
   }
 
   .cgm2-field { display: flex; flex-direction: column; gap: 6px; }
   .cgm2-label {
     display: flex; align-items: center; justify-content: space-between;
-    font-family: 'IBM Plex Mono', ui-monospace, monospace;
+    font-family: 'JetBrains Mono', ui-monospace, monospace;
     font-size: 10px; font-weight: 700; letter-spacing: .14em;
     text-transform: uppercase; color: var(--ink-3);
   }
@@ -89,17 +89,17 @@ const CSS = `
   }
   .cgm2-input, .cgm2-textarea {
     width: 100%; padding: 10px 12px;
-    background: rgba(10,13,19,.6);
+    background: rgba(6,7,9,.68);
     border: 1px solid rgba(255,255,255,.1);
     border-radius: 10px; color: var(--ink-1);
     font-size: 13px;
-    font-family: 'IBM Plex Mono', ui-monospace, monospace;
+    font-family: 'JetBrains Mono', ui-monospace, monospace;
     outline: none; box-sizing: border-box;
     transition: border-color .18s, box-shadow .2s;
   }
   .cgm2-textarea {
     resize: vertical; min-height: 62px;
-    font-family: Inter, ui-sans-serif, system-ui, sans-serif;
+    font-family: var(--font-sans);
     line-height: 1.55;
   }
   .cgm2-input::placeholder, .cgm2-textarea::placeholder { color: var(--ink-3); }
@@ -140,11 +140,11 @@ const CSS = `
   }
   .cgm2-vis-name { font-size: 12.5px; font-weight: 700; color: var(--ink-1); margin-bottom: 2px; }
   .cgm2-vis-desc {
-    font-family: 'IBM Plex Mono', ui-monospace, monospace;
+    font-family: 'JetBrains Mono', ui-monospace, monospace;
     font-size: 10.5px; line-height: 1.55; color: var(--ink-2);
   }
   .cgm2-vis-warn {
-    font-family: 'IBM Plex Mono', ui-monospace, monospace;
+    font-family: 'JetBrains Mono', ui-monospace, monospace;
     font-size: 10px; color: var(--ink-3); margin-top: 3px; letter-spacing: .02em;
   }
 
@@ -158,7 +158,7 @@ const CSS = `
   }
   .cgm2-color:hover:not(:disabled) { transform: scale(1.08); }
   .cgm2-color.is-active {
-    border-color: #FFFFFF;
+    border-color: #EEF0F5;
     box-shadow: 0 0 0 3px rgba(255,255,255,.14), 0 0 18px var(--swatch-color, transparent), inset 0 1px 0 rgba(255,255,255,.3);
   }
   .cgm2-color:disabled { opacity: .4; cursor: not-allowed; transform: none; }
@@ -168,17 +168,17 @@ const CSS = `
     flex-shrink: 0; width: 42px; height: 42px;
     border-radius: 10px;
     display: inline-flex; align-items: center; justify-content: center;
-    background: rgba(10,13,19,.6);
+    background: rgba(6,7,9,.68);
     border: 1px solid rgba(255,255,255,.1);
     font-size: 20px; color: var(--ink-3);
   }
 
   .cgm2-error {
     padding: 10px 12px; border-radius: 10px;
-    background: rgba(239,68,68,.08);
-    border: 1px solid rgba(239,68,68,.28);
-    color: #fca5a5;
-    font-family: 'IBM Plex Mono', ui-monospace, monospace;
+    background: rgba(244,88,102,.08);
+    border: 1px solid rgba(244,88,102,.3);
+    color: #F45866;
+    font-family: 'JetBrains Mono', ui-monospace, monospace;
     font-size: 11.5px; line-height: 1.55;
   }
 
@@ -186,16 +186,16 @@ const CSS = `
     padding: 14px 22px;
     border-top: 1px solid var(--line-soft);
     display: flex; justify-content: flex-end; gap: 10px;
-    background: rgba(0,0,0,.15); flex-shrink: 0;
+    background: rgba(0,0,0,.18); flex-shrink: 0;
   }
   .cgm2-btn {
     display: inline-flex; align-items: center; gap: 7px;
     padding: 9px 18px; border-radius: 10px;
     border: 1px solid rgba(255,255,255,.1);
     background: rgba(255,255,255,.03); color: var(--ink-2);
-    font-family: 'IBM Plex Mono', ui-monospace, monospace;
+    font-family: 'JetBrains Mono', ui-monospace, monospace;
     font-size: 11.5px; font-weight: 600; letter-spacing: .02em;
-    cursor: pointer; transition: all .2s;
+    cursor: pointer; transition: all .2s cubic-bezier(0.16, 1, 0.3, 1);
   }
   .cgm2-btn:hover:not(:disabled) {
     color: var(--ink-1); background: rgba(255,255,255,.06);
@@ -205,7 +205,7 @@ const CSS = `
   .cgm2-btn:disabled { opacity: .45; cursor: not-allowed; transform: none; }
   .cgm2-btn-primary {
     background: linear-gradient(135deg, var(--accent), var(--accent-2));
-    color: #0D1117; border: none; font-weight: 700;
+    color: #060709; border: none; font-weight: 700;
     box-shadow: 0 10px 30px -8px color-mix(in srgb, var(--accent) 55%, transparent), inset 0 1px 0 rgba(255,255,255,.4);
   }
   .cgm2-btn-primary:hover:not(:disabled) {
@@ -214,7 +214,7 @@ const CSS = `
   }
   .cgm2-btn-primary:disabled {
     background: linear-gradient(135deg, color-mix(in srgb, var(--accent) 32%, transparent), color-mix(in srgb, var(--accent-2) 28%, transparent));
-    color: rgba(13,17,23,.55); box-shadow: none;
+    color: rgba(6,7,9,.55); box-shadow: none;
   }
 
   @keyframes cgm2Fade { from { opacity: 0; } to { opacity: 1; } }

@@ -17,11 +17,11 @@ const CSS = `
     display: inline-flex;
     margin-left: 8px;
     padding: 1px 7px;
-    border-radius: 99px;
+    border-radius: 5px;
     background: color-mix(in srgb, var(--accent) 12%, transparent);
     border: 1px solid var(--accent-soft2);
     color: var(--accent);
-    font-family: 'IBM Plex Mono', monospace;
+    font-family: 'JetBrains Mono', monospace;
     font-size: 9px;
     font-weight: 700;
     letter-spacing: .1em;
@@ -35,16 +35,16 @@ const CSS = `
   .agp-search { position: relative; flex: 1; min-width: 220px; }
   .agp-search input {
     width: 100%; padding: 9px 12px 9px 34px;
-    background: rgba(10,13,19,.6);
+    background: rgba(6,7,9,.65);
     border: 1px solid rgba(255,255,255,.1);
-    border-radius: 10px; color: #E7E9EE;
-    font-family: 'IBM Plex Mono', ui-monospace, monospace;
+    border-radius: 10px; color: #EEF0F5;
+    font-family: 'JetBrains Mono', ui-monospace, monospace;
     font-size: 12.5px; outline: none; box-sizing: border-box;
   }
   .agp-search input:focus { border-color: var(--accent); box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 15%, transparent); }
   .agp-search-icon {
     position: absolute; left: 12px; top: 50%;
-    transform: translateY(-50%); color: #545E6E; pointer-events: none;
+    transform: translateY(-50%); color: #5B6474; pointer-events: none;
   }
 
   .agp-seg {
@@ -55,15 +55,15 @@ const CSS = `
   }
   .agp-seg-btn {
     padding: 6px 12px; border-radius: 7px; border: none;
-    background: transparent; color: #8892A3;
-    font-family: 'IBM Plex Mono', ui-monospace, monospace;
+    background: transparent; color: #949CAB;
+    font-family: 'JetBrains Mono', ui-monospace, monospace;
     font-size: 11px; font-weight: 600;
     cursor: pointer; transition: all .18s;
   }
-  .agp-seg-btn:hover { color: #E7E9EE; background: rgba(255,255,255,.04); }
+  .agp-seg-btn:hover { color: #EEF0F5; background: rgba(255,255,255,.04); }
   .agp-seg-btn.is-active {
     background: linear-gradient(135deg, var(--accent), var(--accent-2));
-    color: #0D1117; font-weight: 700;
+    color: #060709; font-weight: 700;
   }
 
   .agp-new-btn {
@@ -71,13 +71,13 @@ const CSS = `
     padding: 9px 16px;
     border-radius: 10px; border: none;
     background: linear-gradient(135deg, var(--accent), var(--accent-2));
-    color: #0D1117;
-    font-family: 'IBM Plex Mono', ui-monospace, monospace;
+    color: #060709;
+    font-family: 'JetBrains Mono', ui-monospace, monospace;
     font-size: 11.5px; font-weight: 700;
     letter-spacing: .02em;
     cursor: pointer;
     box-shadow: 0 10px 30px -8px color-mix(in srgb, var(--accent) 55%, transparent), inset 0 1px 0 rgba(255,255,255,.4);
-    transition: transform .22s cubic-bezier(.175,.885,.32,1.275), box-shadow .3s;
+    transition: transform .22s cubic-bezier(0.16, 1, 0.3, 1), box-shadow .3s;
     white-space: nowrap;
   }
   .agp-new-btn:hover {
@@ -87,17 +87,22 @@ const CSS = `
 
   .agp-card {
     border-radius: 14px;
-    background: linear-gradient(180deg, rgba(15,18,26,.72), rgba(15,18,26,.55));
+    background: linear-gradient(180deg, rgba(16,18,23,.86), rgba(11,13,18,.78));
     border: 1px solid rgba(255,255,255,.08);
-    box-shadow: 0 20px 50px -30px rgba(0,0,0,.9);
+    box-shadow: 0 20px 50px -30px rgba(0,0,0,.9), inset 0 1px 0 rgba(255,255,255,.06);
     overflow: hidden;
   }
-  .agp-table { width: 100%; border-collapse: collapse; font-family: 'IBM Plex Mono', ui-monospace, monospace; font-size: 12px; }
+  .agp-table {
+    width: 100%; border-collapse: collapse;
+    font-family: 'JetBrains Mono', ui-monospace, monospace;
+    font-variant-numeric: tabular-nums;
+    font-size: 12px;
+  }
   .agp-th {
     padding: 11px 14px; text-align: left;
     font-size: 10px; font-weight: 700;
     letter-spacing: .08em; text-transform: uppercase;
-    color: #8892A3; background: rgba(0,0,0,.2);
+    color: #949CAB; background: rgba(0,0,0,.22);
     border-bottom: 1px solid rgba(255,255,255,.08);
     white-space: nowrap;
   }
@@ -107,9 +112,9 @@ const CSS = `
   .agp-td {
     padding: 11px 14px;
     border-bottom: 1px solid rgba(255,255,255,.04);
-    color: #E7E9EE; vertical-align: middle;
+    color: #EEF0F5; vertical-align: middle;
   }
-  .agp-td.muted { color: #8892A3; }
+  .agp-td.muted { color: #949CAB; }
   .agp-td.right { text-align: right; }
 
   .agp-name-cell { display: inline-flex; align-items: center; gap: 10px; min-width: 0; }
@@ -118,26 +123,27 @@ const CSS = `
     width: 32px; height: 32px;
     border-radius: 50%;
     display: inline-flex; align-items: center; justify-content: center;
-    font-family: 'IBM Plex Mono', ui-monospace, monospace;
+    font-family: 'JetBrains Mono', ui-monospace, monospace;
     font-size: 13px; font-weight: 700;
   }
-  .agp-name { font-weight: 600; color: #E7E9EE; }
-  .agp-sub  { color: #8892A3; font-size: 11px; margin-top: 2px; max-width: 340px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .agp-name { font-weight: 600; color: #EEF0F5; }
+  .agp-sub  { color: #949CAB; font-size: 11px; margin-top: 2px; max-width: 340px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
   .agp-vis {
     display: inline-flex; align-items: center; gap: 5px;
-    padding: 2px 8px; border-radius: 99px;
+    padding: 2px 8px; border-radius: 5px;
     font-size: 10px; font-weight: 700;
     letter-spacing: .06em; text-transform: uppercase;
     border: 1px solid;
   }
-  .agp-vis.public { color: #4ade80; background: rgba(74,222,128,.08); border-color: rgba(74,222,128,.32); }
+  .agp-vis.public { color: #18D49E; background: rgba(24,212,158,.08); border-color: rgba(24,212,158,.32); }
   .agp-vis.private { color: var(--accent); background: color-mix(in srgb, var(--accent) 8%, transparent); border-color: color-mix(in srgb, var(--accent) 30%, transparent); }
 
   .agp-member-count {
     display: inline-flex; align-items: center; gap: 5px;
-    font-family: 'IBM Plex Mono', ui-monospace, monospace;
-    font-size: 11.5px; color: #8892A3;
+    font-family: 'JetBrains Mono', ui-monospace, monospace;
+    font-variant-numeric: tabular-nums;
+    font-size: 11.5px; color: #949CAB;
   }
 
   .agp-link {
@@ -152,21 +158,21 @@ const CSS = `
     border-radius: 7px;
     border: 1px solid rgba(255,255,255,.09);
     background: rgba(255,255,255,.025);
-    color: #8892A3; cursor: pointer;
+    color: #949CAB; cursor: pointer;
     transition: all .18s;
     flex-shrink: 0;
   }
   .agp-btn-icon.danger:hover:not(:disabled) {
-    color: #f87171;
-    border-color: rgba(239,68,68,.42);
-    background: rgba(239,68,68,.08);
+    color: #F45866;
+    border-color: rgba(244,88,102,.42);
+    background: rgba(244,88,102,.08);
   }
   .agp-btn-icon:disabled { opacity: .35; cursor: not-allowed; }
   .agp-actions { display: inline-flex; gap: 6px; justify-content: flex-end; }
 
   .agp-loading {
     padding: 60px 24px; text-align: center;
-    color: #8892A3; font-family: 'IBM Plex Mono', ui-monospace, monospace;
+    color: #949CAB; font-family: 'JetBrains Mono', ui-monospace, monospace;
     font-size: 12.5px;
   }
 `;

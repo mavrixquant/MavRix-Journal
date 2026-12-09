@@ -16,14 +16,14 @@ import { CALC_ICONS, CATEGORY_ICONS, FALLBACK_ICON } from './icons.js';
 export const HUB_PATH = '/utilities/calculators';
 
 const CATEGORY_DEFS = [
-  { id: 'risk', label: 'Risk Management', color: '#FF5C5C', blurb: 'Size every trade correctly, measure your odds of ruin and stay inside prop-firm limits.' },
-  { id: 'edge', label: 'Edge & Expectancy', color: '#F59E0B', blurb: 'Quantify your edge: R:R, expectancy, profit factor, scale-outs and risk-adjusted returns.' },
-  { id: 'futures', label: 'Futures', color: '#378ADD', blurb: 'Tick and point maths, P&L, breakeven costs and mini-to-micro equivalence.' },
-  { id: 'forex', label: 'Forex', color: '#35C4A1', blurb: 'Lot size, pip value and P&L in your account currency.' },
-  { id: 'leverage', label: 'Margin & Leverage', color: '#A78BFA', blurb: 'Buying power, margin requirements, liquidation prices and funding costs.' },
-  { id: 'growth', label: 'Growth & Goals', color: '#22D3EE', blurb: 'Compounding, drawdown recovery, goal planning and challenge targets.' },
-  { id: 'options', label: 'Stocks & Options', color: '#F472B6', blurb: 'Share P&L, average cost, option payoffs, Greeks and expected move.' },
-  { id: 'levels', label: 'Price Levels', color: '#8892A3', blurb: 'Pivot points, Fibonacci levels and ATR-based stops and targets.' },
+  { id: 'risk', label: 'Risk Management', color: '#F45866', blurb: 'Size every trade correctly, measure your odds of ruin and stay inside prop-firm limits.' },
+  { id: 'edge', label: 'Edge & Expectancy', color: '#E4B45A', blurb: 'Quantify your edge: R:R, expectancy, profit factor, scale-outs and risk-adjusted returns.' },
+  { id: 'futures', label: 'Futures', color: '#4DA6FF', blurb: 'Tick and point maths, P&L, breakeven costs and mini-to-micro equivalence.' },
+  { id: 'forex', label: 'Forex', color: '#18D49E', blurb: 'Lot size, pip value and P&L in your account currency.' },
+  { id: 'leverage', label: 'Margin & Leverage', color: '#B388FF', blurb: 'Buying power, margin requirements, liquidation prices and funding costs.' },
+  { id: 'growth', label: 'Growth & Goals', color: '#2ED8E6', blurb: 'Compounding, drawdown recovery, goal planning and challenge targets.' },
+  { id: 'options', label: 'Stocks & Options', color: '#F6DA98', blurb: 'Share P&L, average cost, option payoffs, Greeks and expected move.' },
+  { id: 'levels', label: 'Price Levels', color: '#949CAB', blurb: 'Pivot points, Fibonacci levels and ATR-based stops and targets.' },
 ];
 
 export const CATEGORIES = CATEGORY_DEFS.map((c) => ({ ...c, icon: CATEGORY_ICONS[c.id] ?? FALLBACK_ICON }));

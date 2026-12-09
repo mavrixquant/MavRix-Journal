@@ -61,7 +61,7 @@ export default function TimeChart() {
           borderColor: colors.amber,
           backgroundColor: colors.amber,
           pointBackgroundColor: colors.amber,
-          pointBorderColor: '#0D1117',
+          pointBorderColor: '#060709',
           pointBorderWidth: 2,
           pointRadius: 4,
           pointHoverRadius: 6,
@@ -74,7 +74,7 @@ export default function TimeChart() {
           type: 'bar',
           label: 'Trades',
           data: timeData.map((d) => d.n),
-          backgroundColor: 'rgba(76,139,245,.65)',
+          backgroundColor: 'rgba(77,166,255,.68)',
           hoverBackgroundColor: chartColors.blueHover,
           borderRadius: 6,
           borderSkipped: false,
@@ -124,7 +124,7 @@ export default function TimeChart() {
         x: baseCategoryAxis({
           ticks: {
             color: chartColors.textLight,
-            font: { family: "'Inter', sans-serif", size: 10, weight: 500 },
+            font: { family: "'Plus Jakarta Sans', sans-serif", size: 10, weight: 500 },
             maxRotation: 45,
             minRotation: 0,
           },
@@ -135,12 +135,12 @@ export default function TimeChart() {
             display: true,
             text: 'Trade Count',
             color: chartColors.text,
-            font: { family: "'Inter', sans-serif", size: 10, weight: '600' },
+            font: { family: "'Plus Jakarta Sans', sans-serif", size: 10, weight: '600' },
           },
           ticks: {
             color: chartColors.text,
             precision: 0,
-            font: { family: "'IBM Plex Mono', monospace", size: 10 },
+            font: { family: "'JetBrains Mono', monospace", size: 10 },
           },
         }),
         y1: {
@@ -154,11 +154,11 @@ export default function TimeChart() {
             display: true,
             text: 'Win %',
             color: colors.amber,
-            font: { family: "'Inter', sans-serif", size: 10, weight: '600' },
+            font: { family: "'Plus Jakarta Sans', sans-serif", size: 10, weight: '600' },
           },
           ticks: {
             color: colors.amber,
-            font: { family: "'IBM Plex Mono', monospace", size: 10 },
+            font: { family: "'JetBrains Mono', monospace", size: 10 },
             callback: (v) => `${v}%`,
           },
         },
@@ -179,11 +179,11 @@ export default function TimeChart() {
           minHeight: 0,
           gap: 8,
           color: chartColors.textDim,
-          fontFamily: "'IBM Plex Mono', monospace",
+          fontFamily: "'JetBrains Mono', monospace",
           fontSize: 12,
           border: `1px dashed ${chartColors.grid}`,
           borderRadius: 10,
-          background: 'rgba(17,21,31,.4)',
+          background: 'rgba(16,18,23,.55)',
         }}
       >
         <svg

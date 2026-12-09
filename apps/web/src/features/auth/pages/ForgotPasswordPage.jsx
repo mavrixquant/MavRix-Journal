@@ -174,12 +174,12 @@ export default function ForgotPassword() {
               style={{
                 display: 'block',
                 marginBottom: 8,
-                fontFamily: "'IBM Plex Mono', monospace",
+                fontFamily: "var(--font-mono, 'JetBrains Mono', monospace)",
                 fontSize: 10,
                 fontWeight: 700,
                 letterSpacing: '.14em',
                 textTransform: 'uppercase',
-                color: '#545E6E',
+                color: '#596173',
               }}
             >
               6-digit code
@@ -204,8 +204,8 @@ export default function ForgotPassword() {
             disabled={loading || resending}
             style={{
               background: 'none', border: 'none', padding: 0,
-              color: '#8892A3',
-              fontFamily: "'IBM Plex Mono', monospace",
+              color: '#9098A9',
+              fontFamily: "var(--font-mono, 'JetBrains Mono', monospace)",
               fontSize: 11.5, cursor: 'pointer',
             }}
           >
@@ -218,7 +218,7 @@ export default function ForgotPassword() {
             style={{
               background: 'none', border: 'none', padding: 0,
               color: 'var(--accent)',
-              fontFamily: "'IBM Plex Mono', monospace",
+              fontFamily: "var(--font-mono, 'JetBrains Mono', monospace)",
               fontSize: 11.5, fontWeight: 700, cursor: 'pointer',
             }}
           >
@@ -274,8 +274,8 @@ export default function ForgotPassword() {
           disabled={loading}
           style={{
             background: 'none', border: 'none', padding: 0,
-            color: '#8892A3',
-            fontFamily: "'IBM Plex Mono', monospace",
+            color: '#9098A9',
+            fontFamily: "var(--font-mono, 'JetBrains Mono', monospace)",
             fontSize: 11.5, cursor: 'pointer',
           }}
         >
@@ -287,9 +287,9 @@ export default function ForgotPassword() {
         <Link
           to="/login"
           style={{
-            fontFamily: "'IBM Plex Mono', monospace",
+            fontFamily: "var(--font-mono, 'JetBrains Mono', monospace)",
             fontSize: 11.5,
-            color: '#545E6E',
+            color: '#596173',
             textDecoration: 'none',
           }}
         >

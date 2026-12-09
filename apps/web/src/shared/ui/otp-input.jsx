@@ -42,11 +42,11 @@ const CSS = `
     flex: 1 1 0;
     max-width: 54px;
     height: 60px;
-    background: rgba(10,13,19,.7);
+    background: rgba(11,13,18,.72);
     border: 1.5px solid rgba(255,255,255,.1);
     border-radius: 12px;
-    color: #E7E9EE;
-    font-family: 'IBM Plex Mono', ui-monospace, monospace;
+    color: #EEF0F5;
+    font-family: 'JetBrains Mono', ui-monospace, monospace;
     font-size: 24px;
     font-weight: 700;
     display: inline-flex;
@@ -64,7 +64,7 @@ const CSS = `
 
   .otp-box.is-cursor {
     border-color: var(--accent);
-    background: rgba(10,13,19,.95);
+    background: rgba(11,13,18,.95);
     box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 18%, transparent);
   }
 

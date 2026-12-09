@@ -123,7 +123,7 @@ export default function SymbolIcon({
           background: `${spec.color}22`,
           border: `1px solid ${spec.color}66`,
           color: spec.color,
-          fontFamily: "'IBM Plex Mono', ui-monospace, monospace",
+          fontFamily: "'JetBrains Mono', ui-monospace, monospace",
           fontSize: Math.max(8, Math.round(s * 0.5)),
           fontWeight: 700,
           letterSpacing: '.02em',

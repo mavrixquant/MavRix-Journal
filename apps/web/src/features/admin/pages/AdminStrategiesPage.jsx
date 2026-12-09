@@ -21,63 +21,64 @@ const CSS = `
   .asp-search { position: relative; flex: 1; min-width: 220px; }
   .asp-search input {
     width: 100%; padding: 9px 12px 9px 34px;
-    background: rgba(10,13,19,.6);
+    background: rgba(6,7,9,.65);
     border: 1px solid rgba(255,255,255,.1);
-    border-radius: 10px; color: #E7E9EE;
-    font-family: 'IBM Plex Mono', ui-monospace, monospace;
+    border-radius: 10px; color: #EEF0F5;
+    font-family: 'JetBrains Mono', ui-monospace, monospace;
     font-size: 12.5px; outline: none; box-sizing: border-box;
+    transition: border-color .18s cubic-bezier(0.16, 1, 0.3, 1), box-shadow .2s cubic-bezier(0.16, 1, 0.3, 1);
   }
   .asp-search input:focus { border-color: var(--accent); box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 15%, transparent); }
   .asp-search-icon {
     position: absolute; left: 12px; top: 50%;
-    transform: translateY(-50%); color: #545E6E; pointer-events: none;
+    transform: translateY(-50%); color: #5B6474; pointer-events: none;
   }
 
   .asp-seg {
     display: inline-flex; padding: 3px; gap: 2px;
-    background: rgba(0,0,0,.32);
+    background: rgba(6,7,9,.5);
     border: 1px solid rgba(255,255,255,.06);
     border-radius: 10px;
   }
   .asp-seg-btn {
     padding: 6px 12px; border-radius: 7px; border: none;
-    background: transparent; color: #8892A3;
-    font-family: 'IBM Plex Mono', ui-monospace, monospace;
+    background: transparent; color: #949CAB;
+    font-family: 'JetBrains Mono', ui-monospace, monospace;
     font-size: 11px; font-weight: 600;
-    cursor: pointer; transition: all .18s;
+    cursor: pointer; transition: all .18s cubic-bezier(0.16, 1, 0.3, 1);
     white-space: nowrap;
   }
-  .asp-seg-btn:hover { color: #E7E9EE; background: rgba(255,255,255,.04); }
+  .asp-seg-btn:hover { color: #EEF0F5; background: rgba(255,255,255,.04); }
   .asp-seg-btn.is-active {
     background: linear-gradient(135deg, var(--accent), var(--accent-2));
-    color: #0D1117; font-weight: 700;
+    color: #060709; font-weight: 700;
   }
 
   .asp-card {
     border-radius: 14px;
-    background: linear-gradient(180deg, rgba(15,18,26,.72), rgba(15,18,26,.55));
-    border: 1px solid rgba(255,255,255,.08);
-    box-shadow: 0 20px 50px -30px rgba(0,0,0,.9);
+    background: linear-gradient(180deg, rgba(16,18,23,.86), rgba(11,13,18,.78));
+    border: 1px solid rgba(255,255,255,.07);
+    box-shadow: 0 20px 50px -30px rgba(0,0,0,.9), inset 0 1px 0 rgba(255,255,255,.06);
     overflow: hidden;
   }
-  .asp-table { width: 100%; border-collapse: collapse; font-family: 'IBM Plex Mono', ui-monospace, monospace; font-size: 12px; }
+  .asp-table { width: 100%; border-collapse: collapse; font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 12px; font-variant-numeric: tabular-nums; }
   .asp-th {
     padding: 11px 14px; text-align: left;
     font-size: 10px; font-weight: 700;
     letter-spacing: .08em; text-transform: uppercase;
-    color: #8892A3; background: rgba(0,0,0,.2);
+    color: #949CAB; background: #101217;
     border-bottom: 1px solid rgba(255,255,255,.08);
     white-space: nowrap;
   }
   .asp-th.right { text-align: right; }
-  .asp-tr { transition: background-color .12s; }
+  .asp-tr { transition: background-color .12s cubic-bezier(0.16, 1, 0.3, 1); }
   .asp-tr:hover { background: rgba(255,255,255,.025); }
   .asp-td {
     padding: 11px 14px;
     border-bottom: 1px solid rgba(255,255,255,.04);
-    color: #E7E9EE; vertical-align: middle;
+    color: #EEF0F5; vertical-align: middle;
   }
-  .asp-td.muted { color: #8892A3; }
+  .asp-td.muted { color: #949CAB; }
   .asp-td.right { text-align: right; }
 
   .asp-name-cell {
@@ -88,8 +89,8 @@ const CSS = `
     width: 10px; height: 10px; border-radius: 50%;
     flex-shrink: 0;
   }
-  .asp-name { font-weight: 600; color: #E7E9EE; }
-  .asp-sub  { color: #8892A3; font-size: 11px; margin-top: 2px; max-width: 320px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .asp-name { font-weight: 600; color: #EEF0F5; }
+  .asp-sub  { color: #949CAB; font-size: 11px; margin-top: 2px; max-width: 320px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
   .asp-link {
     color: var(--accent); text-decoration: none;
@@ -99,14 +100,14 @@ const CSS = `
   .asp-link:hover { color: var(--accent-2); text-decoration: underline; }
 
   .asp-badge {
-    display: inline-flex; padding: 2px 8px; border-radius: 99px;
+    display: inline-flex; padding: 2px 8px; border-radius: 5px;
     font-size: 10px; font-weight: 700;
     letter-spacing: .06em; text-transform: uppercase;
     border: 1px solid;
   }
-  .asp-badge.active   { color: #4ade80; background: rgba(74,222,128,.08); border-color: rgba(74,222,128,.32); }
+  .asp-badge.active   { color: #18D49E; background: rgba(24,212,158,.08); border-color: rgba(24,212,158,.32); }
   .asp-badge.paused   { color: var(--accent); background: color-mix(in srgb, var(--accent) 8%, transparent); border-color: color-mix(in srgb, var(--accent) 30%, transparent); }
-  .asp-badge.archived { color: #8892A3; background: rgba(255,255,255,.03); border-color: rgba(255,255,255,.10); }
+  .asp-badge.archived { color: #949CAB; background: rgba(255,255,255,.03); border-color: rgba(255,255,255,.10); }
 
   .asp-btn-icon {
     width: 26px; height: 26px; padding: 0;
@@ -114,22 +115,25 @@ const CSS = `
     border-radius: 7px;
     border: 1px solid rgba(255,255,255,.09);
     background: rgba(255,255,255,.025);
-    color: #8892A3; cursor: pointer;
-    transition: all .18s;
+    color: #949CAB; cursor: pointer;
+    transition: all .18s cubic-bezier(0.16, 1, 0.3, 1);
     flex-shrink: 0;
   }
   .asp-btn-icon.danger:hover:not(:disabled) {
-    color: #f87171;
-    border-color: rgba(239,68,68,.42);
-    background: rgba(239,68,68,.08);
+    color: #F45866;
+    border-color: rgba(244,88,102,.42);
+    background: rgba(244,88,102,.08);
   }
   .asp-btn-icon:disabled { opacity: .35; cursor: not-allowed; }
   .asp-actions { display: inline-flex; gap: 6px; justify-content: flex-end; }
 
   .asp-loading {
     padding: 60px 24px; text-align: center;
-    color: #8892A3; font-family: 'IBM Plex Mono', ui-monospace, monospace;
+    color: #949CAB; font-family: 'JetBrains Mono', ui-monospace, monospace;
     font-size: 12.5px;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .asp-search input, .asp-seg-btn, .asp-tr, .asp-btn-icon { transition: none !important; }
   }
 `;
 
@@ -267,8 +271,8 @@ export default function AdminStrategiesPage() {
                           <span
                             className="asp-dot"
                             style={{
-                              background: s.color || '#8892A3',
-                              boxShadow: `0 0 8px ${s.color || '#8892A3'}aa`,
+                              background: s.color || '#949CAB',
+                              boxShadow: `0 0 8px ${s.color || '#949CAB'}aa`,
                             }}
                           />
                           <div style={{ minWidth: 0 }}>

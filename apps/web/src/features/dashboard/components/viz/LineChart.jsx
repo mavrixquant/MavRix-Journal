@@ -66,7 +66,7 @@ export default function LineChart({ values, labels, isMoney }) {
             {hover != null && (
               <g pointerEvents="none">
                 <line className="vz-cursor" x1={geo.x(hover)} x2={geo.x(hover)} y1={M.t} y2={M.t + geo.innerH} />
-                <circle cx={geo.x(hover)} cy={geo.y(values[hover])} r="4.5" fill="var(--accent)" stroke="#0A0D14" strokeWidth="2" />
+                <circle cx={geo.x(hover)} cy={geo.y(values[hover])} r="4.5" fill="var(--accent)" stroke="#060709" strokeWidth="2" />
               </g>
             )}
             <text className="vz-tick" x={M.l} y={height - 6} textAnchor="start">{labels?.[0]}</text>

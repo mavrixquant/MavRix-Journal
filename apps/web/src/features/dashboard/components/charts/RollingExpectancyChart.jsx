@@ -61,7 +61,7 @@ export default function RollingExpectancyChart() {
           pointRadius: 0,
           pointHoverRadius: 5,
           pointHoverBackgroundColor: colors.amber,
-          pointHoverBorderColor: '#0D1117',
+          pointHoverBorderColor: '#060709',
           pointHoverBorderWidth: 2,
           tension: 0.25,
           fill: true,
@@ -93,7 +93,7 @@ export default function RollingExpectancyChart() {
             boxHeight: 8,
             usePointStyle: true,
             pointStyle: 'circle',
-            font: { family: "'Inter', sans-serif", size: 11, weight: '500' },
+            font: { family: "'Plus Jakarta Sans', sans-serif", size: 11, weight: '500' },
             padding: 16,
           },
         }),
@@ -121,7 +121,7 @@ export default function RollingExpectancyChart() {
         y: baseAxis({
           ticks: {
             color: chartColors.text,
-            font: { family: "'IBM Plex Mono', monospace", size: 10 },
+            font: { family: "'JetBrains Mono', monospace", size: 10 },
             callback: (v) =>
               isMoney
                 ? `${v >= 0 ? '+' : ''}$${v}`
@@ -145,11 +145,11 @@ export default function RollingExpectancyChart() {
           minHeight: 0,
           gap: 6,
           color: chartColors.textDim,
-          fontFamily: "'IBM Plex Mono', monospace",
+          fontFamily: "'JetBrains Mono', monospace",
           fontSize: 12,
           border: `1px dashed ${chartColors.grid}`,
           borderRadius: 10,
-          background: 'rgba(17,21,31,.4)',
+          background: 'rgba(16,18,23,.55)',
           textAlign: 'center',
           padding: 16,
         }}

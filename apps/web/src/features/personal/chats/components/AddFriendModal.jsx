@@ -20,17 +20,17 @@ const CSS = `
   .afm2-modal {
     --line: rgba(255,255,255,.085);
     --line-soft: rgba(255,255,255,.05);
-    --ink-1: #E7E9EE; --ink-2: #8892A3; --ink-3: #545E6E;
+    --ink-1: #EEF0F5; --ink-2: #949CAB; --ink-3: #5B6474;
     width: 100%; max-width: 480px; max-height: 88vh; max-height: 88dvh;
     display: flex; flex-direction: column;
-    background: linear-gradient(180deg, #12161F, #0C1017);
+    background: linear-gradient(180deg, #151820, #0B0D12);
     border: 1px solid var(--line);
     border-radius: 16px;
-    box-shadow: 0 40px 100px -30px rgba(0,0,0,.95), 0 0 0 1px var(--accent-soft);
+    box-shadow: inset 0 1px 0 rgba(255,255,255,.06), 0 40px 100px -30px rgba(0,0,0,.95), 0 0 0 1px var(--accent-soft);
     color: var(--ink-1);
     overflow: hidden; position: relative;
-    animation: afm2Pop .28s cubic-bezier(.2,.8,.25,1);
-    font-family: Inter, ui-sans-serif, system-ui, -apple-system, sans-serif;
+    animation: afm2Pop .28s cubic-bezier(0.16, 1, 0.3, 1);
+    font-family: var(--font-sans);
   }
   .afm2-modal::before {
     content: ''; position: absolute;
@@ -57,7 +57,7 @@ const CSS = `
   .afm2-title { margin: 0; font-size: 15px; font-weight: 700; letter-spacing: -.01em; }
   .afm2-sub {
     margin: 3px 0 0;
-    font-family: 'IBM Plex Mono', ui-monospace, monospace;
+    font-family: 'JetBrains Mono', ui-monospace, monospace;
     font-size: 10.5px; color: var(--ink-3); letter-spacing: .02em;
   }
   .afm2-close {
@@ -80,7 +80,7 @@ const CSS = `
   .afm2-field { display: flex; flex-direction: column; gap: 6px; }
   .afm2-label {
     display: flex; align-items: center; justify-content: space-between;
-    font-family: 'IBM Plex Mono', ui-monospace, monospace;
+    font-family: 'JetBrains Mono', ui-monospace, monospace;
     font-size: 10px; font-weight: 700; letter-spacing: .14em;
     text-transform: uppercase; color: var(--ink-3);
   }
@@ -90,18 +90,18 @@ const CSS = `
   }
   .afm2-input, .afm2-textarea {
     width: 100%; padding: 10px 12px;
-    background: rgba(10,13,19,.6);
+    background: rgba(6,7,9,.68);
     border: 1px solid rgba(255,255,255,.1);
     border-radius: 10px;
     color: var(--ink-1);
     font-size: 13px;
-    font-family: 'IBM Plex Mono', ui-monospace, monospace;
+    font-family: 'JetBrains Mono', ui-monospace, monospace;
     outline: none; box-sizing: border-box;
     transition: border-color .18s, box-shadow .2s;
   }
   .afm2-textarea {
     min-height: 68px; resize: vertical;
-    font-family: Inter, ui-sans-serif, system-ui, sans-serif;
+    font-family: var(--font-sans);
     line-height: 1.55;
   }
   .afm2-input::placeholder,
@@ -116,18 +116,18 @@ const CSS = `
 
   .afm2-error {
     padding: 10px 12px; border-radius: 10px;
-    background: rgba(239,68,68,.08);
-    border: 1px solid rgba(239,68,68,.28);
-    color: #fca5a5;
-    font-family: 'IBM Plex Mono', ui-monospace, monospace;
+    background: rgba(244,88,102,.08);
+    border: 1px solid rgba(244,88,102,.3);
+    color: #F45866;
+    font-family: 'JetBrains Mono', ui-monospace, monospace;
     font-size: 11.5px; line-height: 1.55;
   }
   .afm2-success {
     padding: 10px 12px; border-radius: 10px;
-    background: rgba(34,197,94,.08);
-    border: 1px solid rgba(34,197,94,.28);
-    color: #86efac;
-    font-family: 'IBM Plex Mono', ui-monospace, monospace;
+    background: rgba(24,212,158,.08);
+    border: 1px solid rgba(24,212,158,.3);
+    color: #18D49E;
+    font-family: 'JetBrains Mono', ui-monospace, monospace;
     font-size: 11.5px; line-height: 1.55;
   }
 
@@ -135,7 +135,7 @@ const CSS = `
     padding: 14px 22px;
     border-top: 1px solid var(--line-soft);
     display: flex; justify-content: flex-end; gap: 10px;
-    background: rgba(0,0,0,.15); flex-shrink: 0;
+    background: rgba(0,0,0,.18); flex-shrink: 0;
   }
   .afm2-btn {
     display: inline-flex; align-items: center; gap: 7px;
@@ -143,9 +143,9 @@ const CSS = `
     border: 1px solid rgba(255,255,255,.1);
     background: rgba(255,255,255,.03);
     color: var(--ink-2);
-    font-family: 'IBM Plex Mono', ui-monospace, monospace;
+    font-family: 'JetBrains Mono', ui-monospace, monospace;
     font-size: 11.5px; font-weight: 600; letter-spacing: .02em;
-    cursor: pointer; transition: all .2s; white-space: nowrap;
+    cursor: pointer; transition: all .2s cubic-bezier(0.16, 1, 0.3, 1); white-space: nowrap;
   }
   .afm2-btn:hover:not(:disabled) {
     color: var(--ink-1);
@@ -156,7 +156,7 @@ const CSS = `
   .afm2-btn:disabled { opacity: .45; cursor: not-allowed; transform: none; }
   .afm2-btn-primary {
     background: linear-gradient(135deg, var(--accent), var(--accent-2));
-    color: #0D1117; border: none; font-weight: 700;
+    color: #060709; border: none; font-weight: 700;
     box-shadow: 0 10px 30px -8px color-mix(in srgb, var(--accent) 55%, transparent), inset 0 1px 0 rgba(255,255,255,.4);
   }
   .afm2-btn-primary:hover:not(:disabled) {
@@ -165,7 +165,7 @@ const CSS = `
   }
   .afm2-btn-primary:disabled {
     background: linear-gradient(135deg, color-mix(in srgb, var(--accent) 32%, transparent), color-mix(in srgb, var(--accent-2) 28%, transparent));
-    color: rgba(13,17,23,.55); box-shadow: none;
+    color: rgba(6,7,9,.55); box-shadow: none;
   }
 
   @keyframes afm2Fade { from { opacity: 0; } to { opacity: 1; } }

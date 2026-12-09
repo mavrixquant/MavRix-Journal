@@ -95,7 +95,7 @@ function StrategyCell({ row }) {
           display: 'inline-flex',
           alignItems: 'center',
           gap: 7,
-          color: '#8892A3',
+          color: '#949CAB',
           fontStyle: 'italic',
         }}
       >
@@ -247,12 +247,12 @@ export default function StrategyBreakdownTable() {
           justifyContent: 'center',
           height: '100%',
           minHeight: 200,
-          color: '#545E6E',
-          fontFamily: "'IBM Plex Mono', monospace",
+          color: '#5B6474',
+          fontFamily: "'JetBrains Mono', monospace",
           fontSize: 12,
-          border: '1px dashed #1A2029',
+          border: '1px dashed rgba(255,255,255,.08)',
           borderRadius: 10,
-          background: 'rgba(17,21,31,.4)',
+          background: 'rgba(16,18,23,.55)',
         }}
       >
         No strategy data available

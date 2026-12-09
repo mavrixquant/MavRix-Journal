@@ -22,9 +22,9 @@ const CSS = `
   .admin-dash-panel {
     position: relative;
     border-radius: 16px;
-    background: linear-gradient(180deg, rgba(15,18,26,.72), rgba(15,18,26,.55));
+    background: linear-gradient(180deg, rgba(16,18,23,.86), rgba(11,13,18,.78));
     border: 1px solid rgba(255,255,255,.08);
-    box-shadow: 0 20px 50px -30px rgba(0,0,0,.9), inset 0 1px 0 rgba(255,255,255,.03);
+    box-shadow: 0 20px 50px -30px rgba(0,0,0,.9), inset 0 1px 0 rgba(255,255,255,.06);
     overflow: hidden;
   }
   .admin-dash-panel-head {
@@ -35,11 +35,11 @@ const CSS = `
     padding: 14px 18px 11px;
     border-bottom: 1px solid rgba(255,255,255,.05);
   }
-  .admin-dash-panel-title { font-size: 13px; font-weight: 700; color: #E7E9EE; }
+  .admin-dash-panel-title { font-size: 13px; font-weight: 700; color: #EEF0F5; }
   .admin-dash-panel-note {
-    font-family: 'IBM Plex Mono', monospace;
+    font-family: 'JetBrains Mono', monospace;
     font-size: 10px; letter-spacing: .06em;
-    text-transform: uppercase; color: #F59E0B; opacity: .85;
+    text-transform: uppercase; color: var(--accent); opacity: .85;
   }
   .admin-dash-panel-body { padding: 16px 18px; }
 
@@ -66,18 +66,18 @@ const CSS = `
   .admin-dash-chart-bar {
     width: 100%;
     max-width: 24px;
-    background: #F59E0B;
+    background: var(--accent);
     border-radius: 4px 4px 0 0;
-    transition: height .3s ease;
+    transition: height .3s cubic-bezier(0.16, 1, 0.3, 1);
     position: relative;
   }
-  .admin-dash-chart-bar:hover { background: #FDE68A; }
+  .admin-dash-chart-bar:hover { background: var(--accent-2); }
   .admin-dash-chart-label {
     position: absolute;
     bottom: -24px;
-    font-family: 'IBM Plex Mono', monospace;
+    font-family: 'JetBrains Mono', monospace;
     font-size: 9px;
-    color: #8892A3;
+    color: #949CAB;
     transform: rotate(-45deg);
     transform-origin: top left;
     white-space: nowrap;
@@ -85,13 +85,14 @@ const CSS = `
   .admin-dash-chart-tooltip {
     position: absolute;
     top: -30px;
-    background: #11151F;
+    background: #101217;
     border: 1px solid rgba(255,255,255,.1);
     padding: 4px 8px;
     border-radius: 6px;
-    font-family: 'IBM Plex Mono', monospace;
+    font-family: 'JetBrains Mono', monospace;
+    font-variant-numeric: tabular-nums;
     font-size: 10px;
-    color: #fff;
+    color: #EEF0F5;
     opacity: 0;
     pointer-events: none;
     transition: opacity .2s;
@@ -112,27 +113,28 @@ const CSS = `
     border: 1px solid rgba(255,255,255,.05);
   }
   .admin-dash-health-label {
-    font-family: 'IBM Plex Mono', monospace;
+    font-family: 'JetBrains Mono', monospace;
     font-size: 9.5px; font-weight: 700;
-    letter-spacing: .14em; text-transform: uppercase; color: #545E6E;
+    letter-spacing: .14em; text-transform: uppercase; color: #5B6474;
   }
   .admin-dash-health-value {
-    font-family: 'IBM Plex Mono', monospace;
-    font-size: 15px; font-weight: 700; color: #E7E9EE;
+    font-family: 'JetBrains Mono', monospace;
+    font-variant-numeric: tabular-nums;
+    font-size: 15px; font-weight: 700; color: #EEF0F5;
   }
-  .admin-dash-health-value.is-ok { color: #35C4A1; }
-  .admin-dash-health-value.is-bad { color: #ef4444; }
+  .admin-dash-health-value.is-ok { color: #18D49E; }
+  .admin-dash-health-value.is-bad { color: #F45866; }
   .admin-dash-loading {
-    padding: 60px 20px; text-align: center; color: #8892A3;
-    font-family: 'IBM Plex Mono', monospace; font-size: 12.5px;
+    padding: 60px 20px; text-align: center; color: #949CAB;
+    font-family: 'JetBrains Mono', monospace; font-size: 12.5px;
   }
   .admin-dash-error {
     padding: 24px 20px; text-align: center;
-    color: #f87171;
-    background: rgba(239,68,68,.06);
-    border: 1px solid rgba(239,68,68,.28);
+    color: #F45866;
+    background: rgba(244,88,102,.06);
+    border: 1px solid rgba(244,88,102,.28);
     border-radius: 10px;
-    font-family: 'IBM Plex Mono', monospace;
+    font-family: 'JetBrains Mono', monospace;
     font-size: 12.5px;
     display: flex;
     flex-direction: column;
@@ -216,10 +218,10 @@ export default function AdminDashboardPage() {
               style={{
                 padding: '6px 14px',
                 borderRadius: 8,
-                border: '1px solid rgba(239,68,68,.35)',
-                background: 'rgba(239,68,68,.08)',
-                color: '#fca5a5',
-                fontFamily: "'IBM Plex Mono', monospace",
+                border: '1px solid rgba(244,88,102,.35)',
+                background: 'rgba(244,88,102,.08)',
+                color: '#FF8A95',
+                fontFamily: "'JetBrains Mono', monospace",
                 fontSize: 11,
                 cursor: 'pointer',
               }}

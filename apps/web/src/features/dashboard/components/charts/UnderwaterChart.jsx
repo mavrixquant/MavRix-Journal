@@ -30,14 +30,14 @@ export default function UnderwaterChart() {
           backgroundColor: (context) => {
             const ctx = context.chart.ctx;
             const gradient = ctx.createLinearGradient(0, 0, 0, 200);
-            gradient.addColorStop(0, 'rgba(255,92,92,0)');
-            gradient.addColorStop(1, 'rgba(255,92,92,.28)');
+            gradient.addColorStop(0, 'rgba(244,88,102,0)');
+            gradient.addColorStop(1, 'rgba(244,88,102,.28)');
             return gradient;
           },
           pointRadius: 0,
           pointHoverRadius: 5,
           pointHoverBackgroundColor: chartColors.loss,
-          pointHoverBorderColor: '#0D1117',
+          pointHoverBorderColor: '#060709',
           pointHoverBorderWidth: 2,
           tension: 0.2,
         },
@@ -87,7 +87,7 @@ export default function UnderwaterChart() {
           max: 0,
           ticks: {
             color: chartColors.text,
-            font: { family: "'IBM Plex Mono', monospace", size: 10 },
+            font: { family: "'JetBrains Mono', monospace", size: 10 },
             callback: (v) => (isMoney ? `-$${Math.abs(v)}` : `${v}R`),
           },
         }),
@@ -108,11 +108,11 @@ export default function UnderwaterChart() {
           minHeight: 0,
           gap: 8,
           color: chartColors.textDim,
-          fontFamily: "'IBM Plex Mono', monospace",
+          fontFamily: "'JetBrains Mono', monospace",
           fontSize: 12,
           border: `1px dashed ${chartColors.grid}`,
           borderRadius: 10,
-          background: 'rgba(17,21,31,.4)',
+          background: 'rgba(16,18,23,.55)',
         }}
       >
         <svg

@@ -11,9 +11,9 @@ const CSS = `
     
     --line: rgba(255,255,255,.085);
     --line-soft: rgba(255,255,255,.05);
-    --ink-1: #E7E9EE;
-    --ink-2: #8892A3;
-    --ink-3: #545E6E;
+    --ink-1: #EEF0F5;
+    --ink-2: #949CAB;
+    --ink-3: #5B6474;
 
     position: fixed;
     inset: 0;
@@ -33,16 +33,17 @@ const CSS = `
     max-height: calc(100vh - 32px);
     display: flex;
     flex-direction: column;
-    background: linear-gradient(180deg, #12161F, #0C1017);
+    background: linear-gradient(180deg, #151820, #0B0D12);
     border: 1px solid var(--line);
     border-radius: 18px;
     box-shadow:
       0 40px 100px -30px rgba(0,0,0,.95),
-      0 0 0 1px color-mix(in srgb, var(--accent) 10%, transparent);
+      0 0 0 1px color-mix(in srgb, var(--accent) 10%, transparent),
+      inset 0 1px 0 rgba(255,255,255,.06);
     color: var(--ink-1);
-    font-family: Inter, ui-sans-serif, system-ui, sans-serif;
+    font-family: var(--font-sans, 'Plus Jakarta Sans', ui-sans-serif, system-ui, sans-serif);
     overflow: hidden;
-    animation: stModalIn .28s cubic-bezier(.2,.8,.25,1);
+    animation: stModalIn .28s var(--ease-out, cubic-bezier(0.16, 1, 0.3, 1));
     position: relative;
   }
   .st-modal::before {
@@ -67,10 +68,11 @@ const CSS = `
   }
   .st-title {
     margin: 0;
+    font-family: var(--font-display, 'Outfit', system-ui, sans-serif);
     font-size: 18px;
     font-weight: 700;
     letter-spacing: -.02em;
-    color: #FFFFFF;
+    color: #EEF0F5;
   }
   .st-sub {
     margin: 5px 0 0;
@@ -110,7 +112,7 @@ const CSS = `
     display: grid;
     grid-template-columns: 1fr 1fr;
     padding: 4px;
-    background: #161B26;
+    background: #151820;
     border: 1px solid var(--line);
     border-radius: 10px;
     margin-bottom: 20px;
@@ -130,7 +132,7 @@ const CSS = `
     color: var(--ink-1);
   }
   .st-switch-btn.active {
-    background: #212836;
+    background: #1C202B;
     color: var(--accent);
   }
 
@@ -142,7 +144,7 @@ const CSS = `
     margin-bottom: 14px;
   }
   .st-count {
-    font-family: 'IBM Plex Mono', ui-monospace, monospace;
+    font-family: 'JetBrains Mono', ui-monospace, monospace;
     font-size: 11px;
     color: var(--ink-2);
   }
@@ -189,14 +191,14 @@ const CSS = `
     gap: 10px;
     padding: 11px 13px;
     border-radius: 9px;
-    background: #161B26;
-    border: 1px solid #212836;
+    background: #151820;
+    border: 1px solid rgba(255,255,255,.075);
     cursor: pointer;
     transition: all .15s;
     text-align: left;
   }
   .st-session:hover {
-    border-color: #3A4456;
+    border-color: rgba(255,255,255,.15);
   }
   .st-session.checked {
     background: color-mix(in srgb, var(--accent) 6%, transparent);
@@ -208,10 +210,10 @@ const CSS = `
     color: #C5C9D3;
   }
   .st-session.checked .st-session-name {
-    color: #FFFFFF;
+    color: #EEF0F5;
   }
   .st-session-detail {
-    font-family: 'IBM Plex Mono', ui-monospace, monospace;
+    font-family: 'JetBrains Mono', ui-monospace, monospace;
     font-size: 10px;
     color: var(--ink-2);
     margin-top: 3px;
@@ -236,17 +238,17 @@ const CSS = `
   .st-block {
     padding: 7px 9px;
     border-radius: 7px;
-    background: #161B26;
-    border: 1px solid #212836;
+    background: #151820;
+    border: 1px solid rgba(255,255,255,.075);
     color: var(--ink-2);
-    font-family: 'IBM Plex Mono', ui-monospace, monospace;
+    font-family: 'JetBrains Mono', ui-monospace, monospace;
     font-size: 11px;
     text-align: center;
     cursor: pointer;
     transition: all .15s;
   }
   .st-block:hover {
-    border-color: #3A4456;
+    border-color: rgba(255,255,255,.15);
     color: var(--ink-1);
   }
   .st-block.checked {
@@ -270,7 +272,7 @@ const CSS = `
   .st-btn {
     padding: 9px 18px;
     border-radius: 9px;
-    font-family: 'IBM Plex Mono', ui-monospace, monospace;
+    font-family: 'JetBrains Mono', ui-monospace, monospace;
     font-size: 11.5px;
     font-weight: 700;
     letter-spacing: .02em;
@@ -291,7 +293,7 @@ const CSS = `
   }
   .st-btn-apply {
     background: linear-gradient(135deg, var(--accent), var(--accent-2));
-    color: #0D1117;
+    color: #060709;
     border: none;
     box-shadow:
       0 10px 30px -8px color-mix(in srgb, var(--accent) 55%, transparent),

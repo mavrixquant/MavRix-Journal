@@ -457,7 +457,7 @@ const UPL_CSS = `
   .upl-overlay {
     position: fixed;
     inset: 0;
-    background: rgba(4,6,9,.72);
+    background: rgba(6,7,9,.78);
     backdrop-filter: blur(10px);
     display: flex;
     align-items: center;
@@ -470,25 +470,25 @@ const UPL_CSS = `
   .upl-modal {
     --line: rgba(255,255,255,.085);
     --line-soft: rgba(255,255,255,.05);
-    --ink-1: #E7E9EE;
-    --ink-2: #8892A3;
-    --ink-3: #545E6E;
-    --win: #35C4A1;
-    --loss: #FF5C5C;
+    --ink-1: #EEF0F5;
+    --ink-2: #949CAB;
+    --ink-3: #5B6474;
+    --win: #18D49E;
+    --loss: #F45866;
 
     width: 100%;
     max-width: 720px;
     max-height: 90vh; max-height: 90dvh;
     display: flex;
     flex-direction: column;
-    background: linear-gradient(180deg, #12161F, #0C1017);
+    background: linear-gradient(180deg, #151820, #0B0D12);
     border: 1px solid var(--line);
     border-radius: 18px;
-    box-shadow: 0 40px 100px -30px rgba(0,0,0,.95), 0 0 0 1px var(--accent-soft);
+    box-shadow: 0 40px 100px -30px rgba(0,0,0,.95), 0 0 0 1px var(--accent-soft), inset 0 1px 0 rgba(255,255,255,.06);
     color: var(--ink-1);
-    font-family: Inter, ui-sans-serif, system-ui, -apple-system, sans-serif;
+    font-family: var(--font-sans, 'Plus Jakarta Sans', ui-sans-serif, system-ui, -apple-system, sans-serif);
     overflow: hidden;
-    animation: uplModalIn .28s cubic-bezier(.2,.8,.25,1);
+    animation: uplModalIn .28s var(--ease-out, cubic-bezier(0.16, 1, 0.3, 1));
   }
 
   .upl-head {
@@ -508,16 +508,17 @@ const UPL_CSS = `
     animation: uplGrad 4s linear infinite;
   }
   .upl-title {
+    font-family: var(--font-display, 'Outfit', system-ui, sans-serif);
     font-size: 16px;
     font-weight: 700;
     margin: 0;
-    letter-spacing: -.01em;
+    letter-spacing: -.015em;
   }
   .upl-sub {
     margin: 4px 0 0;
     font-size: 11.5px;
     color: var(--ink-2);
-    font-family: 'IBM Plex Mono', ui-monospace, monospace;
+    font-family: 'JetBrains Mono', ui-monospace, monospace;
   }
   .upl-close {
     background: none;
@@ -543,7 +544,7 @@ const UPL_CSS = `
   .upl-body::-webkit-scrollbar { width: 8px; }
   .upl-body::-webkit-scrollbar-thumb {
     background: rgba(255,255,255,.08);
-    border-radius: 99px;
+    border-radius: 4px;
   }
 
   .upl-drop {
@@ -556,7 +557,7 @@ const UPL_CSS = `
     border-radius: 14px;
     background: rgba(255,255,255,.018);
     cursor: pointer;
-    transition: all .25s cubic-bezier(.2,.8,.25,1);
+    transition: all .25s var(--ease-out, cubic-bezier(0.16, 1, 0.3, 1));
     position: relative;
     overflow: hidden;
   }
@@ -577,7 +578,7 @@ const UPL_CSS = `
     color: var(--accent);
     box-shadow: 0 0 30px -10px color-mix(in srgb, var(--accent) 60%, transparent);
     font-size: 22px;
-    transition: transform .3s cubic-bezier(.2,.8,.25,1);
+    transition: transform .3s var(--ease-out, cubic-bezier(0.16, 1, 0.3, 1));
   }
   .upl-drop:hover .upl-drop-icon { transform: translateY(-2px) scale(1.05); }
   .upl-drop-title {
@@ -588,7 +589,7 @@ const UPL_CSS = `
     text-align: center;
   }
   .upl-drop-hint {
-    font-family: 'IBM Plex Mono', ui-monospace, monospace;
+    font-family: 'JetBrains Mono', ui-monospace, monospace;
     font-size: 11px;
     color: var(--ink-2);
     text-align: center;
@@ -610,7 +611,7 @@ const UPL_CSS = `
     padding: 48px 20px;
     text-align: center;
     color: var(--ink-2);
-    font-family: 'IBM Plex Mono', ui-monospace, monospace;
+    font-family: 'JetBrains Mono', ui-monospace, monospace;
     font-size: 12.5px;
     display: flex;
     flex-direction: column;
@@ -633,7 +634,7 @@ const UPL_CSS = `
     border: 1px solid var(--line-soft);
   }
   .upl-filename {
-    font-family: 'IBM Plex Mono', ui-monospace, monospace;
+    font-family: 'JetBrains Mono', ui-monospace, monospace;
     font-size: 11px;
     color: var(--ink-3);
     margin-bottom: 8px;
@@ -650,36 +651,36 @@ const UPL_CSS = `
     align-items: center;
     gap: 5px;
     padding: 4px 10px;
-    border-radius: 99px;
-    font-family: 'IBM Plex Mono', ui-monospace, monospace;
+    border-radius: 5px;
+    font-family: 'JetBrains Mono', ui-monospace, monospace;
     font-size: 11px;
     font-weight: 600;
     letter-spacing: .02em;
     border: 1px solid;
   }
   .upl-chip.ok {
-    color: #4DD6B3;
-    background: rgba(53,196,161,.08);
-    border-color: rgba(53,196,161,.28);
+    color: #18D49E;
+    background: rgba(24,212,158,.08);
+    border-color: rgba(24,212,158,.28);
   }
   .upl-chip.warn {
-    color: #FF7676;
-    background: rgba(255,92,92,.08);
-    border-color: rgba(255,92,92,.28);
+    color: #F45866;
+    background: rgba(244,88,102,.08);
+    border-color: rgba(244,88,102,.28);
   }
   .upl-chip svg { font-size: 10px; }
 
   .upl-error {
     padding: 12px 14px;
     border-radius: 12px;
-    background: rgba(255,92,92,.06);
-    border: 1px solid rgba(255,92,92,.25);
+    background: rgba(244,88,102,.06);
+    border: 1px solid rgba(244,88,102,.25);
   }
   .upl-error-title {
-    font-family: 'IBM Plex Mono', ui-monospace, monospace;
+    font-family: 'JetBrains Mono', ui-monospace, monospace;
     font-size: 10px;
     font-weight: 700;
-    color: #FF7676;
+    color: #F45866;
     letter-spacing: .14em;
     text-transform: uppercase;
     margin-bottom: 8px;
@@ -690,14 +691,14 @@ const UPL_CSS = `
   .upl-error ul {
     margin: 0;
     padding-left: 18px;
-    color: #fca5a5;
+    color: #FF8A95;
     font-size: 12px;
     line-height: 1.65;
-    font-family: 'IBM Plex Mono', ui-monospace, monospace;
+    font-family: 'JetBrains Mono', ui-monospace, monospace;
   }
 
   .upl-section-title {
-    font-family: 'IBM Plex Mono', ui-monospace, monospace;
+    font-family: 'JetBrains Mono', ui-monospace, monospace;
     font-size: 10px;
     font-weight: 700;
     letter-spacing: .14em;
@@ -753,7 +754,7 @@ const UPL_CSS = `
     word-break: break-word;
   }
   .upl-col-reason {
-    font-family: 'IBM Plex Mono', ui-monospace, monospace;
+    font-family: 'JetBrains Mono', ui-monospace, monospace;
     font-size: 10.5px;
     color: var(--ink-2);
   }
@@ -774,7 +775,7 @@ const UPL_CSS = `
     background: rgba(255,255,255,.025);
     color: var(--ink-2);
     cursor: pointer;
-    transition: all .18s cubic-bezier(.2,.8,.25,1);
+    transition: all .18s var(--ease-out, cubic-bezier(0.16, 1, 0.3, 1));
   }
   .upl-col-action:hover {
     color: var(--accent);
@@ -782,31 +783,31 @@ const UPL_CSS = `
     border-color: var(--accent-soft2);
   }
   .upl-col-action.is-danger:hover {
-    color: #FF7676;
-    background: rgba(255,92,92,.10);
-    border-color: rgba(255,92,92,.42);
+    color: #F45866;
+    background: rgba(244,88,102,.10);
+    border-color: rgba(244,88,102,.42);
   }
   .upl-col-action.is-ok {
-    color: #4DD6B3;
-    background: rgba(53,196,161,.08);
-    border-color: rgba(53,196,161,.35);
+    color: #18D49E;
+    background: rgba(24,212,158,.08);
+    border-color: rgba(24,212,158,.35);
   }
   .upl-col-action.is-ok:hover {
-    color: #86efac;
-    background: rgba(53,196,161,.14);
-    border-color: rgba(53,196,161,.55);
+    color: #6EE7B7;
+    background: rgba(24,212,158,.14);
+    border-color: rgba(24,212,158,.55);
   }
 
   .upl-rename-input {
     flex: 1;
     min-width: 120px;
     padding: 6px 10px;
-    background: rgba(10,13,19,.7);
+    background: rgba(6,7,9,.7);
     border: 1px solid rgba(255,255,255,.14);
     border-radius: 8px;
     color: var(--ink-1);
     font-size: 13px;
-    font-family: 'IBM Plex Mono', ui-monospace, monospace;
+    font-family: 'JetBrains Mono', ui-monospace, monospace;
     outline: none;
   }
   .upl-rename-input:focus {
@@ -815,14 +816,14 @@ const UPL_CSS = `
   }
   .upl-rename-error {
     margin-top: 6px;
-    font-family: 'IBM Plex Mono', ui-monospace, monospace;
+    font-family: 'JetBrains Mono', ui-monospace, monospace;
     font-size: 10.5px;
-    color: #FF7676;
+    color: #F45866;
     letter-spacing: .01em;
   }
 
   .upl-col-sample {
-    font-family: 'IBM Plex Mono', ui-monospace, monospace;
+    font-family: 'JetBrains Mono', ui-monospace, monospace;
     font-size: 10.5px;
     color: var(--ink-3);
     margin-top: 5px;
@@ -836,7 +837,7 @@ const UPL_CSS = `
     align-items: center;
     font-size: 12px;
     color: #cbd5e1;
-    font-family: 'IBM Plex Mono', ui-monospace, monospace;
+    font-family: 'JetBrains Mono', ui-monospace, monospace;
     flex-wrap: wrap;
   }
   .upl-col-types label {
@@ -849,7 +850,7 @@ const UPL_CSS = `
   .upl-col-types label:hover { color: var(--accent); }
   .upl-col-types input[type="radio"] { accent-color: var(--accent); }
   .upl-locked-pill {
-    font-family: 'IBM Plex Mono', ui-monospace, monospace;
+    font-family: 'JetBrains Mono', ui-monospace, monospace;
     font-size: 11px;
     padding: 4px 10px;
     border-radius: 6px;
@@ -867,7 +868,7 @@ const UPL_CSS = `
     border-top: 1px dashed var(--line-soft);
   }
   .upl-options-label {
-    font-family: 'IBM Plex Mono', ui-monospace, monospace;
+    font-family: 'JetBrains Mono', ui-monospace, monospace;
     font-size: 9.5px;
     font-weight: 700;
     letter-spacing: .14em;
@@ -886,12 +887,12 @@ const UPL_CSS = `
     display: inline-flex;
     align-items: center;
     gap: 6px;
-    padding: 4px 4px 4px 10px;
-    border-radius: 99px;
+    padding: 4px 5px 4px 10px;
+    border-radius: 5px;
     background: var(--accent-soft);
     border: 1px solid var(--accent-soft2);
     color: var(--accent);
-    font-family: 'IBM Plex Mono', ui-monospace, monospace;
+    font-family: 'JetBrains Mono', ui-monospace, monospace;
     font-size: 11px;
     font-weight: 600;
     letter-spacing: .01em;
@@ -922,7 +923,7 @@ const UPL_CSS = `
     color: #fff;
   }
   .upl-options-empty {
-    font-family: 'IBM Plex Mono', ui-monospace, monospace;
+    font-family: 'JetBrains Mono', ui-monospace, monospace;
     font-size: 10.5px;
     color: var(--ink-3);
     padding: 6px 0 10px;
@@ -936,12 +937,12 @@ const UPL_CSS = `
   .upl-options-add input {
     flex: 1;
     padding: 7px 10px;
-    background: rgba(10,13,19,.7);
+    background: rgba(6,7,9,.7);
     border: 1px solid rgba(255,255,255,.1);
     border-radius: 8px;
     color: var(--ink-1);
     font-size: 12px;
-    font-family: 'IBM Plex Mono', ui-monospace, monospace;
+    font-family: 'JetBrains Mono', ui-monospace, monospace;
     outline: none;
     transition: border-color .15s;
   }
@@ -958,7 +959,7 @@ const UPL_CSS = `
     border: 1px solid rgba(255,255,255,.1);
     background: rgba(255,255,255,.03);
     color: var(--ink-2);
-    font-family: 'IBM Plex Mono', ui-monospace, monospace;
+    font-family: 'JetBrains Mono', ui-monospace, monospace;
     font-size: 11px;
     font-weight: 600;
     letter-spacing: .02em;
@@ -979,10 +980,10 @@ const UPL_CSS = `
   .upl-ready {
     padding: 14px;
     border-radius: 12px;
-    background: rgba(53,196,161,.06);
-    border: 1px solid rgba(53,196,161,.22);
-    color: #86efac;
-    font-family: 'IBM Plex Mono', ui-monospace, monospace;
+    background: rgba(24,212,158,.06);
+    border: 1px solid rgba(24,212,158,.24);
+    color: #18D49E;
+    font-family: 'JetBrains Mono', ui-monospace, monospace;
     font-size: 12px;
     text-align: center;
     letter-spacing: .02em;
@@ -1010,12 +1011,12 @@ const UPL_CSS = `
     border: 1px solid rgba(255,255,255,.1);
     background: rgba(255,255,255,.03);
     color: var(--ink-2);
-    font-family: 'IBM Plex Mono', ui-monospace, monospace;
+    font-family: 'JetBrains Mono', ui-monospace, monospace;
     font-size: 11.5px;
     font-weight: 600;
     letter-spacing: .02em;
     cursor: pointer;
-    transition: all .22s cubic-bezier(.2,.8,.25,1);
+    transition: all .22s var(--ease-out, cubic-bezier(0.16, 1, 0.3, 1));
     white-space: nowrap;
   }
   .upl-btn:hover {
@@ -1027,14 +1028,14 @@ const UPL_CSS = `
   .upl-btn:disabled { opacity: .4; cursor: not-allowed; transform: none; }
 
   .upl-btn-cancel {
-    border-color: rgba(255,92,92,.28);
-    background: rgba(255,92,92,.05);
-    color: #FF7676;
+    border-color: rgba(244,88,102,.28);
+    background: rgba(244,88,102,.05);
+    color: #F45866;
   }
   .upl-btn-cancel:hover {
-    background: rgba(255,92,92,.12);
-    border-color: rgba(255,92,92,.55);
-    color: #fca5a5;
+    background: rgba(244,88,102,.12);
+    border-color: rgba(244,88,102,.55);
+    color: #FF8A95;
   }
 
   .upl-btn-primary {
@@ -1047,8 +1048,8 @@ const UPL_CSS = `
     border: none;
     overflow: hidden;
     background: linear-gradient(135deg, var(--accent), var(--accent-2));
-    color: #0D1117;
-    font-family: 'IBM Plex Mono', ui-monospace, monospace;
+    color: #060709;
+    font-family: 'JetBrains Mono', ui-monospace, monospace;
     font-size: 11.5px;
     font-weight: 700;
     letter-spacing: .02em;
@@ -1056,7 +1057,7 @@ const UPL_CSS = `
     box-shadow:
       0 10px 30px -8px color-mix(in srgb, var(--accent) 55%, transparent),
       inset 0 1px 0 rgba(255,255,255,.4);
-    transition: transform .25s cubic-bezier(.175,.885,.32,1.275), box-shadow .3s;
+    transition: transform .25s var(--ease-out, cubic-bezier(0.16, 1, 0.3, 1)), box-shadow .3s;
   }
   .upl-btn-primary::after {
     content: '';

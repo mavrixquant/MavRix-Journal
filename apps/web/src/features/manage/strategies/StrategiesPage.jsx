@@ -152,7 +152,7 @@ export default function StrategiesPage() {
               </span>
             </div>
             <div className="sx-hero-chart">
-              <Sparkline values={totals?.spark} color="#F59E0B" height={84} />
+              <Sparkline values={totals?.spark} color="#E4B45A" height={84} />
             </div>
             <div className="sx-hero-stats">
               <Stat label="Win rate" value={totals?.n ? pct(totals.winRate, 1) : '—'} />
@@ -237,7 +237,7 @@ export default function StrategiesPage() {
                 <p className="sx-card-desc">{s.description || 'No summary yet.'}</p>
 
                 <div className="sx-card-spark">
-                  {st?.n ? <Sparkline values={st.spark} color={st.net >= 0 ? s.color : '#ef4444'} height={52} /> : <div className="sx-card-zero">No trades in this scope</div>}
+                  {st?.n ? <Sparkline values={st.spark} color={st.net >= 0 ? s.color : '#F45866'} height={52} /> : <div className="sx-card-zero">No trades in this scope</div>}
                 </div>
 
                 <dl className="sx-card-stats">
@@ -274,7 +274,7 @@ export default function StrategiesPage() {
                     <td className={`r ${tone(st?.expectancy)}`}>{st?.n ? money(st.expectancy, { sign: true }) : '—'}</td>
                     <td className="r">{st?.n ? money(-st.maxDrawdown) : '—'}</td>
                     <td className={`r b ${tone(st?.net)}`}>{st?.n ? money(st.net, { sign: true }) : '—'}</td>
-                    <td className="spark-cell">{st?.n ? <Sparkline values={st.spark} color={st.net >= 0 ? s.color : '#ef4444'} height={26} /> : null}</td>
+                    <td className="spark-cell">{st?.n ? <Sparkline values={st.spark} color={st.net >= 0 ? s.color : '#F45866'} height={26} /> : null}</td>
                     <td className="r" onClick={(e) => e.stopPropagation()}><Menu items={menuFor(s)} /></td>
                   </tr>
                 );

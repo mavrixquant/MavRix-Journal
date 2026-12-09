@@ -57,7 +57,6 @@ export default function MaintenancePage() {
         </div>
 
         <div className="mx-badge">
-          <span className="mx-pulse" />
           Maintenance in progress
         </div>
 

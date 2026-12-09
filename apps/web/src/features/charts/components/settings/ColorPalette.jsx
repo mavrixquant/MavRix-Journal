@@ -9,10 +9,10 @@ import { SETTINGS_CSS } from './settingsStyles';
 
 // The app's own quick colours (first row).
 export const THEME_COLORS = [
-  '#F5B544', '#FF5C5C', '#35C4A1', '#5EA8FF', '#B58CFF', '#FF8AD8', '#FFD166', '#7DD3FC', '#E7E9EE', '#8892A3',
+  '#E4B45A', '#F45866', '#18D49E', '#4DA6FF', '#B388FF', '#FF8AD8', '#F6DA98', '#2ED8E6', '#EEF0F5', '#949CAB',
 ];
 
-const GRAYS = ['#FFFFFF', '#E7E9EE', '#B4BBC8', '#8892A3', '#5C6677', '#3A4252', '#252B38', '#131720', '#0A0D13', '#000000'];
+const GRAYS = ['#FFFFFF', '#EEF0F5', '#B4BBC8', '#949CAB', '#5B6474', '#3A4252', '#252B38', '#151820', '#060709', '#000000'];
 const HUES = [0, 24, 46, 100, 158, 188, 214, 254, 284, 330]; // red → pink
 const SHADES = [[88, 80], [74, 80], [60, 82], [47, 80], [34, 70]]; // [lightness, saturation]
 
@@ -170,7 +170,7 @@ export function ColorPopover({
 function Swatch({ c, on, onPick }) {
   return (
     <button type="button" className={`cs-pal-sw${on ? ' is-on' : ''}`} style={{ background: c }} onClick={() => onPick(c)} aria-label={c} title={c.toUpperCase()}>
-      {on && <Check size={10} color={isLight(c) ? '#0A0D14' : '#fff'} />}
+      {on && <Check size={10} color={isLight(c) ? '#060709' : '#fff'} />}
     </button>
   );
 }

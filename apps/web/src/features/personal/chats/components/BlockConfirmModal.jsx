@@ -11,7 +11,7 @@ import { useFocusTrap } from '../hooks/useFocusTrap';
 const CSS = `
   .bcm2-overlay {
     position: fixed; inset: 0; z-index: 2000;
-    background: rgba(4,6,9,.72);
+    background: rgba(6,7,9,.78);
     backdrop-filter: blur(10px);
     -webkit-backdrop-filter: blur(10px);
     display: flex; align-items: center; justify-content: center;
@@ -21,22 +21,22 @@ const CSS = `
   .bcm2-modal {
     --line: rgba(255,255,255,.085);
     --line-soft: rgba(255,255,255,.05);
-    --ink-1: #E7E9EE; --ink-2: #8892A3; --ink-3: #545E6E;
+    --ink-1: #EEF0F5; --ink-2: #949CAB; --ink-3: #5B6474;
     width: 100%; max-width: 480px; max-height: 88vh; max-height: 88dvh;
     display: flex; flex-direction: column;
-    background: linear-gradient(180deg, #12161F, #0C1017);
-    border: 1px solid rgba(239,68,68,.28);
+    background: linear-gradient(180deg, #151820, #0B0D12);
+    border: 1px solid rgba(244,88,102,.32);
     border-radius: 16px;
-    box-shadow: 0 40px 100px -30px rgba(0,0,0,.95), 0 0 0 1px rgba(239,68,68,.1);
+    box-shadow: inset 0 1px 0 rgba(255,255,255,.06), 0 40px 100px -30px rgba(0,0,0,.95), 0 0 0 1px rgba(244,88,102,.12);
     color: var(--ink-1);
     overflow: hidden; position: relative;
-    animation: bcm2Pop .28s cubic-bezier(.2,.8,.25,1);
-    font-family: Inter, ui-sans-serif, system-ui, -apple-system, sans-serif;
+    animation: bcm2Pop .28s cubic-bezier(0.16, 1, 0.3, 1);
+    font-family: var(--font-sans);
   }
   .bcm2-modal::before {
     content: ''; position: absolute;
     left: 0; right: 0; top: 0; height: 2px;
-    background: linear-gradient(90deg, transparent, #ef4444, #fca5a5, #ef4444, transparent);
+    background: linear-gradient(90deg, transparent, #F45866, #FF8A95, #F45866, transparent);
     background-size: 200% 100%;
     animation: bcm2Grad 4s linear infinite;
     pointer-events: none;
@@ -50,15 +50,15 @@ const CSS = `
   .bcm2-head-icon {
     width: 40px; height: 40px; border-radius: 12px;
     display: inline-flex; align-items: center; justify-content: center;
-    background: rgba(239,68,68,.1);
-    border: 1px solid rgba(239,68,68,.32);
-    color: #f87171; flex-shrink: 0;
+    background: rgba(244,88,102,.12);
+    border: 1px solid rgba(244,88,102,.34);
+    color: #F45866; flex-shrink: 0;
   }
   .bcm2-head-meta { flex: 1; min-width: 0; }
-  .bcm2-title { margin: 0; font-size: 15px; font-weight: 700; letter-spacing: -.01em; color: #FFFFFF; }
+  .bcm2-title { margin: 0; font-size: 15px; font-weight: 700; letter-spacing: -.01em; color: #EEF0F5; }
   .bcm2-sub {
     margin: 3px 0 0;
-    font-family: 'IBM Plex Mono', ui-monospace, monospace;
+    font-family: 'JetBrains Mono', ui-monospace, monospace;
     font-size: 10.5px; color: var(--ink-2);
     letter-spacing: .02em; line-height: 1.5;
   }
@@ -69,7 +69,7 @@ const CSS = `
     color: var(--ink-2); cursor: pointer;
     transition: all .2s; flex-shrink: 0;
   }
-  .bcm2-close:hover:not(:disabled) { color: #f87171; background: rgba(239,68,68,.08); }
+  .bcm2-close:hover:not(:disabled) { color: #F45866; background: rgba(244,88,102,.08); }
   .bcm2-close:disabled { opacity: .35; cursor: not-allowed; }
 
   .bcm2-body {
@@ -80,7 +80,7 @@ const CSS = `
   .bcm2-field { display: flex; flex-direction: column; gap: 6px; }
   .bcm2-label {
     display: flex; align-items: center; justify-content: space-between;
-    font-family: 'IBM Plex Mono', ui-monospace, monospace;
+    font-family: 'JetBrains Mono', ui-monospace, monospace;
     font-size: 10px; font-weight: 700; letter-spacing: .14em;
     text-transform: uppercase; color: var(--ink-3);
   }
@@ -90,40 +90,40 @@ const CSS = `
   }
   .bcm2-textarea {
     width: 100%; padding: 10px 12px;
-    background: rgba(10,13,19,.6);
+    background: rgba(6,7,9,.68);
     border: 1px solid rgba(255,255,255,.1);
     border-radius: 10px; color: var(--ink-1);
     font-size: 13px;
-    font-family: Inter, ui-sans-serif, system-ui, sans-serif;
+    font-family: var(--font-sans);
     line-height: 1.55; min-height: 68px; resize: vertical;
     outline: none; box-sizing: border-box;
     transition: border-color .18s, box-shadow .2s;
   }
   .bcm2-textarea::placeholder { color: var(--ink-3); }
-  .bcm2-textarea:focus { border-color: #ef4444; box-shadow: 0 0 0 3px rgba(239,68,68,.15); }
+  .bcm2-textarea:focus { border-color: #F45866; box-shadow: 0 0 0 3px rgba(244,88,102,.15); }
   .bcm2-textarea:disabled { opacity: .55; cursor: not-allowed; }
 
   .bcm2-warn {
     padding: 12px 14px; border-radius: 10px;
-    background: rgba(239,68,68,.06);
-    border: 1px solid rgba(239,68,68,.22);
-    color: #fca5a5;
-    font-family: 'IBM Plex Mono', ui-monospace, monospace;
+    background: rgba(244,88,102,.06);
+    border: 1px solid rgba(244,88,102,.24);
+    color: #FF8A95;
+    font-family: 'JetBrains Mono', ui-monospace, monospace;
     font-size: 11.5px; line-height: 1.6;
   }
   .bcm2-error {
     padding: 10px 12px; border-radius: 10px;
-    background: rgba(239,68,68,.08);
-    border: 1px solid rgba(239,68,68,.28);
-    color: #fca5a5;
-    font-family: 'IBM Plex Mono', ui-monospace, monospace;
+    background: rgba(244,88,102,.08);
+    border: 1px solid rgba(244,88,102,.3);
+    color: #F45866;
+    font-family: 'JetBrains Mono', ui-monospace, monospace;
     font-size: 11.5px; line-height: 1.55;
   }
   .bcm2-foot {
     padding: 14px 22px;
     border-top: 1px solid var(--line-soft);
     display: flex; justify-content: flex-end; gap: 10px;
-    background: rgba(0,0,0,.15); flex-shrink: 0;
+    background: rgba(0,0,0,.18); flex-shrink: 0;
   }
   .bcm2-btn {
     display: inline-flex; align-items: center; gap: 7px;
@@ -131,9 +131,9 @@ const CSS = `
     border: 1px solid rgba(255,255,255,.1);
     background: rgba(255,255,255,.03);
     color: var(--ink-2);
-    font-family: 'IBM Plex Mono', ui-monospace, monospace;
+    font-family: 'JetBrains Mono', ui-monospace, monospace;
     font-size: 11.5px; font-weight: 600; letter-spacing: .02em;
-    cursor: pointer; transition: all .2s; white-space: nowrap;
+    cursor: pointer; transition: all .2s cubic-bezier(0.16, 1, 0.3, 1); white-space: nowrap;
   }
   .bcm2-btn:hover:not(:disabled) {
     color: var(--ink-1); background: rgba(255,255,255,.06);
@@ -142,17 +142,17 @@ const CSS = `
   }
   .bcm2-btn:disabled { opacity: .45; cursor: not-allowed; transform: none; }
   .bcm2-btn-danger {
-    background: linear-gradient(135deg, #ef4444, #fca5a5);
-    color: #1A0606; border: none; font-weight: 700;
-    box-shadow: 0 10px 30px -8px rgba(239,68,68,.55), inset 0 1px 0 rgba(255,255,255,.3);
+    background: linear-gradient(135deg, #F45866, #FF8A95);
+    color: #060709; border: none; font-weight: 700;
+    box-shadow: 0 10px 30px -8px rgba(244,88,102,.55), inset 0 1px 0 rgba(255,255,255,.3);
   }
   .bcm2-btn-danger:hover:not(:disabled) {
     transform: translateY(-2px);
-    box-shadow: 0 16px 42px -10px rgba(239,68,68,.7), inset 0 1px 0 rgba(255,255,255,.4);
+    box-shadow: 0 16px 42px -10px rgba(244,88,102,.7), inset 0 1px 0 rgba(255,255,255,.4);
   }
   .bcm2-btn-danger:disabled {
-    background: rgba(239,68,68,.28);
-    color: rgba(26,6,6,.6); box-shadow: none;
+    background: rgba(244,88,102,.28);
+    color: rgba(6,7,9,.6); box-shadow: none;
   }
 
   @keyframes bcm2Fade { from { opacity: 0; } to { opacity: 1; } }

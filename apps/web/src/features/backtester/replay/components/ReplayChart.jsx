@@ -15,7 +15,7 @@ const EMPTY = [];
  */
 const ReplayChart = forwardRef(function ReplayChart({
   sessionId, symbol, baseInterval, viewInterval, bars, idx, trades, tz, precision,
-  chartProps, onSelectTrade, onOhlcChange, engine, showTrades = true,
+  chartProps, onSelectTrade, onOhlcChange, engine, showTrades: _showTrades = true,
 }, ref) {
   const isDaily = baseInterval === '1d';
 
@@ -78,7 +78,6 @@ const ReplayChart = forwardRef(function ReplayChart({
 
   const { markers, boxes } = useMemo(() => {
     if (isDaily || displayBars.length === 0) return { markers: EMPTY, boxes: EMPTY };
-    const lastDisp = displayBars[displayBars.length - 1];
     const marks = [];
     const bx = [];
     const f = (v) => Number(v).toFixed(precision);
@@ -119,7 +118,7 @@ const ReplayChart = forwardRef(function ReplayChart({
           time: entryBar.time,
           position: long ? 'belowBar' : 'aboveBar',
           shape: long ? 'arrowUp' : 'arrowDown',
-          color: '#F5B544',
+          color: '#E4B45A',
           text: long ? 'BUY' : 'SELL',
         });
       }
@@ -134,7 +133,7 @@ const ReplayChart = forwardRef(function ReplayChart({
             time: exitBar.time,
             position: long ? 'aboveBar' : 'belowBar',
             shape: 'circle',
-            color: win ? '#35C4A1' : '#FF5C5C',
+            color: win ? '#18D49E' : '#F45866',
             text: sgn(pnl),
           });
         }

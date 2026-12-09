@@ -27,14 +27,15 @@ const CSS = `
   .aup-search input {
     width: 100%;
     padding: 9px 12px 9px 34px;
-    background: rgba(10,13,19,.6);
+    background: rgba(6,7,9,.65);
     border: 1px solid rgba(255,255,255,.1);
     border-radius: 10px;
-    color: #E7E9EE;
-    font-family: 'IBM Plex Mono', ui-monospace, monospace;
+    color: #EEF0F5;
+    font-family: 'JetBrains Mono', ui-monospace, monospace;
     font-size: 12.5px;
     outline: none;
     box-sizing: border-box;
+    transition: border-color .18s cubic-bezier(0.16, 1, 0.3, 1), box-shadow .2s cubic-bezier(0.16, 1, 0.3, 1);
   }
   .aup-search input:focus {
     border-color: var(--accent);
@@ -43,12 +44,12 @@ const CSS = `
   .aup-search-icon {
     position: absolute; left: 12px; top: 50%;
     transform: translateY(-50%);
-    color: #545E6E; pointer-events: none;
+    color: #5B6474; pointer-events: none;
   }
 
   .aup-seg {
     display: inline-flex; padding: 3px; gap: 2px;
-    background: rgba(0,0,0,.32);
+    background: rgba(6,7,9,.5);
     border: 1px solid rgba(255,255,255,.06);
     border-radius: 10px;
   }
@@ -57,68 +58,68 @@ const CSS = `
     border-radius: 7px;
     border: none;
     background: transparent;
-    color: #8892A3;
-    font-family: 'IBM Plex Mono', ui-monospace, monospace;
+    color: #949CAB;
+    font-family: 'JetBrains Mono', ui-monospace, monospace;
     font-size: 11px; font-weight: 600;
-    cursor: pointer; transition: all .18s;
+    cursor: pointer; transition: all .18s cubic-bezier(0.16, 1, 0.3, 1);
   }
-  .aup-seg-btn:hover { color: #E7E9EE; background: rgba(255,255,255,.04); }
+  .aup-seg-btn:hover { color: #EEF0F5; background: rgba(255,255,255,.04); }
   .aup-seg-btn.is-active {
     background: linear-gradient(135deg, var(--accent), var(--accent-2));
-    color: #0D1117; font-weight: 700;
+    color: #060709; font-weight: 700;
   }
 
   .aup-card {
     border-radius: 14px;
-    background: linear-gradient(180deg, rgba(15,18,26,.72), rgba(15,18,26,.55));
-    border: 1px solid rgba(255,255,255,.08);
-    box-shadow: 0 20px 50px -30px rgba(0,0,0,.9);
+    background: linear-gradient(180deg, rgba(16,18,23,.86), rgba(11,13,18,.78));
+    border: 1px solid rgba(255,255,255,.07);
+    box-shadow: 0 20px 50px -30px rgba(0,0,0,.9), inset 0 1px 0 rgba(255,255,255,.06);
     overflow: hidden;
   }
-  .aup-table { width: 100%; border-collapse: collapse; font-family: 'IBM Plex Mono', ui-monospace, monospace; font-size: 12px; }
+  .aup-table { width: 100%; border-collapse: collapse; font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 12px; font-variant-numeric: tabular-nums; }
   .aup-th {
     padding: 11px 14px; text-align: left;
     font-size: 10px; font-weight: 700;
     letter-spacing: .08em; text-transform: uppercase;
-    color: #8892A3; background: rgba(0,0,0,.2);
+    color: #949CAB; background: #101217;
     border-bottom: 1px solid rgba(255,255,255,.08);
     white-space: nowrap;
   }
   .aup-tr {
-    transition: background-color .12s;
+    transition: background-color .12s cubic-bezier(0.16, 1, 0.3, 1);
     cursor: pointer;
   }
   .aup-tr:hover { background: rgba(255,255,255,.025); }
   .aup-td {
     padding: 11px 14px;
     border-bottom: 1px solid rgba(255,255,255,.04);
-    color: #E7E9EE;
+    color: #EEF0F5;
     vertical-align: middle;
   }
-  .aup-td.muted { color: #8892A3; }
+  .aup-td.muted { color: #949CAB; }
   .aup-td.right { text-align: right; }
-  .aup-name { font-weight: 600; color: #E7E9EE; }
-  .aup-email { color: #8892A3; font-size: 11.5px; }
+  .aup-name { font-weight: 600; color: #EEF0F5; }
+  .aup-email { color: #949CAB; font-size: 11.5px; }
   .aup-pill {
     display: inline-flex; align-items: center; gap: 5px;
-    padding: 2px 8px; border-radius: 99px;
+    padding: 2px 8px; border-radius: 5px;
     font-size: 10px; font-weight: 700;
     letter-spacing: .06em; text-transform: uppercase;
     border: 1px solid;
   }
   .aup-pill.ok {
-    color: #35C4A1; background: rgba(53,196,161,.08);
-    border-color: rgba(53,196,161,.3);
+    color: #18D49E; background: rgba(24,212,158,.08);
+    border-color: rgba(24,212,158,.3);
   }
   .aup-pill.bad {
-    color: #ef4444; background: rgba(239,68,68,.08);
-    border-color: rgba(239,68,68,.3);
+    color: #F45866; background: rgba(244,88,102,.08);
+    border-color: rgba(244,88,102,.3);
   }
   .aup-pill.pro {
     margin-left: 6px;
-    color: #a78bfa;
-    background: rgba(167,139,250,.10);
-    border-color: rgba(167,139,250,.32);
+    color: #B388FF;
+    background: rgba(179,136,255,.10);
+    border-color: rgba(179,136,255,.32);
   }
   .aup-pill.warn {
     color: var(--accent); background: color-mix(in srgb, var(--accent) 8%, transparent);
@@ -127,9 +128,12 @@ const CSS = `
 
   .aup-loading {
     padding: 60px 24px; text-align: center;
-    color: #8892A3;
-    font-family: 'IBM Plex Mono', ui-monospace, monospace;
+    color: #949CAB;
+    font-family: 'JetBrains Mono', ui-monospace, monospace;
     font-size: 12.5px;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .aup-search input, .aup-seg-btn, .aup-tr { transition: none !important; }
   }
 `;
 

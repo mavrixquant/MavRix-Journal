@@ -10,7 +10,7 @@ import {
 } from '@/shared/ui/popover';
 
 const CSS = `
-  .cf-root { --ink-1: #E7E9EE; --ink-2: #8892A3; --ink-3: #545E6E;
+  .cf-root { --ink-1: #EEF0F5; --ink-2: #949CAB; --ink-3: #5B6474;
     display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
   .cf-spacer { flex: 1; min-width: 8px; }
   .cf-sep { width: 1px; height: 22px; background: rgba(255,255,255,.085); flex-shrink: 0; }
@@ -19,21 +19,21 @@ const CSS = `
     border: 1px solid rgba(255,255,255,.06); border-radius: 10px; gap: 2px; }
   .cf-seg-btn { display: inline-flex; align-items: center; gap: 6px;
     padding: 6px 12px; border-radius: 7px; background: transparent; border: none;
-    color: var(--ink-2); font-family: 'IBM Plex Mono', ui-monospace, monospace;
+    color: var(--ink-2); font-family: var(--font-mono, 'JetBrains Mono', ui-monospace, monospace);
     font-size: 11px; font-weight: 600; letter-spacing: .02em; cursor: pointer;
-    transition: all .18s; white-space: nowrap; outline: none; }
+    transition: all .18s cubic-bezier(0.16, 1, 0.3, 1); white-space: nowrap; outline: none; }
   .cf-seg-btn:hover { color: var(--ink-1); background: rgba(255,255,255,.04); }
   .cf-seg-btn:focus-visible { box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent) 45%, transparent); }
   .cf-seg-btn.is-active { background: rgba(255,255,255,.09); color: var(--ink-1); }
   .cf-impact-dot { width: 7px; height: 7px; border-radius: 50%; flex-shrink: 0; }
   .cf-impact-dot.high   { background: var(--accent); box-shadow: 0 0 8px color-mix(in srgb, var(--accent) 60%, transparent); }
-  .cf-impact-dot.medium { background: #60A5FA; box-shadow: 0 0 8px rgba(96,165,250,.5); }
-  .cf-impact-dot.low    { background: #545E6E; }
+  .cf-impact-dot.medium { background: #4DA6FF; box-shadow: 0 0 8px rgba(77,166,255,.45); }
+  .cf-impact-dot.low    { background: #5B6474; }
 
   .cf-date { display: inline-flex; align-items: center; gap: 6px; }
-  .cf-date-input { background: rgba(10,13,19,.6);
+  .cf-date-input { background: rgba(11,13,18,.75);
     border: 1px solid rgba(255,255,255,.1); border-radius: 8px; color: var(--ink-1);
-    font-family: 'IBM Plex Mono', ui-monospace, monospace; font-size: 11.5px;
+    font-family: var(--font-mono, 'JetBrains Mono', ui-monospace, monospace); font-size: 11.5px;
     padding: 6px 10px; outline: none; transition: border-color .18s; color-scheme: dark; }
   .cf-date-input:hover { border-color: rgba(255,255,255,.2); }
   .cf-date-input:focus { border-color: var(--accent); box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 15%, transparent); }
@@ -41,9 +41,9 @@ const CSS = `
   .cf-ms-btn { display: inline-flex; align-items: center; gap: 8px;
     padding: 7px 11px 7px 12px; border-radius: 9px;
     border: 1px solid rgba(255,255,255,.1); background: rgba(255,255,255,.025);
-    color: var(--ink-2); font-family: 'IBM Plex Mono', ui-monospace, monospace;
+    color: var(--ink-2); font-family: var(--font-mono, 'JetBrains Mono', ui-monospace, monospace);
     font-size: 11.5px; font-weight: 600; letter-spacing: .02em; cursor: pointer;
-    transition: all .18s; white-space: nowrap; outline: none; }
+    transition: all .18s cubic-bezier(0.16, 1, 0.3, 1); white-space: nowrap; outline: none; }
   .cf-ms-btn:hover { color: var(--ink-1); border-color: rgba(255,255,255,.18);
     background: rgba(255,255,255,.05); }
   .cf-ms-btn.is-active { background: linear-gradient(135deg, color-mix(in srgb, var(--accent) 16%, transparent), color-mix(in srgb, var(--accent) 6%, transparent));
@@ -51,33 +51,33 @@ const CSS = `
   .cf-ms-btn[data-state="open"] { border-color: color-mix(in srgb, var(--accent) 55%, transparent);
     box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 14%, transparent); }
   .cf-ms-count { display: inline-flex; align-items: center; justify-content: center;
-    min-width: 18px; height: 18px; padding: 0 6px; border-radius: 9px;
-    background: var(--accent); color: #0D1117; font-size: 10px; font-weight: 700; line-height: 1; }
+    min-width: 18px; height: 18px; padding: 0 6px; border-radius: 5px;
+    background: var(--accent); color: #060709; font-size: 10px; font-weight: 700; line-height: 1; }
   .cf-ms-chevron { flex-shrink: 0; color: var(--ink-3);
     transition: transform .18s ease, color .16s ease; }
   .cf-ms-btn:hover .cf-ms-chevron { color: var(--ink-2); }
   .cf-ms-btn[data-state="open"] .cf-ms-chevron { color: var(--accent); transform: rotate(180deg); }
 
   .cf-ms-pop { width: 320px !important; padding: 0 !important;
-    background: #11151F !important; border: 1px solid #212836 !important;
+    background: #101217 !important; border: 1px solid rgba(255,255,255,.1) !important;
     border-radius: 12px !important;
-    box-shadow: 0 20px 50px -20px rgba(0,0,0,.85), 0 0 0 1px color-mix(in srgb, var(--accent) 6%, transparent) !important;
+    box-shadow: 0 20px 50px -20px rgba(0,0,0,.85), inset 0 1px 0 rgba(255,255,255,.06), 0 0 0 1px color-mix(in srgb, var(--accent) 6%, transparent) !important;
     overflow: hidden; z-index: 3000 !important; }
   .cf-ms-cmd { display: flex; flex-direction: column; background: transparent; width: 100%; }
   .cf-ms-search { display: flex; align-items: center; gap: 8px; padding: 10px 12px;
-    border-bottom: 1px solid #1A2029; color: #545E6E; flex-shrink: 0; }
+    border-bottom: 1px solid rgba(255,255,255,.06); color: #5B6474; flex-shrink: 0; }
   .cf-ms-search input { flex: 1; background: transparent; border: none; outline: none;
-    color: var(--ink-1); font-family: 'IBM Plex Mono', ui-monospace, monospace;
+    color: var(--ink-1); font-family: var(--font-mono, 'JetBrains Mono', ui-monospace, monospace);
     font-size: 12.5px; min-width: 0; }
   .cf-ms-search input::placeholder { color: var(--ink-3); }
   .cf-ms-list { max-height: 320px; overflow-y: auto; padding: 6px; }
   .cf-ms-list::-webkit-scrollbar { width: 6px; }
-  .cf-ms-list::-webkit-scrollbar-thumb { background: rgba(255,255,255,.08); border-radius: 99px; }
+  .cf-ms-list::-webkit-scrollbar-thumb { background: rgba(255,255,255,.08); border-radius: 4px; }
   .cf-ms-empty { padding: 28px 14px; text-align: center; color: var(--ink-3);
-    font-family: 'IBM Plex Mono', ui-monospace, monospace; font-size: 11.5px; }
+    font-family: var(--font-mono, 'JetBrains Mono', ui-monospace, monospace); font-size: 11.5px; }
 
   .cf-ms-sep { display: flex; align-items: center; gap: 8px; padding: 8px 10px 4px;
-    font-family: 'IBM Plex Mono', ui-monospace, monospace; font-size: 9px; font-weight: 700;
+    font-family: var(--font-mono, 'JetBrains Mono', ui-monospace, monospace); font-size: 9px; font-weight: 700;
     letter-spacing: .16em; text-transform: uppercase; color: var(--ink-3); user-select: none; }
   .cf-ms-sep::after { content: ''; flex: 1; height: 1px;
     background: linear-gradient(90deg, rgba(255,255,255,.08), transparent); }
@@ -85,31 +85,31 @@ const CSS = `
   .cf-ms-item { position: relative; display: flex; align-items: center; gap: 10px;
     padding: 9px 12px 9px 14px; border-radius: 8px; border: 1px solid transparent;
     cursor: pointer; color: var(--ink-2);
-    font-family: 'IBM Plex Mono', ui-monospace, monospace; font-size: 12px;
+    font-family: var(--font-mono, 'JetBrains Mono', ui-monospace, monospace); font-size: 12px;
     user-select: none; transition: background-color .14s ease, border-color .14s ease;
     outline: none; }
   .cf-ms-item:not([data-checked="true"]):hover,
   .cf-ms-item:not([data-checked="true"])[data-selected="true"] {
     background: rgba(255,255,255,.07);
     border-color: rgba(255,255,255,.12);
-    color: #E7E9EE;
+    color: #EEF0F5;
   }
   .cf-ms-item-code { font-weight: 700; letter-spacing: .04em; flex-shrink: 0;
     min-width: 42px; }
-  .cf-ms-item-name { flex: 1; min-width: 0; font-size: 11px; color: #545E6E;
+  .cf-ms-item-name { flex: 1; min-width: 0; font-size: 11px; color: #5B6474;
     overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .cf-ms-item-count { font-size: 10px; font-weight: 700; color: #545E6E;
+  .cf-ms-item-count { font-size: 10px; font-weight: 700; color: #5B6474;
     padding: 2px 7px; border-radius: 4px; background: rgba(255,255,255,.03); flex-shrink: 0; }
   .cf-ms-item-check { display: inline-flex; align-items: center; justify-content: center;
     flex-shrink: 0; width: 20px; height: 20px; border-radius: 50%;
-    background: linear-gradient(135deg, var(--accent), var(--accent-2)); color: #0D1117;
+    background: linear-gradient(135deg, var(--accent), var(--accent-2)); color: #060709;
     opacity: 0; transform: scale(.5);
-    transition: opacity .16s ease, transform .2s cubic-bezier(.2,.8,.25,1); }
+    transition: opacity .16s ease, transform .2s cubic-bezier(0.16, 1, 0.3, 1); }
 
   .cf-ms-foot { display: flex; align-items: center; justify-content: space-between;
-    padding: 8px 12px; border-top: 1px solid #1A2029; background: rgba(0,0,0,.15); }
+    padding: 8px 12px; border-top: 1px solid rgba(255,255,255,.06); background: rgba(0,0,0,.15); }
   .cf-ms-foot-btn { background: none; border: none;
-    font-family: 'IBM Plex Mono', ui-monospace, monospace; font-size: 10.5px;
+    font-family: var(--font-mono, 'JetBrains Mono', ui-monospace, monospace); font-size: 10.5px;
     font-weight: 700; letter-spacing: .04em; text-transform: uppercase; cursor: pointer;
     padding: 3px 6px; border-radius: 4px; transition: all .15s; }
   .cf-ms-foot-btn.all { color: var(--accent); }
@@ -121,13 +121,13 @@ const CSS = `
     border: 1px solid rgba(255,255,255,.06); border-radius: 10px; gap: 2px; }
   .cf-view-btn { display: inline-flex; align-items: center; gap: 6px;
     padding: 6px 12px; border-radius: 7px; background: transparent; border: none;
-    color: var(--ink-2); font-family: 'IBM Plex Mono', ui-monospace, monospace;
+    color: var(--ink-2); font-family: var(--font-mono, 'JetBrains Mono', ui-monospace, monospace);
     font-size: 11px; font-weight: 600; letter-spacing: .02em; cursor: pointer;
     transition: all .18s; white-space: nowrap; outline: none; }
   .cf-view-btn:hover { color: var(--ink-1); background: rgba(255,255,255,.04); }
   .cf-view-btn:focus-visible { box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent) 45%, transparent); }
   .cf-view-btn.is-active { background: linear-gradient(135deg, var(--accent), var(--accent-2));
-    color: #0D1117; font-weight: 700; box-shadow: 0 6px 16px -8px color-mix(in srgb, var(--accent) 60%, transparent); }
+    color: #060709; font-weight: 700; box-shadow: 0 6px 16px -8px color-mix(in srgb, var(--accent) 60%, transparent); }
 
   @media (max-width: 700px) { .cf-sep { display: none; } .cf-spacer { flex-basis: 100%; height: 0; } }
   @media (prefers-reduced-motion: reduce) {
@@ -143,13 +143,13 @@ const RANGES = [
 
 const SELECTED_ITEM_STYLE = {
   background: 'color-mix(in srgb, var(--accent) 10%, transparent)',
-  borderColor: 'color-mix(in srgb, var(--accent) 30%, transparent)',
-  color: '#F5F6F8',
+  borderColor: 'color-mix(in srgb, var(--accent) 34%, transparent)',
+  color: '#EEF0F5',
 };
-const SELECTED_CODE_STYLE = { color: '#FBBF24', fontWeight: 700 };
-const SELECTED_NAME_STYLE = { color: '#8892A3' };
+const SELECTED_CODE_STYLE = { color: 'var(--accent)', fontWeight: 700 };
+const SELECTED_NAME_STYLE = { color: '#949CAB' };
 const SELECTED_COUNT_STYLE = {
-  color: '#FBBF24',
+  color: 'var(--accent)',
   background: 'color-mix(in srgb, var(--accent) 14%, transparent)',
 };
 const SELECTED_CHECK_STYLE = {
@@ -159,15 +159,12 @@ const SELECTED_CHECK_STYLE = {
   boxShadow: 'none',
 };
 const SELECTED_BAR_STYLE = {
-  position: 'absolute',
-  left: 3,
-  top: '50%',
-  transform: 'translateY(-50%)',
-  width: 3,
-  height: '55%',
-  borderRadius: 3,
+  width: 6,
+  height: 6,
+  borderRadius: '50%',
   background: 'var(--accent)',
-  opacity: 0.85,
+  flexShrink: 0,
+  boxShadow: '0 0 8px color-mix(in srgb, var(--accent) 55%, transparent)',
 };
 
 function CurrencyMultiSelect({

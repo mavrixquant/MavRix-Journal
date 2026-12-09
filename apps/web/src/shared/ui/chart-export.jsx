@@ -13,9 +13,9 @@ const CSS = `
     justify-content: center;
     border-radius: 7px;
     border: 1px solid rgba(255,255,255,.10);
-    background: rgba(15,18,25,.72);
+    background: rgba(16,18,23,.76);
     backdrop-filter: blur(8px);
-    color: #8892A3;
+    color: #949CAB;
     cursor: pointer;
     padding: 0;
     opacity: .35;

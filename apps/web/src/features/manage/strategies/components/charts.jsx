@@ -49,7 +49,7 @@ function useWidth() {
 }
 
 /* ── Equity / drawdown chart with crosshair ────────────── */
-export function EquityChart({ equity, drawdown, mode = 'equity', color = '#F59E0B', height = 300 }) {
+export function EquityChart({ equity, drawdown, mode = 'equity', color = '#E4B45A', height = 300 }) {
   const [ref, W] = useWidth();
   const [hover, setHover] = useState(null);
   const isDD = mode === 'drawdown';
@@ -113,7 +113,7 @@ export function EquityChart({ equity, drawdown, mode = 'equity', color = '#F59E0
         {h && (
           <g>
             <line x1={h.pt[0]} x2={h.pt[0]} y1={pad.t} y2={height - pad.b} className="sx-cross" />
-            <circle cx={h.pt[0]} cy={h.pt[1]} r="4" fill={stroke} stroke="#0C1017" strokeWidth="2" />
+            <circle cx={h.pt[0]} cy={h.pt[1]} r="4" fill={stroke} stroke="#060709" strokeWidth="2" />
           </g>
         )}
       </svg>

@@ -163,7 +163,7 @@ export function rsi(bars, n = 14, src = 'close') {
   return out;
 }
 
-export function macd(bars, fast = 12, slow = 26, signal = 9, src = 'close', up = 'rgba(53,196,161,.55)', down = 'rgba(255,92,92,.55)') {
+export function macd(bars, fast = 12, slow = 26, signal = 9, src = 'close', up = 'rgba(24,212,158,.55)', down = 'rgba(244,88,102,.55)') {
   const closes = bars.map((b) => pickSource(b, src));
   const ef = emaValues(closes, fast);
   const es = emaValues(closes, slow);
@@ -218,7 +218,7 @@ const SRC_PARAM = { key: 'source', label: 'Source', type: 'select', options: SOU
 const LEN = (def = 14, min = 1, max = 500) => ({ key: 'period', label: 'Length', type: 'int', min, max, def });
 
 // Distinct colours handed to new single-line instances so several of one family are easy to tell apart.
-export const INSTANCE_COLORS = ['#F5B544', '#5EA8FF', '#FF8AD8', '#35C4A1', '#B58CFF', '#FFD166', '#7DD3FC', '#FF8F5C', '#A3E635', '#E7E9EE'];
+export const INSTANCE_COLORS = ['#E4B45A', '#4DA6FF', '#FF8AD8', '#18D49E', '#B388FF', '#F6DA98', '#2ED8E6', '#FF8F5C', '#A3E635', '#EEF0F5'];
 // Lengths suggested for the 1st, 2nd, 3rd… moving average you add.
 const MA_LENGTHS = [20, 50, 200, 9, 100, 21, 55, 10, 30, 150];
 
@@ -228,7 +228,7 @@ const MA_FAMILY = (id, name, short, fn, desc) => ({
   paramSpecs: [LEN(20, 1, 500), SRC_PARAM],
   defaults: { period: 20, source: 'close' },
   title: (p) => `${short} ${p.period}`,
-  lines: [{ k: 'v', name: short, color: '#F5B544' }],
+  lines: [{ k: 'v', name: short, color: '#E4B45A' }],
   calc: (b, p) => ({ v: fn(b, p.period, p.source) }),
 });
 
@@ -252,14 +252,14 @@ const FAMILY_LIST = [
     defaults: { maLength: 20 },
     title: (p) => `Vol ${p.maLength ? `(${p.maLength})` : ''}`,
     lines: [
-      { k: 'v', name: 'Volume', color: 'rgba(53,196,161,.75)', colorDown: 'rgba(255,92,92,.75)', type: 'hist' },
-      { k: 'ma', name: 'Volume MA', color: '#5EA8FF', width: 1.5 },
+      { k: 'v', name: 'Volume', color: 'rgba(24,212,158,.75)', colorDown: 'rgba(244,88,102,.75)', type: 'hist' },
+      { k: 'ma', name: 'Volume MA', color: '#4DA6FF', width: 1.5 },
     ],
     calc: (bars, p) => {
       const v = [];
       const vols = [];
-      const upColor = 'rgba(53,196,161,.75)';
-      const downColor = 'rgba(255,92,92,.75)';
+      const upColor = 'rgba(24,212,158,.75)';
+      const downColor = 'rgba(244,88,102,.75)';
 
       for (let i = 0; i < bars.length; i++) {
         const b = bars[i];
@@ -289,9 +289,9 @@ const FAMILY_LIST = [
     defaults: { period: 20, mult: 2, source: 'close' },
     title: (p) => `Bollinger ${p.period}, ${p.mult}`,
     lines: [
-      { k: 'u', name: 'Upper band', color: 'rgba(94,168,255,.75)', width: 1 },
-      { k: 'm', name: 'Basis', color: 'rgba(94,168,255,.45)', width: 1, dash: true },
-      { k: 'l', name: 'Lower band', color: 'rgba(94,168,255,.75)', width: 1 },
+      { k: 'u', name: 'Upper band', color: 'rgba(77,166,255,.75)', width: 1 },
+      { k: 'm', name: 'Basis', color: 'rgba(77,166,255,.45)', width: 1, dash: true },
+      { k: 'l', name: 'Lower band', color: 'rgba(77,166,255,.75)', width: 1 },
     ],
     calc: (b, p) => bollinger(b, p.period, p.mult, p.source),
   },
@@ -305,7 +305,7 @@ const FAMILY_LIST = [
     defaults: { period: 14, source: 'close', lower: 30, upper: 70 },
     title: (p) => `RSI ${p.period}`,
     levels: (p) => [p.lower, p.upper],
-    lines: [{ k: 'v', name: 'RSI', color: '#B58CFF', width: 1.5 }],
+    lines: [{ k: 'v', name: 'RSI', color: '#B388FF', width: 1.5 }],
     calc: (b, p) => ({ v: rsi(b, p.period, p.source) }),
   },
   {
@@ -321,8 +321,8 @@ const FAMILY_LIST = [
     title: (p) => `Stoch ${p.k}, ${p.smooth}, ${p.d}`,
     levels: (p) => [p.lower, p.upper],
     lines: [
-      { k: 'k', name: '%K', color: '#5EA8FF', width: 1.5 },
-      { k: 'd', name: '%D', color: '#F5B544', width: 1.5 },
+      { k: 'k', name: '%K', color: '#4DA6FF', width: 1.5 },
+      { k: 'd', name: '%D', color: '#E4B45A', width: 1.5 },
     ],
     calc: (b, p) => stochastic(b, p.k, p.smooth, p.d),
   },
@@ -337,9 +337,9 @@ const FAMILY_LIST = [
     defaults: { fast: 12, slow: 26, signal: 9, source: 'close' },
     title: (p) => `MACD ${p.fast}, ${p.slow}, ${p.signal}`,
     lines: [
-      { k: 'h', name: 'Histogram', color: 'rgba(53,196,161,.55)', type: 'hist' },
-      { k: 'm', name: 'MACD line', color: '#5EA8FF', width: 1.5 },
-      { k: 's', name: 'Signal line', color: '#F5B544', width: 1.5 },
+      { k: 'h', name: 'Histogram', color: 'rgba(24,212,158,.55)', type: 'hist' },
+      { k: 'm', name: 'MACD line', color: '#4DA6FF', width: 1.5 },
+      { k: 's', name: 'Signal line', color: '#E4B45A', width: 1.5 },
     ],
     calc: (b, p, hist) => macd(b, p.fast, Math.max(p.slow, p.fast + 1), p.signal, p.source, hist?.up, hist?.down),
   },
@@ -348,7 +348,7 @@ const FAMILY_LIST = [
     paramSpecs: [LEN(14, 1, 200)],
     defaults: { period: 14 },
     title: (p) => `ATR ${p.period}`,
-    lines: [{ k: 'v', name: 'ATR', color: '#7DD3FC', width: 1.5 }],
+    lines: [{ k: 'v', name: 'ATR', color: '#2ED8E6', width: 1.5 }],
     calc: (b, p) => ({ v: atr(b, p.period) }),
   },
   // GEX: shows horizontal lines at GEX level prices from the market data JSON.
@@ -358,11 +358,11 @@ const FAMILY_LIST = [
     defaults: {},
     title: () => 'GEX',
     lines: [
-      { k: 'gex', name: 'GEX', color: '#F5B544', width: 2, lineStyle: 'solid' },
-      { k: 'support', name: 'Support', color: '#35C4A1', width: 2, lineStyle: 'solid' },
-      { k: 'resistance', name: 'Resistance', color: '#FF5C5C', width: 2, lineStyle: 'dashed', dash: true },
-      { k: 'oneD', name: '1D', color: '#FFFFFF', width: 1, lineStyle: 'dotted' },
-      { k: 'hvl', name: 'HVL', color: '#5EA8FF', width: 2, lineStyle: 'dashed', dash: true },
+      { k: 'gex', name: 'GEX', color: '#E4B45A', width: 2, lineStyle: 'solid' },
+      { k: 'support', name: 'Support', color: '#18D49E', width: 2, lineStyle: 'solid' },
+      { k: 'resistance', name: 'Resistance', color: '#F45866', width: 2, lineStyle: 'dashed', dash: true },
+      { k: 'oneD', name: '1D', color: '#EEF0F5', width: 1, lineStyle: 'dotted' },
+      { k: 'hvl', name: 'HVL', color: '#4DA6FF', width: 2, lineStyle: 'dashed', dash: true },
     ],
     calc: () => ({ gex: [], support: [], resistance: [], oneD: [], hvl: [] }),
   },
@@ -374,12 +374,12 @@ export const FAMILY_GROUPS = [...new Set(FAMILIES.map((f) => f.group))];
 
 // Ids used before indicators became instances (saved chart prefs still list them).
 const LEGACY = {
-  ema9: { family: 'ema', params: { period: 9 }, color: '#FFD166' },
-  ema20: { family: 'ema', params: { period: 20 }, color: '#F5B544' },
-  ema50: { family: 'ema', params: { period: 50 }, color: '#5EA8FF' },
+  ema9: { family: 'ema', params: { period: 9 }, color: '#F6DA98' },
+  ema20: { family: 'ema', params: { period: 20 }, color: '#E4B45A' },
+  ema50: { family: 'ema', params: { period: 50 }, color: '#4DA6FF' },
   ema200: { family: 'ema', params: { period: 200 }, color: '#FF8AD8' },
-  sma50: { family: 'sma', params: { period: 50 }, color: '#7DD3FC' },
-  sma200: { family: 'sma', params: { period: 200 }, color: '#B58CFF' },
+  sma50: { family: 'sma', params: { period: 50 }, color: '#2ED8E6' },
+  sma200: { family: 'sma', params: { period: 200 }, color: '#B388FF' },
   vwap: { family: 'vwap' }, bb: { family: 'bb' }, rsi: { family: 'rsi' }, macd: { family: 'macd' }, atr: { family: 'atr' }, volume: { family: 'volume' },
 };
 
@@ -438,7 +438,7 @@ function buildInstance(id) {
           dash: style !== 'solid',
           visible: o.visible !== false,
         };
-        if (ln.type === 'hist') out.colorDown = composeColor(o.colorDown ?? '#ff5c5c', o.opacity ?? 0.55);
+        if (ln.type === 'hist') out.colorDown = composeColor(o.colorDown ?? '#f45866', o.opacity ?? 0.55);
         return out;
       });
     },

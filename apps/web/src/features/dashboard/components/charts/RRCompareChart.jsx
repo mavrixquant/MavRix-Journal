@@ -51,11 +51,11 @@ function EmptyState({ text }) {
         minHeight: 0,
         gap: 8,
         color: chartColors.textDim,
-        fontFamily: "'IBM Plex Mono', monospace",
+        fontFamily: "'JetBrains Mono', monospace",
         fontSize: 12,
         border: `1px dashed ${chartColors.grid}`,
         borderRadius: 10,
-        background: 'rgba(17,21,31,.4)',
+        background: 'rgba(16,18,23,.55)',
         padding: 20,
         textAlign: 'center',
       }}
@@ -108,7 +108,7 @@ export default function RRCompareChart() {
           borderColor: colors.amber,
           backgroundColor: colors.amber,
           pointBackgroundColor: colors.amber,
-          pointBorderColor: '#0D1117',
+          pointBorderColor: '#060709',
           pointBorderWidth: 2,
           pointRadius: 4,
           pointHoverRadius: 6,
@@ -206,7 +206,7 @@ export default function RRCompareChart() {
         x: baseCategoryAxis({
           ticks: {
             color: chartColors.textLight,
-            font: { family: "'IBM Plex Mono', monospace", size: 11, weight: 500 },
+            font: { family: "'JetBrains Mono', monospace", size: 11, weight: 500 },
           },
         }),
         y: baseAxis({
@@ -216,11 +216,11 @@ export default function RRCompareChart() {
             display: true,
             text: 'Total R',
             color: chartColors.text,
-            font: { family: "'Inter', sans-serif", size: 10, weight: '600' },
+            font: { family: "'Plus Jakarta Sans', sans-serif", size: 10, weight: '600' },
           },
           ticks: {
             color: chartColors.text,
-            font: { family: "'IBM Plex Mono', monospace", size: 10 },
+            font: { family: "'JetBrains Mono', monospace", size: 10 },
             callback: (v) => `${v > 0 ? '+' : ''}${v}R`,
           },
         }),
@@ -234,11 +234,11 @@ export default function RRCompareChart() {
             display: true,
             text: 'Win Rate %',
             color: colors.amber,
-            font: { family: "'Inter', sans-serif", size: 10, weight: '600' },
+            font: { family: "'Plus Jakarta Sans', sans-serif", size: 10, weight: '600' },
           },
           ticks: {
             color: colors.amber,
-            font: { family: "'IBM Plex Mono', monospace", size: 10 },
+            font: { family: "'JetBrains Mono', monospace", size: 10 },
             callback: (v) => `${v}%`,
           },
         },
@@ -269,7 +269,7 @@ export default function RRCompareChart() {
         x: baseCategoryAxis({
           ticks: {
             color: chartColors.textLight,
-            font: { family: "'IBM Plex Mono', monospace", size: 9 },
+            font: { family: "'JetBrains Mono', monospace", size: 9 },
             maxRotation: 45,
             minRotation: 45,
           },
@@ -279,11 +279,11 @@ export default function RRCompareChart() {
             display: true,
             text: 'Net P&L',
             color: chartColors.text,
-            font: { family: "'Inter', sans-serif", size: 10, weight: '600' },
+            font: { family: "'Plus Jakarta Sans', sans-serif", size: 10, weight: '600' },
           },
           ticks: {
             color: chartColors.text,
-            font: { family: "'IBM Plex Mono', monospace", size: 10 },
+            font: { family: "'JetBrains Mono', monospace", size: 10 },
             callback: (v) => `$${v}`,
           },
         }),

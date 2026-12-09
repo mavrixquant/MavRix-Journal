@@ -8,7 +8,7 @@ import {
 
 import EmptyState from '@/shared/components/EmptyState';
 import { chartTheme, alpha } from './chartTheme';
-import { INDICATORS, heikinAshi, indicatorStore } from './indicators';
+import { heikinAshi, indicatorStore, resolveIndicator } from './indicators';
 import { loadDrawingDefaults } from './chartSettings';
 import DrawingSettingsDialog from './settings/DrawingSettingsDialog';
 import IndicatorSettingsDialog from './settings/IndicatorSettingsDialog';
@@ -66,7 +66,7 @@ const CandlestickChart = forwardRef(function CandlestickChart({
   chartType = 'candles', enabledIndicators = [], onToggleIndicator,
   showVolume = true, logScale = false, magnet = false,
   tool = 'cursor', onToolChange,
-  drawings = [], onDrawingsChange, selectedId = null, onSelect, drawColor = '#F5B544',
+  drawings = [], onDrawingsChange, selectedId = null, onSelect, drawColor = '#E4B45A',
   markers = [], trades = [], showTrades = true, showTradeLabels = false, onSelectTrade,
   focus = null, fitKey = null, fitMode = 'recent',
   hasMoreOlder = false, onRequestOlder, displayOffset = 0, onAtEdgeChange,
@@ -162,7 +162,7 @@ const CandlestickChart = forwardRef(function CandlestickChart({
     const chart = createChart(el, {
       layout: {
         background: { type: ColorType.Solid, color: 'transparent' }, textColor: chartTheme.text,
-        fontFamily: "'IBM Plex Mono', monospace", fontSize: 11, attributionLogo: false,
+        fontFamily: "'JetBrains Mono', monospace", fontSize: 11, attributionLogo: false,
         panes: { separatorColor: chartTheme.border, separatorHoverColor: 'rgba(255,255,255,.12)' },
       },
       grid: { vertLines: { color: chartTheme.grid }, horzLines: { color: chartTheme.grid } },
@@ -590,9 +590,9 @@ const CandlestickChart = forwardRef(function CandlestickChart({
     if (!chart) return;
     const safe = Array.isArray(bars) ? bars : [];
     // Hidden indicators stay in the legend (eye icon) but are not drawn.
-    const active = INDICATORS.filter((i) => enabledIndicators.includes(i.id) && !i.hidden && !(i.intradayOnly && interval === '1d'));
+    const active = enabledIndicators.map(resolveIndicator).filter((i) => i && !i.hidden && !(i.intradayOnly && interval === '1d'));
     // GEX is rendered as price lines on the main series, not as an empty time series.
-    const renderable = active.filter((i) => i.id !== 'gex');
+    const renderable = active.filter((i) => i.family !== 'gex' && i.id !== 'gex');
     const key = `${precision}|${active.map((i) => `${i.id}:${(i.levels || []).join('/')}`).join(',')}`;
     const LS = { solid: LineStyle.Solid, dashed: LineStyle.Dashed, dotted: LineStyle.Dotted };
 
@@ -604,7 +604,7 @@ const CandlestickChart = forwardRef(function CandlestickChart({
       let pane = 0;
       for (const ind of renderable) {
         const paneIdx = ind.overlay ? 0 : ++pane;
-        const prec = ind.overlay ? precision : ind.id === 'rsi' ? 2 : Math.min(6, precision + 1);
+        const prec = ind.overlay ? precision : (ind.family === 'rsi' || ind.id === 'rsi') ? 2 : Math.min(6, precision + 1);
         const priceFormat = { type: 'price', precision: prec, minMove: 1 / 10 ** prec };
         const group = {};
         for (const ln of ind.lines) {
@@ -668,7 +668,7 @@ const CandlestickChart = forwardRef(function CandlestickChart({
     };
 
     removeLines();
-    const gex = enabledIndicators.includes('gex') ? INDICATORS.find((i) => i.id === 'gex') : null;
+    const gex = enabledIndicators.map(resolveIndicator).find((i) => i && (i.family === 'gex' || i.id === 'gex')) || null;
 
     if (gex) {
       const lineMap = Object.fromEntries(gex.lines.map((ln) => [ln.k, ln]));
@@ -680,7 +680,7 @@ const CandlestickChart = forwardRef(function CandlestickChart({
         const style = lineMap[cat] || lineMap.gex || {};
         if (style.visible === false) return; // Hidden by user
 
-        const color = style.color || '#F5B544';
+        const color = style.color || '#E4B45A';
         const lineWidth = style.width || 2;
         const lineStyle = LS[style.lineStyle] ?? (style.dash ? LineStyle.Dashed : LineStyle.Solid);
 
@@ -745,7 +745,7 @@ const CandlestickChart = forwardRef(function CandlestickChart({
       const out = document.createElement('canvas');
       out.width = src.width; out.height = src.height;
       const ctx = out.getContext('2d');
-      ctx.fillStyle = '#0A0D13'; ctx.fillRect(0, 0, out.width, out.height); ctx.drawImage(src, 0, 0);
+      ctx.fillStyle = '#060709'; ctx.fillRect(0, 0, out.width, out.height); ctx.drawImage(src, 0, 0);
       out.toBlob((blob) => {
         if (!blob) return;
         const url = URL.createObjectURL(blob);
@@ -773,7 +773,7 @@ const CandlestickChart = forwardRef(function CandlestickChart({
   const empty = !bars || bars.length === 0;
   const showEmptyState = empty && !loading;
   const selected = drawings.find((d) => d.id === selectedId) || null;
-  const activeInds = INDICATORS.filter((i) => enabledIndicators.includes(i.id) && !(i.intradayOnly && interval === '1d'));
+  const activeInds = enabledIndicators.map(resolveIndicator).filter((i) => i && !(i.intradayOnly && interval === '1d'));
   const hint = TOOL_HINTS[tool];
 
   const recolor = (color) => onDrawingsChange?.(drawings.map((d) => (d.id === selectedId ? { ...d, color } : d)));
@@ -828,7 +828,7 @@ const CandlestickChart = forwardRef(function CandlestickChart({
           <span className="mk-sel-sep" />
           <button type="button" className="mk-sel-del" style={{ color: 'inherit' }} onClick={() => setDlg({ kind: 'drawing', id: selected.id })} aria-label="Drawing settings" title="Settings (double-click)"><Settings2 size={13} /></button>
           <button type="button" className="mk-sel-del" style={{ color: 'inherit' }} onClick={() => duplicateDrawing(selected)} aria-label="Duplicate drawing" title="Duplicate"><Copy size={13} /></button>
-          <button type="button" className="mk-sel-del" style={{ color: selected.locked ? '#F5B544' : 'inherit' }} onClick={() => onDrawingsChange?.(drawings.map((d) => (d.id === selected.id ? { ...d, locked: !d.locked } : d)))} aria-pressed={!!selected.locked} aria-label={selected.locked ? 'Unlock drawing' : 'Lock drawing'} title={selected.locked ? 'Unlock' : 'Lock'}>{selected.locked ? <Lock size={13} /> : <Unlock size={13} />}</button>
+          <button type="button" className="mk-sel-del" style={{ color: selected.locked ? '#E4B45A' : 'inherit' }} onClick={() => onDrawingsChange?.(drawings.map((d) => (d.id === selected.id ? { ...d, locked: !d.locked } : d)))} aria-pressed={!!selected.locked} aria-label={selected.locked ? 'Unlock drawing' : 'Lock drawing'} title={selected.locked ? 'Unlock' : 'Lock'}>{selected.locked ? <Lock size={13} /> : <Unlock size={13} />}</button>
           <button type="button" className="mk-sel-del" onClick={removeSelected} aria-label="Delete drawing" title="Delete (Del)"><Trash2 size={13} /></button>
         </div>
       )}

@@ -1,6 +1,6 @@
 
 export default function GroupAvatar({ group, size = 40, badge = false }) {
-  const color = group?.color || '#F59E0B';
+  const color = group?.color || '#E4B45A';
   const emoji = group?.iconEmoji;
   const isPrivate = group?.visibility === 'private';
 
@@ -30,7 +30,7 @@ export default function GroupAvatar({ group, size = 40, badge = false }) {
           background: `linear-gradient(135deg, ${hexA(color, 0.28)}, ${hexA(color, 0.08)})`,
           border: `1px solid ${hexA(color, 0.42)}`,
           color,
-          fontFamily: "'IBM Plex Mono', ui-monospace, monospace",
+          fontFamily: "'JetBrains Mono', ui-monospace, monospace",
           fontWeight: 700,
           fontSize,
           lineHeight: 1,
@@ -51,7 +51,7 @@ export default function GroupAvatar({ group, size = 40, badge = false }) {
             width: badgeSize,
             height: badgeSize,
             borderRadius: '50%',
-            background: '#11151F',
+            background: '#101217',
             border: `1px solid ${hexA(color, 0.42)}`,
             color,
             display: 'inline-flex',
@@ -70,7 +70,7 @@ export default function GroupAvatar({ group, size = 40, badge = false }) {
 
 function hexA(hex, alpha) {
   const h = String(hex).replace('#', '');
-  if (h.length !== 6) return `rgba(245,158,11,${alpha})`;
+  if (h.length !== 6) return `rgba(228,180,90,${alpha})`;
   const r = parseInt(h.slice(0, 2), 16);
   const g = parseInt(h.slice(2, 4), 16);
   const b = parseInt(h.slice(4, 6), 16);

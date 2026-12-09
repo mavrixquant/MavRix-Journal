@@ -8,9 +8,6 @@ import { RootProviders } from '@/app/providers/RootProviders';
 import { Toaster } from '@/shared/ui/sonner';
 
 import '@/styles/global.css';
-import '@fontsource/space-grotesk';
-import '@fontsource/inter';
-import '@fontsource/ibm-plex-mono';
 import '@/shared/charts/register';
 
 ReactDOM.createRoot(document.getElementById('root')).render(
@@ -23,11 +20,12 @@ ReactDOM.createRoot(document.getElementById('root')).render(
           position="bottom-right"
           toastOptions={{
             style: {
-              background: '#11151F',
-              border: '1px solid #212836',
-              color: '#E7E9EE',
-              fontFamily: "'IBM Plex Mono', monospace",
+              background: '#101217',
+              border: '1px solid rgba(255,255,255,0.10)',
+              color: '#F2F4F8',
+              fontFamily: "'JetBrains Mono', ui-monospace, monospace",
               fontSize: '12.5px',
+              boxShadow: '0 20px 44px -12px rgba(0,0,0,0.75)',
             },
           }}
         />

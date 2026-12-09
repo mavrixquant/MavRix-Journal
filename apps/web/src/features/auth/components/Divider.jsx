@@ -8,19 +8,19 @@ export function Divider() {
         margin: '22px 0',
       }}
     >
-      <span style={{ flex: 1, height: 1, background: 'rgba(255,255,255,.05)' }} />
+      <span style={{ flex: 1, height: 1, background: 'rgba(255,255,255,.06)' }} />
       <span
         style={{
-          color: '#545E6E',
+          color: '#596173',
           fontSize: 10,
-          fontFamily: "'IBM Plex Mono', ui-monospace, monospace",
+          fontFamily: "var(--font-mono, 'JetBrains Mono', ui-monospace, monospace)",
           letterSpacing: '.18em',
           fontWeight: 700,
         }}
       >
         OR
       </span>
-      <span style={{ flex: 1, height: 1, background: 'rgba(255,255,255,.05)' }} />
+      <span style={{ flex: 1, height: 1, background: 'rgba(255,255,255,.06)' }} />
     </div>
   );
 }

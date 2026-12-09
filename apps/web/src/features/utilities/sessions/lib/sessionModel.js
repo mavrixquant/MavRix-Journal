@@ -16,17 +16,17 @@ import { NY, LONDON, MIN, DAY, zonedParts, zonedToUtc, addDays } from './tz';
 /* ------------------------------------------------------------------ */
 // Display metadata keyed by the session names used in time.js.
 const SESSION_META = {
-  Asia: { id: 'asia', desc: 'Tokyo, Sydney, Singapore', color: '#7c8cff' },
-  London: { id: 'london', desc: 'European open', color: '#378ADD' },
-  'NY Pre-Market': { id: 'ny-pre', desc: 'Early positioning, data releases', color: '#f5b94a' },
+  Asia: { id: 'asia', desc: 'Tokyo, Sydney, Singapore', color: '#818CF8' },
+  London: { id: 'london', desc: 'European open', color: '#4DA6FF' },
+  'NY Pre-Market': { id: 'ny-pre', desc: 'Early positioning, data releases', color: '#E4B45A' },
   'NY AM': { id: 'ny-am', desc: 'Data and cash open, deepest liquidity', color: 'var(--accent)' },
-  'NY Lunch': { id: 'ny-lunch', desc: 'Thin books, choppy ranges', color: '#8892A3' },
-  'NY PM': { id: 'ny-pm', desc: 'Afternoon push into the close', color: '#4ade80' },
-  'After Hours': { id: 'after', desc: 'Post-close, earnings reactions', color: '#a78bfa' },
+  'NY Lunch': { id: 'ny-lunch', desc: 'Thin books, choppy ranges', color: '#949CAB' },
+  'NY PM': { id: 'ny-pm', desc: 'Afternoon push into the close', color: '#18D49E' },
+  'After Hours': { id: 'after', desc: 'Post-close, earnings reactions', color: '#B388FF' },
 };
 
 export const SESSIONS = SESSION_RANGES.map((r) => ({
-  ...(SESSION_META[r.name] || { id: r.name, desc: '', color: '#8892A3' }),
+  ...(SESSION_META[r.name] || { id: r.name, desc: '', color: '#949CAB' }),
   name: r.name,
   start: r.start,
   end: r.end,
@@ -101,9 +101,9 @@ export function buildIntervals(tz, windows, now, { back = 2, fwd = 9, skip } = {
 /* Regional market centres + overlaps                                  */
 /* ------------------------------------------------------------------ */
 export const CENTERS = [
-  { id: 'tokyo', name: 'Tokyo', tz: 'Asia/Tokyo', start: 540, end: 1080, color: '#7c8cff' },
-  { id: 'london', name: 'London', tz: LONDON, start: 480, end: 1020, color: '#378ADD' },
-  { id: 'newyork', name: 'New York', tz: NY, start: 480, end: 1020, color: '#4ade80' },
+  { id: 'tokyo', name: 'Tokyo', tz: 'Asia/Tokyo', start: 540, end: 1080, color: '#818CF8' },
+  { id: 'london', name: 'London', tz: LONDON, start: 480, end: 1020, color: '#4DA6FF' },
+  { id: 'newyork', name: 'New York', tz: NY, start: 480, end: 1020, color: '#18D49E' },
 ];
 const WEEKDAYS = [1, 2, 3, 4, 5];
 

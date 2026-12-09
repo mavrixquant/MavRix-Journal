@@ -23,28 +23,30 @@ const CSS = `
   .atp-search { position: relative; flex: 1; min-width: 220px; }
   .atp-search input {
     width: 100%; padding: 9px 12px 9px 34px;
-    background: rgba(10,13,19,.6);
+    background: rgba(6,7,9,.65);
     border: 1px solid rgba(255,255,255,.1);
-    border-radius: 10px; color: #E7E9EE;
-    font-family: 'IBM Plex Mono', ui-monospace, monospace;
+    border-radius: 10px; color: #EEF0F5;
+    font-family: 'JetBrains Mono', ui-monospace, monospace;
     font-size: 12.5px; outline: none; box-sizing: border-box;
+    transition: border-color .18s cubic-bezier(0.16, 1, 0.3, 1), box-shadow .2s cubic-bezier(0.16, 1, 0.3, 1);
   }
   .atp-search input:focus { border-color: var(--accent); box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 15%, transparent); }
   .atp-search-icon {
     position: absolute; left: 12px; top: 50%;
-    transform: translateY(-50%); color: #545E6E; pointer-events: none;
+    transform: translateY(-50%); color: #5B6474; pointer-events: none;
   }
   .atp-input {
     padding: 9px 12px;
-    background: rgba(10,13,19,.6);
+    background: rgba(6,7,9,.65);
     border: 1px solid rgba(255,255,255,.1);
     border-radius: 10px;
-    color: #E7E9EE;
-    font-family: 'IBM Plex Mono', ui-monospace, monospace;
+    color: #EEF0F5;
+    font-family: 'JetBrains Mono', ui-monospace, monospace;
     font-size: 12px;
     outline: none;
     box-sizing: border-box;
     color-scheme: dark;
+    transition: border-color .18s cubic-bezier(0.16, 1, 0.3, 1), box-shadow .2s cubic-bezier(0.16, 1, 0.3, 1);
   }
   .atp-input:focus { border-color: var(--accent); box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 15%, transparent); }
   .atp-input.sm { width: 130px; }
@@ -52,42 +54,42 @@ const CSS = `
 
   .atp-card {
     border-radius: 14px;
-    background: linear-gradient(180deg, rgba(15,18,26,.72), rgba(15,18,26,.55));
-    border: 1px solid rgba(255,255,255,.08);
-    box-shadow: 0 20px 50px -30px rgba(0,0,0,.9);
+    background: linear-gradient(180deg, rgba(16,18,23,.86), rgba(11,13,18,.78));
+    border: 1px solid rgba(255,255,255,.07);
+    box-shadow: 0 20px 50px -30px rgba(0,0,0,.9), inset 0 1px 0 rgba(255,255,255,.06);
     overflow: hidden;
   }
-  .atp-table { width: 100%; border-collapse: collapse; font-family: 'IBM Plex Mono', ui-monospace, monospace; font-size: 11.5px; }
+  .atp-table { width: 100%; border-collapse: collapse; font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 11.5px; font-variant-numeric: tabular-nums; }
   .atp-th {
     padding: 10px 12px; text-align: left;
     font-size: 9.5px; font-weight: 700;
     letter-spacing: .08em; text-transform: uppercase;
-    color: #8892A3; background: rgba(0,0,0,.2);
+    color: #949CAB; background: #101217;
     border-bottom: 1px solid rgba(255,255,255,.08);
     white-space: nowrap;
   }
   .atp-th.right { text-align: right; }
-  .atp-tr { transition: background-color .12s; }
+  .atp-tr { transition: background-color .12s cubic-bezier(0.16, 1, 0.3, 1); }
   .atp-tr:hover { background: rgba(255,255,255,.025); }
   .atp-td {
     padding: 10px 12px;
     border-bottom: 1px solid rgba(255,255,255,.04);
-    color: #E7E9EE;
+    color: #EEF0F5;
     vertical-align: middle;
     white-space: nowrap;
   }
-  .atp-td.muted { color: #8892A3; }
+  .atp-td.muted { color: #949CAB; }
   .atp-td.right { text-align: right; }
-  .atp-td.pos { color: #35C4A1; font-weight: 700; }
-  .atp-td.neg { color: #ef4444; font-weight: 700; }
+  .atp-td.pos { color: #18D49E; font-weight: 700; }
+  .atp-td.neg { color: #F45866; font-weight: 700; }
   .atp-td.notes {
     white-space: nowrap;
     max-width: 220px;
     overflow: hidden;
     text-overflow: ellipsis;
   }
-  .atp-dir-long  { color: #35C4A1; font-weight: 600; }
-  .atp-dir-short { color: #ef4444; font-weight: 600; }
+  .atp-dir-long  { color: #18D49E; font-weight: 600; }
+  .atp-dir-short { color: #F45866; font-weight: 600; }
   .atp-link {
     color: var(--accent); text-decoration: none; font-weight: 600;
   }
@@ -99,20 +101,23 @@ const CSS = `
     border-radius: 7px;
     border: 1px solid rgba(255,255,255,.09);
     background: rgba(255,255,255,.025);
-    color: #8892A3; cursor: pointer;
-    transition: all .18s;
+    color: #949CAB; cursor: pointer;
+    transition: all .18s cubic-bezier(0.16, 1, 0.3, 1);
   }
   .atp-btn-icon.danger:hover:not(:disabled) {
-    color: #f87171;
-    border-color: rgba(239,68,68,.42);
-    background: rgba(239,68,68,.08);
+    color: #F45866;
+    border-color: rgba(244,88,102,.42);
+    background: rgba(244,88,102,.08);
   }
   .atp-btn-icon:disabled { opacity: .35; cursor: not-allowed; }
 
   .atp-loading {
     padding: 60px 24px; text-align: center;
-    color: #8892A3; font-family: 'IBM Plex Mono', ui-monospace, monospace;
+    color: #949CAB; font-family: 'JetBrains Mono', ui-monospace, monospace;
     font-size: 12.5px;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .atp-search input, .atp-input, .atp-tr, .atp-btn-icon { transition: none !important; }
   }
 `;
 

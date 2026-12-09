@@ -77,7 +77,7 @@ export default function MonthlyChart() {
         x: baseCategoryAxis({
           ticks: {
             color: chartColors.textLight,
-            font: { family: "'IBM Plex Mono', monospace", size: 10, weight: 500 },
+            font: { family: "'JetBrains Mono', monospace", size: 10, weight: 500 },
             maxRotation: 45,
             minRotation: 0,
           },
@@ -85,7 +85,7 @@ export default function MonthlyChart() {
         y: baseAxis({
           ticks: {
             color: chartColors.text,
-            font: { family: "'IBM Plex Mono', monospace", size: 10 },
+            font: { family: "'JetBrains Mono', monospace", size: 10 },
             callback: (v) =>
               isMoney
                 ? `${v >= 0 ? '+' : ''}$${v}`
@@ -109,11 +109,11 @@ export default function MonthlyChart() {
           minHeight: 0,
           gap: 8,
           color: chartColors.textDim,
-          fontFamily: "'IBM Plex Mono', monospace",
+          fontFamily: "'JetBrains Mono', monospace",
           fontSize: 12,
           border: `1px dashed ${chartColors.grid}`,
           borderRadius: 10,
-          background: 'rgba(17,21,31,.4)',
+          background: 'rgba(16,18,23,.55)',
         }}
       >
         <svg

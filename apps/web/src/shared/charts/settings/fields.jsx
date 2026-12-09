@@ -2,8 +2,8 @@ import { Check } from 'lucide-react';
 import { LINE_STYLES, isHexColor, parseColor } from '../../utils/colorUtil';
 
 const PALETTE = [
-  '#F5B544', '#FF5C5C', '#35C4A1', '#5EA8FF', '#B58CFF', '#FF8AD8',
-  '#FFD166', '#7DD3FC', '#E7E9EE', '#8892A3',
+  '#E4B45A', '#F45866', '#18D49E', '#4DA6FF', '#B388FF', '#FF8AD8',
+  '#F6DA98', '#2ED8E6', '#EEF0F5', '#949CAB',
 ];
 
 export function Row({ label, htmlFor, children, check }) {
@@ -29,7 +29,7 @@ export function ColorField({ value, onChange, label = 'Colour' }) {
         />
       ))}
       <label className="cs-custom" title="Custom colour" style={!PALETTE.includes(hex) && isHexColor(hex) ? { background: hex, borderStyle: 'solid' } : undefined}>
-        {PALETTE.includes(hex) ? '+' : <Check size={11} color="#0A0D14" />}
+        {PALETTE.includes(hex) ? '+' : <Check size={11} color="#060709" />}
         <input type="color" value={hex} onChange={(e) => onChange(e.target.value)} aria-label={`Custom ${label}`} />
       </label>
     </div>

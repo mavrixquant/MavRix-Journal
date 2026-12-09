@@ -16,7 +16,7 @@ export default function AdminSidebar({ onNavigate }) {
         flexShrink: 0,
         height: '100%',
         borderRight: '1px solid rgba(255,255,255,.08)',
-        background: '#0F121A',
+        background: '#0B0D12',
         display: 'flex',
         flexDirection: 'column',
         overflow: 'hidden',

@@ -26,16 +26,16 @@ const CSS = `
   .frm2-modal {
     --line: rgba(255,255,255,.085);
     --line-soft: rgba(255,255,255,.05);
-    --ink-1: #E7E9EE; --ink-2: #8892A3; --ink-3: #545E6E;
+    --ink-1: #EEF0F5; --ink-2: #949CAB; --ink-3: #5B6474;
     width: 100%; max-width: 540px; max-height: 82vh; max-height: 82dvh;
     display: flex; flex-direction: column;
-    background: linear-gradient(180deg, #12161F, #0C1017);
+    background: linear-gradient(180deg, #151820, #0B0D12);
     border: 1px solid var(--line);
     border-radius: 16px;
-    box-shadow: 0 40px 100px -30px rgba(0,0,0,.95), 0 0 0 1px var(--accent-soft);
+    box-shadow: inset 0 1px 0 rgba(255,255,255,.06), 0 40px 100px -30px rgba(0,0,0,.95), 0 0 0 1px var(--accent-soft);
     color: var(--ink-1); overflow: hidden; position: relative;
-    animation: frm2Pop .28s cubic-bezier(.2,.8,.25,1);
-    font-family: Inter, ui-sans-serif, system-ui, -apple-system, sans-serif;
+    animation: frm2Pop .28s cubic-bezier(0.16, 1, 0.3, 1);
+    font-family: var(--font-sans);
   }
   .frm2-modal::before {
     content: ''; position: absolute;
@@ -64,7 +64,7 @@ const CSS = `
   }
   .frm2-sub {
     margin: 3px 0 0;
-    font-family: 'IBM Plex Mono', ui-monospace, monospace;
+    font-family: 'JetBrains Mono', ui-monospace, monospace;
     font-size: 10.5px; color: var(--ink-3); letter-spacing: .02em;
   }
   .frm2-head-actions {
@@ -88,18 +88,18 @@ const CSS = `
   }
   .frm2-body::-webkit-scrollbar { width: 6px; }
   .frm2-body::-webkit-scrollbar-thumb {
-    background: rgba(255,255,255,.08); border-radius: 99px;
+    background: rgba(255,255,255,.1); border-radius: 4px;
   }
   .frm2-foot {
     padding: 14px 22px;
     border-top: 1px solid var(--line-soft);
     display: flex; align-items: center; justify-content: space-between;
     gap: 10px;
-    background: rgba(0,0,0,.15);
+    background: rgba(0,0,0,.18);
     flex-shrink: 0;
   }
   .frm2-count {
-    font-family: 'IBM Plex Mono', ui-monospace, monospace;
+    font-family: 'JetBrains Mono', ui-monospace, monospace;
     font-size: 10.5px; color: var(--ink-3); letter-spacing: .02em;
   }
   .frm2-btn {
@@ -107,9 +107,9 @@ const CSS = `
     padding: 9px 16px; border-radius: 10px;
     border: 1px solid rgba(255,255,255,.1);
     background: rgba(255,255,255,.03); color: var(--ink-2);
-    font-family: 'IBM Plex Mono', ui-monospace, monospace;
+    font-family: 'JetBrains Mono', ui-monospace, monospace;
     font-size: 11.5px; font-weight: 600; letter-spacing: .02em;
-    cursor: pointer; transition: all .2s;
+    cursor: pointer; transition: all .2s cubic-bezier(0.16, 1, 0.3, 1);
   }
   .frm2-btn:hover {
     color: var(--ink-1);

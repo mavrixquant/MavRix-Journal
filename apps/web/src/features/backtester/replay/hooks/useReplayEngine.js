@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { toast } from 'sonner';
 import { evaluatePropRules } from '../../lib/propRules';
-import { barTouchesLevel, checkFill, newTradeId, unrealisedPnl } from '../../lib/replayMath';
+import { checkFill, newTradeId, unrealisedPnl } from '../../lib/replayMath';
 import { checkOrderFill, deriveOrderType, isOpenPosition, isPending, orderLabel } from '../../lib/orders';
 import { snapToBar, toMs } from '../../lib/time';
 
@@ -28,13 +28,6 @@ function indexTradesBySymbol(trades) {
     }
   }
   return map;
-}
-
-/**
- * Build a Set of trade IDs currently being processed (for fill detection).
- */
-function buildProcessingSet(trades) {
-  return new Set(trades.map((t) => t.tradeId));
 }
 
 /**

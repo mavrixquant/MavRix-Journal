@@ -50,9 +50,9 @@ export default class AdminErrorBoundary extends Component {
           alignItems: 'center',
           justifyContent: 'center',
           padding: 24,
-          background: '#0A0D13',
-          color: '#E7E9EE',
-          fontFamily: 'Inter, ui-sans-serif, system-ui, sans-serif',
+          background: '#060709',
+          color: '#EEF0F5',
+          fontFamily: "var(--font-sans, 'Plus Jakarta Sans', system-ui, sans-serif)",
         }}
       >
         <div
@@ -60,11 +60,11 @@ export default class AdminErrorBoundary extends Component {
             maxWidth: 640,
             width: '100%',
             background:
-              'linear-gradient(180deg, rgba(18,21,28,.82), rgba(12,16,23,.72))',
-            border: '1px solid rgba(239,68,68,.35)',
+              'linear-gradient(180deg, rgba(21,24,32,.9), rgba(12,14,19,.84))',
+            border: '1px solid rgba(244,88,102,.35)',
             borderRadius: 16,
             padding: '28px 28px 24px',
-            boxShadow: '0 40px 100px -40px rgba(0,0,0,.9)',
+            boxShadow: 'inset 0 1px 0 rgba(255,255,255,.06), 0 40px 100px -40px rgba(0,0,0,.92)',
           }}
         >
           <div
@@ -72,12 +72,12 @@ export default class AdminErrorBoundary extends Component {
               display: 'inline-flex',
               alignItems: 'center',
               gap: 8,
-              fontFamily: "'IBM Plex Mono', monospace",
+              fontFamily: "var(--font-mono, 'JetBrains Mono', monospace)",
               fontSize: 10,
               fontWeight: 700,
               letterSpacing: '.18em',
               textTransform: 'uppercase',
-              color: '#f87171',
+              color: '#F45866',
               marginBottom: 12,
             }}
           >
@@ -86,8 +86,8 @@ export default class AdminErrorBoundary extends Component {
                 width: 6,
                 height: 6,
                 borderRadius: '50%',
-                background: '#ef4444',
-                boxShadow: '0 0 10px #ef4444',
+                background: '#F45866',
+                boxShadow: '0 0 10px #F45866',
               }}
             />
             Admin panel error
@@ -96,6 +96,7 @@ export default class AdminErrorBoundary extends Component {
           <h1
             style={{
               margin: '0 0 8px',
+              fontFamily: "var(--font-display, 'Outfit', sans-serif)",
               fontSize: '1.35rem',
               fontWeight: 700,
               letterSpacing: '-.02em',
@@ -109,8 +110,8 @@ export default class AdminErrorBoundary extends Component {
               margin: '0 0 20px',
               fontSize: 13,
               lineHeight: 1.7,
-              color: '#8892A3',
-              fontFamily: "'IBM Plex Mono', monospace",
+              color: '#949CAB',
+              fontFamily: "var(--font-mono, 'JetBrains Mono', monospace)",
             }}
           >
             Copy the error below if you need help debugging, then reload. The
@@ -126,8 +127,8 @@ export default class AdminErrorBoundary extends Component {
               borderRadius: 10,
               fontSize: 11.5,
               lineHeight: 1.55,
-              color: '#fca5a5',
-              fontFamily: "'IBM Plex Mono', monospace",
+              color: '#FF9EA7',
+              fontFamily: "var(--font-mono, 'JetBrains Mono', monospace)",
               overflowX: 'auto',
               maxHeight: 240,
             }}
@@ -145,8 +146,8 @@ export default class AdminErrorBoundary extends Component {
                 borderRadius: 10,
                 border: 'none',
                 background: 'linear-gradient(135deg, var(--accent), var(--accent-2))',
-                color: '#0D1117',
-                fontFamily: "'IBM Plex Mono', monospace",
+                color: '#090B0F',
+                fontFamily: "var(--font-mono, 'JetBrains Mono', monospace)",
                 fontSize: 12,
                 fontWeight: 700,
                 letterSpacing: '.02em',
@@ -163,8 +164,8 @@ export default class AdminErrorBoundary extends Component {
                 borderRadius: 10,
                 border: '1px solid rgba(255,255,255,.14)',
                 background: 'rgba(255,255,255,.03)',
-                color: '#8892A3',
-                fontFamily: "'IBM Plex Mono', monospace",
+                color: '#949CAB',
+                fontFamily: "var(--font-mono, 'JetBrains Mono', monospace)",
                 fontSize: 12,
                 fontWeight: 600,
                 letterSpacing: '.02em',

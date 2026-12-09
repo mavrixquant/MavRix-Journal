@@ -37,7 +37,7 @@ const STATUS_META = {
 const CSS = `
   .icm-overlay {
     position: fixed; inset: 0; z-index: 2500;
-    background: rgba(4,6,9,.72);
+    background: rgba(6,7,9,.78);
     backdrop-filter: blur(10px);
     -webkit-backdrop-filter: blur(10px);
     display: flex; align-items: center; justify-content: center;
@@ -47,16 +47,16 @@ const CSS = `
   .icm-modal {
     --line: rgba(255,255,255,.085);
     --line-soft: rgba(255,255,255,.05);
-    --ink-1: #E7E9EE; --ink-2: #8892A3; --ink-3: #545E6E;
+    --ink-1: #EEF0F5; --ink-2: #949CAB; --ink-3: #5B6474;
     width: 100%; max-width: 980px; max-height: 90vh; max-height: 90dvh;
     display: flex; flex-direction: column;
-    background: linear-gradient(180deg, #12161F, #0C1017);
+    background: linear-gradient(180deg, #151820, #0B0D12);
     border: 1px solid var(--line);
     border-radius: 16px;
-    box-shadow: 0 40px 100px -30px rgba(0,0,0,.95), 0 0 0 1px var(--accent-soft);
+    box-shadow: 0 40px 100px -30px rgba(0,0,0,.95), 0 0 0 1px var(--accent-soft), inset 0 1px 0 rgba(255,255,255,.06);
     color: var(--ink-1); overflow: hidden; position: relative;
-    animation: icmPop .28s cubic-bezier(.2,.8,.25,1);
-    font-family: Inter, ui-sans-serif, system-ui, -apple-system, sans-serif;
+    animation: icmPop .28s cubic-bezier(0.16, 1, 0.3, 1);
+    font-family: var(--font-sans, 'Plus Jakarta Sans', ui-sans-serif, system-ui, -apple-system, sans-serif);
   }
   .icm-modal::before {
     content: ''; position: absolute;
@@ -77,7 +77,7 @@ const CSS = `
   .icm-title { margin: 0; font-size: 15px; font-weight: 700; letter-spacing: -.01em; }
   .icm-sub {
     margin: 3px 0 0;
-    font-family: 'IBM Plex Mono', ui-monospace, monospace;
+    font-family: 'JetBrains Mono', ui-monospace, monospace;
     font-size: 10.5px; color: var(--ink-3); letter-spacing: .02em;
     word-break: break-all;
   }
@@ -109,20 +109,21 @@ const CSS = `
     min-width: 0;
   }
   .icm-stat-label {
-    font-family: 'IBM Plex Mono', monospace;
+    font-family: 'JetBrains Mono', monospace;
     font-size: 9px; font-weight: 700;
     letter-spacing: .14em; text-transform: uppercase;
     color: var(--ink-3);
   }
   .icm-stat-value {
-    font-family: 'IBM Plex Mono', monospace;
+    font-family: 'JetBrains Mono', monospace;
+    font-variant-numeric: tabular-nums;
     font-size: 15px; font-weight: 700;
     color: var(--ink-1);
     letter-spacing: -.01em;
     line-height: 1.15;
   }
-  .icm-stat-value.ok { color: #4ade80; }
-  .icm-stat-value.bad { color: #f87171; }
+  .icm-stat-value.ok { color: #18D49E; }
+  .icm-stat-value.bad { color: #F45866; }
   .icm-stat-value.amber { color: var(--accent); }
 
   .icm-body {
@@ -135,20 +136,21 @@ const CSS = `
   .icm-body::-webkit-scrollbar { width: 8px; }
   .icm-body::-webkit-scrollbar-thumb {
     background: rgba(255,255,255,.08);
-    border-radius: 99px;
+    border-radius: 4px;
   }
 
   .icm-table {
     width: 100%; border-collapse: collapse;
-    font-family: 'IBM Plex Mono', monospace; font-size: 11.5px;
+    font-family: 'JetBrains Mono', monospace; font-size: 11.5px;
+    font-variant-numeric: tabular-nums;
   }
   .icm-table thead th {
     position: sticky; top: 0; z-index: 2;
     padding: 10px 12px;
     text-align: left;
     font-size: 9.5px; font-weight: 700; letter-spacing: .08em;
-    text-transform: uppercase; color: #8892A3;
-    background: #141821;
+    text-transform: uppercase; color: #949CAB;
+    background: #101217;
     border-bottom: 1px solid rgba(255,255,255,.08);
     white-space: nowrap;
   }
@@ -159,12 +161,12 @@ const CSS = `
     background: color-mix(in srgb, var(--accent) 6%, transparent);
   }
   .icm-table tbody tr.is-failed-row {
-    background: rgba(239,68,68,.05);
+    background: rgba(244,88,102,.05);
   }
   .icm-table tbody td {
     padding: 8px 12px;
     border-bottom: 1px solid rgba(255,255,255,.04);
-    color: #E7E9EE;
+    color: #EEF0F5;
     vertical-align: middle;
   }
   .icm-table tbody td.right { text-align: right; }
@@ -175,7 +177,7 @@ const CSS = `
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
-    color: #fca5a5;
+    color: #FF8A95;
     font-size: 10.5px;
   }
   .icm-error-cell.is-empty { color: var(--ink-3); }
@@ -183,31 +185,31 @@ const CSS = `
   .icm-badge {
     display: inline-flex; align-items: center; gap: 5px;
     padding: 2px 9px;
-    border-radius: 99px;
-    font-family: 'IBM Plex Mono', monospace;
+    border-radius: 5px;
+    font-family: 'JetBrains Mono', monospace;
     font-size: 10px; font-weight: 700;
     letter-spacing: .04em; text-transform: uppercase;
     border: 1px solid;
     white-space: nowrap;
   }
-  .icm-badge.is-pending   { color: #8892A3; background: rgba(255,255,255,.03); border-color: rgba(255,255,255,.10); }
+  .icm-badge.is-pending   { color: #949CAB; background: rgba(255,255,255,.03); border-color: rgba(255,255,255,.10); }
   .icm-badge.is-running   { color: var(--accent); background: color-mix(in srgb, var(--accent) 10%, transparent); border-color: color-mix(in srgb, var(--accent) 30%, transparent); }
-  .icm-badge.is-succeeded { color: #4ade80; background: rgba(34,197,94,.08); border-color: rgba(34,197,94,.28); }
-  .icm-badge.is-failed    { color: #f87171; background: rgba(239,68,68,.08); border-color: rgba(239,68,68,.28); }
-  .icm-badge.is-stopped   { color: #8892A3; background: rgba(255,255,255,.03); border-color: rgba(255,255,255,.10); }
-  .icm-badge.is-skipped   { color: #8892A3; background: rgba(255,255,255,.03); border-color: rgba(255,255,255,.10); }
+  .icm-badge.is-succeeded { color: #18D49E; background: rgba(24,212,158,.08); border-color: rgba(24,212,158,.28); }
+  .icm-badge.is-failed    { color: #F45866; background: rgba(244,88,102,.08); border-color: rgba(244,88,102,.28); }
+  .icm-badge.is-stopped   { color: #949CAB; background: rgba(255,255,255,.03); border-color: rgba(255,255,255,.10); }
+  .icm-badge.is-skipped   { color: #949CAB; background: rgba(255,255,255,.03); border-color: rgba(255,255,255,.10); }
   .icm-spin { animation: icmSpin .8s linear infinite; }
 
   .icm-loading {
     display: flex; flex-direction: column; align-items: center; justify-content: center;
     gap: 14px; padding: 60px 20px;
     color: var(--ink-2);
-    font-family: 'IBM Plex Mono', monospace; font-size: 12.5px;
+    font-family: 'JetBrains Mono', monospace; font-size: 12.5px;
   }
   .icm-empty {
     padding: 60px 20px; text-align: center;
     color: var(--ink-3);
-    font-family: 'IBM Plex Mono', monospace; font-size: 12px;
+    font-family: 'JetBrains Mono', monospace; font-size: 12px;
   }
 
   .icm-foot {
@@ -219,7 +221,7 @@ const CSS = `
   }
   .icm-live {
     display: inline-flex; align-items: center; gap: 6px;
-    font-family: 'IBM Plex Mono', monospace;
+    font-family: 'JetBrains Mono', monospace;
     font-size: 10px; font-weight: 700;
     letter-spacing: .12em; text-transform: uppercase;
     color: var(--accent);
@@ -228,14 +230,13 @@ const CSS = `
     width: 6px; height: 6px; border-radius: 50%;
     background: var(--accent);
     box-shadow: 0 0 8px color-mix(in srgb, var(--accent) 70%, transparent);
-    animation: icmLive 1.4s ease-in-out infinite;
   }
   .icm-btn {
     display: inline-flex; align-items: center; gap: 7px;
     padding: 8px 16px; border-radius: 9px;
     border: 1px solid rgba(255,255,255,.1);
     background: rgba(255,255,255,.03); color: var(--ink-2);
-    font-family: 'IBM Plex Mono', monospace;
+    font-family: 'JetBrains Mono', monospace;
     font-size: 11.5px; font-weight: 600; letter-spacing: .02em;
     cursor: pointer; transition: all .18s;
     white-space: nowrap;
@@ -249,10 +250,9 @@ const CSS = `
   @keyframes icmPop    { from { opacity: 0; transform: translateY(-10px) scale(.97); } to { opacity: 1; transform: none; } }
   @keyframes icmGrad   { 0% { background-position: 0% 50%; } 100% { background-position: 200% 50%; } }
   @keyframes icmSpin   { to { transform: rotate(360deg); } }
-  @keyframes icmLive   { 0%,100% { opacity: 1; transform: scale(1); } 50% { opacity: .4; transform: scale(.75); } }
 
   @media (prefers-reduced-motion: reduce) {
-    .icm-modal, .icm-modal::before, .icm-spin, .icm-live-dot { animation: none !important; }
+    .icm-modal, .icm-modal::before, .icm-spin, .icm-overlay { animation: none !important; }
     .icm-btn, .icm-close { transition: none !important; }
   }
   @media (max-width: 700px) {

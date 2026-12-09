@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { barTouchesLevel, checkFill, buildDisplayEntries, displayUpTo } from './replayMath.js';
+import { barTouchesLevel, checkFill, buildDisplayEntries } from './replayMath.js';
 
 describe('barTouchesLevel', () => {
   const mockBar = { open: 100, high: 110, low: 90, close: 105, volume: 1000 };

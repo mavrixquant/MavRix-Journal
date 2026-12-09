@@ -1,10 +1,7 @@
 // Pure indicator maths + registry. Bars are { time, open, high, low, close, volume }.
 //
-// Every indicator has editable INPUTS (period, source, ...) and per-line STYLE
-// (colour, opacity, width, line style, visibility). Overrides live in a tiny
-// persisted store (`indicatorStore`); the registry entries read it through
-// getters, so anything that already renders `ind.label`, `ind.lines[].color`
-// or calls `ind.calc(bars)` automatically reflects the user's settings.
+// Supports both dynamic multi-instance indicator IDs (via IndicatorMenu /
+// resolveIndicator) and legacy fixed IDs (migrated automatically).
 import { composeColor, parseColor } from '../utils/colorUtil';
 
 const num = (v) => Number(v);
@@ -43,6 +40,38 @@ export function sma(bars, n, src = 'close') {
     if (i >= n - 1) out.push({ time: bars[i].time, value: sum / n });
   });
   return out;
+}
+
+export function wma(bars, n, src = 'close') {
+  const out = [];
+  const v = bars.map((b) => pickSource(b, src));
+  const denom = (n * (n + 1)) / 2;
+  for (let i = n - 1; i < v.length; i++) {
+    let sum = 0;
+    for (let j = 0; j < n; j++) sum += v[i - n + 1 + j] * (j + 1);
+    out.push({ time: bars[i].time, value: sum / denom });
+  }
+  return out;
+}
+
+export function stochastic(bars, kLen = 14, smooth = 3, dLen = 3) {
+  const raw = [];
+  for (let i = kLen - 1; i < bars.length; i++) {
+    let hh = -Infinity, ll = Infinity;
+    for (let j = i - kLen + 1; j <= i; j++) { hh = Math.max(hh, num(bars[j].high)); ll = Math.min(ll, num(bars[j].low)); }
+    raw.push({ time: bars[i].time, value: hh === ll ? 50 : ((num(bars[i].close) - ll) / (hh - ll)) * 100 });
+  }
+  const smoothSeries = (arr, n) => {
+    const out = [];
+    for (let i = n - 1; i < arr.length; i++) {
+      let sum = 0;
+      for (let j = i - n + 1; j <= i; j++) sum += arr[j].value;
+      out.push({ time: arr[i].time, value: sum / n });
+    }
+    return out;
+  };
+  const k = smoothSeries(raw, Math.max(1, smooth));
+  return { k, d: smoothSeries(k, Math.max(1, dLen)) };
 }
 
 // EMA seeded with an SMA of the first n values (matches most platforms).
@@ -130,7 +159,7 @@ export function rsi(bars, n = 14, src = 'close') {
   return out;
 }
 
-export function macd(bars, fast = 12, slow = 26, signal = 9, src = 'close', up = 'rgba(53,196,161,.55)', down = 'rgba(255,92,92,.55)') {
+export function macd(bars, fast = 12, slow = 26, signal = 9, src = 'close', up = 'rgba(24,212,158,.55)', down = 'rgba(244,88,102,.55)') {
   const closes = bars.map((b) => pickSource(b, src));
   const ef = emaValues(closes, fast);
   const es = emaValues(closes, slow);
@@ -178,125 +207,88 @@ export function heikinAshi(bars) {
   });
 }
 
-/* ------------------------------ settings store ------------------------------ */
-// { [indicatorId]: { params: {…}, lines: { [lineKey]: { color, opacity, width, style, visible, colorDown? } }, hidden } }
-const STORE_KEY = 'mavrix:chart:indicator-settings:v1';
-let overrides = (() => {
-  try { return JSON.parse(localStorage.getItem(STORE_KEY)) || {}; } catch { return {}; }
-})();
-let version = 0;
-const listeners = new Set();
-
-function emit() {
-  version += 1;
-  try { localStorage.setItem(STORE_KEY, JSON.stringify(overrides)); } catch { /* private mode / quota */ }
-  listeners.forEach((fn) => fn());
-}
-
-export const indicatorStore = {
-  subscribe(fn) { listeners.add(fn); return () => listeners.delete(fn); },
-  getVersion: () => version,
-  get: (id) => overrides[id] || {},
-  /** Replace one indicator's overrides (pass null to reset it to the defaults). */
-  set(id, next) {
-    if (next == null || (!Object.keys(next.params || {}).length && !Object.keys(next.lines || {}).length && !next.hidden)) delete overrides[id];
-    else overrides[id] = next;
-    emit();
-  },
-  patch(id, fn) { this.set(id, fn(overrides[id] || {})); },
-  snapshot: (id) => JSON.parse(JSON.stringify(overrides[id] || {})),
-  isModified: (id) => !!overrides[id],
-};
-
-/* --------------------------------- registry --------------------------------- */
+/* --------------------------------- families --------------------------------- */
 const SRC_PARAM = { key: 'source', label: 'Source', type: 'select', options: SOURCES.map((s) => ({ value: s.v, label: s.l })) };
 const LEN = (def = 14, min = 1, max = 500) => ({ key: 'period', label: 'Length', type: 'int', min, max, def });
 
-function make(def) {
-  const entry = {
-    id: def.id,
-    group: def.group,
-    overlay: def.overlay,
-    primary: def.primary,
-    intradayOnly: def.intradayOnly,
-    height: def.height,
-    range: def.range,
-    paramSpecs: def.paramSpecs,
-    defaultParams: def.defaults,
-    defaultLines: def.lines,
-    get params() {
-      return { ...def.defaults, ...(overrides[def.id]?.params || {}) };
-    },
-    get hidden() { return !!overrides[def.id]?.hidden; },
-    get label() { return def.title(this.params); },
-    get defaultLabel() { return def.title(def.defaults); },
-    get lines() {
-      const ov = overrides[def.id]?.lines || {};
-      return def.lines.map((ln) => {
-        const o = ov[ln.k] || {};
-        const dflt = parseColor(ln.color);
-        const color = composeColor(o.color ?? dflt.hex, o.opacity ?? dflt.alpha);
-        const style = o.style ?? (ln.lineStyle || (ln.dash ? 'dashed' : 'solid'));
-        const out = {
-          ...ln,
-          color,
-          width: o.width ?? ln.width,
-          lineStyle: style,
-          dash: style !== 'solid',
-          visible: o.visible !== false,
-        };
-        if (ln.type === 'hist') out.colorDown = composeColor(o.colorDown ?? '#ff5c5c', o.opacity ?? 0.55);
-        return out;
-      });
-    },
-    get levels() { return def.levels ? def.levels(this.params) : undefined; },
-    calc(bars) {
-      const p = this.params;
-      const ln = this.lines.find((l) => l.type === 'hist');
-      return def.calc(bars, p, ln ? { up: ln.color, down: ln.colorDown } : undefined);
-    },
-  };
-  return entry;
-}
+export const INSTANCE_COLORS = ['#E4B45A', '#4DA6FF', '#FF8AD8', '#18D49E', '#B388FF', '#F6DA98', '#2ED8E6', '#FF8F5C', '#A3E635', '#EEF0F5'];
+const MA_LENGTHS = [20, 50, 200, 9, 100, 21, 55, 10, 30, 150];
 
-const MA = (id, label, fn, period, color) => make({
-  id, group: 'Moving averages', overlay: true, primary: 'v',
-  paramSpecs: [LEN(period, 1, 500), SRC_PARAM],
-  defaults: { period, source: 'close' },
-  title: (p) => `${label} ${p.period}`,
-  lines: [{ k: 'v', name: label, color }],
+const MA_FAMILY = (id, name, short, fn, desc) => ({
+  id, name, short, desc, group: 'Moving averages', overlay: true, primary: 'v', rotateColor: true,
+  suggest: (n) => ({ period: MA_LENGTHS[n % MA_LENGTHS.length] }),
+  paramSpecs: [LEN(20, 1, 500), SRC_PARAM],
+  defaults: { period: 20, source: 'close' },
+  title: (p) => `${short} ${p.period}`,
+  lines: [{ k: 'v', name: short, color: '#E4B45A' }],
   calc: (b, p) => ({ v: fn(b, p.period, p.source) }),
 });
 
-export const INDICATORS = [
-  MA('ema9', 'EMA', ema, 9, '#FFD166'),
-  MA('ema20', 'EMA', ema, 20, '#F5B544'),
-  MA('ema50', 'EMA', ema, 50, '#5EA8FF'),
-  MA('ema200', 'EMA', ema, 200, '#FF8AD8'),
-  MA('sma50', 'SMA', sma, 50, '#7DD3FC'),
-  MA('sma200', 'SMA', sma, 200, '#B58CFF'),
-  make({
-    id: 'vwap', group: 'Overlays', overlay: true, primary: 'v', intradayOnly: true,
+const FAMILY_LIST = [
+  MA_FAMILY('ema', 'Exponential Moving Average', 'EMA', ema, 'Reacts faster to recent price than an SMA.'),
+  MA_FAMILY('sma', 'Simple Moving Average', 'SMA', sma, 'Plain average of the last N values.'),
+  MA_FAMILY('wma', 'Weighted Moving Average', 'WMA', wma, 'Recent values count more, linearly.'),
+  {
+    id: 'vwap', name: 'VWAP', short: 'VWAP', desc: 'Volume-weighted average price, reset daily.', group: 'Overlays', overlay: true, primary: 'v', intradayOnly: true, rotateColor: true,
     paramSpecs: [{ ...SRC_PARAM, def: 'hlc3' }],
     defaults: { source: 'hlc3' },
     title: () => 'VWAP (daily)',
     lines: [{ k: 'v', name: 'VWAP', color: '#FF8AD8', width: 2 }],
     calc: (b, p) => ({ v: vwap(b, p.source) }),
-  }),
-  make({
-    id: 'bb', group: 'Overlays', overlay: true, primary: 'm',
+  },
+  {
+    id: 'volume', name: 'Volume', short: 'Vol', desc: 'Volume histogram with moving average, standard platform style.', group: 'Volume', overlay: true, isVolumeOverlay: true, primary: 'v', intradayOnly: false, rotateColor: false,
+    paramSpecs: [
+      { key: 'maLength', label: 'MA Length', type: 'int', min: 1, max: 200, def: 20 },
+    ],
+    defaults: { maLength: 20 },
+    title: (p) => `Vol ${p.maLength ? `(${p.maLength})` : ''}`,
+    lines: [
+      { k: 'v', name: 'Volume', color: 'rgba(24,212,158,.75)', colorDown: 'rgba(244,88,102,.75)', type: 'hist' },
+      { k: 'ma', name: 'Volume MA', color: '#4DA6FF', width: 1.5 },
+    ],
+    calc: (bars, p) => {
+      const v = [];
+      const vols = [];
+      const upColor = 'rgba(24,212,158,.75)';
+      const downColor = 'rgba(244,88,102,.75)';
+
+      for (let i = 0; i < bars.length; i++) {
+        const b = bars[i];
+        const val = num(b.volume) || 0;
+        vols.push(val);
+        const isUp = num(b.close) >= num(b.open);
+        v.push({ time: b.time, value: val, color: isUp ? upColor : downColor });
+      }
+
+      const ma = [];
+      const len = p?.maLength || 20;
+      let sum = 0;
+      for (let i = 0; i < vols.length; i++) {
+        sum += vols[i];
+        if (i >= len) sum -= vols[i - len];
+        if (i >= len - 1) {
+          ma.push({ time: bars[i].time, value: sum / len });
+        }
+      }
+
+      return { v, ma };
+    },
+  },
+  {
+    id: 'bb', name: 'Bollinger Bands', short: 'BB', desc: 'Moving average with standard-deviation bands.', group: 'Overlays', overlay: true, primary: 'm',
     paramSpecs: [LEN(20, 2, 500), { key: 'mult', label: 'Std. deviation', type: 'float', min: 0.1, max: 10, step: 0.1, def: 2 }, SRC_PARAM],
     defaults: { period: 20, mult: 2, source: 'close' },
     title: (p) => `Bollinger ${p.period}, ${p.mult}`,
     lines: [
-      { k: 'u', name: 'Upper band', color: 'rgba(94,168,255,.75)', width: 1 },
-      { k: 'm', name: 'Basis', color: 'rgba(94,168,255,.45)', width: 1, dash: true },
-      { k: 'l', name: 'Lower band', color: 'rgba(94,168,255,.75)', width: 1 },
+      { k: 'u', name: 'Upper band', color: 'rgba(77,166,255,.75)', width: 1 },
+      { k: 'm', name: 'Basis', color: 'rgba(77,166,255,.45)', width: 1, dash: true },
+      { k: 'l', name: 'Lower band', color: 'rgba(77,166,255,.75)', width: 1 },
     ],
     calc: (b, p) => bollinger(b, p.period, p.mult, p.source),
-  }),
-  make({
-    id: 'rsi', group: 'Oscillators', overlay: false, primary: 'v', height: 120, range: [0, 100],
+  },
+  {
+    id: 'rsi', name: 'Relative Strength Index', short: 'RSI', desc: 'Momentum oscillator, 0–100.', group: 'Oscillators', overlay: false, primary: 'v', height: 120, range: [0, 100], rotateColor: true,
     paramSpecs: [
       LEN(14, 2, 200), SRC_PARAM,
       { key: 'lower', label: 'Oversold level', type: 'float', min: 1, max: 99, step: 1, def: 30 },
@@ -305,11 +297,29 @@ export const INDICATORS = [
     defaults: { period: 14, source: 'close', lower: 30, upper: 70 },
     title: (p) => `RSI ${p.period}`,
     levels: (p) => [p.lower, p.upper],
-    lines: [{ k: 'v', name: 'RSI', color: '#B58CFF', width: 1.5 }],
+    lines: [{ k: 'v', name: 'RSI', color: '#B388FF', width: 1.5 }],
     calc: (b, p) => ({ v: rsi(b, p.period, p.source) }),
-  }),
-  make({
-    id: 'macd', group: 'Oscillators', overlay: false, primary: 'm', height: 130,
+  },
+  {
+    id: 'stoch', name: 'Stochastic Oscillator', short: 'Stoch', desc: '%K / %D momentum oscillator, 0–100.', group: 'Oscillators', overlay: false, primary: 'k', height: 120, range: [0, 100],
+    paramSpecs: [
+      { key: 'k', label: '%K length', type: 'int', min: 1, max: 200, def: 14 },
+      { key: 'smooth', label: '%K smoothing', type: 'int', min: 1, max: 50, def: 3 },
+      { key: 'd', label: '%D smoothing', type: 'int', min: 1, max: 50, def: 3 },
+      { key: 'lower', label: 'Oversold level', type: 'float', min: 1, max: 99, step: 1, def: 20 },
+      { key: 'upper', label: 'Overbought level', type: 'float', min: 1, max: 99, step: 1, def: 80 },
+    ],
+    defaults: { k: 14, smooth: 3, d: 3, lower: 20, upper: 80 },
+    title: (p) => `Stoch ${p.k}, ${p.smooth}, ${p.d}`,
+    levels: (p) => [p.lower, p.upper],
+    lines: [
+      { k: 'k', name: '%K', color: '#4DA6FF', width: 1.5 },
+      { k: 'd', name: '%D', color: '#E4B45A', width: 1.5 },
+    ],
+    calc: (b, p) => stochastic(b, p.k, p.smooth, p.d),
+  },
+  {
+    id: 'macd', name: 'MACD', short: 'MACD', desc: 'Trend/momentum from two EMAs, with signal and histogram.', group: 'Oscillators', overlay: false, primary: 'm', height: 130,
     paramSpecs: [
       { key: 'fast', label: 'Fast length', type: 'int', min: 1, max: 200, def: 12 },
       { key: 'slow', label: 'Slow length', type: 'int', min: 2, max: 400, def: 26 },
@@ -319,35 +329,216 @@ export const INDICATORS = [
     defaults: { fast: 12, slow: 26, signal: 9, source: 'close' },
     title: (p) => `MACD ${p.fast}, ${p.slow}, ${p.signal}`,
     lines: [
-      { k: 'h', name: 'Histogram', color: 'rgba(53,196,161,.55)', type: 'hist' },
-      { k: 'm', name: 'MACD line', color: '#5EA8FF', width: 1.5 },
-      { k: 's', name: 'Signal line', color: '#F5B544', width: 1.5 },
+      { k: 'h', name: 'Histogram', color: 'rgba(24,212,158,.55)', type: 'hist' },
+      { k: 'm', name: 'MACD line', color: '#4DA6FF', width: 1.5 },
+      { k: 's', name: 'Signal line', color: '#E4B45A', width: 1.5 },
     ],
     calc: (b, p, hist) => macd(b, p.fast, Math.max(p.slow, p.fast + 1), p.signal, p.source, hist?.up, hist?.down),
-  }),
-  make({
-    id: 'atr', group: 'Volatility', overlay: false, primary: 'v', height: 100,
+  },
+  {
+    id: 'atr', name: 'Average True Range', short: 'ATR', desc: 'Volatility in price units.', group: 'Volatility', overlay: false, primary: 'v', height: 100, rotateColor: true,
     paramSpecs: [LEN(14, 1, 200)],
     defaults: { period: 14 },
     title: (p) => `ATR ${p.period}`,
-    lines: [{ k: 'v', name: 'ATR', color: '#7DD3FC', width: 1.5 }],
+    lines: [{ k: 'v', name: 'ATR', color: '#2ED8E6', width: 1.5 }],
     calc: (b, p) => ({ v: atr(b, p.period) }),
-  }),
-  make({
-    id: 'gex', group: 'Overlays', overlay: true, primary: 'gex',
+  },
+  {
+    id: 'gex', name: 'GEX', short: 'GEX', desc: 'Shows horizontal lines at GEX level prices.', group: 'Overlays', overlay: true, primary: 'gex', rotateColor: false,
     paramSpecs: [],
     defaults: {},
     title: () => 'GEX',
     lines: [
-      { k: 'gex', name: 'GEX', color: '#F5B544', width: 2, lineStyle: 'solid' },
-      { k: 'support', name: 'Support', color: '#35C4A1', width: 2, lineStyle: 'solid' },
-      { k: 'resistance', name: 'Resistance', color: '#FF5C5C', width: 2, lineStyle: 'dashed', dash: true },
-      { k: 'oneD', name: '1D', color: '#FFFFFF', width: 1, lineStyle: 'dotted' },
-      { k: 'hvl', name: 'HVL', color: '#5EA8FF', width: 2, lineStyle: 'dashed', dash: true },
+      { k: 'gex', name: 'GEX', color: '#E4B45A', width: 2, lineStyle: 'solid' },
+      { k: 'support', name: 'Support', color: '#18D49E', width: 2, lineStyle: 'solid' },
+      { k: 'resistance', name: 'Resistance', color: '#F45866', width: 2, lineStyle: 'dashed', dash: true },
+      { k: 'oneD', name: '1D', color: '#EEF0F5', width: 1, lineStyle: 'dotted' },
+      { k: 'hvl', name: 'HVL', color: '#4DA6FF', width: 2, lineStyle: 'dashed', dash: true },
     ],
     calc: () => ({ gex: [], support: [], resistance: [], oneD: [], hvl: [] }),
-  }),
+  },
 ];
 
+export const FAMILIES = FAMILY_LIST.map((f) => ({ ...f }));
+export const FAMILY_BY_ID = Object.fromEntries(FAMILIES.map((f) => [f.id, f]));
+export const FAMILY_GROUPS = [...new Set(FAMILIES.map((f) => f.group))];
+
+const LEGACY = {
+  ema9: { family: 'ema', params: { period: 9 }, color: '#F6DA98' },
+  ema20: { family: 'ema', params: { period: 20 }, color: '#E4B45A' },
+  ema50: { family: 'ema', params: { period: 50 }, color: '#4DA6FF' },
+  ema200: { family: 'ema', params: { period: 200 }, color: '#FF8AD8' },
+  sma50: { family: 'sma', params: { period: 50 }, color: '#2ED8E6' },
+  sma200: { family: 'sma', params: { period: 200 }, color: '#B388FF' },
+  vwap: { family: 'vwap' },
+  bb: { family: 'bb' },
+  rsi: { family: 'rsi' },
+  macd: { family: 'macd' },
+  atr: { family: 'atr' },
+  volume: { family: 'volume' },
+  gex: { family: 'gex' },
+};
+
+/* ------------------------------ instance store ------------------------------ */
+const STORE_KEY = 'mavrix:chart:indicators:v2';
+const OLD_KEY = 'mavrix:chart:indicator-settings:v1';
+
+const readJson = (k) => { try { return JSON.parse(localStorage.getItem(k)); } catch { return null; } };
+const instances = readJson(STORE_KEY) || {};
+const oldOverrides = readJson(OLD_KEY) || {};
+let version = 0;
+let request = null;
+const listeners = new Set();
+const cache = new Map();
+
+function persist() {
+  try { localStorage.setItem(STORE_KEY, JSON.stringify(instances)); } catch { /* private mode / quota */ }
+}
+function emit() {
+  version += 1;
+  persist();
+  listeners.forEach((fn) => fn());
+}
+
+function buildInstance(id) {
+  const rec = () => instances[id];
+  const famId = rec().family;
+  const fam = () => FAMILY_BY_ID[famId];
+  const f0 = FAMILY_BY_ID[famId];
+  return {
+    id,
+    family: f0.id,
+    name: f0.name,
+    group: f0.group,
+    overlay: f0.overlay,
+    primary: f0.primary,
+    intradayOnly: f0.intradayOnly,
+    height: f0.height,
+    range: f0.range,
+    paramSpecs: f0.paramSpecs,
+    defaultParams: f0.defaults,
+    defaultLines: f0.lines,
+    get params() { return { ...fam().defaults, ...(rec()?.params || {}) }; },
+    get hidden() { return !!rec()?.hidden; },
+    get label() { return fam().title(this.params); },
+    get defaultLabel() { return fam().title(fam().defaults); },
+    get lines() {
+      const ov = rec()?.lines || {};
+      return fam().lines.map((ln) => {
+        const o = ov[ln.k] || {};
+        const dflt = parseColor(ln.color);
+        const style = o.style ?? (ln.lineStyle || (ln.dash ? 'dashed' : 'solid'));
+        const out = {
+          ...ln,
+          color: composeColor(o.color ?? dflt.hex, o.opacity ?? dflt.alpha),
+          width: o.width ?? ln.width,
+          lineStyle: style,
+          dash: style !== 'solid',
+          visible: o.visible !== false,
+        };
+        if (ln.type === 'hist') out.colorDown = composeColor(o.colorDown ?? '#F45866', o.opacity ?? 0.55);
+        return out;
+      });
+    },
+    get levels() { return fam().levels ? fam().levels(this.params) : undefined; },
+    calc(bars) {
+      const hist = this.lines.find((l) => l.type === 'hist');
+      return fam().calc(bars, this.params, hist ? { up: hist.color, down: hist.colorDown } : undefined);
+    },
+  };
+}
+
+const newId = (family) => `${family}-${Math.random().toString(36).slice(2, 7)}`;
+
+export const indicatorStore = {
+  subscribe(fn) { listeners.add(fn); return () => listeners.delete(fn); },
+  getVersion: () => version,
+
+  resolve(id) {
+    if (!id) return null;
+    if (!instances[id]) {
+      const legacy = LEGACY[id];
+      if (!legacy) return null;
+      const old = oldOverrides[id] || {};
+      const rec = { family: legacy.family };
+      const params = { ...(legacy.params || {}), ...(old.params || {}) };
+      if (Object.keys(params).length) rec.params = params;
+      const fam = FAMILY_BY_ID[legacy.family];
+      const lines = { ...(old.lines || {}) };
+      if (legacy.color && fam.primary && !lines[fam.primary]?.color) lines[fam.primary] = { ...(lines[fam.primary] || {}), color: legacy.color };
+      if (Object.keys(lines).length) rec.lines = lines;
+      if (old.hidden) rec.hidden = true;
+      instances[id] = rec;
+    }
+    if (!cache.has(id)) cache.set(id, buildInstance(id));
+    return cache.get(id);
+  },
+
+  create(familyId) {
+    const fam = FAMILY_BY_ID[familyId];
+    if (!fam) return null;
+    const n = Object.values(instances).filter((r) => r.family === familyId).length;
+    const id = newId(familyId);
+    const rec = { family: familyId };
+    const sug = fam.suggest?.(n);
+    if (sug) rec.params = sug;
+    if (fam.rotateColor) rec.lines = { [fam.primary]: { color: INSTANCE_COLORS[n % INSTANCE_COLORS.length] } };
+    instances[id] = rec;
+    emit();
+    return id;
+  },
+
+  remove(id) {
+    if (!instances[id]) return;
+    delete instances[id];
+    cache.delete(id);
+    emit();
+  },
+
+  countOf(familyId, ids) {
+    return ids.reduce((n, id) => n + (this.resolve(id)?.family === familyId ? 1 : 0), 0);
+  },
+
+  get: (id) => instances[id] || {},
+  snapshot: (id) => JSON.parse(JSON.stringify(instances[id] || {})),
+  set(id, next) {
+    const cur = instances[id];
+    if (!cur) return;
+    if (next == null) instances[id] = { family: cur.family };
+    else instances[id] = { ...next, family: cur.family };
+    emit();
+  },
+  restore(id, rec) {
+    if (!rec || !rec.family) return;
+    instances[id] = rec;
+    emit();
+  },
+  patch(id, fn) {
+    this.resolve(id);
+    const cur = instances[id];
+    if (!cur) return;
+    const next = fn(cur) || cur;
+    instances[id] = { ...next, family: cur.family };
+    emit();
+  },
+  reset(id) {
+    const cur = instances[id];
+    if (!cur) return;
+    instances[id] = { family: cur.family };
+    emit();
+  },
+  isModified: (id) => {
+    const r = instances[id];
+    return !!r && (Object.keys(r.params || {}).length > 0 || Object.keys(r.lines || {}).length > 0 || !!r.hidden);
+  },
+
+  requestSettings(id) { request = id; emit(); },
+  peekRequest: () => request,
+  clearRequest() { request = null; },
+};
+
+export const resolveIndicator = (id) => indicatorStore.resolve(id);
+
+export const INDICATORS = Object.keys(LEGACY).map((id) => resolveIndicator(id)).filter(Boolean);
 export const INDICATOR_GROUPS = [...new Set(INDICATORS.map((i) => i.group))];
 export const INDICATOR_BY_ID = Object.fromEntries(INDICATORS.map((i) => [i.id, i]));

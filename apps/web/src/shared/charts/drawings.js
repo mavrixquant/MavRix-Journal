@@ -48,7 +48,7 @@ export const TOOL_HINTS = {
   measure: 'Click a start point, move, then click to finish.',
 };
 
-export const DRAW_COLORS = ['#F5B544', '#5EA8FF', '#B58CFF', '#35C4A1', '#FF5C5C', '#E7E9EE'];
+export const DRAW_COLORS = ['#E4B45A', '#4DA6FF', '#B388FF', '#18D49E', '#F45866', '#EEF0F5'];
 
 export const FIB_LEVELS = [0, 0.236, 0.382, 0.5, 0.618, 0.786, 1];
 
@@ -134,8 +134,8 @@ function distToSeg(px, py, x1, y1, x2, y2) {
   return Math.hypot(px - (x1 + t * dx), py - (y1 + t * dy));
 }
 
-function pill(ctx, text, x, y, { fg = '#0D1117', bg = '#F5B544', align = 'left' } = {}) {
-  ctx.font = "600 10.5px 'IBM Plex Mono', monospace";
+function pill(ctx, text, x, y, { fg = '#060709', bg = '#E4B45A', align = 'left' } = {}) {
+  ctx.font = "600 10.5px 'JetBrains Mono', monospace";
   const w = ctx.measureText(text).width + 12;
   const h = 18;
   const left = align === 'right' ? x - w : align === 'center' ? x - w / 2 : x;
@@ -198,7 +198,7 @@ function drawOne(ctx, d, env, { selected = false, ghost = false, hovered = false
   if (!g) return;
   const { px, W } = g;
   const { H, prec, Y } = env;
-  const color = d.color || '#F5B544';
+  const color = d.color || '#E4B45A';
   const st = d.style || {};
   const a = px[0];
   const b = px[1] || null;
@@ -214,7 +214,7 @@ function drawOne(ctx, d, env, { selected = false, ghost = false, hovered = false
   const handle = (q) => {
     ctx.save();
     ctx.setLineDash([]);
-    ctx.fillStyle = '#0A0D13';
+    ctx.fillStyle = '#0B0D12';
     ctx.strokeStyle = color;
     ctx.lineWidth = 1.5;
     ctx.beginPath(); ctx.arc(q.x, q.y, 4, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
@@ -245,7 +245,7 @@ function drawOne(ctx, d, env, { selected = false, ghost = false, hovered = false
     }
     ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x2, y2); ctx.stroke();
     if (selected || ghost) { handle(a); handle(b); }
-    if (st.label) pill(ctx, moveText(d.pts[0], d.pts[1] || d.cursor || d.pts[0]), (a.x + b.x) / 2, Math.min(a.y, b.y) - 14, { bg: b.p >= a.p ? '#35C4A1' : '#FF5C5C', align: 'center' });
+    if (st.label) pill(ctx, moveText(d.pts[0], d.pts[1] || d.cursor || d.pts[0]), (a.x + b.x) / 2, Math.min(a.y, b.y) - 14, { bg: b.p >= a.p ? '#18D49E' : '#F45866', align: 'center' });
   } else if (d.type === 'ray' && b) {
     let dx = b.x - a.x;
     const dy = b.y - a.y;
@@ -287,7 +287,7 @@ function drawOne(ctx, d, env, { selected = false, ghost = false, hovered = false
         const parts = [`${lvl.v}`];
         if (st.fibPercent) parts[0] = `${(lvl.v * 100).toFixed(1)}%`;
         if (st.fibPrices !== false) parts.push(`(${fmtP(price, prec)})`);
-        ctx.font = "600 10px 'IBM Plex Mono', monospace";
+        ctx.font = "600 10px 'JetBrains Mono', monospace";
         ctx.fillStyle = withAlpha(lc, 0.95);
         ctx.textBaseline = 'bottom';
         ctx.textAlign = 'left';
@@ -307,9 +307,9 @@ function drawOne(ctx, d, env, { selected = false, ghost = false, hovered = false
     const { long, risk, reward, target, rr } = rrParts(a, b, c3 ? { p: c3.p } : null);
     const yT = c3 ? c3.y : Y(target);
     if (yT == null) { ctx.restore(); return; }
-    const win = st.profitColor || '#35C4A1';
-    const loss = st.lossColor || '#FF5C5C';
-    const entry = st.entryColor || '#E7E9EE';
+    const win = st.profitColor || '#18D49E';
+    const loss = st.lossColor || '#F45866';
+    const entry = st.entryColor || '#EEF0F5';
     const left = c3 ? a.x : Math.min(a.x, b.x);
     const right = c3 ? Math.max(b.x, left + 70) : Math.max(Math.max(a.x, b.x), left + 70);
     const w = right - left;
@@ -329,14 +329,14 @@ function drawOne(ctx, d, env, { selected = false, ghost = false, hovered = false
     // Details (side, R:R, SL / TP distances) only while hovering or selected — or when pinned in settings.
     if (active || st.alwaysLabels) {
       const pct = (v) => (a.p ? `${((v / a.p) * 100).toFixed(2)}%` : '');
-      pill(ctx, `${long ? 'Long' : 'Short'} · R:R 1:${rr.toFixed(2)}`, left + 6, a.y - 12, { bg: 'rgba(12,16,23,.94)', fg: '#E7E9EE' });
+      pill(ctx, `${long ? 'Long' : 'Short'} · R:R 1:${rr.toFixed(2)}`, left + 6, a.y - 12, { bg: 'rgba(11,13,18,.94)', fg: '#EEF0F5' });
       pill(ctx, `TP ${fmtP(target, prec)} · +${fmtP(reward, prec)} (${pct(reward)})`, right - 4, yT + (long ? 12 : -12), { bg: win, align: 'right' });
       pill(ctx, `SL ${fmtP(b.p, prec)} · −${fmtP(risk, prec)} (${pct(risk)})`, right - 4, b.y + (long ? -12 : 12), { bg: loss, align: 'right' });
     }
     if (selected) { handle({ x: left, y: a.y }); handle({ x: left, y: b.y }); if (c3) handle({ x: left, y: c3.y }); }
   } else if (d.type === 'measure' && b) {
     const up = b.p >= a.p;
-    const c = up ? (st.upColor || '#35C4A1') : (st.downColor || '#FF5C5C');
+    const c = up ? (st.upColor || '#18D49E') : (st.downColor || '#F45866');
     const x = Math.min(a.x, b.x), y = Math.min(a.y, b.y), w = Math.abs(b.x - a.x), h = Math.abs(b.y - a.y);
     ctx.fillStyle = withAlpha(c, fillA(0.12));
     ctx.fillRect(x, y, w, h);
@@ -682,11 +682,11 @@ export class TradesPrimitive {
         }
 
         const active = key === this._hover || key === this._selected;
-        const winBg = t.win === false ? '#FF5C5C' : t.win ? '#35C4A1' : '#F5B544';
+        const winBg = t.win === false ? '#F45866' : t.win ? '#18D49E' : '#E4B45A';
 
         // entry line (+ summary pill for open / pending trades) - only for open/pending trades
         if (yE != null && !closed) {
-          stroke(left, right, yE, '#F5B544', active ? 1.5 : 1, [4, 4]);
+          stroke(left, right, yE, '#E4B45A', active ? 1.5 : 1, [4, 4]);
           if (t.label) pill(ctx, t.label, right - 4, yE, { bg: winBg, align: 'right' });
         }
 
@@ -710,16 +710,16 @@ export class TradesPrimitive {
 
         // take profit - only for open/pending trades
         if (yT != null && !closed) {
-          stroke(left, right, yT, '#35C4A1', active || d?.line === 'tp' ? 2.5 : 2, []);
+          stroke(left, right, yT, '#18D49E', active || d?.line === 'tp' ? 2.5 : 2, []);
           const text = tpP === (t.takeProfit ?? null) && t.tpLabel ? t.tpLabel : `TP ${fp(tpP)}`;
-          pill(ctx, text, right - 4, yT, { bg: '#35C4A1', align: 'right' });
+          pill(ctx, text, right - 4, yT, { bg: '#18D49E', align: 'right' });
           spots.push({ key, line: 'tp', y: yT, x1: left, price: tpP });
         }
         // stop loss - only for open/pending trades
         if (yS != null && !closed) {
-          stroke(left, right, yS, '#FF5C5C', active || d?.line === 'sl' ? 2.5 : 2, []);
+          stroke(left, right, yS, '#F45866', active || d?.line === 'sl' ? 2.5 : 2, []);
           const text = slP === (t.stopLoss ?? null) && t.slLabel ? t.slLabel : `SL ${fp(slP)}`;
-          pill(ctx, text, right - 4, yS, { bg: '#FF5C5C', align: 'right' });
+          pill(ctx, text, right - 4, yS, { bg: '#F45866', align: 'right' });
           spots.push({ key, line: 'sl', y: yS, x1: left, price: slP });
         }
 
@@ -727,12 +727,12 @@ export class TradesPrimitive {
         if (!closed && yE != null && st.editable !== false) {
           const clampY = (v) => Math.max(14, Math.min(H - 14, v));
           const defs = [
-            ['sl', slP, clampY(long ? yE + 34 : yE - 34), '#FF5C5C', '+ SL'],
-            ['tp', tpP, clampY(long ? yE - 34 : yE + 34), '#35C4A1', '+ TP'],
+            ['sl', slP, clampY(long ? yE + 34 : yE - 34), '#F45866', '+ SL'],
+            ['tp', tpP, clampY(long ? yE - 34 : yE + 34), '#18D49E', '+ TP'],
           ];
           for (const [line, val, y, color, text] of defs) {
             if (val != null) continue;
-            pill(ctx, text, W - 8, y, { bg: 'rgba(12,16,23,.94)', fg: color, align: 'right' });
+            pill(ctx, text, W - 8, y, { bg: 'rgba(11,13,18,.94)', fg: color, align: 'right' });
             spots.push({ key, line, ghost: true, y, x1: W - 8 - 44, x2: W - 8, price: entryPrice });
           }
         }

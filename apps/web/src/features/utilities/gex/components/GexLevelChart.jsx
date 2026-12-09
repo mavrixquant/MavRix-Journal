@@ -17,12 +17,12 @@ const MAX_MAIN_H = 1100;
 const FAR_GAP_FRACTION = 0.4;
 
 const CAT = {
-  call: { color: '#E24B4A', legend: 'Call resistance / wall' },
-  put:  { color: '#1D9E75', legend: 'Put support' },
-  hvl:  { color: '#BA7517', legend: 'HVL' },
-  gex:  { color: '#378ADD', legend: 'GEX rank (bar length = rank)' },
-  rng:  { color: '#7F77DD', legend: '1D min to max' },
-  other:{ color: '#7d838d', legend: 'Other' },
+  call: { color: '#F45866', legend: 'Call resistance / wall' },
+  put:  { color: '#18D49E', legend: 'Put support' },
+  hvl:  { color: '#E4B45A', legend: 'HVL' },
+  gex:  { color: '#4DA6FF', legend: 'GEX rank (bar length = rank)' },
+  rng:  { color: '#B388FF', legend: '1D min to max' },
+  other:{ color: '#949CAB', legend: 'Other' },
 };
 
 function cleanLabel(s) {
@@ -66,12 +66,12 @@ const truncate = (s, n) => (s.length > n ? s.slice(0, n - 1) + '…' : s);
 
 const CSS = `
   .gxl-root{--gxl-grid:rgba(255,255,255,.07);--gxl-axis:rgba(255,255,255,.22);
-    --gxl-text:#E7E9EE;--gxl-text2:#9AA3B2;--gxl-muted:#6B7482;
+    --gxl-text:#EEF0F5;--gxl-text2:#949CAB;--gxl-muted:#5B6474;
     display:flex;flex-direction:column;gap:12px}
   .gxl-legend{display:flex;flex-wrap:wrap;gap:6px 16px;font-size:12px;color:var(--gxl-text2)}
   .gxl-legend-item{display:inline-flex;align-items:center;gap:5px}
   .gxl-chip{width:10px;height:10px;border-radius:2px;display:inline-block}
-  .gxl-svg{display:block;width:100%;height:auto}
+  .gxl-svg{display:block;width:100%;height:auto;font-family:var(--font-mono);font-variant-numeric:tabular-nums}
   .gxl-svg text{user-select:none;font-family:inherit}
   .gxl-empty{padding:48px 20px;text-align:center;color:var(--gxl-muted);font-size:12px}
 `;
@@ -191,7 +191,7 @@ export default function GexLevelChart({ levels = [] }) {
           ))}
           {hasZero && (
             <span className="gxl-legend-item">
-              <svg width="22" height="4"><line x1="0" y1="2" x2="22" y2="2" stroke="#9AA3B2" strokeWidth="2" strokeDasharray="4 3" /></svg>
+              <svg width="22" height="4"><line x1="0" y1="2" x2="22" y2="2" stroke="#949CAB" strokeWidth="2" strokeDasharray="4 3" /></svg>
               Dashed = 0DTE
             </span>
           )}

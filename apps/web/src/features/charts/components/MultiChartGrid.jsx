@@ -74,7 +74,7 @@ function buildTradeOverlay(journal, symbol, displayBars, interval, displayTz) {
       time: displayBars[idx].time,
       position: long ? 'belowBar' : 'aboveBar',
       shape: long ? 'arrowUp' : 'arrowDown',
-      color: win === false ? '#FF5C5C' : win ? '#35C4A1' : '#F5B544',
+      color: win === false ? '#F45866' : win ? '#18D49E' : '#E4B45A',
       text: label,
     });
     if (exit != null) {
@@ -94,47 +94,47 @@ function buildTradeOverlay(journal, symbol, displayBars, interval, displayTz) {
 }
 
 export const MULTI_CSS = `
-  .mc-grid { display: grid; width: 100%; height: 100%; min-width: 0; min-height: 0; gap: 6px; padding: 6px; background: rgba(10,13,19,.4); }
+  .mc-grid { display: grid; width: 100%; height: 100%; min-width: 0; min-height: 0; gap: 6px; padding: 6px; background: rgba(6,7,9,.55); }
   .mc-grid.mode-1x1 { grid-template-columns: 1fr; grid-template-rows: 1fr; }
   .mc-grid.mode-1x2 { grid-template-columns: 1fr 1fr; grid-template-rows: 1fr; }
   .mc-grid.mode-2x1 { grid-template-columns: 1fr; grid-template-rows: 1fr 1fr; }
   .mc-grid.mode-2x2 { grid-template-columns: 1fr 1fr; grid-template-rows: 1fr 1fr; }
-  .mc-pane { position: relative; display: flex; flex-direction: row; width: 100%; height: 100%; border-radius: 10px; border: 1px solid rgba(255,255,255,.08); background: rgba(15,18,26,.85); overflow: hidden; min-width: 0; min-height: 0; transition: border-color .15s, box-shadow .15s; }
-  .mc-pane.is-focused { border-color: color-mix(in srgb, var(--mk-accent, #5ea8ff) 60%, transparent); box-shadow: 0 0 0 1px color-mix(in srgb, var(--mk-accent, #5ea8ff) 45%, transparent); }
-  .mc-rail { flex: 0 0 auto; display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 6px 3px; width: 34px; border-right: 1px solid rgba(255,255,255,.06); background: rgba(0,0,0,.18); overflow-y: auto; overflow-x: hidden; scrollbar-width: none; }
+  .mc-pane { position: relative; display: flex; flex-direction: row; width: 100%; height: 100%; border-radius: 10px; border: 1px solid rgba(255,255,255,.08); background: rgba(16,18,23,.88); box-shadow: inset 0 1px 0 rgba(255,255,255,.05); overflow: hidden; min-width: 0; min-height: 0; transition: border-color .15s, box-shadow .15s; }
+  .mc-pane.is-focused { border-color: color-mix(in srgb, var(--mk-accent, var(--accent, #E4B45A)) 58%, transparent); box-shadow: 0 0 0 1px color-mix(in srgb, var(--mk-accent, var(--accent, #E4B45A)) 42%, transparent); }
+  .mc-rail { flex: 0 0 auto; display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 6px 3px; width: 34px; border-right: 1px solid rgba(255,255,255,.06); background: rgba(0,0,0,.22); overflow-y: auto; overflow-x: hidden; scrollbar-width: none; }
   .mc-rail::-webkit-scrollbar { display: none; }
   .mc-rail-sep { width: 18px; height: 1px; flex: 0 0 auto; background: rgba(255,255,255,.08); margin: 3px 0; }
   .mc-rail-grow { flex: 1 1 auto; min-height: 4px; }
-  .mc-rail-btn { display: inline-flex; align-items: center; justify-content: center; flex: 0 0 auto; width: 26px; height: 26px; border: 0; border-radius: 6px; background: transparent; color: #8892A3; cursor: pointer; transition: background .12s, color .12s; }
-  .mc-rail-btn:hover { color: #fff; background: rgba(255,255,255,.1); }
-  .mc-rail-btn.is-on { color: var(--mk-accent, #5ea8ff); background: rgba(94,168,255,.16); }
+  .mc-rail-btn { display: inline-flex; align-items: center; justify-content: center; flex: 0 0 auto; width: 26px; height: 26px; border: 0; border-radius: 6px; background: transparent; color: #949CAB; cursor: pointer; transition: background .12s, color .12s; }
+  .mc-rail-btn:hover { color: #EEF0F5; background: rgba(255,255,255,.1); }
+  .mc-rail-btn.is-on { color: var(--mk-accent, var(--accent, #E4B45A)); background: color-mix(in srgb, var(--mk-accent, var(--accent, #E4B45A)) 16%, transparent); }
   .mc-pane-main { position: relative; flex: 1 1 auto; display: flex; flex-direction: column; min-width: 0; min-height: 0; }
-  .mc-pane-head { position: absolute; top: 8px; left: 12px; z-index: 12; display: flex; align-items: center; gap: 6px; padding: 3px 6px 3px 9px; border-radius: 8px; background: rgba(12,16,23,.92); backdrop-filter: blur(8px); border: 1px solid rgba(255,255,255,.1); font: 700 11px 'IBM Plex Mono', monospace; color: #E7E9EE; pointer-events: auto; }
+  .mc-pane-head { position: absolute; top: 8px; left: 12px; z-index: 12; display: flex; align-items: center; gap: 6px; padding: 3px 6px 3px 9px; border-radius: 8px; background: rgba(11,13,18,.92); backdrop-filter: blur(8px); border: 1px solid rgba(255,255,255,.1); font: 700 11px var(--font-mono, 'JetBrains Mono', monospace); color: #EEF0F5; pointer-events: auto; }
   .mc-pane-head select { background: transparent; border: 0; color: inherit; font: inherit; outline: none; cursor: pointer; max-width: 90px; }
-  .mc-pane-head select option { background: #11151F; color: #E7E9EE; }
-  .mc-pane-head .mc-dot-sep { color: #4A5364; }
+  .mc-pane-head select option { background: #101217; color: #EEF0F5; }
+  .mc-pane-head .mc-dot-sep { color: #5B6474; }
   .mc-pane-actions { display: flex; gap: 1px; margin-left: 2px; }
-  .mc-icon-btn { display: inline-flex; align-items: center; justify-content: center; width: 22px; height: 22px; border: 0; border-radius: 5px; background: transparent; color: #8892A3; cursor: pointer; transition: background .12s, color .12s; }
-  .mc-icon-btn:hover { color: #fff; background: rgba(255,255,255,.12); }
-  .mc-icon-btn.is-on { color: var(--mk-accent, #5ea8ff); background: rgba(94,168,255,.14); }
-  .mc-toolbar { position: absolute; top: 6px; right: 8px; z-index: 12; display: flex; flex-wrap: nowrap; align-items: center; justify-content: flex-end; gap: 3px; padding: 3px 5px; border-radius: 9px; background: rgba(12,16,23,.9); backdrop-filter: blur(8px); border: 1px solid rgba(255,255,255,.1); opacity: 0; transform: translateY(-3px); transition: opacity .14s, transform .14s; pointer-events: none; }
+  .mc-icon-btn { display: inline-flex; align-items: center; justify-content: center; width: 22px; height: 22px; border: 0; border-radius: 5px; background: transparent; color: #949CAB; cursor: pointer; transition: background .12s, color .12s; }
+  .mc-icon-btn:hover { color: #EEF0F5; background: rgba(255,255,255,.12); }
+  .mc-icon-btn.is-on { color: var(--mk-accent, var(--accent, #E4B45A)); background: color-mix(in srgb, var(--mk-accent, var(--accent, #E4B45A)) 14%, transparent); }
+  .mc-toolbar { position: absolute; top: 6px; right: 8px; z-index: 12; display: flex; flex-wrap: nowrap; align-items: center; justify-content: flex-end; gap: 3px; padding: 3px 5px; border-radius: 9px; background: rgba(11,13,18,.92); backdrop-filter: blur(8px); border: 1px solid rgba(255,255,255,.1); opacity: 0; transform: translateY(-3px); transition: opacity .14s cubic-bezier(0.16, 1, 0.3, 1), transform .14s cubic-bezier(0.16, 1, 0.3, 1); pointer-events: none; }
   .mc-pane:hover .mc-toolbar, .mc-pane:focus-within .mc-toolbar, .mc-pane.is-focused .mc-toolbar { opacity: 1; transform: none; pointer-events: auto; }
   .mc-toolbar .mk-btn, .mc-toolbar .mk-btn.sq { height: 24px; min-width: 24px; padding: 0 6px; font-size: 10.5px; }
   .mc-toolbar .mk-vsep { height: 16px; margin: 0 1px; }
   .mc-type-seg { display: inline-flex; gap: 1px; }
-  .mc-type-seg button { width: 24px; height: 24px; display: inline-flex; align-items: center; justify-content: center; border: 0; border-radius: 5px; background: transparent; color: #8892A3; cursor: pointer; }
-  .mc-type-seg button:hover { color: #fff; background: rgba(255,255,255,.1); }
-  .mc-type-seg button.is-on { color: var(--mk-accent, #5ea8ff); background: rgba(94,168,255,.16); }
+  .mc-type-seg button { width: 24px; height: 24px; display: inline-flex; align-items: center; justify-content: center; border: 0; border-radius: 5px; background: transparent; color: #949CAB; cursor: pointer; }
+  .mc-type-seg button:hover { color: #EEF0F5; background: rgba(255,255,255,.1); }
+  .mc-type-seg button.is-on { color: var(--mk-accent, var(--accent, #E4B45A)); background: color-mix(in srgb, var(--mk-accent, var(--accent, #E4B45A)) 16%, transparent); }
   .mc-pane-body { flex: 1; min-width: 0; min-height: 0; position: relative; }
-  .mc-overlay { position: absolute; inset: 0; z-index: 8; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; text-align: center; padding: 18px; background: rgba(10,13,19,.9); color: #8892A3; font: 500 12px 'IBM Plex Mono', monospace; }
-  .mc-overlay b { color: #E7E9EE; font-size: 13px; }
-  .mc-overlay p { margin: 0; max-width: 280px; color: #6B7587; line-height: 1.5; }
-  .mc-retry { display: inline-flex; align-items: center; gap: 5px; margin-top: 2px; padding: 6px 12px; border-radius: 7px; border: 1px solid color-mix(in srgb, var(--mk-accent, #5ea8ff) 45%, transparent); background: color-mix(in srgb, var(--mk-accent, #5ea8ff) 14%, transparent); color: var(--mk-accent, #5ea8ff); font: 700 11px 'IBM Plex Mono', monospace; cursor: pointer; }
-  .mc-retry:hover { background: color-mix(in srgb, var(--mk-accent, #5ea8ff) 26%, transparent); }
-  .mc-fill-bar { position: absolute; top: 0; left: 0; right: 0; height: 2px; z-index: 9; overflow: hidden; background: rgba(94,168,255,.15); }
-  .mc-fill-bar i { display: block; width: 40%; height: 100%; background: var(--mk-accent, #5ea8ff); animation: mc-slide 1.1s ease-in-out infinite; }
+  .mc-overlay { position: absolute; inset: 0; z-index: 8; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; text-align: center; padding: 18px; background: rgba(11,13,18,.92); color: #949CAB; font: 500 12px var(--font-mono, 'JetBrains Mono', monospace); }
+  .mc-overlay b { color: #EEF0F5; font-size: 13px; }
+  .mc-overlay p { margin: 0; max-width: 280px; color: #7E8796; line-height: 1.5; }
+  .mc-retry { display: inline-flex; align-items: center; gap: 5px; margin-top: 2px; padding: 6px 12px; border-radius: 7px; border: 1px solid color-mix(in srgb, var(--mk-accent, var(--accent, #E4B45A)) 45%, transparent); background: color-mix(in srgb, var(--mk-accent, var(--accent, #E4B45A)) 14%, transparent); color: var(--mk-accent, var(--accent, #E4B45A)); font: 700 11px var(--font-mono, 'JetBrains Mono', monospace); cursor: pointer; }
+  .mc-retry:hover { background: color-mix(in srgb, var(--mk-accent, var(--accent, #E4B45A)) 26%, transparent); }
+  .mc-fill-bar { position: absolute; top: 0; left: 0; right: 0; height: 2px; z-index: 9; overflow: hidden; background: color-mix(in srgb, var(--mk-accent, var(--accent, #E4B45A)) 15%, transparent); }
+  .mc-fill-bar i { display: block; width: 40%; height: 100%; background: var(--mk-accent, var(--accent, #E4B45A)); animation: mc-slide 1.1s ease-in-out infinite; }
   @keyframes mc-slide { 0% { transform: translateX(-120%); } 100% { transform: translateX(320%); } }
-  .mc-sync-bar { position: absolute; bottom: 8px; left: 50%; transform: translateX(-50%); z-index: 15; display: flex; align-items: center; gap: 2px; padding: 3px 6px; border-radius: 9px; background: rgba(12,16,23,.92); backdrop-filter: blur(8px); border: 1px solid rgba(255,255,255,.1); box-shadow: 0 6px 24px -8px rgba(0,0,0,.7); }
+  .mc-sync-bar { position: absolute; bottom: 8px; left: 50%; transform: translateX(-50%); z-index: 15; display: flex; align-items: center; gap: 2px; padding: 3px 6px; border-radius: 9px; background: rgba(11,13,18,.92); backdrop-filter: blur(8px); border: 1px solid rgba(255,255,255,.1); box-shadow: 0 6px 24px -8px rgba(0,0,0,.7); }
   .mc-sync-bar .mc-icon-btn { width: 26px; height: 26px; }
   @media (prefers-reduced-motion: reduce) { .mc-fill-bar i { animation: none; } .mc-toolbar, .mc-pane { transition: none; } }
 `;
@@ -558,7 +558,7 @@ const ChartPane = forwardRef(function ChartPane({
         )}
         {error && (
           <div className="mc-overlay" role="alert">
-            <AlertTriangle size={22} color="#F5B544" />
+            <AlertTriangle size={22} color="#E4B45A" />
             <b>Couldn’t load {symbol} {interval.toUpperCase()}</b>
             <p>The market data service didn’t respond. Check your connection and try again.</p>
             <button type="button" className="mc-retry" onClick={() => barsQ.refetch()}><RotateCw size={12} /> Retry</button>

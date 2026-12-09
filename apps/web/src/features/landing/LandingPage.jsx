@@ -37,16 +37,18 @@ const fmtR = (v, d = 1) => `${v >= 0 ? '+' : '−'}${Math.abs(v).toFixed(d)}R`;
 const fmtUsd = (v) => `${v >= 0 ? '+' : '−'}$${Math.abs(Math.round(v)).toLocaleString('en-US')}`;
 
 const PALETTE = [
-  { name: 'Amber', hex: '#F59E0B' },
-  { name: 'Cyan', hex: '#22D3EE' },
-  { name: 'Violet', hex: '#A78BFA' },
-  { name: 'Emerald', hex: '#10B981' },
-  { name: 'Rose', hex: '#F43F5E' },
-  { name: 'Lime', hex: '#A3E635' },
+  { name: 'Gold', hex: '#E4B45A' },
+  { name: 'Glacier', hex: '#2ED8E6' },
+  { name: 'Azure', hex: '#4DA6FF' },
+  { name: 'Jade', hex: '#18D49E' },
+  { name: 'Orchid', hex: '#B388FF' },
+  { name: 'Coral', hex: '#F45866' },
 ];
 
-const WIN = '#35C4A1';
-const LOSS = '#FF5C5C';
+const WIN = '#18D49E';
+const LOSS = '#F45866';
+const CYAN = '#2ED8E6';
+const ORCHID = '#B388FF';
 
 /* ---------- sample dataset (deterministic) ---------- */
 const SESSIONS = ['Asia', 'London', 'NY Open', 'NY Lunch', 'NY PM'];
@@ -56,9 +58,9 @@ const SESS_STRAT = { Asia: 1, London: 1, 'NY Open': 0, 'NY Lunch': 2, 'NY PM': 0
 const DAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri'];
 const DAY_ADJ = [-0.03, 0.02, 0, 0.03, -0.06];
 const STRATS = [
-  { name: 'Opening Drive Pullback', color: '#F59E0B' },
-  { name: 'VWAP Reclaim', color: '#22D3EE' },
-  { name: 'Lunch Fade', color: '#A78BFA' },
+  { name: 'Opening Drive Pullback', color: '#E4B45A' },
+  { name: 'VWAP Reclaim', color: '#2ED8E6' },
+  { name: 'Lunch Fade', color: '#B388FF' },
 ];
 const RISK_USD = 150;
 
@@ -128,27 +130,30 @@ const LD = `
   .ld-root h1, .ld-root h2, .ld-root h3, .ld-root p { margin: 0; }
   .ld-root button { font-family: inherit; }
   .ld-root {
-    --f-disp: 'Space Grotesk', Inter, ui-sans-serif, system-ui, sans-serif;
-    --f-mono: 'IBM Plex Mono', ui-monospace, SFMono-Regular, monospace;
-    --accent: #F59E0B; --accent-2: #FDE68A;
-    --accent-soft: rgba(245,158,11,.10); --accent-soft2: rgba(245,158,11,.30);
+    --f-disp: 'Outfit', ui-sans-serif, system-ui, sans-serif;
+    --f-sans: 'Plus Jakarta Sans', ui-sans-serif, system-ui, -apple-system, sans-serif;
+    --f-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, monospace;
+    --accent: #E4B45A; --accent-2: #F6DA98;
+    --accent-soft: rgba(228,180,90,.11); --accent-soft2: rgba(228,180,90,.30);
     --win: ${WIN}; --loss: ${LOSS};
-    --line: rgba(255,255,255,.085); --line-soft: rgba(255,255,255,.05);
-    --dim: rgba(255,255,255,.62); --faint: rgba(255,255,255,.4);
-    position: relative; min-height: 100vh; color: #EEF0F4; overflow-x: clip;
-    font-family: Inter, ui-sans-serif, system-ui, -apple-system, sans-serif;
+    --line: rgba(255,255,255,.085); --line-soft: rgba(255,255,255,.048);
+    --dim: rgba(242,244,248,.66); --faint: rgba(242,244,248,.42);
+    --ease-expo: cubic-bezier(.16,1,.3,1);
+    position: relative; min-height: 100vh; color: #F2F4F8; overflow-x: clip;
+    font-family: var(--f-sans);
     -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
     background:
-      radial-gradient(1000px 560px at 12% -6%, var(--accent-soft), transparent 60%),
-      radial-gradient(800px 500px at 90% 6%, rgba(34,211,238,.06), transparent 60%),
-      linear-gradient(180deg, #07090D 0%, #0A0D14 40%, #07090D 100%);
+      radial-gradient(960px 520px at 14% -4%, var(--accent-soft), transparent 62%),
+      radial-gradient(760px 460px at 88% 8%, rgba(46,216,230,.045), transparent 62%),
+      linear-gradient(180deg, #060709 0%, #0A0B0E 45%, #060709 100%);
   }
   .ld-root::before {
-    content: ''; position: absolute; inset: 0 0 auto 0; height: 900px; pointer-events: none;
-    background-image: linear-gradient(rgba(255,255,255,.03) 1px, transparent 1px), linear-gradient(90deg, rgba(255,255,255,.03) 1px, transparent 1px);
-    background-size: 72px 72px;
-    -webkit-mask-image: radial-gradient(ellipse 80% 70% at 50% 0%, #000 25%, transparent 75%);
-    mask-image: radial-gradient(ellipse 80% 70% at 50% 0%, #000 25%, transparent 75%);
+    content: ''; position: absolute; inset: 0 0 auto 0; height: 880px; pointer-events: none;
+    background-image: linear-gradient(rgba(255,255,255,.026) 1px, transparent 1px), linear-gradient(90deg, rgba(255,255,255,.026) 1px, transparent 1px);
+    background-size: 68px 68px;
+    -webkit-mask-image: radial-gradient(ellipse 80% 70% at 50% 0%, #000 22%, transparent 74%);
+    mask-image: radial-gradient(ellipse 80% 70% at 50% 0%, #000 22%, transparent 74%);
   }
   @media (pointer: fine) {
     .ld-root, .ld-root a, .ld-root button, .ld-root input[type="range"], .ld-root select { cursor: none; }
@@ -157,141 +162,146 @@ const LD = `
 
   /* cursor + progress */
   .ld-cur-dot, .ld-cur-ring { position: fixed; top: 0; left: 0; pointer-events: none; z-index: 9999; border-radius: 50%; will-change: transform; }
-  .ld-cur-dot { width: 6px; height: 6px; background: #fff; margin: -3px 0 0 -3px; }
-  .ld-cur-ring { width: 36px; height: 36px; margin: -18px 0 0 -18px; border: 1.5px solid rgba(255,255,255,.4);
-    transition: width .28s cubic-bezier(.2,.8,.25,1), height .28s cubic-bezier(.2,.8,.25,1), margin .28s cubic-bezier(.2,.8,.25,1), border-color .28s, background .28s; }
-  .ld-cur-ring.is-hot { width: 64px; height: 64px; margin: -32px 0 0 -32px; background: var(--accent-soft); border-color: var(--accent); }
+  .ld-cur-dot { width: 6px; height: 6px; background: #F2F4F8; margin: -3px 0 0 -3px; }
+  .ld-cur-ring { width: 34px; height: 34px; margin: -17px 0 0 -17px; border: 1.5px solid rgba(242,244,248,.36);
+    transition: width .24s var(--ease-expo), height .24s var(--ease-expo), margin .24s var(--ease-expo), border-color .24s, background .24s; }
+  .ld-cur-ring.is-hot { width: 58px; height: 58px; margin: -29px 0 0 -29px; background: var(--accent-soft); border-color: var(--accent); }
   @media (pointer: coarse) { .ld-cur-dot, .ld-cur-ring { display: none !important; } }
   .ld-progress { position: fixed; top: 0; left: 0; height: 2px; z-index: 200; background: linear-gradient(90deg, var(--accent), var(--accent-2), var(--accent));
-    background-size: 200% 100%; animation: ldGrad 3s linear infinite; box-shadow: 0 0 14px var(--accent); }
+    background-size: 200% 100%; animation: ldGrad 4s linear infinite; box-shadow: 0 0 12px var(--accent); }
 
   /* layout */
   .ld-wrap { position: relative; max-width: 1240px; margin: 0 auto; padding: 0 clamp(18px, 4vw, 40px); }
-  .ld-sec { padding: 96px 0; scroll-margin-top: 70px; position: relative; }
-  .ld-head { text-align: center; max-width: 780px; margin: 0 auto 52px; }
-  .ld-eyebrow { font-family: var(--f-mono); font-size: 12px; letter-spacing: .22em; color: var(--accent); text-transform: uppercase; margin-bottom: 14px; }
-  .ld-h2 { font-family: var(--f-disp); font-size: clamp(1.9rem, 3.6vw, 3rem); font-weight: 700; letter-spacing: -.03em; line-height: 1.08; }
-  .ld-sub { color: var(--dim); font-size: 1.08rem; line-height: 1.6; margin-top: 16px; }
-  .ld-gradtext { background: linear-gradient(90deg, var(--accent), var(--accent-2), #22d3ee, var(--accent)); background-size: 300% 100%;
-    -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent; animation: ldGrad 7s linear infinite; }
+  .ld-sec { padding: 92px 0; scroll-margin-top: 72px; position: relative; }
+  .ld-head { text-align: center; max-width: 780px; margin: 0 auto 50px; }
+  .ld-eyebrow { font-family: var(--f-mono); font-size: 11.5px; letter-spacing: .20em; color: var(--accent); text-transform: uppercase; margin-bottom: 14px; }
+  .ld-h2 { font-family: var(--f-disp); font-size: clamp(1.95rem, 3.6vw, 3.05rem); font-weight: 700; letter-spacing: -.035em; line-height: 1.07; }
+  .ld-sub { color: var(--dim); font-size: 1.06rem; line-height: 1.65; margin-top: 15px; }
+  .ld-gradtext { background: linear-gradient(100deg, var(--accent) 0%, var(--accent-2) 42%, #2ED8E6 78%, var(--accent) 100%); background-size: 260% 100%;
+    -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent; animation: ldGrad 8s linear infinite; }
   .ld-split { display: grid; grid-template-columns: 1fr 1fr; gap: 24px; align-items: stretch; }
-  .ld-divider { height: 1px; background: linear-gradient(90deg, transparent, rgba(255,255,255,.12), transparent); max-width: 1100px; margin: 0 auto; }
-  .ld-mono { font-family: var(--f-mono); }
+  .ld-divider { height: 1px; background: linear-gradient(90deg, transparent, rgba(255,255,255,.11), transparent); max-width: 1120px; margin: 0 auto; }
+  .ld-mono { font-family: var(--f-mono); font-variant-numeric: tabular-nums; }
   .ld-label { font-family: var(--f-mono); font-size: 10.5px; letter-spacing: .1em; color: var(--faint); text-transform: uppercase; }
+  .ld-meta-line { font-family: var(--f-mono); font-size: 11.5px; letter-spacing: .04em; color: var(--faint); text-align: center; margin-top: 24px; }
 
-  /* reveal */
-  .ld-reveal { opacity: 0; transform: translateY(30px); transition: opacity .85s cubic-bezier(.2,.8,.25,1), transform .85s cubic-bezier(.2,.8,.25,1); }
-  .ld-visible { opacity: 1; transform: none; }
+  /* reveal (compositor-only, <=14px) */
+  .ld-reveal { opacity: 0; transform: translateY(14px); transition: opacity .65s var(--ease-expo), transform .65s var(--ease-expo); }
+  .ld-visible { opacity: 1; transform: translateY(0); }
+  .ld-hero-enter { animation: ldHeroEnter .72s var(--ease-expo) both; }
+  .ld-hero-enter-d1 { animation: ldHeroEnter .76s .08s var(--ease-expo) both; }
 
-  /* nav */
-  .ld-nav { position: fixed; top: 0; left: 0; right: 0; z-index: 100; border-bottom: 1px solid transparent; transition: background .4s, box-shadow .4s, border-color .4s; }
-  .ld-nav-in { display: flex; justify-content: space-between; align-items: center; gap: 20px; padding: 13px clamp(18px, 4vw, 40px); max-width: 1500px; margin: 0 auto; }
-  .ld-scrolled { background: rgba(7,9,13,.72); backdrop-filter: blur(20px) saturate(140%); border-bottom-color: var(--line); box-shadow: 0 16px 44px -22px rgba(0,0,0,.9); }
-  .ld-navlinks { display: flex; gap: 26px; align-items: center; }
-  .ld-navlink { position: relative; color: rgba(255,255,255,.68); text-decoration: none; font-size: 14px; font-weight: 500; padding: 6px 2px; transition: color .2s; background: none; border: none; }
-  .ld-navlink::after { content: ''; position: absolute; left: 0; right: 100%; bottom: 0; height: 1.5px; background: linear-gradient(90deg, var(--accent), var(--accent-2)); transition: right .32s cubic-bezier(.2,.8,.25,1); }
+  /* nav (3-zone contract) */
+  .ld-nav { position: fixed; top: 0; left: 0; right: 0; z-index: 100; border-bottom: 1px solid transparent; transition: background .3s var(--ease-expo), box-shadow .3s, border-color .3s; }
+  .ld-nav-in { display: flex; justify-content: space-between; align-items: center; gap: 28px; padding: 14px clamp(18px, 4vw, 40px); max-width: 1440px; margin: 0 auto; }
+  .ld-scrolled { background: rgba(6,7,9,.80); backdrop-filter: blur(20px) saturate(135%); border-bottom-color: var(--line); box-shadow: 0 18px 46px -24px rgba(0,0,0,.92); }
+  .ld-navlinks { display: flex; gap: 30px; align-items: center; }
+  .ld-navlink { position: relative; color: rgba(242,244,248,.68); text-decoration: none; font-size: 13.5px; font-weight: 500; padding: 6px 2px; white-space: nowrap; flex-shrink: 0; transition: color .18s; background: none; border: none; }
+  .ld-navlink::after { content: ''; position: absolute; left: 0; right: 100%; bottom: 0; height: 1.5px; background: linear-gradient(90deg, var(--accent), var(--accent-2)); transition: right .28s var(--ease-expo); }
   .ld-navlink:hover { color: #fff; } .ld-navlink:hover::after { right: 0; }
-  .ld-kbd { display: inline-flex; align-items: center; gap: 6px; font-family: var(--f-mono); font-size: 11px; color: rgba(255,255,255,.5); padding: 5px 10px; border-radius: 8px;
-    border: 1px solid rgba(255,255,255,.12); background: rgba(255,255,255,.035); transition: all .2s; }
+  .ld-kbd { display: inline-flex; align-items: center; gap: 6px; font-family: var(--f-mono); font-size: 11px; color: rgba(242,244,248,.52); padding: 5px 10px; border-radius: 7px;
+    border: 1px solid rgba(255,255,255,.11); background: rgba(255,255,255,.03); transition: border-color .18s, color .18s, background .18s; white-space: nowrap; flex-shrink: 0; }
   .ld-kbd:hover { color: #fff; border-color: var(--accent); background: var(--accent-soft); }
-  .ld-kbd b { font-weight: 600; background: rgba(255,255,255,.09); padding: 1px 5px; border-radius: 4px; color: rgba(255,255,255,.85); }
-  @media (max-width: 1080px) { .ld-navlinks { display: none; } }
+  .ld-kbd b { font-weight: 600; background: rgba(255,255,255,.08); padding: 1px 5px; border-radius: 4px; color: rgba(242,244,248,.88); }
+  @media (max-width: 1040px) { .ld-navlinks { display: none; } }
   @media (max-width: 720px) { .ld-hide-sm { display: none !important; } }
 
   /* buttons */
-  .ld-btn { position: relative; display: inline-flex; align-items: center; justify-content: center; gap: 9px; text-decoration: none; padding: 14px 28px; border-radius: 14px;
-    font-weight: 700; overflow: hidden; border: none; letter-spacing: .01em; white-space: nowrap; font-size: 15px;
-    transition: transform .25s cubic-bezier(.175,.885,.32,1.275), box-shadow .3s, background .3s, border-color .3s; }
-  .ld-btn:hover { transform: translateY(-2px); } .ld-btn:active { transform: translateY(1px) scale(.98); }
-  .ld-btn::after { content: ''; position: absolute; inset: 0; pointer-events: none; background: linear-gradient(105deg, transparent 32%, rgba(255,255,255,.3) 50%, transparent 68%); animation: ldShine 4.2s ease-in-out infinite; }
-  .ld-primary { background: linear-gradient(135deg, var(--accent), var(--accent-2)); color: #0A0D13; box-shadow: 0 10px 30px -8px var(--accent-soft2), inset 0 1px 0 rgba(255,255,255,.4); }
-  .ld-primary:hover { box-shadow: 0 16px 42px -10px var(--accent-soft2), inset 0 1px 0 rgba(255,255,255,.5); }
-  .ld-secondary { background: rgba(255,255,255,.035); color: #fff; border: 1px solid rgba(255,255,255,.14); backdrop-filter: blur(8px); }
-  .ld-secondary:hover { background: rgba(255,255,255,.07); border-color: rgba(255,255,255,.26); }
+  .ld-btn { position: relative; display: inline-flex; align-items: center; justify-content: center; gap: 9px; text-decoration: none; padding: 13px 26px; border-radius: 12px;
+    font-weight: 700; overflow: hidden; border: none; letter-spacing: .005em; white-space: nowrap; flex-shrink: 0; font-size: 14.5px;
+    transition: transform .22s var(--ease-expo), box-shadow .24s var(--ease-expo), background .22s, border-color .22s; }
+  .ld-btn:hover { transform: translateY(-2px); } .ld-btn:active { transform: translateY(0) scale(.98); }
+  .ld-btn::after { content: ''; position: absolute; inset: 0; pointer-events: none; background: linear-gradient(105deg, transparent 34%, rgba(255,255,255,.26) 50%, transparent 66%); animation: ldShine 5s ease-in-out infinite; }
+  .ld-primary { background: linear-gradient(135deg, var(--accent), var(--accent-2)); color: #060709; box-shadow: 0 12px 28px -10px var(--accent-soft2), inset 0 1px 0 rgba(255,255,255,.45); }
+  .ld-primary:hover { box-shadow: 0 18px 38px -10px var(--accent-soft2), inset 0 1px 0 rgba(255,255,255,.55); }
+  .ld-secondary { background: rgba(255,255,255,.035); color: #F2F4F8; border: 1px solid rgba(255,255,255,.13); backdrop-filter: blur(8px); }
+  .ld-secondary:hover { background: rgba(255,255,255,.075); border-color: rgba(255,255,255,.26); }
   .ld-secondary::after { display: none; }
-  .ld-btn-sm { padding: 10px 18px; font-size: 13.5px; border-radius: 11px; }
+  .ld-btn-sm { padding: 9px 17px; font-size: 13px; border-radius: 10px; }
 
   /* panels */
-  .ld-panel { position: relative; border-radius: 22px; border: 1px solid var(--line);
-    background: linear-gradient(180deg, rgba(255,255,255,.045), rgba(255,255,255,.012)); overflow: hidden; }
+  .ld-panel { position: relative; border-radius: 18px; border: 1px solid var(--line);
+    background: linear-gradient(180deg, rgba(255,255,255,.038) 0%, rgba(255,255,255,.01) 100%), #0B0D12;
+    box-shadow: inset 0 1px 0 rgba(255,255,255,.055), 0 22px 50px -30px rgba(0,0,0,.85);
+    overflow: hidden; }
   .ld-pad { padding: 28px; }
-  .ld-panel-title { font-family: var(--f-disp); font-size: 1.25rem; font-weight: 700; letter-spacing: -.02em; margin-bottom: 8px; }
-  .ld-panel-copy { color: var(--dim); font-size: 14.5px; line-height: 1.6; }
-  .ld-hover:hover { border-color: var(--accent-soft2); background: linear-gradient(180deg, var(--accent-soft), rgba(255,255,255,.012)); }
-  .ld-hover { transition: border-color .4s, background .4s, transform .5s cubic-bezier(.2,.8,.25,1); }
-  .ld-tilt { transition: transform .5s cubic-bezier(.2,.8,.25,1); will-change: transform; }
-  .ld-ico { width: 46px; height: 46px; border-radius: 13px; display: inline-flex; align-items: center; justify-content: center; margin-bottom: 18px;
-    background: linear-gradient(135deg, var(--accent-soft), rgba(255,255,255,.03)); border: 1px solid var(--accent-soft2); color: var(--accent); }
+  .ld-panel-title { font-family: var(--f-disp); font-size: 1.25rem; font-weight: 700; letter-spacing: -.025em; margin-bottom: 8px; }
+  .ld-panel-copy { color: var(--dim); font-size: 14.5px; line-height: 1.62; }
+  .ld-hover { transition: border-color .28s var(--ease-expo), background .28s, transform .35s var(--ease-expo), box-shadow .35s var(--ease-expo); }
+  .ld-hover:hover { border-color: var(--accent-soft2); background: linear-gradient(180deg, var(--accent-soft), rgba(255,255,255,.01)), #0B0D12; box-shadow: inset 0 1px 0 rgba(255,255,255,.08), 0 24px 52px -28px rgba(0,0,0,.95); }
+  .ld-tilt { transition: transform .36s var(--ease-expo); will-change: transform; }
+  .ld-ico { width: 44px; height: 44px; border-radius: 11px; display: inline-flex; align-items: center; justify-content: center; margin-bottom: 18px;
+    background: linear-gradient(135deg, var(--accent-soft), rgba(255,255,255,.02)); border: 1px solid var(--accent-soft2); color: var(--accent); }
 
-  /* tags + chips */
-  .ld-pro { font-family: var(--f-mono); font-size: 10px; letter-spacing: .12em; padding: 2px 7px; border-radius: 99px; color: var(--accent); border: 1px solid var(--accent-soft2); background: var(--accent-soft); vertical-align: middle; }
-  .ld-free { font-family: var(--f-mono); font-size: 10px; letter-spacing: .12em; padding: 2px 7px; border-radius: 99px; color: var(--win); border: 1px solid rgba(53,196,161,.35); background: rgba(53,196,161,.08); }
+  /* inline markers + interactive chips (zero static pills) */
+  .ld-tier { font-family: var(--f-mono); font-size: 10px; font-weight: 600; letter-spacing: .14em; text-transform: uppercase; vertical-align: middle; }
+  .ld-tier-pro { color: var(--accent); }
+  .ld-tier-free { color: var(--win); }
   .ld-sample { font-family: var(--f-mono); font-size: 10px; letter-spacing: .14em; color: var(--faint); text-transform: uppercase; }
   .ld-chips { display: flex; gap: 6px; flex-wrap: wrap; }
-  .ld-chip { font-family: var(--f-mono); font-size: 12px; padding: 7px 13px; border-radius: 9px; color: rgba(255,255,255,.62); background: rgba(255,255,255,.03); border: 1px solid var(--line); transition: all .2s; }
-  .ld-chip:hover { color: #fff; border-color: rgba(255,255,255,.25); }
-  .ld-chip.on { color: #0A0D13; background: var(--accent); border-color: var(--accent); font-weight: 600; }
+  .ld-chip { font-family: var(--f-mono); font-size: 12px; padding: 7px 13px; border-radius: 8px; color: rgba(242,244,248,.66); background: rgba(255,255,255,.03); border: 1px solid var(--line); transition: border-color .16s, color .16s, background .16s, transform .16s; }
+  .ld-chip:hover { color: #fff; border-color: rgba(255,255,255,.24); }
+  .ld-chip.on { color: #060709; background: var(--accent); border-color: var(--accent); font-weight: 600; }
 
   /* metrics */
   .ld-metrics { display: grid; grid-template-columns: repeat(auto-fit, minmax(118px, 1fr)); gap: 10px; }
-  .ld-metric { padding: 11px 13px; border-radius: 12px; border: 1px solid var(--line-soft); background: rgba(255,255,255,.03); transition: all .45s cubic-bezier(.2,.8,.25,1); }
+  .ld-metric { padding: 11px 13px; border-radius: 10px; border: 1px solid var(--line-soft); background: rgba(255,255,255,.025); transition: border-color .28s var(--ease-expo), background .28s, transform .28s var(--ease-expo); }
   .ld-metric.on { border-color: var(--accent-soft2); background: var(--accent-soft); }
-  .ld-metric .v { font-family: var(--f-mono); font-size: 1.15rem; font-weight: 700; margin-top: 4px; }
+  .ld-metric .v { font-family: var(--f-mono); font-variant-numeric: tabular-nums; font-size: 1.15rem; font-weight: 700; margin-top: 4px; }
   .ld-metric .s { font-family: var(--f-mono); font-size: 10.5px; color: var(--faint); margin-top: 3px; }
-  .ld-big { font-family: var(--f-mono); font-size: 1.9rem; font-weight: 700; letter-spacing: -.02em; line-height: 1; }
+  .ld-big { font-family: var(--f-mono); font-variant-numeric: tabular-nums; font-size: 1.9rem; font-weight: 700; letter-spacing: -.02em; line-height: 1; }
 
   /* sliders */
-  input[type="range"].ld-range { -webkit-appearance: none; appearance: none; width: 100%; height: 6px; border-radius: 99px; background: rgba(255,255,255,.09); outline: none; }
-  input[type="range"].ld-range::-webkit-slider-thumb { -webkit-appearance: none; appearance: none; width: 20px; height: 20px; border-radius: 50%; background: var(--accent);
-    box-shadow: 0 0 16px var(--accent), 0 0 0 4px var(--accent-soft); border: 2px solid #0A0D13; transition: transform .2s; }
-  input[type="range"].ld-range::-webkit-slider-thumb:hover { transform: scale(1.15); }
-  input[type="range"].ld-range::-moz-range-thumb { width: 18px; height: 18px; border-radius: 50%; background: var(--accent); box-shadow: 0 0 16px var(--accent); border: 2px solid #0A0D13; }
+  input[type="range"].ld-range { -webkit-appearance: none; appearance: none; width: 100%; height: 5px; border-radius: 4px; background: rgba(255,255,255,.10); outline: none; }
+  input[type="range"].ld-range::-webkit-slider-thumb { -webkit-appearance: none; appearance: none; width: 18px; height: 18px; border-radius: 50%; background: var(--accent);
+    box-shadow: 0 0 14px var(--accent), 0 0 0 4px var(--accent-soft); border: 2px solid #060709; transition: transform .18s var(--ease-expo); }
+  input[type="range"].ld-range::-webkit-slider-thumb:hover { transform: scale(1.14); }
+  input[type="range"].ld-range::-moz-range-thumb { width: 18px; height: 18px; border-radius: 50%; background: var(--accent); box-shadow: 0 0 14px var(--accent); border: 2px solid #060709; }
   .ld-slide { margin-bottom: 22px; }
   .ld-slide-top { display: flex; justify-content: space-between; margin-bottom: 10px; font-size: 13px; color: var(--dim); }
-  .ld-slide-top b { font-family: var(--f-mono); font-size: 13.5px; color: var(--accent); }
-  .ld-input { width: 100%; background: rgba(255,255,255,.04); border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; color: #fff; font-family: var(--f-mono); font-size: 14px; outline: none; transition: border-color .2s; }
+  .ld-slide-top b { font-family: var(--f-mono); font-variant-numeric: tabular-nums; font-size: 13.5px; color: var(--accent); }
+  .ld-input { width: 100%; background: rgba(255,255,255,.035); border: 1px solid var(--line); border-radius: 9px; padding: 10px 12px; color: #F2F4F8; font-family: var(--f-mono); font-variant-numeric: tabular-nums; font-size: 14px; outline: none; transition: border-color .18s; }
   .ld-input:focus { border-color: var(--accent); }
 
   /* hero */
-  .ld-hero { position: relative; padding: 150px 0 70px; }
+  .ld-hero { position: relative; padding: 144px 0 72px; }
   .ld-hero-grid { display: grid; grid-template-columns: minmax(0, 1.02fr) minmax(0, 1fr); gap: 56px; align-items: center; }
-  .ld-badge { display: inline-flex; align-items: center; gap: 8px; font-family: var(--f-mono); font-size: 12px; letter-spacing: .16em; color: var(--accent);
-    padding: 7px 15px; border-radius: 99px; border: 1px solid var(--accent-soft2); background: var(--accent-soft); }
-  .ld-badge i { width: 6px; height: 6px; border-radius: 50%; background: var(--accent); animation: ldBlink 1.6s infinite; }
-  .ld-h1 { font-family: var(--f-disp); font-size: clamp(2.8rem, 6.2vw, 5.4rem); line-height: .98; font-weight: 700; letter-spacing: -.045em; margin: 24px 0 22px; }
-  .ld-hero-p { max-width: 540px; font-size: 1.14rem; color: var(--dim); line-height: 1.65; margin-bottom: 30px; }
-  .ld-hero-canvas { position: absolute; inset: 0; z-index: 0; pointer-events: none; opacity: .8; }
-  .ld-orb { position: absolute; border-radius: 50%; pointer-events: none; animation: ldFloat 9s ease-in-out infinite; }
+  .ld-hero-kicker { display: inline-flex; align-items: center; gap: 10px; font-family: var(--f-mono); font-size: 11.5px; letter-spacing: .18em; color: var(--accent); text-transform: uppercase; }
+  .ld-hero-kicker::before { content: ''; width: 22px; height: 1px; background: var(--accent); }
+  .ld-h1 { font-family: var(--f-disp); font-size: clamp(2.9rem, 6vw, 5.2rem); line-height: .98; font-weight: 800; letter-spacing: -.045em; margin: 20px 0 22px; }
+  .ld-hero-p { max-width: 530px; font-size: 1.1rem; color: var(--dim); line-height: 1.66; margin-bottom: 26px; }
+  .ld-hero-canvas { position: absolute; inset: 0; z-index: 0; pointer-events: none; opacity: .78; }
+  .ld-orb { position: absolute; border-radius: 50%; pointer-events: none; animation: ldFloat 10s ease-in-out infinite; }
   @media (max-width: 980px) { .ld-hero-grid { grid-template-columns: 1fr; } .ld-split { grid-template-columns: 1fr; } }
 
   /* mock window */
-  .ld-win { border-radius: 22px; border: 1px solid rgba(255,255,255,.09); background: linear-gradient(180deg, #10141D, #0B0E15); overflow: hidden; }
+  .ld-win { border-radius: 18px; border: 1px solid rgba(255,255,255,.095); background: linear-gradient(180deg, #111319, #0A0B0F); box-shadow: inset 0 1px 0 rgba(255,255,255,.06); overflow: hidden; }
   .ld-win-bar { display: flex; gap: 8px; padding: 13px 18px; align-items: center; border-bottom: 1px solid var(--line-soft); }
-  .ld-win-bar i { width: 10px; height: 10px; border-radius: 50%; opacity: .85; }
-  .ld-draw { stroke-dasharray: 1; stroke-dashoffset: 1; animation: ldDraw 2.4s .3s cubic-bezier(.4,0,.2,1) forwards; }
+  .ld-win-bar i { width: 9px; height: 9px; border-radius: 50%; opacity: .82; }
+  .ld-draw { stroke-dasharray: 1; stroke-dashoffset: 1; animation: ldDraw 2.1s .25s var(--ease-expo) forwards; }
 
   /* marquee */
-  .ld-marquee { overflow: hidden; border-block: 1px solid var(--line-soft); background: rgba(255,255,255,.015); -webkit-mask-image: linear-gradient(90deg, transparent, #000 10%, #000 90%, transparent); mask-image: linear-gradient(90deg, transparent, #000 10%, #000 90%, transparent); }
-  .ld-marquee-track { display: flex; gap: 46px; width: max-content; padding: 17px 0; animation: ldMarquee 38s linear infinite; }
-  .ld-marquee-track span { font-family: var(--f-mono); font-size: 13px; color: rgba(255,255,255,.42); letter-spacing: .1em; white-space: nowrap; }
+  .ld-marquee { overflow: hidden; border-block: 1px solid var(--line-soft); background: rgba(255,255,255,.012); -webkit-mask-image: linear-gradient(90deg, transparent, #000 10%, #000 90%, transparent); mask-image: linear-gradient(90deg, transparent, #000 10%, #000 90%, transparent); }
+  .ld-marquee-track { display: flex; gap: 46px; width: max-content; padding: 16px 0; animation: ldMarquee 38s linear infinite; }
+  .ld-marquee-track span { font-family: var(--f-mono); font-size: 12.5px; color: rgba(242,244,248,.44); letter-spacing: .1em; white-space: nowrap; }
   .ld-marquee-track span b { color: var(--accent); font-weight: 500; margin-right: 10px; }
 
   /* stats */
   .ld-stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); }
-  .ld-stat { padding: 34px 24px; border-left: 1px solid var(--line-soft); }
+  .ld-stat { padding: 32px 24px; border-left: 1px solid var(--line-soft); }
   .ld-stat:first-child { border-left: none; }
-  .ld-stat .n { font-family: var(--f-mono); font-size: clamp(2rem, 3.4vw, 2.8rem); font-weight: 700; letter-spacing: -.03em; color: var(--accent); }
-  .ld-stat .l { color: var(--dim); font-size: 14px; margin-top: 6px; }
+  .ld-stat .n { font-family: var(--f-mono); font-variant-numeric: tabular-nums; font-size: clamp(2rem, 3.4vw, 2.75rem); font-weight: 700; letter-spacing: -.03em; color: var(--accent); }
+  .ld-stat .l { color: var(--dim); font-size: 13.5px; margin-top: 6px; }
 
   /* import demo */
-  .ld-drop { border: 1.5px dashed rgba(255,255,255,.18); border-radius: 18px; padding: 34px 20px; text-align: center; background: rgba(255,255,255,.02); transition: all .3s; }
+  .ld-drop { border: 1.5px dashed rgba(255,255,255,.16); border-radius: 14px; padding: 34px 20px; text-align: center; background: rgba(255,255,255,.018); transition: border-color .22s, background .22s; }
   .ld-drop:hover { border-color: var(--accent); background: var(--accent-soft); }
-  .ld-file { display: flex; align-items: center; gap: 12px; padding: 12px 14px; border: 1px solid var(--line); border-radius: 12px; background: rgba(255,255,255,.03); font-family: var(--f-mono); font-size: 12.5px; }
-  .ld-bar { height: 5px; border-radius: 99px; background: rgba(255,255,255,.08); overflow: hidden; }
-  .ld-bar > i { display: block; height: 100%; border-radius: 99px; background: linear-gradient(90deg, var(--accent), var(--accent-2)); box-shadow: 0 0 12px var(--accent); }
+  .ld-file { display: flex; align-items: center; gap: 12px; padding: 12px 14px; border: 1px solid var(--line); border-radius: 10px; background: rgba(255,255,255,.025); font-family: var(--f-mono); font-size: 12.5px; }
+  .ld-bar { height: 5px; border-radius: 4px; background: rgba(255,255,255,.08); overflow: hidden; }
+  .ld-bar > i { display: block; height: 100%; border-radius: 4px; background: linear-gradient(90deg, var(--accent), var(--accent-2)); box-shadow: 0 0 12px var(--accent); }
   .ld-rows { font-family: var(--f-mono); font-size: 10.5px; color: var(--faint); line-height: 1.75; height: 88px; overflow: hidden; }
-  .ld-insight { display: flex; gap: 12px; padding: 14px 16px; border-radius: 14px; border: 1px solid var(--line); background: rgba(255,255,255,.03); animation: ldFadeUp .6s cubic-bezier(.2,.8,.25,1) both; }
-  .ld-insight .dot { width: 8px; height: 8px; border-radius: 50%; margin-top: 6px; flex-shrink: 0; }
+  .ld-insight { display: flex; gap: 12px; padding: 14px 16px; border-radius: 12px; border: 1px solid var(--line); background: rgba(255,255,255,.025); animation: ldFadeUp .45s var(--ease-expo) both; }
+  .ld-insight .dot { width: 8px; height: 8px; border-radius: 2px; margin-top: 6px; flex-shrink: 0; }
   .ld-insight b { display: block; font-size: 13px; margin-bottom: 3px; }
   .ld-insight p { color: var(--dim); font-size: 13px; line-height: 1.5; }
 
@@ -299,22 +309,22 @@ const LD = `
   .ld-eb { display: grid; grid-template-columns: 82px 1fr 96px; align-items: center; gap: 12px; padding: 9px 0; font-size: 13px; position: relative; }
   .ld-eb-track { position: relative; height: 22px; }
   .ld-eb-track::before { content: ''; position: absolute; left: 50%; top: -4px; bottom: -4px; width: 1px; background: rgba(255,255,255,.14); }
-  .ld-eb-fill { position: absolute; top: 3px; bottom: 3px; border-radius: 5px; transition: width .7s cubic-bezier(.2,.8,.25,1), background .3s; }
-  .ld-eb-val { font-family: var(--f-mono); font-size: 12.5px; text-align: right; font-weight: 600; }
-  .ld-eb-tip { position: absolute; right: 0; top: -2px; transform: translateY(-100%); padding: 8px 12px; border-radius: 9px; background: rgba(15,18,25,.96); border: 1px solid var(--accent-soft2);
-    font-family: var(--f-mono); font-size: 11px; white-space: nowrap; z-index: 5; pointer-events: none; box-shadow: 0 10px 30px -10px #000; }
+  .ld-eb-fill { position: absolute; top: 3px; bottom: 3px; border-radius: 4px; transition: width .55s var(--ease-expo), background .24s; }
+  .ld-eb-val { font-family: var(--f-mono); font-variant-numeric: tabular-nums; font-size: 12.5px; text-align: right; font-weight: 600; }
+  .ld-eb-tip { position: absolute; right: 0; top: -2px; transform: translateY(-100%); padding: 8px 12px; border-radius: 8px; background: rgba(11,13,18,.97); border: 1px solid var(--accent-soft2);
+    font-family: var(--f-mono); font-size: 11px; white-space: nowrap; z-index: 5; pointer-events: none; box-shadow: 0 12px 30px -10px #000; }
 
   /* dashboard panel grid */
   .ld-pgrid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; grid-auto-flow: dense; }
-  .ld-pcell { border-radius: 14px; border: 1px solid var(--line-soft); background: rgba(255,255,255,.025); padding: 13px 14px; min-height: 118px; animation: ldPop .45s cubic-bezier(.2,.8,.25,1) both; display: flex; flex-direction: column; }
+  .ld-pcell { border-radius: 12px; border: 1px solid var(--line-soft); background: rgba(255,255,255,.022); padding: 13px 14px; min-height: 118px; animation: ldPop .35s var(--ease-expo) both; display: flex; flex-direction: column; }
   .ld-pcell .t { font-family: var(--f-mono); font-size: 10px; letter-spacing: .1em; text-transform: uppercase; color: var(--faint); margin-bottom: 9px; display: flex; justify-content: space-between; }
-  .ld-pcell .t::after { content: '⋮⋮'; letter-spacing: -2px; opacity: .6; }
+  .ld-pcell .t::after { content: '⋮⋮'; letter-spacing: -2px; opacity: .55; }
   .s2 { grid-column: span 2; } .s4 { grid-column: span 4; }
   @media (max-width: 860px) { .ld-pgrid { grid-template-columns: repeat(2, 1fr); } .s4 { grid-column: span 2; } }
 
   /* calendar mini */
   .ld-cal7 { display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; flex: 1; }
-  .ld-cal7 i { border-radius: 4px; min-height: 12px; }
+  .ld-cal7 i { border-radius: 3px; min-height: 12px; }
   .ld-bars { display: flex; align-items: flex-end; gap: 4px; flex: 1; min-height: 50px; }
   .ld-bars i { flex: 1; border-radius: 3px 3px 0 0; }
 
@@ -323,7 +333,7 @@ const LD = `
   .b2 { grid-column: span 2; } .b3 { grid-column: span 3; } .b4 { grid-column: span 4; } .b6 { grid-column: span 6; }
   @media (max-width: 1000px) { .b2, .b3, .b4 { grid-column: span 6; } }
 
-  .ld-ev { display: grid; grid-template-columns: 58px 1fr auto; align-items: center; gap: 12px; padding: 10px 12px; border-radius: 11px; border: 1px solid var(--line-soft); background: rgba(255,255,255,.025); font-size: 13px; }
+  .ld-ev { display: grid; grid-template-columns: 58px 1fr auto; align-items: center; gap: 12px; padding: 10px 12px; border-radius: 10px; border: 1px solid var(--line-soft); background: rgba(255,255,255,.022); font-size: 13px; }
   .ld-imp { display: inline-flex; gap: 2px; } .ld-imp i { width: 5px; height: 11px; border-radius: 2px; background: rgba(255,255,255,.14); } .ld-imp i.on { background: var(--loss); }
   .ld-imp.med i.on { background: var(--accent); }
 
@@ -331,62 +341,61 @@ const LD = `
   .ld-lvl i { flex: 1; height: 0; border-top: 1.5px dashed; opacity: .75; }
 
   /* mave */
-  .ld-msg { max-width: 88%; padding: 11px 14px; border-radius: 14px; font-size: 13.5px; line-height: 1.55; animation: ldFadeUp .5s cubic-bezier(.2,.8,.25,1) both; }
+  .ld-msg { max-width: 88%; padding: 11px 14px; border-radius: 12px; font-size: 13.5px; line-height: 1.55; animation: ldFadeUp .4s var(--ease-expo) both; }
   .ld-msg.u { align-self: flex-end; background: var(--accent-soft); border: 1px solid var(--accent-soft2); border-bottom-right-radius: 4px; }
-  .ld-msg.a { align-self: flex-start; background: rgba(255,255,255,.05); border: 1px solid var(--line); border-bottom-left-radius: 4px; color: rgba(255,255,255,.85); }
-  .ld-prov { font-family: var(--f-mono); font-size: 11.5px; padding: 6px 11px; border-radius: 8px; border: 1px solid var(--line); color: rgba(255,255,255,.5); background: rgba(255,255,255,.025); transition: all .3s; display: inline-flex; gap: 6px; align-items: center; }
+  .ld-msg.a { align-self: flex-start; background: rgba(255,255,255,.045); border: 1px solid var(--line); border-bottom-left-radius: 4px; color: rgba(242,244,248,.88); }
+  .ld-prov { font-family: var(--f-mono); font-size: 11.5px; padding: 5px 10px; border-radius: 6px; border: 1px solid var(--line); color: rgba(242,244,248,.52); background: rgba(255,255,255,.022); transition: border-color .24s, color .24s, background .24s, box-shadow .24s; display: inline-flex; gap: 6px; align-items: center; }
   .ld-prov.on { color: #fff; border-color: var(--accent); background: var(--accent-soft); box-shadow: 0 0 18px -4px var(--accent); }
-  .ld-prov.dead { color: var(--loss); border-color: rgba(255,92,92,.35); text-decoration: line-through; opacity: .75; }
+  .ld-prov.dead { color: var(--loss); border-color: rgba(244,88,102,.35); text-decoration: line-through; opacity: .75; }
 
   /* security + pricing + faq */
   .ld-sec-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 18px; }
   .ld-plan { display: grid; grid-template-columns: repeat(2, 1fr); gap: 22px; max-width: 980px; margin: 0 auto; }
   @media (max-width: 800px) { .ld-plan { grid-template-columns: 1fr; } }
-  .ld-li { display: flex; gap: 11px; align-items: flex-start; font-size: 14.5px; color: rgba(255,255,255,.78); padding: 7px 0; line-height: 1.45; }
+  .ld-li { display: flex; gap: 11px; align-items: flex-start; font-size: 14.5px; color: rgba(242,244,248,.82); padding: 7px 0; line-height: 1.45; }
   .ld-li svg { flex-shrink: 0; margin-top: 3px; }
-  .ld-faq { border: 1px solid var(--line); border-radius: 16px; background: rgba(255,255,255,.022); padding: 6px 22px; margin-bottom: 12px; transition: all .35s cubic-bezier(.2,.8,.25,1); }
-  .ld-faq.open { border-color: var(--accent-soft2); background: linear-gradient(180deg, var(--accent-soft), rgba(255,255,255,.012)); }
-  .ld-faq button { display: flex; justify-content: space-between; align-items: center; width: 100%; text-align: left; background: none; border: none; color: rgba(255,255,255,.92); font-size: 15.5px; font-weight: 600; padding: 15px 0; gap: 16px; }
-  .ld-faq .pm { flex-shrink: 0; width: 28px; height: 28px; border-radius: 50%; border: 1px solid var(--accent-soft2); color: var(--accent); display: inline-flex; align-items: center; justify-content: center; font-family: var(--f-mono); font-size: 16px; transition: transform .35s; }
+  .ld-faq { border: 1px solid var(--line); border-radius: 14px; background: rgba(255,255,255,.02); padding: 6px 22px; margin-bottom: 12px; transition: border-color .28s var(--ease-expo), background .28s; }
+  .ld-faq.open { border-color: var(--accent-soft2); background: linear-gradient(180deg, var(--accent-soft), rgba(255,255,255,.01)); }
+  .ld-faq button { display: flex; justify-content: space-between; align-items: center; width: 100%; text-align: left; background: none; border: none; color: rgba(242,244,248,.94); font-size: 15.5px; font-weight: 600; padding: 15px 0; gap: 16px; }
+  .ld-faq .pm { flex-shrink: 0; width: 28px; height: 28px; border-radius: 8px; border: 1px solid var(--accent-soft2); color: var(--accent); display: inline-flex; align-items: center; justify-content: center; font-family: var(--f-mono); font-size: 16px; transition: transform .28s var(--ease-expo); }
   .ld-faq.open .pm { transform: rotate(45deg); }
-  .ld-faq .a { color: var(--dim); font-size: 14.5px; line-height: 1.7; padding: 0 0 18px; animation: ldFadeUp .4s cubic-bezier(.2,.8,.25,1); }
+  .ld-faq .a { color: var(--dim); font-size: 14.5px; line-height: 1.7; padding: 0 0 18px; animation: ldFadeUp .32s var(--ease-expo); }
 
   /* cta + footer */
-  .ld-cta { text-align: center; padding: 76px 30px; border-radius: 30px; position: relative; overflow: hidden; border: 1px solid rgba(255,255,255,.1); }
-  .ld-foot { border-top: 1px solid var(--line-soft); padding: 38px 0; color: rgba(255,255,255,.45); font-family: var(--f-mono); font-size: 12.5px; background: rgba(255,255,255,.012); }
-  .ld-foot a { color: rgba(255,255,255,.55); text-decoration: none; transition: color .2s; } .ld-foot a:hover { color: #fff; }
+  .ld-cta { text-align: center; padding: 76px 30px; border-radius: 26px; position: relative; overflow: hidden; border: 1px solid rgba(255,255,255,.1); }
+  .ld-foot { border-top: 1px solid var(--line-soft); padding: 38px 0; color: rgba(242,244,248,.46); font-family: var(--f-mono); font-size: 12.5px; background: rgba(255,255,255,.01); }
+  .ld-foot a { color: rgba(242,244,248,.58); text-decoration: none; transition: color .18s; } .ld-foot a:hover { color: #fff; }
 
   /* command palette + accent picker */
-  .ld-cmd-overlay { position: fixed; inset: 0; z-index: 300; background: rgba(4,6,9,.7); backdrop-filter: blur(12px); display: flex; align-items: flex-start; justify-content: center; padding-top: 14vh; animation: ldFadeIn .18s ease; }
-  .ld-cmd { width: 560px; max-width: 92vw; background: linear-gradient(180deg, #12161F, #0C1017); border: 1px solid rgba(255,255,255,.1); border-radius: 18px; overflow: hidden; box-shadow: 0 40px 100px -30px rgba(0,0,0,.9), 0 0 0 1px var(--accent-soft); animation: ldCmdIn .28s cubic-bezier(.2,.8,.25,1); }
-  .ld-cmd-input { width: 100%; padding: 20px 22px; background: transparent; border: none; outline: none; color: #fff; font-size: 16px; font-family: inherit; border-bottom: 1px solid rgba(255,255,255,.06); }
-  .ld-cmd-input::placeholder { color: rgba(255,255,255,.35); }
+  .ld-cmd-overlay { position: fixed; inset: 0; z-index: 300; background: rgba(6,7,9,.78); backdrop-filter: blur(14px); display: flex; align-items: flex-start; justify-content: center; padding-top: 14vh; animation: ldFadeIn .16s ease; }
+  .ld-cmd { width: 560px; max-width: 92vw; background: linear-gradient(180deg, #151820, #0B0D12); border: 1px solid rgba(255,255,255,.11); border-radius: 16px; overflow: hidden; box-shadow: 0 40px 100px -30px rgba(0,0,0,.92), 0 0 0 1px var(--accent-soft); animation: ldCmdIn .24s var(--ease-expo); }
+  .ld-cmd-input { width: 100%; padding: 18px 22px; background: transparent; border: none; outline: none; color: #F2F4F8; font-size: 15.5px; font-family: inherit; border-bottom: 1px solid rgba(255,255,255,.06); }
+  .ld-cmd-input::placeholder { color: rgba(242,244,248,.35); }
   .ld-cmd-list { max-height: 340px; overflow-y: auto; padding: 8px; }
-  .ld-cmd-item { display: flex; align-items: center; gap: 14px; padding: 12px 14px; border-radius: 12px; transition: background .15s; color: rgba(255,255,255,.8); }
+  .ld-cmd-item { display: flex; align-items: center; gap: 14px; padding: 11px 14px; border-radius: 10px; transition: background .14s; color: rgba(242,244,248,.82); }
   .ld-cmd-item.is-active { background: var(--accent-soft); color: #fff; }
   .ld-cmd-item svg { color: var(--accent); flex-shrink: 0; }
-  .ld-cmd-hint { margin-left: auto; font-family: var(--f-mono); font-size: 11px; color: rgba(255,255,255,.4); }
+  .ld-cmd-hint { margin-left: auto; font-family: var(--f-mono); font-size: 11px; color: rgba(242,244,248,.4); }
   .ld-accent-wrap { position: fixed; bottom: 24px; right: 24px; z-index: 90; display: flex; flex-direction: column; align-items: flex-end; gap: 12px; }
-  .ld-accent-toggle { width: 46px; height: 46px; border-radius: 50%; border: 1px solid rgba(255,255,255,.15); background: rgba(15,18,25,.85); backdrop-filter: blur(10px); display: flex; align-items: center; justify-content: center; color: var(--accent); box-shadow: 0 12px 30px -10px rgba(0,0,0,.8), 0 0 0 1px var(--accent-soft); transition: transform .3s; }
-  .ld-accent-toggle:hover { transform: rotate(90deg) scale(1.06); }
-  .ld-accent-panel { background: rgba(15,18,25,.92); backdrop-filter: blur(16px); border: 1px solid rgba(255,255,255,.12); border-radius: 16px; padding: 14px; display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; animation: ldCmdIn .22s cubic-bezier(.2,.8,.25,1); }
-  .ld-swatch { width: 30px; height: 30px; border-radius: 50%; border: 2px solid transparent; transition: transform .25s, border-color .2s; }
-  .ld-swatch:hover { transform: scale(1.15); } .ld-swatch.on { border-color: #fff; }
+  .ld-accent-toggle { width: 44px; height: 44px; border-radius: 12px; border: 1px solid rgba(255,255,255,.14); background: rgba(11,13,18,.88); backdrop-filter: blur(12px); display: flex; align-items: center; justify-content: center; color: var(--accent); box-shadow: 0 12px 30px -10px rgba(0,0,0,.8), 0 0 0 1px var(--accent-soft); transition: transform .26s var(--ease-expo); }
+  .ld-accent-toggle:hover { transform: rotate(45deg) scale(1.06); }
+  .ld-accent-panel { background: rgba(11,13,18,.94); backdrop-filter: blur(16px); border: 1px solid rgba(255,255,255,.12); border-radius: 14px; padding: 12px; display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; animation: ldCmdIn .2s var(--ease-expo); }
+  .ld-swatch { width: 28px; height: 28px; border-radius: 8px; border: 2px solid transparent; transition: transform .2s var(--ease-expo), border-color .16s; }
+  .ld-swatch:hover { transform: scale(1.12); } .ld-swatch.on { border-color: #fff; }
 
   /* globe */
   .ld-mer { transform-box: fill-box; transform-origin: center; animation: ldMer 7s linear infinite; }
 
   /* keyframes */
-  @keyframes ldFloat { 0%,100% { transform: translateY(0) } 50% { transform: translateY(-12px) } }
-  @keyframes ldPulse { 0%,100% { transform: scale(1); opacity: .85 } 50% { transform: scale(1.5); opacity: 1 } }
-  @keyframes ldBlink { 0%,100% { opacity: .35 } 50% { opacity: 1 } }
+  @keyframes ldHeroEnter { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: translateY(0); } }
+  @keyframes ldFloat { 0%,100% { transform: translateY(0) } 50% { transform: translateY(-9px) } }
   @keyframes ldShine { 0%,100% { transform: translateX(-130%) skewX(-18deg) } 55% { transform: translateX(230%) skewX(-18deg) } }
   @keyframes ldDraw { to { stroke-dashoffset: 0 } }
   @keyframes ldGrad { 0% { background-position: 0% 50% } 50% { background-position: 100% 50% } 100% { background-position: 0% 50% } }
-  @keyframes ldFadeUp { from { opacity: 0; transform: translateY(12px) } to { opacity: 1; transform: none } }
+  @keyframes ldFadeUp { from { opacity: 0; transform: translateY(10px) } to { opacity: 1; transform: translateY(0) } }
   @keyframes ldFadeIn { from { opacity: 0 } to { opacity: 1 } }
-  @keyframes ldPop { from { opacity: 0; transform: scale(.92) } to { opacity: 1; transform: none } }
-  @keyframes ldCmdIn { from { opacity: 0; transform: translateY(-12px) scale(.97) } to { opacity: 1; transform: none } }
+  @keyframes ldPop { from { opacity: 0; transform: scale(.95) } to { opacity: 1; transform: scale(1) } }
+  @keyframes ldCmdIn { from { opacity: 0; transform: translateY(-10px) scale(.97) } to { opacity: 1; transform: translateY(0) scale(1) } }
   @keyframes ldSpin { to { transform: rotate(360deg) } }
   @keyframes ldMarquee { to { transform: translateX(-50%) } }
   @keyframes ldMer { 0%,100% { transform: scaleX(1) } 50% { transform: scaleX(.04) } }
@@ -476,7 +485,7 @@ function Magnetic({ children, strength = 0.25 }) {
   };
   return (
     <div ref={ref} onMouseMove={onMove} onMouseLeave={() => { if (ref.current) ref.current.style.transform = ''; }}
-      style={{ display: 'inline-block', transition: 'transform .45s cubic-bezier(.2,.8,.25,1)' }}>
+      style={{ display: 'inline-block', transition: 'transform .45s cubic-bezier(0.16, 1, 0.3, 1)' }}>
       {children}
     </div>
   );
@@ -640,7 +649,7 @@ function RotatingWord({ words = ['Journal', 'Analyse', 'Backtest', 'Simulate'] }
     return () => clearInterval(id);
   }, [words.length]);
   return (
-    <span key={i} style={{ display: 'inline-block', animation: 'ldFadeUp .55s cubic-bezier(.2,.8,.25,1)' }}>
+    <span key={i} style={{ display: 'inline-block', animation: 'ldFadeUp .55s cubic-bezier(0.16, 1, 0.3, 1)' }}>
       <span className="ld-gradtext">{words[i]}</span>
     </span>
   );
@@ -650,7 +659,7 @@ function initReveal() {
   const els = Array.from(document.querySelectorAll('.ld-reveal:not(.ld-inited)'));
   els.forEach((el) => el.classList.add('ld-inited'));
   if (!('IntersectionObserver' in window)) { els.forEach((el) => el.classList.add('ld-visible')); return; }
-  const io = new IntersectionObserver((es) => es.forEach((en) => { if (en.isIntersecting) { en.target.classList.add('ld-visible'); io.unobserve(en.target); } }), { threshold: 0.1, rootMargin: '0px 0px -60px 0px' });
+  const io = new IntersectionObserver((es) => es.forEach((en) => { if (en.isIntersecting) { en.target.classList.add('ld-visible'); io.unobserve(en.target); } }), { threshold: 0.05, rootMargin: '0px 0px -40px 0px' });
   els.forEach((el) => io.observe(el));
 }
 
@@ -669,7 +678,7 @@ function SessionClock() {
   const isOpen = day !== 0 && day !== 6 && ((h === 9 && m >= 30) || (h > 9 && h < 16));
   return (
     <span className="ld-mono ld-hide-sm" style={{ display: 'inline-flex', alignItems: 'center', gap: 7, fontSize: 11.5, color: 'rgba(255,255,255,.55)', padding: '5px 10px', borderRadius: 8, border: '1px solid var(--line)', background: 'rgba(255,255,255,.025)' }}>
-      <span style={{ width: 7, height: 7, borderRadius: '50%', background: isOpen ? '#22c55e' : 'rgba(255,255,255,.25)', boxShadow: isOpen ? '0 0 10px #22c55e' : 'none', animation: isOpen ? 'ldPulse 1.4s infinite' : 'none' }} />
+      <span style={{ width: 7, height: 7, borderRadius: '50%', background: isOpen ? '#18D49E' : 'rgba(255,255,255,.25)', boxShadow: isOpen ? '0 0 10px #18D49E' : 'none' }} />
       {String(h).padStart(2, '0')}:{String(m).padStart(2, '0')} ET · {isOpen ? 'OPEN' : 'CLOSED'}
     </span>
   );
@@ -701,11 +710,11 @@ function EquityChart({ curve, dd, height = 200, accent, draw = false, strokeW = 
         <path d={geo.area} fill={`url(#${gid})`} />
         <path d={geo.line} fill="none" stroke={accent} strokeWidth={strokeW} strokeLinejoin="round" strokeLinecap="round" pathLength={draw ? 1 : undefined}
           className={draw ? 'ld-draw' : undefined} style={{ filter: `drop-shadow(0 0 10px ${hexToRgba(accent, 0.5)})` }} vectorEffect="non-scaling-stroke" />
-        <circle cx={geo.last.x} cy={geo.last.y} r="5" fill={accent} style={{ animation: 'ldPulse 1.4s infinite', transformBox: 'fill-box', transformOrigin: 'center' }} />
+        <circle cx={geo.last.x} cy={geo.last.y} r="4.5" fill={accent} />
       </svg>
       {dd && (
         <svg viewBox="0 0 800 40" width="100%" height="34" preserveAspectRatio="none" style={{ display: 'block', marginTop: 4 }}>
-          <path d={`${geo.ddPath} L800 0 L0 0 Z`} fill="rgba(255,92,92,.28)" />
+          <path d={`${geo.ddPath} L800 0 L0 0 Z`} fill="rgba(244,88,102,.26)" />
           <path d={geo.ddPath} fill="none" stroke={LOSS} strokeWidth="1.4" vectorEffect="non-scaling-stroke" />
         </svg>
       )}
@@ -722,16 +731,16 @@ function HeroDashboard({ accent }) {
   const metrics = [
     ['Net P&L', fmtUsd(S.net * RISK_USD), WIN, 'Sum of closed trades at a flat $150 risk per R.'],
     ['Win rate', `${(S.wr * 100).toFixed(1)}%`, WIN, `${S.wins} winners out of ${S.n} trades.`],
-    ['Profit factor', S.pf.toFixed(2), '#fff', 'Gross profit divided by gross loss.'],
+    ['Profit factor', S.pf.toFixed(2), '#F2F4F8', 'Gross profit divided by gross loss.'],
     ['Expectancy', fmtR(S.exp, 2), accent, 'Average R per trade. The number that decides everything.'],
     ['Max DD', fmtR(S.maxDD), LOSS, 'Deepest peak-to-trough drop in R.'],
-    ['Payoff', (S.avgW / S.avgL).toFixed(2), '#22d3ee', 'Average winner divided by average loser.'],
+    ['Payoff', (S.avgW / S.avgL).toFixed(2), CYAN, 'Average winner divided by average loser.'],
   ];
   return (
     <div className="ld-win ld-tilt" onMouseMove={onTilt} onMouseLeave={offTilt}
-      style={{ boxShadow: `0 50px 100px -40px rgba(0,0,0,.95), 0 0 70px -24px ${hexToRgba(accent, 0.35)}`, animation: 'ldFloat 8s ease-in-out infinite' }}>
+      style={{ boxShadow: `0 44px 90px -36px rgba(0,0,0,.95), 0 0 64px -26px ${hexToRgba(accent, 0.30)}`, animation: 'ldFloat 9s ease-in-out infinite' }}>
       <div className="ld-win-bar">
-        {['#EF4444', '#F59E0B', '#10B981'].map((c) => <i key={c} style={{ background: c }} />)}
+        {[LOSS, '#E4B45A', WIN].map((c) => <i key={c} style={{ background: c }} />)}
         <span className="ld-mono" style={{ marginLeft: 10, fontSize: 11, color: 'var(--faint)' }}>/journal</span>
         <span style={{ flex: 1 }} />
         <span className="ld-sample">Sample data</span>
@@ -862,9 +871,9 @@ function EdgeExplorer() {
     return [
       { c: WIN, t: `Strongest edge: ${best.key}`, d: `${fmtR(best.exp, 2)} per trade over ${best.n} trades.` },
       { c: LOSS, t: `Biggest leak: ${leak.key}`, d: `${fmtR(leak.net)} (${fmtUsd(leak.net * RISK_USD)}) across ${leak.n} trades.` },
-      { c: '#22D3EE', t: 'Payoff vs win rate', d: `${(S.wr * 100).toFixed(0)}% win rate with a ${(S.avgW / S.avgL).toFixed(2)} payoff ratio.` },
-      { c: '#A78BFA', t: 'Holding losers', d: `Losers are held ${(hl / hw).toFixed(1)}× as long as winners (${hl.toFixed(0)}m vs ${hw.toFixed(0)}m).` },
-      { c: '#F59E0B', t: 'Concentrated profit', d: `Top 10% of trades produce ${(top / gw * 100).toFixed(0)}% of gross profit.` },
+      { c: CYAN, t: 'Payoff vs win rate', d: `${(S.wr * 100).toFixed(0)}% win rate with a ${(S.avgW / S.avgL).toFixed(2)} payoff ratio.` },
+      { c: ORCHID, t: 'Holding losers', d: `Losers are held ${(hl / hw).toFixed(1)}× as long as winners (${hl.toFixed(0)}m vs ${hw.toFixed(0)}m).` },
+      { c: '#E4B45A', t: 'Concentrated profit', d: `Top 10% of trades produce ${(top / gw * 100).toFixed(0)}% of gross profit.` },
     ];
   }, []);
 
@@ -936,7 +945,7 @@ function MiniViz({ kind }) {
     case 'monthly':
       return <div className="ld-bars">{vals.slice(0, 9).map((v, i) => <i key={i} style={{ height: `${25 + v * 70}%`, background: v > 0.3 ? WIN : LOSS, opacity: 0.85 }} />)}</div>;
     case 'rolling':
-      return <svg viewBox="0 0 200 44" width="100%" height="52" preserveAspectRatio="none"><path d={sp(vals.slice(0, 20).map((v, i) => v + i * 0.02))} fill="none" stroke="#22D3EE" strokeWidth="1.8" vectorEffect="non-scaling-stroke" /></svg>;
+      return <svg viewBox="0 0 200 44" width="100%" height="52" preserveAspectRatio="none"><path d={sp(vals.slice(0, 20).map((v, i) => v + i * 0.02))} fill="none" stroke={CYAN} strokeWidth="1.8" vectorEffect="non-scaling-stroke" /></svg>;
     case 'hist':
       return <div className="ld-bars">{[2, 4, 8, 14, 22, 30, 26, 18, 12, 8, 5, 3].map((h, i) => <i key={i} style={{ height: `${h * 3}%`, background: i < 4 ? LOSS : WIN, opacity: 0.8 }} />)}</div>;
     case 'heat':
@@ -946,7 +955,7 @@ function MiniViz({ kind }) {
     case 'rr':
       return <div className="ld-bars">{['1:1', '1:2', '1:3', '1:4'].map((l, i) => <div key={l} style={{ flex: 1, display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 4, height: '100%', justifyContent: 'flex-end' }}><i style={{ width: '100%', height: `${30 + [0.3, 0.75, 1, 0.6][i] * 60}%`, background: 'var(--accent)', borderRadius: '3px 3px 0 0', opacity: 0.85 }} /><span className="ld-mono" style={{ fontSize: 9, color: 'var(--faint)' }}>{l}</span></div>)}</div>;
     case 'ratios':
-      return <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>{[['Sharpe', '2.1'], ['Sortino', '3.4'], ['Calmar', '4.2'], ['Kelly', '14%']].map(([l, v]) => <div key={l}><div className="ld-label" style={{ fontSize: 9 }}>{l}</div><div className="ld-mono" style={{ fontWeight: 700, fontSize: 15, color: '#22D3EE' }}>{v}</div></div>)}</div>;
+      return <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>{[['Sharpe', '2.1'], ['Sortino', '3.4'], ['Calmar', '4.2'], ['Kelly', '14%']].map(([l, v]) => <div key={l}><div className="ld-label" style={{ fontSize: 9 }}>{l}</div><div className="ld-mono" style={{ fontWeight: 700, fontSize: 15, color: CYAN }}>{v}</div></div>)}</div>;
     case 'habits': {
       const w = SAMPLE.filter((t) => t.r > 0), l = SAMPLE.filter((t) => t.r <= 0);
       return <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>{[['Avg hold W', `${(w.reduce((a, t) => a + t.hold, 0) / w.length).toFixed(0)}m`], ['Avg hold L', `${(l.reduce((a, t) => a + t.hold, 0) / l.length).toFixed(0)}m`], ['Payoff', (S.avgW / S.avgL).toFixed(2)], ['Best', fmtR(Math.max(...SAMPLE.map((t) => t.r)), 1)]].map(([k, v]) => <div key={k}><div className="ld-label" style={{ fontSize: 9 }}>{k}</div><div className="ld-mono" style={{ fontWeight: 700, fontSize: 14 }}>{v}</div></div>)}</div>;
@@ -1044,7 +1053,7 @@ function RrSimulator({ accent }) {
           <div className="ld-metrics" style={{ marginBottom: 22 }}>
             <div><div className="ld-label">Expectancy</div><div className="ld-big" style={{ color: col, marginTop: 6 }}>{fmtR(stats.exp, 2)}</div><div className="ld-mono" style={{ fontSize: 11.5, color: 'var(--faint)', marginTop: 6 }}>{fmtUsd(stats.exp * 100)} per $100 risked</div></div>
             <div><div className="ld-label">Profit factor</div><div className="ld-big" style={{ marginTop: 6 }}>{stats.pf.toFixed(2)}</div><div className="ld-mono" style={{ fontSize: 11.5, color: 'var(--faint)', marginTop: 6 }}>{stats.pf >= 2 ? 'Elite' : stats.pf >= 1.5 ? 'Solid' : stats.pf >= 1 ? 'Marginal' : 'Negative'}</div></div>
-            <div><div className="ld-label">Kelly</div><div className="ld-big" style={{ color: stats.kelly >= 0 ? '#22d3ee' : LOSS, marginTop: 6 }}>{(stats.kelly * 100).toFixed(1)}%</div><div className="ld-mono" style={{ fontSize: 11.5, color: 'var(--faint)', marginTop: 6 }}>{stats.kelly >= 0 ? 'of bankroll per trade' : 'do not trade this'}</div></div>
+            <div><div className="ld-label">Kelly</div><div className="ld-big" style={{ color: stats.kelly >= 0 ? CYAN : LOSS, marginTop: 6 }}>{(stats.kelly * 100).toFixed(1)}%</div><div className="ld-mono" style={{ fontSize: 11.5, color: 'var(--faint)', marginTop: 6 }}>{stats.kelly >= 0 ? 'of bankroll per trade' : 'do not trade this'}</div></div>
           </div>
           <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 6 }} className="ld-mono">
             <span className="ld-label">Simulated equity</span>
@@ -1159,7 +1168,7 @@ function MonteCarlo({ accent }) {
             <line x1="0" x2={W} y1={geo.zero} y2={geo.zero} stroke="rgba(255,255,255,.16)" strokeDasharray="4 5" />
             {geo.lines.map((d, i) => <path key={`${method}-${seed}-${i}`} d={d} fill="none" stroke={hexToRgba(accent, 0.15)} strokeWidth="1" vectorEffect="non-scaling-stroke" />)}
             <path d={geo.p95} fill="none" stroke={hexToRgba(accent, 0.85)} strokeWidth="2" strokeDasharray="5 4" vectorEffect="non-scaling-stroke" />
-            <path d={geo.p5} fill="none" stroke="rgba(255,92,92,.85)" strokeWidth="2" strokeDasharray="5 4" vectorEffect="non-scaling-stroke" />
+            <path d={geo.p5} fill="none" stroke="rgba(244,88,102,.85)" strokeWidth="2" strokeDasharray="5 4" vectorEffect="non-scaling-stroke" />
           </svg>
         </div>
         <div>
@@ -1257,7 +1266,7 @@ function Globe({ accent }) {
   return (
     <svg viewBox="0 0 200 200" width="100%" height="190" aria-hidden>
       <defs>
-        <radialGradient id="gl" cx="35%" cy="30%"><stop offset="0" stopColor={accent} stopOpacity=".28" /><stop offset="1" stopColor="#07090D" stopOpacity=".2" /></radialGradient>
+        <radialGradient id="gl" cx="35%" cy="30%"><stop offset="0" stopColor={accent} stopOpacity=".28" /><stop offset="1" stopColor="#060709" stopOpacity=".2" /></radialGradient>
       </defs>
       <circle cx="100" cy="100" r="82" fill="url(#gl)" stroke="rgba(255,255,255,.18)" />
       {[0, -1.75, -3.5, -5.25].map((d, i) => <ellipse key={i} className="ld-mer" cx="100" cy="100" rx="82" ry="82" fill="none" stroke="rgba(255,255,255,.12)" style={{ animationDelay: `${d}s` }} />)}
@@ -1265,7 +1274,7 @@ function Globe({ accent }) {
       {dots.map(([x, y], i) => (
         <g key={i}>
           <circle cx={x} cy={y} r="3.2" fill={accent} />
-          <circle cx={x} cy={y} r="3.2" fill="none" stroke={accent} style={{ animation: 'ldPulse 2s infinite', animationDelay: `${i * 0.3}s`, transformBox: 'fill-box', transformOrigin: 'center' }} />
+          <circle cx={x} cy={y} r="6.4" fill="none" stroke={accent} opacity="0.35" />
         </g>
       ))}
     </svg>
@@ -1274,12 +1283,12 @@ function Globe({ accent }) {
 
 function GexLevels() {
   const lv = [
-    ['Call Resistance', 21640, LOSS], ['Gamma Wall', 21580, '#F59E0B'], ['0DTE high', 21540, '#A78BFA'], ['HVL', 21490, '#22D3EE'], ['0DTE low', 21440, '#A78BFA'], ['Put Support', 21360, WIN],
+    ['Call Resistance', 21640, LOSS], ['Gamma Wall', 21580, '#E4B45A'], ['0DTE high', 21540, ORCHID], ['HVL', 21490, CYAN], ['0DTE low', 21440, ORCHID], ['Put Support', 21360, WIN],
   ];
   return (
     <div>
       {lv.map(([l, p, c]) => (
-        <div key={l} className="ld-lvl"><span style={{ width: 118, color: 'rgba(255,255,255,.72)' }}>{l}</span><i style={{ borderColor: c }} /><b style={{ color: c }}>{p.toLocaleString('en-US')}</b></div>
+        <div key={l} className="ld-lvl"><span style={{ width: 118, color: 'rgba(242,244,248,.74)' }}>{l}</span><i style={{ borderColor: c }} /><b style={{ color: c }}>{p.toLocaleString('en-US')}</b></div>
       ))}
       <div className="ld-mono" style={{ marginTop: 10, fontSize: 11, color: 'var(--faint)' }}>Plus GEX 1–10 · NQ and ES · illustrative levels</div>
     </div>
@@ -1316,7 +1325,7 @@ function SessionRing({ accent }) {
   const hr = now.getUTCHours() + now.getUTCMinutes() / 60;
   const pol = (h, r) => { const a = (h / 24) * 2 * Math.PI - Math.PI / 2; return [100 + r * Math.cos(a), 100 + r * Math.sin(a)]; };
   const arc = (a, b, r) => { const [x1, y1] = pol(a, r), [x2, y2] = pol(b, r); return `M${x1} ${y1} A${r} ${r} 0 ${b - a > 12 ? 1 : 0} 1 ${x2} ${y2}`; };
-  const S = [['Asia', 0, 9, 78, '#A78BFA'], ['London', 7, 16, 64, '#22D3EE'], ['New York', 12, 21, 50, accent]];
+  const S = [['Asia', 0, 9, 78, ORCHID], ['London', 7, 16, 64, CYAN], ['New York', 12, 21, 50, accent]];
   const live = S.filter(([, a, b]) => hr >= a && hr < b).map((s) => s[0]);
   const [hx, hy] = pol(hr, 84);
   return (
@@ -1330,7 +1339,7 @@ function SessionRing({ accent }) {
       <div style={{ display: 'grid', gap: 8, fontSize: 13 }}>
         {S.map(([n, , , , c]) => (
           <div key={n} style={{ display: 'flex', gap: 8, alignItems: 'center', color: live.includes(n) ? '#fff' : 'var(--faint)' }}>
-            <i style={{ width: 8, height: 8, borderRadius: 2, background: c }} />{n}{live.includes(n) && <span className="ld-free">LIVE</span>}
+            <i style={{ width: 8, height: 8, borderRadius: 2, background: c }} />{n}{live.includes(n) && <span className="ld-tier ld-tier-free">· LIVE</span>}
           </div>
         ))}
         <span className="ld-mono" style={{ fontSize: 10.5, color: 'var(--faint)' }}>approx. UTC windows</span>
@@ -1348,13 +1357,13 @@ function StrategyCards() {
   return (
     <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))', gap: 18 }}>
       {rows.map((s, i) => (
-        <div key={s.name} className="ld-panel ld-pad ld-hover ld-reveal" style={{ transitionDelay: `${i * 80}ms` }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 14 }}>
+        <div key={s.name} className="ld-panel ld-pad ld-hover ld-reveal" style={{ transitionDelay: `${i * 70}ms` }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 8 }}>
             <i style={{ width: 10, height: 10, borderRadius: 3, background: s.color, boxShadow: `0 0 12px ${s.color}` }} />
             <b style={{ fontFamily: 'var(--f-disp)', fontSize: '1.05rem' }}>{s.name}</b>
           </div>
-          <div className="ld-chips" style={{ marginBottom: 16 }}>
-            {[i === 2 ? 'Short' : 'Long', i === 1 ? '5m' : '1m', 'NQ'].map((t) => <span key={t} className="ld-chip" style={{ padding: '3px 9px', fontSize: 11 }}>{t}</span>)}
+          <div className="ld-mono" style={{ fontSize: 11, color: 'var(--faint)', marginBottom: 16, letterSpacing: '.06em' }}>
+            {`${i === 2 ? 'SHORT' : 'LONG'} · ${i === 1 ? '5M' : '1M'} · NQ`}
           </div>
           <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: 10 }}>
             <div><div className="ld-label">Trades</div><div className="ld-mono" style={{ fontWeight: 700, marginTop: 4 }}>{s.st.n}</div></div>
@@ -1512,11 +1521,9 @@ export default function Landing() {
             <a href="#analyse" className="ld-navlink">Analyse</a>
             <a href="#sim" className="ld-navlink">Backtest</a>
             <a href="#tools" className="ld-navlink">Utilities</a>
-            <a href="#ai" className="ld-navlink">Mave AI</a>
             <a href="#pricing" className="ld-navlink">Plans</a>
-            <a href="#faq" className="ld-navlink">FAQ</a>
           </nav>
-          <div style={{ display: 'flex', gap: 14, alignItems: 'center' }}>
+          <div style={{ display: 'flex', gap: 14, alignItems: 'center', flexShrink: 0 }}>
             <button className="ld-kbd ld-hide-sm" onClick={() => setCmdOpen(true)} aria-label="Open command palette"><b>⌘</b><b>K</b></button>
             <SessionClock />
             <Link to="/login" className="ld-navlink" style={{ fontWeight: 600 }}>Login</Link>
@@ -1528,11 +1535,11 @@ export default function Landing() {
       {/* HERO */}
       <section className="ld-hero">
         <div style={{ position: 'absolute', inset: 0, overflow: 'hidden' }}><ParticleCanvas accent={accent} /></div>
-        <div className="ld-orb" style={{ left: '1%', top: '12%', width: 340, height: 340, background: `radial-gradient(circle, ${hexToRgba(accent, 0.16)}, transparent 68%)` }} />
-        <div className="ld-orb" style={{ right: '0', top: '34%', width: 360, height: 360, background: 'radial-gradient(circle, rgba(34,211,238,.09), transparent 70%)', animationDelay: '-4s' }} />
+        <div className="ld-orb" style={{ left: '1%', top: '12%', width: 340, height: 340, background: `radial-gradient(circle, ${hexToRgba(accent, 0.15)}, transparent 68%)` }} />
+        <div className="ld-orb" style={{ right: '0', top: '34%', width: 360, height: 360, background: 'radial-gradient(circle, rgba(46,216,230,.08), transparent 70%)', animationDelay: '-4s' }} />
         <div className="ld-wrap ld-hero-grid">
-          <div style={{ position: 'relative', zIndex: 2 }}>
-            <span className="ld-badge"><i />MATH-FIRST TRADING ANALYTICS</span>
+          <div className="ld-hero-enter" style={{ position: 'relative', zIndex: 2 }}>
+            <div className="ld-hero-kicker">MATH-FIRST TRADING ANALYTICS</div>
             <h1 className="ld-h1">Trades in.<br /><span className="ld-gradtext">Verdicts</span> out.</h1>
             <p className="ld-hero-p">
               Import your broker sheet and MavRix recomputes expectancy, drawdown, R:R and Monte Carlo ranges on every filter change.
@@ -1541,15 +1548,14 @@ export default function Landing() {
               Built to <RotatingWord /> your edge.
             </div>
             <div style={{ display: 'flex', gap: 14, flexWrap: 'wrap', marginBottom: 28 }}>
-              <Magnetic><Link to="/signup" className="ld-btn ld-primary" style={{ padding: '16px 32px', fontSize: 16 }}>Start free <Icon name="arrow" size={16} /></Link></Magnetic>
-              <Magnetic><button className="ld-btn ld-secondary" style={{ padding: '16px 32px', fontSize: 16 }} onClick={() => scrollTo('#import')}>See your edge in 30 seconds</button></Magnetic>
+              <Magnetic><Link to="/signup" className="ld-btn ld-primary" style={{ padding: '15px 30px', fontSize: 15.5 }}>Start free <Icon name="arrow" size={16} /></Link></Magnetic>
+              <Magnetic><button className="ld-btn ld-secondary" style={{ padding: '15px 28px', fontSize: 15.5 }} onClick={() => scrollTo('#import')}>See your edge in 30 seconds</button></Magnetic>
             </div>
-            <div className="ld-mono" style={{ display: 'flex', gap: 10, alignItems: 'center', color: 'var(--faint)', fontSize: 12.5, letterSpacing: '.05em', flexWrap: 'wrap' }}>
-              <span style={{ width: 7, height: 7, borderRadius: 2, background: '#22c55e', boxShadow: '0 0 10px #22c55e', animation: 'ldBlink 1.4s infinite' }} />
+            <div className="ld-mono" style={{ display: 'flex', gap: 10, alignItems: 'center', color: 'var(--faint)', fontSize: 12, letterSpacing: '.06em', flexWrap: 'wrap' }}>
               CSV · XLSX · LIVE RECOMPUTE · NO CREDIT CARD
             </div>
           </div>
-          <div style={{ position: 'relative', zIndex: 1 }}><HeroDashboard accent={accent} /></div>
+          <div className="ld-hero-enter-d1" style={{ position: 'relative', zIndex: 1 }}><HeroDashboard accent={accent} /></div>
         </div>
       </section>
 
@@ -1589,8 +1595,8 @@ export default function Landing() {
         <div className="ld-wrap">
           <SecHead eyebrow="Analyse" title={<>Plain-language insights. <span className="ld-gradtext">Zero</span> spreadsheet work.</>} sub="The Analyse page tells you your strongest edge and your biggest leak, then lets you slice every trade to prove it." />
           <EdgeExplorer />
-          <div className="ld-chips ld-reveal" style={{ justifyContent: 'center', marginTop: 28 }}>
-            {['Overview', 'Time heatmap', 'Edge Explorer', 'Risk & Behavior', 'Sharpe · Sortino · Calmar · Kelly', 'Revenge-trading detector'].map((t) => <span key={t} className="ld-chip">{t}</span>)}
+          <div className="ld-meta-line ld-reveal">
+            Overview · Time heatmap · Edge Explorer · Risk &amp; Behavior · Sharpe · Sortino · Calmar · Kelly · Revenge-trading detector
           </div>
         </div>
       </section>
@@ -1612,8 +1618,8 @@ export default function Landing() {
         <div className="ld-wrap">
           <SecHead eyebrow="Backtester · Pro" title={<>Drag the sliders. Watch your edge <span className="ld-gradtext">move</span>.</>} sub="Expectancy, profit factor, Kelly sizing and a fresh equity path recompute instantly. The Backtester runs the same math on your logged R." />
           <RrSimulator accent={accent} />
-          <div className="ld-chips ld-reveal" style={{ justifyContent: 'center', marginTop: 28 }}>
-            {['R-mode dashboard', 'R:R sweep 1:1 → 1:4', 'Separate test logs', 'Backtest accounts'].map((t) => <span key={t} className="ld-chip">{t}</span>)}
+          <div className="ld-meta-line ld-reveal">
+            R-mode dashboard · R:R sweep 1:1 → 1:4 · Separate test logs · Backtest accounts
           </div>
         </div>
       </section>
@@ -1631,13 +1637,13 @@ export default function Landing() {
           <div className="ld-bento">
             <div className="ld-panel ld-pad ld-hover ld-reveal b3">
               <div className="ld-ico"><Icon name="gear" /></div>
-              <div className="ld-panel-title">Calculators <span className="ld-free">FREE</span></div>
+              <div className="ld-panel-title">Calculators <span className="ld-tier ld-tier-free">· FREE</span></div>
               <p className="ld-panel-copy" style={{ marginBottom: 16 }}>Nine tools including position size, R-multiple, pip value and futures contract value. Pin favourites to the hub.</p>
               <PositionCalc />
             </div>
             <div className="ld-panel ld-pad ld-hover ld-reveal b3">
               <div className="ld-ico"><Icon name="pulse" /></div>
-              <div className="ld-panel-title">Economic Calendar <span className="ld-free">FREE</span></div>
+              <div className="ld-panel-title">Economic Calendar <span className="ld-tier ld-tier-free">· FREE</span></div>
               <p className="ld-panel-copy" style={{ marginBottom: 14 }}>CPI, NFP, FOMC and central banks with impact and currency filters, live-release highlights and countdowns.</p>
               <div style={{ display: 'grid', gridTemplateColumns: '150px 1fr', gap: 10, alignItems: 'center' }}>
                 <Globe accent={accent} />
@@ -1647,20 +1653,20 @@ export default function Landing() {
             </div>
             <div className="ld-panel ld-pad ld-hover ld-reveal b2">
               <div className="ld-ico"><Icon name="grid" /></div>
-              <div className="ld-panel-title">GEX Levels <span className="ld-pro">PRO</span></div>
+              <div className="ld-panel-title">GEX Levels <span className="ld-tier ld-tier-pro">· PRO</span></div>
               <p className="ld-panel-copy" style={{ marginBottom: 14 }}>Daily gamma levels for NQ and ES, drawn as price-level charts.</p>
               <GexLevels />
             </div>
             <div className="ld-panel ld-pad ld-hover ld-reveal b4">
               <div className="ld-ico"><Icon name="chart" /></div>
-              <div className="ld-panel-title">Chart <span className="ld-pro">PRO</span></div>
+              <div className="ld-panel-title">Chart <span className="ld-tier ld-tier-pro">· PRO</span></div>
               <p className="ld-panel-copy" style={{ marginBottom: 10 }}>Candles from 1m to 1D, EMA / SMA / VWAP / Bollinger / RSI, Heikin Ashi, measure tool, screenshot export, and your journal trades drawn as boxes over the price.</p>
               <MiniChart accent={accent} />
               <div className="ld-sample" style={{ marginTop: 6 }}>Illustrative chart · trade box overlay</div>
             </div>
             <div className="ld-panel ld-pad ld-hover ld-reveal b6" style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: 24, alignItems: 'center' }}>
               <div>
-                <div className="ld-panel-title">Sessions <span className="ld-free">FREE</span></div>
+                <div className="ld-panel-title">Sessions <span className="ld-tier ld-tier-free">· FREE</span></div>
                 <p className="ld-panel-copy">A live clock for Asia, London and New York, a DST banner and instrument cards. Know which session you are in before you click.</p>
               </div>
               <SessionRing accent={accent} />
@@ -1685,8 +1691,8 @@ export default function Landing() {
         <div className="ld-wrap">
           <SecHead eyebrow="Mave AI · Chats" title="A trading coach in the header bar." sub="Three personas, six providers, one conversation that keeps working. Plus DMs and group chats for your desk." />
           <MaveAI />
-          <div className="ld-chips ld-reveal" style={{ justifyContent: 'center', marginTop: 28 }}>
-            {['Friend requests', 'Public and private groups', 'Typing indicators', 'Read receipts', 'Edit within 15 min', 'Pin · mute · archive'].map((t) => <span key={t} className="ld-chip">{t}</span>)}
+          <div className="ld-meta-line ld-reveal">
+            Friend requests · Public &amp; private groups · Typing indicators · Read receipts · Edit within 15 min · Pin · Mute · Archive
           </div>
         </div>
       </section>
@@ -1699,7 +1705,7 @@ export default function Landing() {
           <SecHead eyebrow="Security" title="Account security that takes itself seriously." sub="Your trade history is your edge. The sign-in stack protects it." />
           <div className="ld-sec-grid">
             {SECURITY.map(([ic, t, d], i) => (
-              <div key={t} className="ld-panel ld-pad ld-hover ld-reveal" style={{ transitionDelay: `${(i % 3) * 80}ms` }}>
+              <div key={t} className="ld-panel ld-pad ld-hover ld-reveal" style={{ transitionDelay: `${(i % 3) * 70}ms` }}>
                 <div className="ld-ico"><Icon name={ic} /></div>
                 <div className="ld-panel-title">{t}</div>
                 <p className="ld-panel-copy">{d}</p>
@@ -1715,13 +1721,13 @@ export default function Landing() {
           <SecHead eyebrow="Plans" title="Free is genuinely capable. Pro adds the lab." sub="Journal and analyse for free. Unlock the Backtester, Monte Carlo, GEX Levels and Chart when you need them." />
           <div className="ld-plan">
             <div className="ld-panel ld-pad ld-reveal">
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 6 }}><div className="ld-panel-title" style={{ fontSize: '1.5rem', marginBottom: 0 }}>Free</div><span className="ld-free">NO CARD</span></div>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 6 }}><div className="ld-panel-title" style={{ fontSize: '1.5rem', marginBottom: 0 }}>Free</div><span className="ld-tier ld-tier-free">NO CARD REQUIRED</span></div>
               <p className="ld-panel-copy" style={{ marginBottom: 18 }}>Everything for a serious daily journal.</p>
               {FREE.map((f) => <div key={f} className="ld-li"><span style={{ color: WIN }}><Icon name="check" size={16} sw={2.4} /></span>{f}</div>)}
               <div style={{ marginTop: 24 }}><Link to="/signup" className="ld-btn ld-secondary" style={{ width: '100%' }}>Create free account</Link></div>
             </div>
-            <div className="ld-panel ld-pad ld-reveal" style={{ borderColor: 'var(--accent-soft2)', background: 'linear-gradient(180deg, var(--accent-soft), rgba(255,255,255,.012))', boxShadow: `0 40px 90px -60px ${hexToRgba(accent, 0.7)}` }}>
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 6 }}><div className="ld-panel-title" style={{ fontSize: '1.5rem', marginBottom: 0 }}>Pro</div><span className="ld-pro">BACKTESTER · MONTE CARLO</span></div>
+            <div className="ld-panel ld-pad ld-reveal" style={{ borderColor: 'var(--accent-soft2)', background: 'linear-gradient(180deg, var(--accent-soft), rgba(255,255,255,.01)), #0B0D12', boxShadow: `0 40px 90px -60px ${hexToRgba(accent, 0.7)}` }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 6 }}><div className="ld-panel-title" style={{ fontSize: '1.5rem', marginBottom: 0 }}>Pro</div><span className="ld-tier ld-tier-pro">BACKTESTER · MONTE CARLO</span></div>
               <p className="ld-panel-copy" style={{ marginBottom: 18 }}>For traders who want to prove the edge.</p>
               {PRO.map((f, i) => <div key={f} className="ld-li"><span style={{ color: 'var(--accent)' }}><Icon name="check" size={16} sw={2.4} /></span><span style={{ fontWeight: i === 0 ? 600 : 400 }}>{f}</span></div>)}
               <div style={{ marginTop: 24 }}><Link to="/signup" className="ld-btn ld-primary" style={{ width: '100%' }}>Sign up and get Pro access</Link></div>

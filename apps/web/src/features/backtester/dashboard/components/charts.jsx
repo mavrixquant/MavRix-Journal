@@ -92,7 +92,7 @@ export function EquityChart({ points, start, currency, tz }) {
           {hp && (
             <>
               <line className="vz-cursor" x1={geo.x(hover)} x2={geo.x(hover)} y1={PAD.t} y2={h - PAD.b} />
-              <circle cx={geo.x(hover)} cy={geo.y(hp.balance)} r="4" fill="var(--accent)" stroke="#0A0D14" strokeWidth="2" />
+              <circle cx={geo.x(hover)} cy={geo.y(hp.balance)} r="4" fill="var(--accent)" stroke="#060709" strokeWidth="2" />
             </>
           )}
         </svg>
@@ -143,7 +143,7 @@ export function DrawdownChart({ points, currency, tz }) {
           <line className="vz-zero" x1={PAD.l} x2={w - PAD.r} y1={geo.y(0)} y2={geo.y(0)} />
           <text className="vz-tick" x={PAD.l - 8} y={geo.y(0) + 3} textAnchor="end">0</text>
           <text className="vz-tick" x={PAD.l - 8} y={geo.y(geo.min) + 3} textAnchor="end">{compact(geo.min)}</text>
-          <path d={`${geo.d}L${geo.x(points.length - 1)},${geo.y(0)}L${PAD.l},${geo.y(0)}Z`} fill="rgba(255,92,92,.16)" />
+          <path d={`${geo.d}L${geo.x(points.length - 1)},${geo.y(0)}L${PAD.l},${geo.y(0)}Z`} fill="rgba(244,88,102,.16)" />
           <path className="vz-line is-loss" d={geo.d} />
           {hp && <line className="vz-cursor" x1={geo.x(hover)} x2={geo.x(hover)} y1={PAD.t} y2={h - PAD.b} />}
         </svg>

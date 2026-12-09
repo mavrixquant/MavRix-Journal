@@ -15,24 +15,24 @@ const CSS = `
   .aad-search { position: relative; flex: 1; min-width: 220px; }
   .aad-search input {
     width: 100%; padding: 9px 12px 9px 34px;
-    background: rgba(10,13,19,.6);
+    background: rgba(6,7,9,.65);
     border: 1px solid rgba(255,255,255,.1);
-    border-radius: 10px; color: #E7E9EE;
-    font-family: 'IBM Plex Mono', ui-monospace, monospace;
+    border-radius: 10px; color: #EEF0F5;
+    font-family: 'JetBrains Mono', ui-monospace, monospace;
     font-size: 12.5px; outline: none; box-sizing: border-box;
   }
   .aad-search input:focus { border-color: var(--accent); box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 15%, transparent); }
   .aad-search-icon {
     position: absolute; left: 12px; top: 50%;
-    transform: translateY(-50%); color: #545E6E; pointer-events: none;
+    transform: translateY(-50%); color: #5B6474; pointer-events: none;
   }
   .aad-select {
     padding: 9px 12px;
-    background: rgba(10,13,19,.6);
+    background: rgba(6,7,9,.65);
     border: 1px solid rgba(255,255,255,.1);
     border-radius: 10px;
-    color: #E7E9EE;
-    font-family: 'IBM Plex Mono', ui-monospace, monospace;
+    color: #EEF0F5;
+    font-family: 'JetBrains Mono', ui-monospace, monospace;
     font-size: 12px;
     outline: none;
     color-scheme: dark;
@@ -42,17 +42,22 @@ const CSS = `
 
   .aad-card {
     border-radius: 14px;
-    background: linear-gradient(180deg, rgba(15,18,26,.72), rgba(15,18,26,.55));
+    background: linear-gradient(180deg, rgba(16,18,23,.86), rgba(11,13,18,.78));
     border: 1px solid rgba(255,255,255,.08);
-    box-shadow: 0 20px 50px -30px rgba(0,0,0,.9);
+    box-shadow: 0 20px 50px -30px rgba(0,0,0,.9), inset 0 1px 0 rgba(255,255,255,.06);
     overflow: hidden;
   }
-  .aad-table { width: 100%; border-collapse: collapse; font-family: 'IBM Plex Mono', ui-monospace, monospace; font-size: 11.5px; }
+  .aad-table {
+    width: 100%; border-collapse: collapse;
+    font-family: 'JetBrains Mono', ui-monospace, monospace;
+    font-variant-numeric: tabular-nums;
+    font-size: 11.5px;
+  }
   .aad-th {
     padding: 10px 12px; text-align: left;
     font-size: 9.5px; font-weight: 700;
     letter-spacing: .08em; text-transform: uppercase;
-    color: #8892A3; background: rgba(0,0,0,.2);
+    color: #949CAB; background: rgba(0,0,0,.22);
     border-bottom: 1px solid rgba(255,255,255,.08);
     white-space: nowrap;
   }
@@ -61,39 +66,39 @@ const CSS = `
   .aad-td {
     padding: 10px 12px;
     border-bottom: 1px solid rgba(255,255,255,.04);
-    color: #E7E9EE;
+    color: #EEF0F5;
     vertical-align: top;
   }
-  .aad-td.muted { color: #8892A3; }
+  .aad-td.muted { color: #949CAB; }
   .aad-td.action { font-weight: 700; color: var(--accent); }
   .aad-td.actor { word-break: break-all; }
 
   .aad-target {
     display: inline-flex; align-items: center; gap: 6px;
-    color: #8892A3;
+    color: #949CAB;
   }
   .aad-target-type {
     padding: 1px 6px; border-radius: 4px;
     background: rgba(255,255,255,.05);
     font-size: 9.5px; font-weight: 700;
     letter-spacing: .06em; text-transform: uppercase;
-    color: #8892A3;
+    color: #949CAB;
   }
   .aad-target-id {
-    color: #545E6E; font-size: 10.5px;
+    color: #5B6474; font-size: 10.5px;
     max-width: 160px; overflow: hidden;
     text-overflow: ellipsis; white-space: nowrap;
   }
 
   .aad-expand-icon {
     display: inline-flex;
-    color: #545E6E;
+    color: #5B6474;
     width: 14px;
   }
   .aad-meta {
     padding: 14px 18px !important;
     background: rgba(0,0,0,.28);
-    color: #8892A3;
+    color: #949CAB;
     font-size: 11px;
     white-space: pre-wrap;
     word-break: break-all;
@@ -101,14 +106,14 @@ const CSS = `
     overflow: auto;
   }
   .aad-meta-code {
-    font-family: 'IBM Plex Mono', ui-monospace, monospace;
-    color: #E7E9EE;
+    font-family: 'JetBrains Mono', ui-monospace, monospace;
+    color: #EEF0F5;
     line-height: 1.55;
   }
 
   .aad-loading {
     padding: 60px 24px; text-align: center;
-    color: #8892A3; font-family: 'IBM Plex Mono', ui-monospace, monospace;
+    color: #949CAB; font-family: 'JetBrains Mono', ui-monospace, monospace;
     font-size: 12.5px;
   }
 `;
@@ -245,7 +250,7 @@ export default function AdminAuditPage() {
                               {JSON.stringify(e.metadata || {}, null, 2)}
                             </div>
                             {e.userAgent && (
-                              <div style={{ marginTop: 10, color: '#545E6E', fontSize: 10.5 }}>
+                              <div style={{ marginTop: 10, color: '#5B6474', fontSize: 10.5 }}>
                                 UA: {e.userAgent}
                               </div>
                             )}

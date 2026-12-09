@@ -91,8 +91,8 @@ export default function DashboardGrid({ editor, layouts, activeId, gridMetrics }
           <FaGripVertical style={{ color: 'var(--accent)', flexShrink: 0 }} size={16} />
 
           <div style={{ flex: '0 0 auto', minWidth: 190 }}>
-            <div style={{ fontSize: 13, fontWeight: 700, color: '#E7E9EE' }}>Edit dashboard</div>
-            <div style={{ fontSize: 11, color: '#8892A3', marginTop: 3 }}>
+            <div style={{ fontSize: 13, fontWeight: 700, color: '#EEF0F5', fontFamily: 'var(--font-display, Outfit, sans-serif)' }}>Edit dashboard</div>
+            <div style={{ fontSize: 11, color: '#949CAB', marginTop: 3 }}>
               {canArrange ? (
                 <>
                   Drag · resize · hide ·{' '}

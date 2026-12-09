@@ -1,71 +1,66 @@
-
-
-
 :root {
-  --accent:       #F59E0B;
-  --accent-2:     #FDE68A;
-  --accent-soft:  rgb(245 158 11 / 0.10);
-  --accent-soft2: rgb(245 158 11 / 0.28);
+  --accent:       #E4B45A;
+  --accent-2:     #F6DA98;
+  --accent-soft:  rgb(228 180 90 / 0.11);
+  --accent-soft2: rgb(228 180 90 / 0.28);
+
+  --ease-out:     cubic-bezier(0.16, 1, 0.3, 1);
+  --ease-spring:  cubic-bezier(0.22, 1, 0.36, 1);
+  --dur-fast:     150ms;
+  --dur-base:     200ms;
 }
 
-
 @theme {
+  --color-bg-0: #060709;
+  --color-bg-1: #0A0B0E;
+  --color-panel: #101217;
+  --color-panel-2: #151820;
+  --color-border-soft: #1C2029;
 
-  --color-bg-0: #07090D;
-  --color-bg-1: #0A0D14;
-  --color-panel: #11151F;
-  --color-panel-2: #151A26;
-  --color-border-soft: #1A2029;
+  --color-ink-1: #F2F4F8;
+  --color-ink-2: #9098A9;
+  --color-ink-3: #596173;
 
-  --color-ink-1: #E7E9EE;
-  --color-ink-2: #8892A3;
-  --color-ink-3: #545E6E;
+  --color-win: #18D49E;
+  --color-loss: #F45866;
+  --color-be: #7A8294;
+  --color-blue: #4DA6FF;
 
-  --color-win: #35C4A1;
-  --color-loss: #FF5C5C;
-  --color-be: #6C7686;
-  --color-blue: #4C8BF5;
+  --color-background: #060709;
+  --color-foreground: #F2F4F8;
 
+  --color-card: #101217;
+  --color-card-foreground: #F2F4F8;
 
-  --color-background: #07090D;
-  --color-foreground: #E7E9EE;
+  --color-popover: #101217;
+  --color-popover-foreground: #F2F4F8;
 
-  --color-card: #11151F;
-  --color-card-foreground: #E7E9EE;
+  --color-primary-foreground: #090A0D;
 
-  --color-popover: #11151F;
-  --color-popover-foreground: #E7E9EE;
+  --color-secondary: #151820;
+  --color-secondary-foreground: #F2F4F8;
 
-  --color-primary-foreground: #0D1117;
+  --color-muted: #151820;
+  --color-muted-foreground: #9098A9;
 
-  --color-secondary: #151A26;
-  --color-secondary-foreground: #E7E9EE;
+  --color-accent: #1C2029;
+  --color-accent-foreground: #F2F4F8;
 
-  --color-muted: #151A26;
-  --color-muted-foreground: #8892A3;
+  --color-destructive: #F45866;
+  --color-destructive-foreground: #F2F4F8;
 
-
-  --color-accent: #1A2029;
-  --color-accent-foreground: #E7E9EE;
-
-  --color-destructive: #FF5C5C;
-  --color-destructive-foreground: #E7E9EE;
-
-  --color-border: #212836;
-  --color-input: #212836;
-
+  --color-border: #252A36;
+  --color-input: #252A36;
 
   --radius-sm: 8px;
   --radius-md: 12px;
   --radius-lg: 18px;
   --radius: 12px;
 
-
-  --font-sans: 'Inter', ui-sans-serif, system-ui, -apple-system, sans-serif;
-  --font-mono: 'IBM Plex Mono', ui-monospace, monospace;
-  --font-display: 'Space Grotesk', ui-sans-serif, sans-serif;
+  --font-sans: 'Plus Jakarta Sans', ui-sans-serif, system-ui, -apple-system, sans-serif;
+  --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, monospace;
+  --font-display: 'Outfit', ui-sans-serif, system-ui, sans-serif;
 }
-
 
 @theme inline {
   --color-brand:   var(--accent);
@@ -74,36 +69,33 @@
   --color-ring:    var(--accent);
 }
 
-
 :root {
-  --bg: #0A0D13;
-  --bg-alt: #0D1119;
-  --panel: #11151F;
-  --panel-2: #151A26;
-  --border: #212836;
-  --border-soft: #1A2029;
-  --text: #E7E9EE;
-  --text-dim: #8892A3;
-  --text-faint: #545E6E;
+  --bg: #07080B;
+  --bg-alt: #0B0D12;
+  --panel: #101217;
+  --panel-2: #151820;
+  --border: #252A36;
+  --border-soft: #1C2029;
+  --text: #F2F4F8;
+  --text-dim: #9098A9;
+  --text-faint: #596173;
 
   --amber:     var(--accent);
   --amber-dim: color-mix(in srgb, var(--accent) 55%, black);
 
-  --win: #35C4A1;
-  --win-dim: #1B4F41;
-  --loss: #FF5C5C;
-  --loss-dim: #5A2323;
-  --be: #6C7686;
-  --blue: #4C8BF5;
-
-
+  --win: #18D49E;
+  --win-dim: #0E3D31;
+  --loss: #F45866;
+  --loss-dim: #4D1E24;
+  --be: #7A8294;
+  --blue: #4DA6FF;
 
   --line:      rgb(255 255 255 / 0.085);
   --line-soft: rgb(255 255 255 / 0.05);
-  --ink-1: #E7E9EE;
-  --ink-2: #8892A3;
-  --ink-3: #545E6E;
-  --mono: 'IBM Plex Mono', monospace;
-  --sans: 'Inter', sans-serif;
-  --disp: 'Space Grotesk', sans-serif;
+  --ink-1: #F2F4F8;
+  --ink-2: #9098A9;
+  --ink-3: #596173;
+  --mono: var(--font-mono);
+  --sans: var(--font-sans);
+  --disp: var(--font-display);
 }

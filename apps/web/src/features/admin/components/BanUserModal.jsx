@@ -57,7 +57,7 @@ export default function BanUserModal({ isOpen, user, onConfirm, onCancel, busy }
 const CSS = `
   .bum-overlay {
     position: fixed; inset: 0;
-    background: rgba(4,6,9,.78);
+    background: rgba(6,7,9,.80);
     backdrop-filter: blur(10px);
     display: flex; align-items: center; justify-content: center;
     z-index: 3000; padding: 16px;
@@ -65,20 +65,20 @@ const CSS = `
   }
   .bum-modal {
     width: 100%; max-width: 480px;
-    background: linear-gradient(180deg, #12161F, #0C1017);
-    border: 1px solid rgba(239,68,68,.35);
+    background: linear-gradient(180deg, #151820, #0B0D12);
+    border: 1px solid rgba(244,88,102,.35);
     border-radius: 16px;
-    color: #E7E9EE;
-    font-family: Inter, ui-sans-serif, system-ui, sans-serif;
+    color: #EEF0F5;
+    font-family: var(--font-sans, 'Plus Jakarta Sans', ui-sans-serif, system-ui, sans-serif);
     overflow: hidden;
     position: relative;
-    animation: bumIn .24s cubic-bezier(.2,.8,.25,1);
-    box-shadow: 0 40px 100px -30px rgba(0,0,0,.95), 0 0 0 1px rgba(239,68,68,.1);
+    animation: bumIn .24s cubic-bezier(0.16, 1, 0.3, 1);
+    box-shadow: 0 40px 100px -30px rgba(0,0,0,.95), 0 0 0 1px rgba(244,88,102,.12), inset 0 1px 0 rgba(255,255,255,.06);
   }
   .bum-modal::before {
     content: '';
     position: absolute; left: 0; right: 0; top: 0; height: 2px;
-    background: linear-gradient(90deg, transparent, #ef4444, #fca5a5, #ef4444, transparent);
+    background: linear-gradient(90deg, transparent, #F45866, #FF8A95, #F45866, transparent);
     background-size: 200% 100%;
     animation: bumGrad 4s linear infinite;
   }
@@ -86,30 +86,30 @@ const CSS = `
   .bum-title {
     margin: 0 0 8px;
     font-size: 17px; font-weight: 700;
-    color: #FFFFFF;
+    color: #EEF0F5;
     letter-spacing: -.01em;
   }
   .bum-desc {
     margin: 0 0 18px;
     font-size: 13px; line-height: 1.6;
-    color: #8892A3;
-    font-family: 'IBM Plex Mono', ui-monospace, monospace;
+    color: #949CAB;
+    font-family: 'JetBrains Mono', ui-monospace, monospace;
   }
-  .bum-desc strong { color: #fca5a5; font-weight: 700; }
+  .bum-desc strong { color: #FF8A95; font-weight: 700; }
   .bum-label {
     display: block; margin-bottom: 6px;
-    font-family: 'IBM Plex Mono', ui-monospace, monospace;
+    font-family: 'JetBrains Mono', ui-monospace, monospace;
     font-size: 10px; font-weight: 700;
     letter-spacing: .14em; text-transform: uppercase;
-    color: #545E6E;
+    color: #5B6474;
   }
   .bum-textarea {
     width: 100%; padding: 10px 12px;
-    background: rgba(10,13,19,.7);
+    background: rgba(6,7,9,.72);
     border: 1px solid rgba(255,255,255,.1);
     border-radius: 10px;
-    color: #E7E9EE;
-    font-family: 'IBM Plex Mono', ui-monospace, monospace;
+    color: #EEF0F5;
+    font-family: 'JetBrains Mono', ui-monospace, monospace;
     font-size: 13px;
     outline: none;
     box-sizing: border-box;
@@ -118,8 +118,8 @@ const CSS = `
     transition: all .18s;
   }
   .bum-textarea:focus {
-    border-color: #ef4444;
-    box-shadow: 0 0 0 3px rgba(239,68,68,.15);
+    border-color: #F45866;
+    box-shadow: 0 0 0 3px rgba(244,88,102,.15);
   }
   .bum-foot {
     display: flex; justify-content: flex-end; gap: 10px;
@@ -130,7 +130,7 @@ const CSS = `
   .bum-btn {
     padding: 9px 18px;
     border-radius: 10px;
-    font-family: 'IBM Plex Mono', ui-monospace, monospace;
+    font-family: 'JetBrains Mono', ui-monospace, monospace;
     font-size: 11.5px; font-weight: 700;
     cursor: pointer;
     border: 1px solid transparent;
@@ -139,13 +139,13 @@ const CSS = `
   .bum-cancel {
     background: rgba(255,255,255,.03);
     border-color: rgba(255,255,255,.1);
-    color: #8892A3;
+    color: #949CAB;
   }
-  .bum-cancel:hover:not(:disabled) { color: #E7E9EE; background: rgba(255,255,255,.06); }
+  .bum-cancel:hover:not(:disabled) { color: #EEF0F5; background: rgba(255,255,255,.06); }
   .bum-confirm {
-    background: linear-gradient(135deg, #ef4444, #fca5a5);
-    color: #1A0606;
-    box-shadow: 0 10px 30px -8px rgba(239,68,68,.55);
+    background: linear-gradient(135deg, #F45866, #FF8A95);
+    color: #060709;
+    box-shadow: 0 10px 30px -8px rgba(244,88,102,.55);
   }
   .bum-confirm:hover:not(:disabled) { transform: translateY(-1px); }
   .bum-btn:disabled { opacity: .4; cursor: not-allowed; }
@@ -158,5 +158,9 @@ const CSS = `
   @keyframes bumGrad {
     0%   { background-position: 0% 50%; }
     100% { background-position: 200% 50%; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .bum-overlay, .bum-modal, .bum-modal::before { animation: none !important; }
+    .bum-btn, .bum-textarea { transition: none !important; }
   }
 `;

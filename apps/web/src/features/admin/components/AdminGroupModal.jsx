@@ -37,9 +37,9 @@ const CSS = `
     justify-content: center;
     padding: 20px;
     box-sizing: border-box;
-    background: rgba(4, 6, 10, 0.72);
-    -webkit-backdrop-filter: blur(6px);
-            backdrop-filter: blur(6px);
+    background: rgba(6, 7, 9, 0.78);
+    -webkit-backdrop-filter: blur(8px);
+            backdrop-filter: blur(8px);
     animation: agmFade .2s ease-out;
   }
   @keyframes agmFade {
@@ -53,26 +53,27 @@ const CSS = `
   .agm-modal {
     --line: rgba(255,255,255,.085);
     --line-soft: rgba(255,255,255,.05);
-    --ink-1: #E7E9EE;
-    --ink-2: #8892A3;
-    --ink-3: #545E6E;
+    --ink-1: #EEF0F5;
+    --ink-2: #949CAB;
+    --ink-3: #5B6474;
 
     width: 100%;
     max-width: 560px;
     max-height: 88vh; max-height: 88dvh;
     display: flex;
     flex-direction: column;
-    background: linear-gradient(180deg, #12161F, #0C1017);
+    background: linear-gradient(180deg, #151820, #0B0D12);
     border: 1px solid var(--line);
     border-radius: 16px;
     box-shadow:
       0 40px 100px -30px rgba(0,0,0,.95),
-      0 0 0 1px var(--accent-soft);
+      0 0 0 1px var(--accent-soft),
+      inset 0 1px 0 rgba(255,255,255,.06);
     color: var(--ink-1);
     overflow: hidden;
     position: relative;
-    animation: agmPop .28s cubic-bezier(.2,.8,.25,1);
-    font-family: Inter, ui-sans-serif, system-ui, -apple-system, sans-serif;
+    animation: agmPop .28s cubic-bezier(0.16, 1, 0.3, 1);
+    font-family: var(--font-sans, 'Plus Jakarta Sans', ui-sans-serif, system-ui, -apple-system, sans-serif);
   }
   .agm-modal::before {
     content: '';
@@ -96,7 +97,7 @@ const CSS = `
   .agm-title { font-size: 15px; font-weight: 700; margin: 0; letter-spacing: -.01em; }
   .agm-sub {
     margin: 3px 0 0;
-    font-family: 'IBM Plex Mono', ui-monospace, monospace;
+    font-family: 'JetBrains Mono', ui-monospace, monospace;
     font-size: 10.5px;
     color: var(--ink-3);
     letter-spacing: .02em;
@@ -137,7 +138,7 @@ const CSS = `
     border: none;
     background: transparent;
     color: var(--ink-2);
-    font-family: 'IBM Plex Mono', ui-monospace, monospace;
+    font-family: 'JetBrains Mono', ui-monospace, monospace;
     font-size: 11.5px;
     font-weight: 600;
     letter-spacing: .02em;
@@ -147,7 +148,7 @@ const CSS = `
   .agm-tab:hover:not(.is-active) { color: var(--ink-1); background: rgba(255,255,255,.04); }
   .agm-tab.is-active {
     background: linear-gradient(135deg, var(--accent), var(--accent-2));
-    color: #0D1117;
+    color: #060709;
     font-weight: 700;
     box-shadow: 0 6px 16px -8px color-mix(in srgb, var(--accent) 60%, transparent);
   }
@@ -162,14 +163,14 @@ const CSS = `
     gap: 14px;
   }
   .agm-body::-webkit-scrollbar { width: 6px; }
-  .agm-body::-webkit-scrollbar-thumb { background: rgba(255,255,255,.08); border-radius: 99px; }
+  .agm-body::-webkit-scrollbar-thumb { background: rgba(255,255,255,.08); border-radius: 4px; }
 
   .agm-field { display: flex; flex-direction: column; gap: 6px; }
   .agm-label {
     display: flex;
     align-items: center;
     justify-content: space-between;
-    font-family: 'IBM Plex Mono', ui-monospace, monospace;
+    font-family: 'JetBrains Mono', ui-monospace, monospace;
     font-size: 10px;
     font-weight: 700;
     letter-spacing: .14em;
@@ -186,17 +187,17 @@ const CSS = `
   .agm-input, .agm-textarea {
     width: 100%;
     padding: 10px 12px;
-    background: rgba(10,13,19,.6);
+    background: rgba(6,7,9,.6);
     border: 1px solid rgba(255,255,255,.1);
     border-radius: 10px;
     color: var(--ink-1);
     font-size: 13px;
-    font-family: 'IBM Plex Mono', ui-monospace, monospace;
+    font-family: 'JetBrains Mono', ui-monospace, monospace;
     outline: none;
     box-sizing: border-box;
     transition: border-color .18s, box-shadow .2s;
   }
-  .agm-textarea { resize: vertical; min-height: 62px; font-family: Inter, sans-serif; line-height: 1.55; }
+  .agm-textarea { resize: vertical; min-height: 62px; font-family: var(--font-sans, 'Plus Jakarta Sans', sans-serif); line-height: 1.55; }
   .agm-input::placeholder, .agm-textarea::placeholder { color: var(--ink-3); }
   .agm-input:focus, .agm-textarea:focus {
     border-color: var(--accent);
@@ -237,7 +238,7 @@ const CSS = `
   }
   .agm-vis-name { font-size: 12.5px; font-weight: 700; color: var(--ink-1); margin-bottom: 2px; }
   .agm-vis-desc {
-    font-family: 'IBM Plex Mono', ui-monospace, monospace;
+    font-family: 'JetBrains Mono', ui-monospace, monospace;
     font-size: 10.5px; line-height: 1.55; color: var(--ink-2);
   }
 
@@ -266,7 +267,7 @@ const CSS = `
     width: 42px; height: 42px;
     border-radius: 10px;
     display: inline-flex; align-items: center; justify-content: center;
-    background: rgba(10,13,19,.6);
+    background: rgba(6,7,9,.6);
     border: 1px solid rgba(255,255,255,.1);
     font-size: 20px;
     color: var(--ink-3);
@@ -278,9 +279,9 @@ const CSS = `
     padding: 10px 14px;
     border-radius: 10px;
     border: 1px solid rgba(255,255,255,.1);
-    background: rgba(10,13,19,.7);
+    background: rgba(6,7,9,.7);
     color: var(--ink-1);
-    font-family: 'IBM Plex Mono', ui-monospace, monospace;
+    font-family: 'JetBrains Mono', ui-monospace, monospace;
     font-size: 12.5px;
     outline: none;
     box-sizing: border-box;
@@ -335,7 +336,7 @@ const CSS = `
     background: linear-gradient(135deg, color-mix(in srgb, var(--accent) 20%, transparent), color-mix(in srgb, var(--accent) 5%, transparent));
     border: 1px solid var(--accent-soft2);
     color: var(--accent);
-    font-family: 'IBM Plex Mono', ui-monospace, monospace;
+    font-family: 'JetBrains Mono', ui-monospace, monospace;
     font-size: 11px; font-weight: 700;
     display: inline-flex; align-items: center; justify-content: center;
     overflow: hidden;
@@ -348,7 +349,7 @@ const CSS = `
     overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
   }
   .agm-member-email {
-    font-family: 'IBM Plex Mono', ui-monospace, monospace;
+    font-family: 'JetBrains Mono', ui-monospace, monospace;
     font-size: 10.5px; color: var(--ink-3);
     overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
   }
@@ -357,20 +358,20 @@ const CSS = `
     display: inline-flex;
     align-items: center;
     padding: 2px 8px;
-    border-radius: 99px;
-    font-family: 'IBM Plex Mono', ui-monospace, monospace;
+    border-radius: 5px;
+    font-family: 'JetBrains Mono', ui-monospace, monospace;
     font-size: 9.5px; font-weight: 700;
     letter-spacing: .06em; text-transform: uppercase;
     border: 1px solid;
     white-space: nowrap;
   }
   .agm-role-chip.is-owner { color: var(--accent); background: color-mix(in srgb, var(--accent) 10%, transparent); border-color: var(--accent-soft2); }
-  .agm-role-chip.is-moderator { color: #60a5fa; background: rgba(96,165,250,.10); border-color: rgba(96,165,250,.32); }
+  .agm-role-chip.is-moderator { color: #4DA6FF; background: rgba(77,166,255,.10); border-color: rgba(77,166,255,.32); }
   .agm-role-chip.is-member { color: var(--ink-2); background: rgba(255,255,255,.03); border-color: rgba(255,255,255,.10); }
 
   .agm-you {
     margin-left: 6px;
-    font-family: 'IBM Plex Mono', ui-monospace, monospace;
+    font-family: 'JetBrains Mono', ui-monospace, monospace;
     font-size: 10.5px; font-weight: 500;
     color: var(--ink-3);
   }
@@ -394,19 +395,19 @@ const CSS = `
     border-color: var(--accent-soft2);
   }
   .agm-icon-btn.is-danger:hover:not(:disabled) {
-    color: #f87171;
-    background: rgba(239,68,68,.10);
-    border-color: rgba(239,68,68,.42);
+    color: #F45866;
+    background: rgba(244,88,102,.10);
+    border-color: rgba(244,88,102,.42);
   }
   .agm-icon-btn:disabled { opacity: .35; cursor: not-allowed; }
 
   .agm-error {
     padding: 10px 12px;
     border-radius: 10px;
-    background: rgba(239,68,68,.08);
-    border: 1px solid rgba(239,68,68,.28);
-    color: #fca5a5;
-    font-family: 'IBM Plex Mono', ui-monospace, monospace;
+    background: rgba(244,88,102,.08);
+    border: 1px solid rgba(244,88,102,.28);
+    color: #FF8A95;
+    font-family: 'JetBrains Mono', ui-monospace, monospace;
     font-size: 11.5px; line-height: 1.55;
   }
 
@@ -414,7 +415,7 @@ const CSS = `
     padding: 30px 16px;
     text-align: center;
     color: var(--ink-3);
-    font-family: 'IBM Plex Mono', ui-monospace, monospace;
+    font-family: 'JetBrains Mono', ui-monospace, monospace;
     font-size: 12px; line-height: 1.7;
   }
 
@@ -436,7 +437,7 @@ const CSS = `
     border: 1px solid rgba(255,255,255,.1);
     background: rgba(255,255,255,.03);
     color: var(--ink-2);
-    font-family: 'IBM Plex Mono', ui-monospace, monospace;
+    font-family: 'JetBrains Mono', ui-monospace, monospace;
     font-size: 11.5px; font-weight: 600;
     letter-spacing: .02em;
     cursor: pointer;
@@ -452,7 +453,7 @@ const CSS = `
   .agm-btn:disabled { opacity: .45; cursor: not-allowed; transform: none; }
   .agm-btn-primary {
     background: linear-gradient(135deg, var(--accent), var(--accent-2));
-    color: #0D1117;
+    color: #060709;
     border: none;
     font-weight: 700;
     box-shadow: 0 10px 30px -8px color-mix(in srgb, var(--accent) 55%, transparent), inset 0 1px 0 rgba(255,255,255,.4);
@@ -462,14 +463,14 @@ const CSS = `
     box-shadow: 0 16px 42px -10px color-mix(in srgb, var(--accent) 70%, transparent), inset 0 1px 0 rgba(255,255,255,.5);
   }
   .agm-btn-danger {
-    background: rgba(239,68,68,.06);
-    border-color: rgba(239,68,68,.32);
-    color: #f87171;
+    background: rgba(244,88,102,.06);
+    border-color: rgba(244,88,102,.32);
+    color: #F45866;
   }
   .agm-btn-danger:hover:not(:disabled) {
-    background: rgba(239,68,68,.12);
-    border-color: rgba(239,68,68,.55);
-    color: #fca5a5;
+    background: rgba(244,88,102,.12);
+    border-color: rgba(244,88,102,.55);
+    color: #FF8A95;
   }
 
   @keyframes agmPop {

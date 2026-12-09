@@ -3,10 +3,10 @@ import { fmtDur, fmtTime, fmtDay, tzAbbr, HOUR } from '../lib/tz';
 
 const ICONS = { forex: Activity, cme: BarChart3, equities: Landmark, crypto: Bitcoin };
 const STATE_COLOR = {
-  open: '#4ade80',
-  extended: '#f5b94a',
-  break: '#f5b94a',
-  closed: '#f87171',
+  open: '#18D49E',
+  extended: '#E4B45A',
+  break: '#E4B45A',
+  closed: '#F45866',
 };
 
 export default function InstrumentCard({ inst, now, tz, h12 }) {
@@ -27,7 +27,7 @@ export default function InstrumentCard({ inst, now, tz, h12 }) {
           className="ssp-pill"
           style={{ color, borderColor: `${color}55`, background: `${color}15` }}
         >
-          <i className={`ssp-dot${inst.state === 'open' ? ' is-pulse' : ''}`} />
+          <i className="ssp-dot" />
           {inst.stateLabel}
         </span>
       </header>

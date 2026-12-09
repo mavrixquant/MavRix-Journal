@@ -60,15 +60,15 @@ const CSS = `
   .mdp-kpi {
     display: flex; align-items: center; gap: 14px;
     padding: 16px 18px; border-radius: 14px;
-    background: linear-gradient(180deg, rgba(15,18,26,.72), rgba(15,18,26,.55));
-    border: 1px solid rgba(255,255,255,.08);
-    box-shadow: 0 20px 50px -30px rgba(0,0,0,.9);
+    background: linear-gradient(180deg, rgba(16,18,23,.86), rgba(11,13,18,.78));
+    border: 1px solid rgba(255,255,255,.07);
+    box-shadow: 0 20px 50px -30px rgba(0,0,0,.9), inset 0 1px 0 rgba(255,255,255,.06);
   }
   .mdp-kpi-icon {
     flex-shrink: 0; width: 42px; height: 42px; border-radius: 12px;
     display: inline-flex; align-items: center; justify-content: center;
     background: rgba(255,255,255,.04); border: 1px solid rgba(255,255,255,.08);
-    color: #8892A3;
+    color: #949CAB;
   }
   .mdp-kpi-icon.is-amber {
     color: var(--accent);
@@ -77,23 +77,24 @@ const CSS = `
     box-shadow: 0 0 24px -10px color-mix(in srgb, var(--accent) 55%, transparent);
   }
   .mdp-kpi-icon.is-win {
-    color: #35C4A1; background: rgba(53,196,161,.10);
-    border-color: rgba(53,196,161,.28);
+    color: #18D49E; background: rgba(24,212,158,.10);
+    border-color: rgba(24,212,158,.28);
   }
   .mdp-kpi-icon.is-blue {
-    color: #60a5fa; background: rgba(96,165,250,.10);
-    border-color: rgba(96,165,250,.28);
+    color: #4DA6FF; background: rgba(77,166,255,.10);
+    border-color: rgba(77,166,255,.28);
   }
   .mdp-kpi-text { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
   .mdp-kpi-label {
-    font-family: 'IBM Plex Mono', ui-monospace, monospace;
+    font-family: 'JetBrains Mono', ui-monospace, monospace;
     font-size: 9.5px; font-weight: 700; letter-spacing: .14em;
-    text-transform: uppercase; color: #545E6E;
+    text-transform: uppercase; color: #5B6474;
   }
   .mdp-kpi-value {
-    font-family: 'IBM Plex Mono', ui-monospace, monospace;
-    font-size: 20px; font-weight: 700; letter-spacing: -.01em; color: #E7E9EE;
+    font-family: 'JetBrains Mono', ui-monospace, monospace;
+    font-size: 20px; font-weight: 700; letter-spacing: -.01em; color: #EEF0F5;
     line-height: 1.15;
+    font-variant-numeric: tabular-nums;
   }
 
   /* ---------- Job banners ---------- */
@@ -109,27 +110,28 @@ const CSS = `
     box-shadow: 0 0 24px -14px color-mix(in srgb, var(--accent) 45%, transparent);
   }
   .mdp-job-interrupted {
-    border-color: rgba(239,68,68,.35);
-    background: rgba(239,68,68,.04);
+    border-color: rgba(244,88,102,.35);
+    background: rgba(244,88,102,.04);
   }
   .mdp-job-icon { flex-shrink: 0; color: var(--accent); }
-  .mdp-job-icon.is-err { color: #f87171; }
+  .mdp-job-icon.is-err { color: #F45866; }
   .mdp-job-body {
     flex: 1; min-width: 0;
     display: flex; flex-direction: column; gap: 4px;
   }
   .mdp-job-title {
-    font-size: 13px; font-weight: 700; color: #E7E9EE;
+    font-size: 13px; font-weight: 700; color: #EEF0F5;
     line-height: 1.25;
   }
   .mdp-job-title b {
-    font-family: 'IBM Plex Mono', monospace; font-weight: 800;
+    font-family: 'JetBrains Mono', ui-monospace, monospace; font-weight: 800;
     color: var(--accent);
   }
-  .mdp-job-title.is-err b { color: #f87171; }
+  .mdp-job-title.is-err b { color: #F45866; }
   .mdp-job-sub {
-    font-family: 'IBM Plex Mono', monospace; font-size: 11px;
-    color: #8892A3; letter-spacing: .01em;
+    font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 11px;
+    color: #949CAB; letter-spacing: .01em;
+    font-variant-numeric: tabular-nums;
   }
   .mdp-job-bar {
     height: 3px; border-radius: 99px;
@@ -139,40 +141,40 @@ const CSS = `
   .mdp-job-bar > div {
     height: 100%;
     background: linear-gradient(90deg, var(--accent), var(--accent-2));
-    transition: width .35s cubic-bezier(.2,.8,.25,1);
+    transition: width .35s cubic-bezier(0.16, 1, 0.3, 1);
   }
   .mdp-job-stop, .mdp-job-resume {
     flex-shrink: 0;
     display: inline-flex; align-items: center; gap: 6px;
     padding: 8px 14px; border-radius: 9px;
-    font-family: 'IBM Plex Mono', monospace;
+    font-family: 'JetBrains Mono', ui-monospace, monospace;
     font-size: 11.5px; font-weight: 700; letter-spacing: .02em;
     border: 1px solid; cursor: pointer;
-    transition: all .18s cubic-bezier(.2,.8,.25,1);
+    transition: all .18s cubic-bezier(0.16, 1, 0.3, 1);
     white-space: nowrap;
   }
   .mdp-job-stop {
-    color: #f87171;
-    border-color: rgba(239,68,68,.35);
-    background: rgba(239,68,68,.06);
+    color: #F45866;
+    border-color: rgba(244,88,102,.35);
+    background: rgba(244,88,102,.06);
   }
   .mdp-job-stop:hover:not(:disabled) {
-    color: #fca5a5;
-    background: rgba(239,68,68,.12);
-    border-color: rgba(239,68,68,.55);
+    color: #FF8A95;
+    background: rgba(244,88,102,.12);
+    border-color: rgba(244,88,102,.55);
   }
   .mdp-job-chunks {
     flex-shrink: 0;
     display: inline-flex; align-items: center; gap: 6px;
     padding: 8px 14px;
     border-radius: 9px;
-    font-family: 'IBM Plex Mono', monospace;
+    font-family: 'JetBrains Mono', ui-monospace, monospace;
     font-size: 11.5px; font-weight: 700; letter-spacing: .02em;
     border: 1px solid rgba(255,255,255,.10);
     background: rgba(255,255,255,.03);
-    color: #8892A3;
+    color: #949CAB;
     cursor: pointer;
-    transition: all .18s cubic-bezier(.2,.8,.25,1);
+    transition: all .18s cubic-bezier(0.16, 1, 0.3, 1);
     white-space: nowrap;
   }
   .mdp-job-chunks:hover {
@@ -196,9 +198,9 @@ const CSS = `
   /* ---------- Card shell ---------- */
   .mdp-card {
     border-radius: 14px;
-    background: linear-gradient(180deg, rgba(15,18,26,.72), rgba(15,18,26,.55));
-    border: 1px solid rgba(255,255,255,.08);
-    box-shadow: 0 20px 50px -30px rgba(0,0,0,.9);
+    background: linear-gradient(180deg, rgba(16,18,23,.86), rgba(11,13,18,.78));
+    border: 1px solid rgba(255,255,255,.07);
+    box-shadow: 0 20px 50px -30px rgba(0,0,0,.9), inset 0 1px 0 rgba(255,255,255,.06);
     overflow: hidden;
   }
   .mdp-card-head {
@@ -207,9 +209,9 @@ const CSS = `
     border-bottom: 1px solid rgba(255,255,255,.05);
     flex-wrap: wrap;
   }
-  .mdp-card-title { font-size: 13px; font-weight: 700; color: #E7E9EE; }
+  .mdp-card-title { font-size: 13px; font-weight: 700; color: #EEF0F5; }
   .mdp-card-note {
-    margin-left: auto; font-family: 'IBM Plex Mono', monospace;
+    margin-left: auto; font-family: 'JetBrains Mono', ui-monospace, monospace;
     font-size: 10px; letter-spacing: .06em; text-transform: uppercase;
     color: var(--accent); opacity: .85;
   }
@@ -228,23 +230,24 @@ const CSS = `
   }
   .mdp-field { display: flex; flex-direction: column; gap: 5px; min-width: 0; }
   .mdp-label {
-    font-family: 'IBM Plex Mono', monospace;
+    font-family: 'JetBrains Mono', ui-monospace, monospace;
     font-size: 9.5px; font-weight: 700; letter-spacing: .14em;
-    text-transform: uppercase; color: #545E6E;
+    text-transform: uppercase; color: #5B6474;
   }
   .mdp-input, .mdp-select {
     width: 100%; max-width: 150px; padding: 9px 12px;
-    background: rgba(10,13,19,.6);
+    background: rgba(6,7,9,.65);
     border: 1px solid rgba(255,255,255,.1);
-    border-radius: 10px; color: #E7E9EE;
+    border-radius: 10px; color: #EEF0F5;
     font-size: 12.5px;
-    font-family: 'IBM Plex Mono', monospace;
+    font-family: 'JetBrains Mono', ui-monospace, monospace;
+    font-variant-numeric: tabular-nums;
     outline: none; box-sizing: border-box; color-scheme: dark;
-    transition: border-color .18s, box-shadow .2s;
+    transition: border-color .18s cubic-bezier(0.16, 1, 0.3, 1), box-shadow .2s cubic-bezier(0.16, 1, 0.3, 1);
   }
   .mdp-select {
     appearance: none;
-    background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 20 20' fill='%23545E6E'><path d='M5.293 7.293a1 1 0 011.414 0L10 10.586l3.293-3.293a1 1 0 111.414 1.414l-4 4a1 1 0 011.414 0l4-4a1 1 0 01-1.414-1.414z'/></svg>");
+    background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 20 20' fill='%235B6474'><path d='M5.293 7.293a1 1 0 011.414 0L10 10.586l3.293-3.293a1 1 0 111.414 1.414l-4 4a1 1 0 01-1.414 0l-4-4a1 1 0 010-1.414z'/></svg>");
     background-repeat: no-repeat; background-position: right 10px center;
     padding-right: 32px; cursor: pointer;
   }
@@ -258,15 +261,15 @@ const CSS = `
     position: relative; overflow: hidden;
     display: inline-flex; align-items: center; gap: 7px;
     padding: 10px 20px; border-radius: 10px; border: none;
-    font-family: 'IBM Plex Mono', monospace;
+    font-family: 'JetBrains Mono', ui-monospace, monospace;
     font-size: 11.5px; font-weight: 700; letter-spacing: .02em;
     cursor: pointer;
-    transition: transform .25s cubic-bezier(.175,.885,.32,1.275), box-shadow .3s;
+    transition: transform .25s cubic-bezier(0.16, 1, 0.3, 1), box-shadow .3s cubic-bezier(0.16, 1, 0.3, 1);
     white-space: nowrap;
   }
   .mdp-btn-import {
     background: linear-gradient(135deg, var(--accent), var(--accent-2));
-    color: #0D1117;
+    color: #060709;
     box-shadow: 0 10px 30px -8px color-mix(in srgb, var(--accent) 55%, transparent),
                 inset 0 1px 0 rgba(255,255,255,.4);
   }
@@ -279,45 +282,46 @@ const CSS = `
     opacity: .5; cursor: not-allowed; transform: none;
   }
   .mdp-btn-stop {
-    background: rgba(239,68,68,.10);
-    color: #f87171;
-    border: 1px solid rgba(239,68,68,.42);
+    background: rgba(244,88,102,.10);
+    color: #F45866;
+    border: 1px solid rgba(244,88,102,.42);
     box-shadow: none;
   }
   .mdp-btn-stop:hover:not(:disabled) {
-    background: rgba(239,68,68,.16);
-    border-color: rgba(239,68,68,.65);
-    color: #fca5a5;
+    background: rgba(244,88,102,.16);
+    border-color: rgba(244,88,102,.65);
+    color: #FF8A95;
   }
 
   /* ---------- Table ---------- */
   .mdp-table {
     width: 100%; border-collapse: collapse;
-    font-family: 'IBM Plex Mono', monospace; font-size: 11.5px;
+    font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 11.5px;
+    font-variant-numeric: tabular-nums;
   }
   .mdp-th {
     padding: 10px 12px; text-align: left;
     font-size: 9.5px; font-weight: 700; letter-spacing: .08em;
-    text-transform: uppercase; color: #8892A3;
-    background: rgba(0,0,0,.2);
+    text-transform: uppercase; color: #949CAB;
+    background: #101217;
     border-bottom: 1px solid rgba(255,255,255,.08);
     white-space: nowrap;
   }
   .mdp-th.right { text-align: right; }
-  .mdp-tr { transition: background-color .12s; }
+  .mdp-tr { transition: background-color .12s cubic-bezier(0.16, 1, 0.3, 1); }
   .mdp-tr:hover { background: rgba(255,255,255,.025); }
   .mdp-td {
     padding: 10px 12px;
     border-bottom: 1px solid rgba(255,255,255,.04);
-    color: #E7E9EE; vertical-align: middle;
+    color: #EEF0F5; vertical-align: middle;
     white-space: nowrap;
   }
-  .mdp-td.muted { color: #8892A3; }
+  .mdp-td.muted { color: #949CAB; }
   .mdp-td.right { text-align: right; }
 
   .mdp-group-tr > .mdp-group-cell {
     padding: 0;
-    background: rgba(0, 0, 0, 0.30);
+    background: rgba(6, 7, 9, 0.55);
     border-top: 1px solid rgba(255, 255, 255, 0.06);
     border-bottom: 1px solid rgba(255, 255, 255, 0.08);
   }
@@ -343,16 +347,16 @@ const CSS = `
     border-radius: 6px;
     cursor: pointer;
     text-align: left;
-    transition: background-color 0.15s;
+    transition: background-color 0.15s cubic-bezier(0.16, 1, 0.3, 1);
   }
   .mdp-group-toggle:hover { background: rgba(255, 255, 255, 0.04); }
   .mdp-group-toggle:focus-visible {
     outline: none;
     box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent) 40%, transparent);
   }
-  .mdp-group-chevron { flex-shrink: 0; color: #8892A3; }
+  .mdp-group-chevron { flex-shrink: 0; color: #949CAB; }
   .mdp-group-label {
-    font-family: 'IBM Plex Mono', monospace;
+    font-family: 'JetBrains Mono', ui-monospace, monospace;
     font-size: 12.5px;
     font-weight: 800;
     letter-spacing: 0.06em;
@@ -360,10 +364,10 @@ const CSS = `
     flex-shrink: 0;
   }
   .mdp-group-meta {
-    font-family: 'IBM Plex Mono', monospace;
+    font-family: 'JetBrains Mono', ui-monospace, monospace;
     font-size: 11px;
     font-weight: 500;
-    color: #8892A3;
+    color: #949CAB;
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
@@ -381,7 +385,7 @@ const CSS = `
   }
   .mdp-interval {
     display: inline-flex; padding: 2px 8px;
-    border-radius: 6px;
+    border-radius: 5px;
     background: rgba(255,255,255,.05);
     border: 1px solid rgba(255,255,255,.1);
     font-size: 10.5px; font-weight: 700; letter-spacing: .06em;
@@ -389,13 +393,13 @@ const CSS = `
   }
   .mdp-status-pill {
     display: inline-flex; align-items: center; gap: 5px;
-    padding: 2px 8px; border-radius: 99px;
+    padding: 2px 8px; border-radius: 5px;
     font-size: 10px; font-weight: 700; letter-spacing: .06em;
     text-transform: uppercase; border: 1px solid;
   }
   .mdp-status-pill.ok {
-    color: #4ade80; background: rgba(34,197,94,.08);
-    border-color: rgba(34,197,94,.28);
+    color: #18D49E; background: rgba(24,212,158,.08);
+    border-color: rgba(24,212,158,.28);
   }
   .mdp-status-pill.warn {
     color: var(--accent);
@@ -403,22 +407,17 @@ const CSS = `
     border-color: color-mix(in srgb, var(--accent) 28%, transparent);
   }
   .mdp-status-pill.err {
-    color: #f87171; background: rgba(239,68,68,.08);
-    border-color: rgba(239,68,68,.28);
+    color: #F45866; background: rgba(244,88,102,.08);
+    border-color: rgba(244,88,102,.28);
   }
   .mdp-status-pill.idle {
-    color: #8892A3; background: rgba(255,255,255,.03);
+    color: #949CAB; background: rgba(255,255,255,.03);
     border-color: rgba(255,255,255,.1);
   }
   .mdp-status-pill.is-importing {
     color: var(--accent);
     background: color-mix(in srgb, var(--accent) 12%, transparent);
     border-color: color-mix(in srgb, var(--accent) 42%, transparent);
-    animation: mdpPulse 1.4s ease-in-out infinite;
-  }
-  @keyframes mdpPulse {
-    0%, 100% { opacity: 1; }
-    50%      { opacity: .6; }
   }
 
   .mdp-actions { display: inline-flex; gap: 6px; justify-content: flex-end; }
@@ -428,8 +427,8 @@ const CSS = `
     border-radius: 7px;
     border: 1px solid rgba(255,255,255,.09);
     background: rgba(255,255,255,.025);
-    color: #8892A3; cursor: pointer;
-    transition: all .18s;
+    color: #949CAB; cursor: pointer;
+    transition: all .18s cubic-bezier(0.16, 1, 0.3, 1);
     flex-shrink: 0;
   }
   .mdp-icon-btn:hover:not(:disabled) {
@@ -438,24 +437,24 @@ const CSS = `
     border-color: var(--accent-soft2);
   }
   .mdp-icon-btn.danger:hover:not(:disabled) {
-    color: #f87171; background: rgba(239,68,68,.08);
-    border-color: rgba(239,68,68,.42);
+    color: #F45866; background: rgba(244,88,102,.08);
+    border-color: rgba(244,88,102,.42);
   }
   .mdp-icon-btn.is-stop {
-    color: #f87171;
-    border-color: rgba(239,68,68,.35);
-    background: rgba(239,68,68,.06);
+    color: #F45866;
+    border-color: rgba(244,88,102,.35);
+    background: rgba(244,88,102,.06);
   }
   .mdp-icon-btn.is-stop:hover:not(:disabled) {
-    color: #fca5a5;
-    background: rgba(239,68,68,.12);
-    border-color: rgba(239,68,68,.55);
+    color: #FF8A95;
+    background: rgba(244,88,102,.12);
+    border-color: rgba(244,88,102,.55);
   }
   .mdp-icon-btn:disabled { opacity: .35; cursor: not-allowed; }
 
   .mdp-loading {
     padding: 60px 24px; text-align: center;
-    color: #8892A3; font-family: 'IBM Plex Mono', monospace;
+    color: #949CAB; font-family: 'JetBrains Mono', ui-monospace, monospace;
     font-size: 12.5px;
     display: flex; flex-direction: column; align-items: center; gap: 14px;
   }
@@ -464,9 +463,9 @@ const CSS = `
 
   @media (prefers-reduced-motion: reduce) {
     .mdp-btn-import, .mdp-btn-stop, .mdp-icon-btn, .mdp-tr, .mdp-group-toggle,
-    .mdp-job-stop, .mdp-job-resume, .mdp-job-bar > div { transition: none !important; }
-    .mdp-status-pill.is-importing { animation: none !important; }
-    .mdp-spin { animation-duration: 1.6s; }
+    .mdp-job-stop, .mdp-job-chunks, .mdp-job-resume, .mdp-job-bar > div,
+    .mdp-input, .mdp-select { transition: none !important; }
+    .mdp-spin { animation: none !important; }
   }
 `;
 
@@ -728,7 +727,7 @@ export default function AdminMarketDataPage() {
                     <div className="mdp-job-title">
                       Importing <b>{job.symbol}</b> · <b>All intervals</b>
                       {stopping && (
-                        <span style={{ marginLeft: 10, color: '#f87171' }}>
+                        <span style={{ marginLeft: 10, color: '#F45866' }}>
                           · stopping…
                         </span>
                       )}
@@ -884,14 +883,14 @@ export default function AdminMarketDataPage() {
                   borderRadius: 10,
                   background: 'color-mix(in srgb, var(--accent) 8%, transparent)',
                   border: '1px solid color-mix(in srgb, var(--accent) 30%, transparent)',
-                  color: '#E7E9EE',
-                  fontFamily: "'IBM Plex Mono', monospace",
+                  color: '#EEF0F5',
+                  fontFamily: "'JetBrains Mono', monospace",
                   fontSize: 11.5,
                   lineHeight: 1.6,
                 }}
               >
                 <div style={{ fontWeight: 700, marginBottom: 6 }}>How it works:</div>
-                <ul style={{ margin: 0, paddingLeft: 18, color: '#8892A3', fontSize: 11 }}>
+                <ul style={{ margin: 0, paddingLeft: 18, color: '#949CAB', fontSize: 11 }}>
                   <li>Imports <b>all 6 intervals</b> (1m, 5m, 15m, 1h, 4h, 1d) automatically</li>
                   <li>Only fetches <b>missing data</b> (skips what's already in DB)</li>
                   <li>Uses <b>smart provider selection</b> (Yahoo, AV, Biquote)</li>
@@ -907,10 +906,10 @@ export default function AdminMarketDataPage() {
                   marginTop: 12,
                   padding: '10px 12px',
                   borderRadius: 10,
-                  background: 'rgba(239,68,68,.06)',
-                  border: '1px solid rgba(239,68,68,.24)',
-                  color: '#fca5a5',
-                  fontFamily: "'IBM Plex Mono', monospace",
+                  background: 'rgba(244,88,102,.06)',
+                  border: '1px solid rgba(244,88,102,.24)',
+                  color: '#FF8A95',
+                  fontFamily: "'JetBrains Mono', monospace",
                   fontSize: 11.5,
                   lineHeight: 1.55,
                 }}

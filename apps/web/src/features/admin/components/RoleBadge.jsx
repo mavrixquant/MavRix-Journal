@@ -18,8 +18,8 @@ const CSS = `
     display: inline-flex;
     align-items: center;
     padding: 2px 8px;
-    border-radius: 99px;
-    font-family: 'IBM Plex Mono', ui-monospace, monospace;
+    border-radius: 5px;
+    font-family: 'JetBrains Mono', ui-monospace, monospace;
     font-size: 9.5px;
     font-weight: 700;
     letter-spacing: .08em;
@@ -33,17 +33,17 @@ const CSS = `
     border-color: color-mix(in srgb, var(--accent) 35%, transparent);
   }
   .rb-admin {
-    color: #60a5fa;
-    background: rgba(96,165,250,.10);
-    border-color: rgba(96,165,250,.30);
+    color: #4DA6FF;
+    background: rgba(77,166,255,.10);
+    border-color: rgba(77,166,255,.30);
   }
   .rb-ai {
-    color: #c084fc;
-    background: rgba(192,132,252,.10);
-    border-color: rgba(192,132,252,.30);
+    color: #B388FF;
+    background: rgba(179,136,255,.10);
+    border-color: rgba(179,136,255,.30);
   }
   .rb-user {
-    color: #8892A3;
+    color: #949CAB;
     background: rgba(255,255,255,.03);
     border-color: rgba(255,255,255,.10);
   }

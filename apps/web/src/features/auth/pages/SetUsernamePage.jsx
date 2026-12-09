@@ -57,10 +57,10 @@ export default function SetUsernamePage() {
         <p
           style={{
             margin: '0 0 14px',
-            fontFamily: "'IBM Plex Mono', monospace",
+            fontFamily: "var(--font-mono, 'JetBrains Mono', monospace)",
             fontSize: 11,
             lineHeight: 1.6,
-            color: '#8892A3',
+            color: '#9098A9',
             letterSpacing: '.01em',
           }}
         >

@@ -3,23 +3,23 @@ import { FaCheckCircle, FaExclamationTriangle, FaQuestionCircle, FaTimes } from 
 
 const ALERT_CSS = `
   .alert-overlay {
-    --win: #22c55e;
-    --win-2: #86efac;
-    --win-soft: rgba(34,197,94,.10);
-    --win-soft2: rgba(34,197,94,.28);
-    --loss: #ef4444;
-    --loss-2: #fca5a5;
-    --loss-soft: rgba(239,68,68,.10);
-    --loss-soft2: rgba(239,68,68,.28);
+    --win: #18D49E;
+    --win-2: #6EE7B7;
+    --win-soft: rgba(24,212,158,.10);
+    --win-soft2: rgba(24,212,158,.28);
+    --loss: #F45866;
+    --loss-2: #FF8A95;
+    --loss-soft: rgba(244,88,102,.10);
+    --loss-soft2: rgba(244,88,102,.28);
     --line: rgba(255,255,255,.085);
     --line-soft: rgba(255,255,255,.05);
-    --ink-1: #E7E9EE;
-    --ink-2: #8892A3;
-    --ink-3: #545E6E;
+    --ink-1: #EEF0F5;
+    --ink-2: #949CAB;
+    --ink-3: #5B6474;
 
     position: fixed;
     inset: 0;
-    background: rgba(4,6,9,.72);
+    background: rgba(6,7,9,.78);
     backdrop-filter: blur(10px);
     -webkit-backdrop-filter: blur(10px);
     display: flex;
@@ -28,7 +28,7 @@ const ALERT_CSS = `
     z-index: 2000;
     padding: 16px;
     animation: alertFade .18s ease;
-    font-family: Inter, ui-sans-serif, system-ui, -apple-system, sans-serif;
+    font-family: var(--font-sans, 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif);
   }
 
   .alert-modal {
@@ -36,10 +36,11 @@ const ALERT_CSS = `
     max-width: 420px;
     max-height: calc(100vh - 32px); max-height: calc(100dvh - 32px);
     margin: auto;
-    background: linear-gradient(180deg, #12161F, #0C1017);
+    background: linear-gradient(180deg, #151820, #0B0D12);
     border: 1px solid var(--line);
-    border-radius: 18px;
+    border-radius: 16px;
     box-shadow:
+      inset 0 1px 0 rgba(255,255,255,.06),
       0 40px 100px -30px rgba(0,0,0,.95),
       0 0 0 1px var(--alert-halo, var(--accent-soft));
     color: var(--ink-1);
@@ -47,7 +48,7 @@ const ALERT_CSS = `
     flex-direction: column;
     overflow: hidden;
     position: relative;
-    animation: alertModalIn .28s cubic-bezier(.2,.8,.25,1);
+    animation: alertModalIn .24s var(--ease-out, cubic-bezier(0.16, 1, 0.3, 1));
   }
 
   /* Top gradient strip — same language as other modals */
@@ -74,17 +75,17 @@ const ALERT_CSS = `
     --alert-accent: var(--win);
     --alert-accent-2: var(--win-2);
     --alert-halo: var(--win-soft);
-    --alert-tint: rgba(34,197,94,.10);
-    --alert-tint-border: rgba(34,197,94,.30);
-    --alert-tint-text: #4ade80;
+    --alert-tint: rgba(24,212,158,.10);
+    --alert-tint-border: rgba(24,212,158,.30);
+    --alert-tint-text: #18D49E;
   }
   .alert-modal.is-error {
     --alert-accent: var(--loss);
     --alert-accent-2: var(--loss-2);
     --alert-halo: var(--loss-soft);
-    --alert-tint: rgba(239,68,68,.10);
-    --alert-tint-border: rgba(239,68,68,.30);
-    --alert-tint-text: #f87171;
+    --alert-tint: rgba(244,88,102,.10);
+    --alert-tint-border: rgba(244,88,102,.30);
+    --alert-tint-text: #F45866;
   }
 
   /* ---------- Head ---------- */
@@ -120,14 +121,15 @@ const ALERT_CSS = `
   }
   .alert-title {
     margin: 0;
-    font-size: 15.5px;
+    font-family: var(--font-display, 'Outfit', system-ui, sans-serif);
+    font-size: 16px;
     font-weight: 700;
     letter-spacing: -.01em;
     color: var(--ink-1);
     line-height: 1.25;
   }
   .alert-eyebrow {
-    font-family: 'IBM Plex Mono', ui-monospace, monospace;
+    font-family: 'JetBrains Mono', ui-monospace, monospace;
     font-size: 10px;
     letter-spacing: .14em;
     text-transform: uppercase;
@@ -165,7 +167,7 @@ const ALERT_CSS = `
     font-size: 13.5px;
     line-height: 1.65;
     color: rgba(255,255,255,.72);
-    font-family: 'IBM Plex Mono', ui-monospace, monospace;
+    font-family: 'JetBrains Mono', ui-monospace, monospace;
     letter-spacing: .005em;
     word-break: break-word;
   }
@@ -188,12 +190,12 @@ const ALERT_CSS = `
     gap: 7px;
     padding: 9px 18px;
     border-radius: 10px;
-    font-family: 'IBM Plex Mono', ui-monospace, monospace;
+    font-family: 'JetBrains Mono', ui-monospace, monospace;
     font-size: 11.5px;
     font-weight: 700;
     letter-spacing: .02em;
     cursor: pointer;
-    transition: all .22s cubic-bezier(.2,.8,.25,1);
+    transition: all .22s var(--ease-out, cubic-bezier(0.16, 1, 0.3, 1));
     white-space: nowrap;
     border: 1px solid transparent;
     min-width: 84px;
@@ -216,12 +218,12 @@ const ALERT_CSS = `
     position: relative;
     overflow: hidden;
     background: linear-gradient(135deg, var(--alert-accent, var(--accent)), var(--alert-accent-2, var(--accent-2)));
-    color: #0D1117;
+    color: #060709;
     border: none;
     box-shadow:
       0 10px 30px -8px var(--alert-halo, color-mix(in srgb, var(--accent) 55%, transparent)),
       inset 0 1px 0 rgba(255,255,255,.4);
-    transition: transform .25s cubic-bezier(.175,.885,.32,1.275), box-shadow .3s;
+    transition: transform .25s var(--ease-out, cubic-bezier(0.16, 1, 0.3, 1)), box-shadow .3s;
   }
   .alert-btn-confirm::after {
     content: '';

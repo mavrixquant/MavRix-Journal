@@ -49,13 +49,13 @@ import './NotificationsSidebar.css';
 
 /* Non-broadcast types still use a fixed colour per type. */
 const TYPE_META = {
-  chat:           { icon: MessageCircle, color: '#378ADD', label: 'Chat' },
-  friend_request: { icon: UserPlus,      color: '#A78BFA', label: 'Friend request' },
-  friend_accept:  { icon: UserCheck,     color: '#4ade80', label: 'Friend accepted' },
-  gex_update:     { icon: Layers,        color: '#F59E0B', label: 'GEX update' },
-  broadcast:      { icon: Megaphone,     color: '#F87171', label: 'Announcement' },
-  changelog:      { icon: Sparkles,      color: '#22D3EE', label: 'Changelog' },
-  system:         { icon: Info,          color: '#8892A3', label: 'System' },
+  chat:           { icon: MessageCircle, color: '#4DA6FF', label: 'Chat' },
+  friend_request: { icon: UserPlus,      color: '#B388FF', label: 'Friend request' },
+  friend_accept:  { icon: UserCheck,     color: '#18D49E', label: 'Friend accepted' },
+  gex_update:     { icon: Layers,        color: '#E4B45A', label: 'GEX update' },
+  broadcast:      { icon: Megaphone,     color: '#F45866', label: 'Announcement' },
+  changelog:      { icon: Sparkles,      color: '#2ED8E6', label: 'Changelog' },
+  system:         { icon: Info,          color: '#9098A9', label: 'System' },
 };
 
 /* Broadcast colour scale - mirrors Admin -> Broadcast page levels.
@@ -72,16 +72,16 @@ const BROADCAST_LEVEL_STYLE = {
     boxShadow: undefined,
   },
   warning: {
-    color: 'var(--accent-2, #FDE68A)',
+    color: 'var(--accent-2)',
     background: 'color-mix(in srgb, var(--accent) 22%, transparent)',
     border: '1px solid color-mix(in srgb, var(--accent) 55%, transparent)',
     boxShadow: '0 0 12px -4px color-mix(in srgb, var(--accent) 55%, transparent)',
   },
   critical: {
-    color: '#f87171',
-    background: 'rgba(239,68,68,.14)',
-    border: '1px solid rgba(239,68,68,.48)',
-    boxShadow: '0 0 14px -4px rgba(239,68,68,.55)',
+    color: '#F45866',
+    background: 'rgba(244,88,102,.14)',
+    border: '1px solid rgba(244,88,102,.48)',
+    boxShadow: '0 0 14px -4px rgba(244,88,102,.55)',
   },
 };
 

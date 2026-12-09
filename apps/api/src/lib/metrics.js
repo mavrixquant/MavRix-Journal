@@ -1,5 +1,4 @@
 import client from 'prom-client';
-import { env } from '../config/env.js';
 
 // Register all metrics at module load
 const register = new client.Registry();

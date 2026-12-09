@@ -111,13 +111,13 @@ export default function Login() {
           <Link
             to="/forgot-password"
             style={{
-              fontFamily: "'IBM Plex Mono', ui-monospace, monospace",
+              fontFamily: "var(--font-mono, 'JetBrains Mono', ui-monospace, monospace)",
               fontSize: 11.5,
-              color: '#8892A3',
+              color: '#9098A9',
               textDecoration: 'none',
             }}
             onMouseEnter={(e) => (e.currentTarget.style.color = 'var(--accent)')}
-            onMouseLeave={(e) => (e.currentTarget.style.color = '#8892A3')}
+            onMouseLeave={(e) => (e.currentTarget.style.color = '#9098A9')}
           >
             Forgot password?
           </Link>

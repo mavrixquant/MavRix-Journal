@@ -120,7 +120,7 @@ function Spinner({ size = 12, variant = 'dark' }) {
 const CSS = `
   .cm-overlay {
     position: fixed; inset: 0;
-    background: rgba(4,6,9,.72);
+    background: rgba(6,7,9,.78);
     backdrop-filter: blur(10px);
     display: flex; align-items: center; justify-content: center;
     z-index: 1000; padding: 16px;
@@ -130,20 +130,21 @@ const CSS = `
      
     --line: rgba(255,255,255,.085);
     --line-soft: rgba(255,255,255,.05);
-    --ink-1: #E7E9EE; --ink-2: #8892A3; --ink-3: #545E6E;
-    --win: #35C4A1; --loss: #FF5C5C;
+    --ink-1: #EEF0F5; --ink-2: #949CAB; --ink-3: #5B6474;
+    --win: #18D49E; --loss: #F45866;
     width: 100%; max-width: 620px; max-height: 90vh; max-height: 90dvh;
     display: flex; flex-direction: column;
-    background: linear-gradient(180deg, #12161F, #0C1017);
+    background: linear-gradient(180deg, #151820, #0B0D12);
     border: 1px solid var(--line);
     border-radius: 18px;
     box-shadow: 0 40px 100px -30px rgba(0,0,0,.95),
-                0 0 0 1px var(--accent-soft);
+                0 0 0 1px var(--accent-soft),
+                inset 0 1px 0 rgba(255,255,255,.06);
     color: var(--ink-1);
-    font-family: Inter, ui-sans-serif, system-ui, -apple-system, sans-serif;
+    font-family: var(--font-sans, 'Plus Jakarta Sans', ui-sans-serif, system-ui, -apple-system, sans-serif);
     overflow: hidden;
     position: relative;
-    animation: cmModalIn .28s cubic-bezier(.2,.8,.25,1);
+    animation: cmModalIn .28s var(--ease-out, cubic-bezier(0.16, 1, 0.3, 1));
   }
   .cm-head {
     padding: 18px 22px 14px; border-bottom: 1px solid var(--line-soft);
@@ -162,10 +163,10 @@ const CSS = `
   .cm-modal.is-busy .cm-head::before {
     animation-duration: .9s;
   }
-  .cm-title { font-size: 16px; font-weight: 700; margin: 0; letter-spacing: -.01em; }
+  .cm-title { font-family: var(--font-display, 'Outfit', system-ui, sans-serif); font-size: 16px; font-weight: 700; margin: 0; letter-spacing: -.015em; }
   .cm-sub {
     margin: 4px 0 0; font-size: 11.5px; color: var(--ink-2);
-    font-family: 'IBM Plex Mono', ui-monospace, monospace;
+    font-family: 'JetBrains Mono', ui-monospace, monospace;
   }
   .cm-close {
     background: none; border: none; color: var(--ink-2);
@@ -182,10 +183,10 @@ const CSS = `
   }
   .cm-body::-webkit-scrollbar { width: 8px; }
   .cm-body::-webkit-scrollbar-thumb {
-    background: rgba(255,255,255,.08); border-radius: 99px;
+    background: rgba(255,255,255,.08); border-radius: 4px;
   }
   .cm-section-title {
-    font-family: 'IBM Plex Mono', ui-monospace, monospace;
+    font-family: 'JetBrains Mono', ui-monospace, monospace;
     font-size: 10px; font-weight: 700; letter-spacing: .14em;
     text-transform: uppercase; color: var(--accent);
     display: flex; align-items: center; gap: 8px;
@@ -197,17 +198,17 @@ const CSS = `
   }
   .cm-label {
     display: block; margin-bottom: 6px;
-    font-family: 'IBM Plex Mono', ui-monospace, monospace;
+    font-family: 'JetBrains Mono', ui-monospace, monospace;
     font-size: 10px; font-weight: 700; letter-spacing: .14em;
     text-transform: uppercase; color: var(--ink-3);
   }
   .cm-input, .cm-select {
     width: 100%; padding: 9px 12px;
-    background: rgba(10,13,19,.6);
+    background: rgba(6,7,9,.7);
     border: 1px solid rgba(255,255,255,.1);
     border-radius: 10px; color: var(--ink-1);
     font-size: 12.5px;
-    font-family: 'IBM Plex Mono', ui-monospace, monospace;
+    font-family: 'JetBrains Mono', ui-monospace, monospace;
     outline: none; box-sizing: border-box; transition: all .2s;
   }
   .cm-input::placeholder { color: var(--ink-3); }
@@ -223,15 +224,15 @@ const CSS = `
   }
   .cm-select {
     appearance: none; -webkit-appearance: none;
-    background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 20 20' fill='%23545E6E'><path d='M5.293 7.293a1 1 0 011.414 0L10 10.586l3.293-3.293a1 1 0 111.414 1.414l-4 4a1 1 0 01-1.414 0l-4-4a1 1 0 010-1.414z'/></svg>");
+    background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 20 20' fill='%235B6474'><path d='M5.293 7.293a1 1 0 011.414 0L10 10.586l3.293-3.293a1 1 0 111.414 1.414l-4 4a1 1 0 01-1.414 0l-4-4a1 1 0 010-1.414z'/></svg>");
     background-repeat: no-repeat; background-position: right 10px center;
     padding-right: 32px; cursor: pointer;
   }
   .cm-addbtn {
     padding: 0 16px; border-radius: 10px; border: none;
     background: linear-gradient(135deg, var(--accent), var(--accent-2));
-    color: #0D1117; font-weight: 700; font-size: 11.5px;
-    font-family: 'IBM Plex Mono', ui-monospace, monospace;
+    color: #060709; font-weight: 700; font-size: 11.5px;
+    font-family: 'JetBrains Mono', ui-monospace, monospace;
     letter-spacing: .02em; cursor: pointer;
     display: inline-flex; align-items: center; justify-content: center; gap: 6px;
     box-shadow: 0 8px 20px -10px color-mix(in srgb, var(--accent) 60%, transparent),
@@ -270,12 +271,12 @@ const CSS = `
     min-width: 0; flex: 1; flex-wrap: wrap;
   }
   .cm-row-name {
-    font-family: 'IBM Plex Mono', ui-monospace, monospace;
+    font-family: 'JetBrains Mono', ui-monospace, monospace;
     font-size: 13px; font-weight: 600; color: var(--ink-1);
     overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
   }
   .cm-row-reason {
-    font-family: 'IBM Plex Mono', ui-monospace, monospace;
+    font-family: 'JetBrains Mono', ui-monospace, monospace;
     font-size: 10.5px; color: var(--ink-2);
   }
   .cm-row-actions { display: flex; gap: 6px; flex-shrink: 0; }
@@ -295,29 +296,29 @@ const CSS = `
   }
   .cm-icon-btn:disabled { opacity: .5; cursor: not-allowed; }
   .cm-icon-btn.is-danger:hover:not(:disabled) {
-    color: #FF7676; background: rgba(255,92,92,.08);
-    border-color: rgba(255,92,92,.4);
+    color: #F45866; background: rgba(244,88,102,.10);
+    border-color: rgba(244,88,102,.42);
   }
   .cm-icon-btn.is-ok {
-    color: #4DD6B3;
-    background: rgba(53,196,161,.08);
-    border-color: rgba(53,196,161,.35);
+    color: #18D49E;
+    background: rgba(24,212,158,.08);
+    border-color: rgba(24,212,158,.35);
   }
   .cm-icon-btn.is-ok:hover:not(:disabled) {
-    color: #86efac;
-    background: rgba(53,196,161,.14);
-    border-color: rgba(53,196,161,.55);
+    color: #6EE7B7;
+    background: rgba(24,212,158,.14);
+    border-color: rgba(24,212,158,.55);
   }
 
   .cm-rename-input {
     flex: 1; min-width: 120px;
     padding: 6px 10px;
-    background: rgba(10,13,19,.7);
+    background: rgba(6,7,9,.7);
     border: 1px solid rgba(255,255,255,.14);
     border-radius: 8px;
     color: var(--ink-1);
     font-size: 13px;
-    font-family: 'IBM Plex Mono', ui-monospace, monospace;
+    font-family: 'JetBrains Mono', ui-monospace, monospace;
     outline: none;
   }
   .cm-rename-input:focus {
@@ -326,9 +327,9 @@ const CSS = `
   }
   .cm-rename-error {
     margin-top: 6px;
-    font-family: 'IBM Plex Mono', ui-monospace, monospace;
+    font-family: 'JetBrains Mono', ui-monospace, monospace;
     font-size: 10.5px;
-    color: #FF7676;
+    color: #F45866;
     letter-spacing: .01em;
   }
 
@@ -342,7 +343,7 @@ const CSS = `
     max-width: 160px;
   }
   .cm-lock-pill {
-    font-family: 'IBM Plex Mono', ui-monospace, monospace;
+    font-family: 'JetBrains Mono', ui-monospace, monospace;
     font-size: 11px; padding: 4px 10px;
     border-radius: 6px;
     background: rgba(255,255,255,.05);
@@ -359,7 +360,7 @@ const CSS = `
     background: transparent;
     border: 1px dashed rgba(255,255,255,.12);
     color: var(--ink-2);
-    font-family: 'IBM Plex Mono', ui-monospace, monospace;
+    font-family: 'JetBrains Mono', ui-monospace, monospace;
     font-size: 10.5px; font-weight: 600; letter-spacing: .04em;
     text-transform: uppercase;
     cursor: pointer;
@@ -389,7 +390,7 @@ const CSS = `
     display: flex; flex-direction: column; gap: 16px;
   }
   .cm-block-label {
-    font-family: 'IBM Plex Mono', ui-monospace, monospace;
+    font-family: 'JetBrains Mono', ui-monospace, monospace;
     font-size: 9.5px;
     font-weight: 700;
     letter-spacing: .14em;
@@ -405,12 +406,12 @@ const CSS = `
   }
   .cm-opt-chip {
     display: inline-flex; align-items: center; gap: 6px;
-    padding: 4px 4px 4px 10px;
-    border-radius: 99px;
+    padding: 4px 5px 4px 10px;
+    border-radius: 5px;
     background: var(--accent-soft);
     border: 1px solid var(--accent-soft2);
     color: var(--accent);
-    font-family: 'IBM Plex Mono', ui-monospace, monospace;
+    font-family: 'JetBrains Mono', ui-monospace, monospace;
     font-size: 11px; font-weight: 600;
     letter-spacing: .01em;
     max-width: 240px;
@@ -431,13 +432,13 @@ const CSS = `
     transition: all .15s;
   }
   .cm-opt-chip-remove:hover:not(:disabled) {
-    background: color-mix(in srgb, var(--accent) 38%, transparent); color: #fff;
+    background: color-mix(in srgb, var(--accent) 38%, transparent); color: #EEF0F5;
   }
   .cm-opt-chip-remove:disabled {
     opacity: .4; cursor: not-allowed;
   }
   .cm-options-empty {
-    font-family: 'IBM Plex Mono', ui-monospace, monospace;
+    font-family: 'JetBrains Mono', ui-monospace, monospace;
     font-size: 10.5px;
     color: var(--ink-3);
     padding: 6px 0 10px;
@@ -449,12 +450,12 @@ const CSS = `
   .cm-options-add input {
     flex: 1;
     padding: 7px 10px;
-    background: rgba(10,13,19,.7);
+    background: rgba(6,7,9,.7);
     border: 1px solid rgba(255,255,255,.1);
     border-radius: 8px;
     color: var(--ink-1);
     font-size: 12px;
-    font-family: 'IBM Plex Mono', ui-monospace, monospace;
+    font-family: 'JetBrains Mono', ui-monospace, monospace;
     outline: none;
     transition: border-color .15s;
   }
@@ -469,7 +470,7 @@ const CSS = `
     border: 1px solid rgba(255,255,255,.1);
     background: rgba(255,255,255,.03);
     color: var(--ink-2);
-    font-family: 'IBM Plex Mono', ui-monospace, monospace;
+    font-family: 'JetBrains Mono', ui-monospace, monospace;
     font-size: 11px; font-weight: 600; letter-spacing: .02em;
     cursor: pointer;
     transition: all .15s;
@@ -508,7 +509,7 @@ const CSS = `
   }
   .cm-value-text {
     flex: 1;
-    font-family: 'IBM Plex Mono', ui-monospace, monospace;
+    font-family: 'JetBrains Mono', ui-monospace, monospace;
     font-size: 12px;
     color: var(--ink-1);
     letter-spacing: .01em;
@@ -538,9 +539,9 @@ const CSS = `
     border-color: var(--accent-soft2);
   }
   .cm-value-btn.is-danger:hover:not(:disabled) {
-    color: #FF7676;
-    background: rgba(255,92,92,.10);
-    border-color: rgba(255,92,92,.42);
+    color: #F45866;
+    background: rgba(244,88,102,.10);
+    border-color: rgba(244,88,102,.42);
   }
   .cm-value-btn:disabled {
     opacity: .4; cursor: not-allowed;
@@ -553,7 +554,7 @@ const CSS = `
     background: color-mix(in srgb, var(--accent) 8%, transparent);
     border: 1px solid var(--accent-soft2);
     color: var(--accent-2);
-    font-family: 'IBM Plex Mono', ui-monospace, monospace;
+    font-family: 'JetBrains Mono', ui-monospace, monospace;
     font-size: 11.5px;
     line-height: 1.6;
   }
@@ -565,7 +566,7 @@ const CSS = `
   }
   .cm-merge-lead {
     margin: 0;
-    font-family: 'IBM Plex Mono', ui-monospace, monospace;
+    font-family: 'JetBrains Mono', ui-monospace, monospace;
     font-size: 13px;
     color: var(--ink-1);
     line-height: 1.6;
@@ -573,7 +574,7 @@ const CSS = `
   .cm-merge-lead b { color: var(--accent); }
   .cm-merge-sub {
     margin: 0;
-    font-family: 'IBM Plex Mono', ui-monospace, monospace;
+    font-family: 'JetBrains Mono', ui-monospace, monospace;
     font-size: 12px;
     color: var(--ink-2);
     line-height: 1.6;
@@ -583,10 +584,10 @@ const CSS = `
     margin: 6px 0 0;
     padding: 10px 12px;
     border-radius: 10px;
-    background: rgba(255,92,92,.06);
-    border: 1px solid rgba(255,92,92,.22);
-    color: #fca5a5;
-    font-family: 'IBM Plex Mono', ui-monospace, monospace;
+    background: rgba(244,88,102,.06);
+    border: 1px solid rgba(244,88,102,.22);
+    color: #FF8A95;
+    font-family: 'JetBrains Mono', ui-monospace, monospace;
     font-size: 11.5px;
     line-height: 1.55;
   }
@@ -598,7 +599,7 @@ const CSS = `
     display: flex; flex-direction: column;
     align-items: center; justify-content: center;
     gap: 14px;
-    background: rgba(6, 8, 12, .72);
+    background: rgba(6, 7, 9, .78);
     backdrop-filter: blur(6px);
     -webkit-backdrop-filter: blur(6px);
     animation: cmFade .2s ease;
@@ -606,7 +607,7 @@ const CSS = `
     pointer-events: all;
   }
   .cm-loading-text {
-    font-family: 'IBM Plex Mono', ui-monospace, monospace;
+    font-family: 'JetBrains Mono', ui-monospace, monospace;
     font-size: 12px;
     color: var(--ink-1);
     letter-spacing: .02em;
@@ -615,7 +616,7 @@ const CSS = `
   .cm-empty {
     padding: 40px 20px; text-align: center;
     color: var(--ink-3);
-    font-family: 'IBM Plex Mono', ui-monospace, monospace;
+    font-family: 'JetBrains Mono', ui-monospace, monospace;
     font-size: 12px;
     border: 1px dashed rgba(255,255,255,.08);
     border-radius: 12px;
@@ -624,14 +625,14 @@ const CSS = `
   .cm-empty b { color: var(--accent); }
   .cm-error {
     padding: 10px 12px; border-radius: 10px;
-    background: rgba(255,92,92,.08);
-    border: 1px solid rgba(255,92,92,.28);
-    color: #fca5a5;
-    font-family: 'IBM Plex Mono', ui-monospace, monospace;
+    background: rgba(244,88,102,.08);
+    border: 1px solid rgba(244,88,102,.28);
+    color: #FF8A95;
+    font-family: 'JetBrains Mono', ui-monospace, monospace;
     font-size: 11.5px; line-height: 1.55;
   }
   .cm-hint {
-    margin: 0; font-family: 'IBM Plex Mono', ui-monospace, monospace;
+    margin: 0; font-family: 'JetBrains Mono', ui-monospace, monospace;
     font-size: 10.5px; line-height: 1.6; color: var(--ink-2);
   }
   .cm-hint b { color: var(--ink-1); font-weight: 700; }
@@ -645,7 +646,7 @@ const CSS = `
     padding: 9px 16px; border-radius: 10px;
     border: 1px solid rgba(255,255,255,.1);
     background: rgba(255,255,255,.03); color: var(--ink-2);
-    font-family: 'IBM Plex Mono', ui-monospace, monospace;
+    font-family: 'JetBrains Mono', ui-monospace, monospace;
     font-size: 11.5px; font-weight: 600; letter-spacing: .02em;
     cursor: pointer; transition: all .22s; white-space: nowrap;
   }
@@ -657,7 +658,7 @@ const CSS = `
 
   .cm-btn-primary {
     background: linear-gradient(135deg, var(--accent), var(--accent-2));
-    color: #0D1117;
+    color: #060709;
     border: none;
     font-weight: 700;
     box-shadow:
@@ -673,8 +674,8 @@ const CSS = `
   .cm-spinner {
     display: inline-block;
     border-radius: 50%;
-    border: 2px solid rgba(13, 17, 23, .3);
-    border-top-color: #0D1117;
+    border: 2px solid rgba(6, 7, 9, .3);
+    border-top-color: #060709;
     animation: cmSpin .7s linear infinite;
     flex-shrink: 0;
     vertical-align: middle;

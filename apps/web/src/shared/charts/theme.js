@@ -4,37 +4,37 @@
 // so every chart that imports from here keeps working.
 
 export const chartColors = {
-  win: '#35C4A1',
-  winHover: '#4DD6B3',
-  loss: '#FF5C5C',
-  lossHover: '#FF7676',
-  be: '#6C7686',
+  win: '#18D49E',
+  winHover: '#3EE5B4',
+  loss: '#F45866',
+  lossHover: '#F87480',
+  be: '#7A8294',
 
-  amber: '#FFB020',
-  amberHover: '#FFC04D',
-  amberSoft: 'rgba(255,176,32,.18)',
-  amberSoft2: 'rgba(255,176,32,.08)',
-  amberFill: 'rgba(255,176,32,.28)',
+  amber: '#E4B45A',
+  amberHover: '#F6DA98',
+  amberSoft: 'rgba(228,180,90,.18)',
+  amberSoft2: 'rgba(228,180,90,.08)',
+  amberFill: 'rgba(228,180,90,.28)',
 
-  blue: '#4C8BF5',
-  blueHover: '#609AF8',
+  blue: '#4DA6FF',
+  blueHover: '#70B8FF',
 
-  text: '#8892A3',
-  textLight: '#E7E9EE',
-  textDim: '#545E6E',
+  text: '#9098A9',
+  textLight: '#F2F4F8',
+  textDim: '#596173',
 
-  grid: 'rgba(255,255,255,.05)',
-  zeroLine: 'rgba(255,255,255,.18)',
-  threshold: 'rgba(239,68,68,.60)',
+  grid: 'rgba(255,255,255,.045)',
+  zeroLine: 'rgba(255,255,255,.16)',
+  threshold: 'rgba(244,88,102,.60)',
 
-  tooltipBg: 'rgba(10,13,20,.96)',
+  tooltipBg: 'rgba(10,11,14,.96)',
   tooltipBorder: 'rgba(255,255,255,.12)',
 };
 
 export const chartFonts = {
-  mono: "'IBM Plex Mono', ui-monospace, monospace",
-  display: "'Space Grotesk', sans-serif",
-  body: "'Inter', sans-serif",
+  mono: "'JetBrains Mono', ui-monospace, monospace",
+  display: "'Outfit', sans-serif",
+  body: "'Plus Jakarta Sans', sans-serif",
 };
 
 function hexToRgba(hex, alpha) {

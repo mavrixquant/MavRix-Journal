@@ -37,11 +37,11 @@ const CSS = `
     display: inline-flex;
     align-items: center;
     padding: 3px 10px;
-    border-radius: 99px;
-    background: rgba(239,68,68,.1);
-    border: 1px solid rgba(239,68,68,.35);
-    color: #f87171;
-    font-family: 'IBM Plex Mono', ui-monospace, monospace;
+    border-radius: 5px;
+    background: rgba(244,88,102,.1);
+    border: 1px solid rgba(244,88,102,.35);
+    color: #F45866;
+    font-family: 'JetBrains Mono', ui-monospace, monospace;
     font-size: 10px;
     font-weight: 700;
     letter-spacing: .08em;
@@ -50,10 +50,11 @@ const CSS = `
 
   .aud-back {
     display: inline-flex; align-items: center; gap: 6px;
-    color: #8892A3; text-decoration: none;
-    font-family: 'IBM Plex Mono', ui-monospace, monospace;
+    color: #949CAB; text-decoration: none;
+    font-family: 'JetBrains Mono', ui-monospace, monospace;
     font-size: 11.5px; font-weight: 600;
     width: fit-content;
+    transition: color .18s cubic-bezier(0.16, 1, 0.3, 1);
   }
   .aud-back:hover { color: var(--accent); }
 
@@ -66,9 +67,9 @@ const CSS = `
 
   .aud-card {
     border-radius: 14px;
-    background: linear-gradient(180deg, rgba(15,18,26,.72), rgba(15,18,26,.55));
-    border: 1px solid rgba(255,255,255,.08);
-    box-shadow: 0 20px 50px -30px rgba(0,0,0,.9);
+    background: linear-gradient(180deg, rgba(16,18,23,.86), rgba(11,13,18,.78));
+    border: 1px solid rgba(255,255,255,.07);
+    box-shadow: 0 20px 50px -30px rgba(0,0,0,.9), inset 0 1px 0 rgba(255,255,255,.06);
     overflow: hidden;
   }
   .aud-card-head {
@@ -78,11 +79,11 @@ const CSS = `
   }
   .aud-card-title {
     font-size: 13px; font-weight: 700;
-    letter-spacing: -.005em; color: #E7E9EE;
+    letter-spacing: -.005em; color: #EEF0F5;
   }
   .aud-card-note {
     margin-left: auto;
-    font-family: 'IBM Plex Mono', ui-monospace, monospace;
+    font-family: 'JetBrains Mono', ui-monospace, monospace;
     font-size: 10px; letter-spacing: .06em;
     text-transform: uppercase; color: var(--accent);
     opacity: .85;
@@ -93,22 +94,22 @@ const CSS = `
     display: flex; flex-direction: column; gap: 5px;
   }
   .aud-label {
-    font-family: 'IBM Plex Mono', ui-monospace, monospace;
+    font-family: 'JetBrains Mono', ui-monospace, monospace;
     font-size: 9.5px; font-weight: 700;
     letter-spacing: .14em; text-transform: uppercase;
-    color: #545E6E;
+    color: #5B6474;
   }
   .aud-input {
     padding: 9px 12px;
-    background: rgba(10,13,19,.6);
+    background: rgba(6,7,9,.65);
     border: 1px solid rgba(255,255,255,.1);
     border-radius: 9px;
-    color: #E7E9EE;
-    font-family: 'IBM Plex Mono', ui-monospace, monospace;
+    color: #EEF0F5;
+    font-family: 'JetBrains Mono', ui-monospace, monospace;
     font-size: 12.5px;
     outline: none;
     box-sizing: border-box;
-    transition: all .18s;
+    transition: all .18s cubic-bezier(0.16, 1, 0.3, 1);
   }
   .aud-input:focus { border-color: var(--accent); box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 15%, transparent); }
   .aud-input:disabled { opacity: .5; cursor: not-allowed; }
@@ -116,11 +117,12 @@ const CSS = `
   .aud-kv {
     display: grid; grid-template-columns: 130px 1fr;
     gap: 8px 14px;
-    font-family: 'IBM Plex Mono', ui-monospace, monospace;
+    font-family: 'JetBrains Mono', ui-monospace, monospace;
     font-size: 12px;
+    font-variant-numeric: tabular-nums;
   }
-  .aud-kv dt { color: #545E6E; }
-  .aud-kv dd { color: #E7E9EE; margin: 0; }
+  .aud-kv dt { color: #5B6474; }
+  .aud-kv dd { color: #EEF0F5; margin: 0; }
 
   .aud-btn {
     display: inline-flex; align-items: center; gap: 7px;
@@ -128,15 +130,15 @@ const CSS = `
     border-radius: 9px;
     border: 1px solid rgba(255,255,255,.1);
     background: rgba(255,255,255,.03);
-    color: #8892A3;
-    font-family: 'IBM Plex Mono', ui-monospace, monospace;
+    color: #949CAB;
+    font-family: 'JetBrains Mono', ui-monospace, monospace;
     font-size: 11.5px; font-weight: 600;
     cursor: pointer;
-    transition: all .18s;
+    transition: all .18s cubic-bezier(0.16, 1, 0.3, 1);
     white-space: nowrap;
   }
   .aud-btn:hover:not(:disabled) {
-    color: #E7E9EE;
+    color: #EEF0F5;
     border-color: rgba(255,255,255,.22);
     background: rgba(255,255,255,.06);
     transform: translateY(-1px);
@@ -148,21 +150,22 @@ const CSS = `
   }
   .aud-btn.amber:hover:not(:disabled) { background: color-mix(in srgb, var(--accent) 12%, transparent); }
   .aud-btn.danger {
-    color: #f87171; border-color: rgba(239,68,68,.35); background: rgba(239,68,68,.05);
+    color: #F45866; border-color: rgba(244,88,102,.35); background: rgba(244,88,102,.05);
   }
-  .aud-btn.danger:hover:not(:disabled) { background: rgba(239,68,68,.12); }
+  .aud-btn.danger:hover:not(:disabled) { background: rgba(244,88,102,.12); color: #FF8A95; }
   .aud-btn.win {
-    color: #35C4A1; border-color: rgba(53,196,161,.3); background: rgba(53,196,161,.05);
+    color: #18D49E; border-color: rgba(24,212,158,.3); background: rgba(24,212,158,.05);
   }
-  .aud-btn.win:hover:not(:disabled) { background: rgba(53,196,161,.12); }
+  .aud-btn.win:hover:not(:disabled) { background: rgba(24,212,158,.12); }
 
   .aud-primary {
     padding: 10px 18px; border-radius: 9px; border: none;
     background: linear-gradient(135deg, var(--accent), var(--accent-2));
-    color: #0D1117; font-weight: 700; cursor: pointer;
-    font-family: 'IBM Plex Mono', ui-monospace, monospace;
+    color: #060709; font-weight: 700; cursor: pointer;
+    font-family: 'JetBrains Mono', ui-monospace, monospace;
     font-size: 11.5px;
     box-shadow: 0 10px 30px -8px color-mix(in srgb, var(--accent) 55%, transparent);
+    transition: transform .18s cubic-bezier(0.16, 1, 0.3, 1);
   }
   .aud-primary:disabled { opacity: .4; cursor: not-allowed; }
 
@@ -173,15 +176,18 @@ const CSS = `
   }
 
   .aud-danger-zone {
-    border-color: rgba(239,68,68,.28) !important;
+    border-color: rgba(244,88,102,.28) !important;
   }
   .aud-danger-zone .aud-card-head {
-    border-bottom-color: rgba(239,68,68,.15);
+    border-bottom-color: rgba(244,88,102,.15);
   }
-  .aud-danger-zone .aud-card-title { color: #f87171; }
+  .aud-danger-zone .aud-card-title { color: #F45866; }
 
-  .aud-loading { padding: 60px 20px; text-align: center; color: #8892A3;
-    font-family: 'IBM Plex Mono', ui-monospace, monospace; font-size: 12.5px; }
+  .aud-loading { padding: 60px 20px; text-align: center; color: #949CAB;
+    font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 12.5px; }
+  @media (prefers-reduced-motion: reduce) {
+    .aud-back, .aud-input, .aud-btn, .aud-primary { transition: none !important; }
+  }
 `;
 
 function fmtDate(iso) {
@@ -399,10 +405,10 @@ export default function AdminUserDetailPage() {
                   <dt>Trades</dt>        <dd>{user.tradeCount ?? 0}</dd>
                   {user.isBanned && (
                     <>
-                      <dt style={{ color: '#f87171' }}>Ban reason</dt>
-                      <dd style={{ color: '#f87171' }}>{user.bannedReason || '—'}</dd>
-                      <dt style={{ color: '#f87171' }}>Banned at</dt>
-                      <dd style={{ color: '#f87171' }}>{fmtDate(user.bannedAt)}</dd>
+                      <dt style={{ color: '#F45866' }}>Ban reason</dt>
+                      <dd style={{ color: '#F45866' }}>{user.bannedReason || '—'}</dd>
+                      <dt style={{ color: '#F45866' }}>Banned at</dt>
+                      <dd style={{ color: '#F45866' }}>{fmtDate(user.bannedAt)}</dd>
                     </>
                   )}
                 </dl>
@@ -423,10 +429,10 @@ export default function AdminUserDetailPage() {
                       border: '1px solid rgba(255,255,255,.05)',
                     }}>
                       <div>
-                        <div style={{ fontSize: 12.5, fontWeight: 600, color: '#E7E9EE' }}>{a.name}</div>
+                        <div style={{ fontSize: 12.5, fontWeight: 600, color: '#EEF0F5' }}>{a.name}</div>
                         <div style={{
-                          fontFamily: "'IBM Plex Mono', monospace", fontSize: 10,
-                          color: '#545E6E', marginTop: 2,
+                          fontFamily: "'JetBrains Mono', monospace", fontSize: 10,
+                          color: '#5B6474', marginTop: 2,
                         }}>
                           {a.type} · {a.currency} · {a.tradeCount} trades
                         </div>
@@ -434,7 +440,7 @@ export default function AdminUserDetailPage() {
                       <Link
                         to={`/admin/accounts?q=${encodeURIComponent(a.name)}`}
                         style={{
-                          fontFamily: "'IBM Plex Mono', monospace",
+                          fontFamily: "'JetBrains Mono', monospace",
                           fontSize: 10.5, color: 'var(--accent)',
                           textDecoration: 'none', fontWeight: 600,
                         }}
@@ -537,8 +543,8 @@ export default function AdminUserDetailPage() {
               <div className="aud-card-body">
                 <p style={{
                   margin: 0,
-                  fontFamily: "'IBM Plex Mono', monospace",
-                  fontSize: 11.5, lineHeight: 1.6, color: '#8892A3',
+                  fontFamily: "'JetBrains Mono', monospace",
+                  fontSize: 11.5, lineHeight: 1.6, color: '#949CAB',
                 }}>
                   Permanently delete this user, their accounts, and every trade.
                   This action is irreversible.

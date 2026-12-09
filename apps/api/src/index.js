@@ -17,7 +17,7 @@ import { ensureMaveAi } from './services/maveAiBootstrap.js';
 import { ensureDefaultChannels } from './services/channelBootstrap.js';
 import { markInterruptedJobs } from './services/adminMarketData.service.js';
 import logger, { log, warn, error } from './lib/logger.js';
-import { metricsMiddleware, httpRequestCount } from './lib/metrics.js';
+import { metricsMiddleware } from './lib/metrics.js';
 
 const app = express();
 

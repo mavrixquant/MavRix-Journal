@@ -169,9 +169,9 @@ export default function MarketGlobe({
     const ctx = canvas.getContext('2d');
     const reduce = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
 
-    const [ar, ag, ab] = readRgb(stage, '--accent', [251, 191, 36]);
+    const [ar, ag, ab] = readRgb(stage, '--accent', [228, 180, 90]);
     const acc = (a) => `rgba(${ar},${ag},${ab},${a})`;
-    const INK = '136,146,163'; // --ink-2
+    const INK = '148,156,171'; // --ink-2
 
     const cx = size / 2;
     const cy = size / 2;
@@ -231,8 +231,8 @@ export default function MarketGlobe({
 
       // sphere body
       const body = ctx.createRadialGradient(cx - R * 0.35, cy - R * 0.4, R * 0.1, cx, cy, R);
-      body.addColorStop(0, '#1A2030');
-      body.addColorStop(1, '#0B0E15');
+      body.addColorStop(0, '#151820');
+      body.addColorStop(1, '#060709');
       ctx.fillStyle = body;
       ctx.beginPath();
       ctx.arc(cx, cy, R, 0, Math.PI * 2);
@@ -326,9 +326,9 @@ export default function MarketGlobe({
           ctx.beginPath();
           ctx.arc(x, y, rad + 4, 0, Math.PI * 2);
           ctx.stroke();
-          ctx.font = '600 10px "IBM Plex Mono", ui-monospace, monospace';
+          ctx.font = '600 10px "JetBrains Mono", ui-monospace, monospace';
           ctx.textAlign = 'center';
-          ctx.fillStyle = '#E7E9EE';
+          ctx.fillStyle = '#EEF0F5';
           ctx.fillText(s.currency, x, y - rad - 9);
         }
         found.push({ stat: s, x, y, r: rad + 6 });

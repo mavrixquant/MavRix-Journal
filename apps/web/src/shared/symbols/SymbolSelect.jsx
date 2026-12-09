@@ -20,11 +20,11 @@ const CSS = `
     align-items: center;
     gap: 8px;
     padding: 9px 32px 9px 12px;
-    background: rgba(10,13,19,.6);
+    background: rgba(11,13,18,.68);
     border: 1px solid rgba(255,255,255,.1);
     border-radius: 10px;
-    color: #E7E9EE;
-    font-family: 'IBM Plex Mono', ui-monospace, monospace;
+    color: #EEF0F5;
+    font-family: 'JetBrains Mono', ui-monospace, monospace;
     font-size: 13px;
     outline: none;
     box-sizing: border-box;
@@ -40,30 +40,30 @@ const CSS = `
   .symsel-trigger[data-state="open"] {
     border-color: var(--accent);
     box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 15%, transparent);
-    background: rgba(10,13,19,.9);
+    background: rgba(11,13,18,.92);
   }
   .symsel-trigger:disabled {
     opacity: .55;
     cursor: not-allowed;
   }
   .symsel-trigger.has-error {
-    border-color: rgba(239,68,68,.6);
-    box-shadow: 0 0 0 3px rgba(239,68,68,.10);
+    border-color: rgba(244,88,102,.6);
+    box-shadow: 0 0 0 3px rgba(244,88,102,.10);
   }
   .symsel-trigger.has-error:focus-visible,
   .symsel-trigger.has-error[data-state="open"] {
-    border-color: #ef4444;
-    box-shadow: 0 0 0 3px rgba(239,68,68,.20);
+    border-color: #F45866;
+    box-shadow: 0 0 0 3px rgba(244,88,102,.20);
   }
 
   .symsel-trigger-code {
     font-weight: 700;
-    color: #E7E9EE;
+    color: #EEF0F5;
     letter-spacing: .02em;
     flex-shrink: 0;
   }
   .symsel-trigger-label {
-    color: #545E6E;
+    color: #5B6474;
     font-weight: 400;
     font-size: 12px;
     overflow: hidden;
@@ -73,7 +73,7 @@ const CSS = `
     flex: 1;
   }
   .symsel-trigger-placeholder {
-    color: #545E6E;
+    color: #5B6474;
     font-weight: 400;
     flex: 1;
   }
@@ -82,13 +82,13 @@ const CSS = `
     right: 11px;
     top: 50%;
     transform: translateY(-50%);
-    color: #545E6E;
+    color: #5B6474;
     pointer-events: none;
     transition: transform .18s ease, color .16s ease;
     flex-shrink: 0;
   }
   .symsel-trigger:hover:not(:disabled) .symsel-trigger-chevron {
-    color: #8892A3;
+    color: #949CAB;
   }
   .symsel-trigger[data-state="open"] .symsel-trigger-chevron {
     color: var(--accent);
@@ -100,10 +100,10 @@ const CSS = `
      (z-index 1000) and any Alert overlay (z-index 2000). */
   .symsel-pop {
     padding: 0 !important;
-    background: #11151F !important;
-    border: 1px solid #212836 !important;
+    background: #101217 !important;
+    border: 1px solid rgba(255,255,255,.12) !important;
     border-radius: 10px !important;
-    box-shadow: 0 16px 40px -12px rgba(0,0,0,.7) !important;
+    box-shadow: inset 0 1px 0 rgba(255,255,255,.05), 0 16px 40px -12px rgba(0,0,0,.78) !important;
     overflow: hidden;
     width: var(--radix-popover-trigger-width);
     min-width: 280px;
@@ -124,8 +124,8 @@ const CSS = `
     align-items: center;
     gap: 8px;
     padding: 10px 12px;
-    border-bottom: 1px solid #1A2029;
-    color: #545E6E;
+    border-bottom: 1px solid rgba(255,255,255,.07);
+    color: #5B6474;
     flex-shrink: 0;
   }
   .symsel-cmd-input {
@@ -133,13 +133,13 @@ const CSS = `
     background: transparent;
     border: none;
     outline: none;
-    color: #E7E9EE;
+    color: #EEF0F5;
     font-size: 12.5px;
-    font-family: 'IBM Plex Mono', ui-monospace, monospace;
+    font-family: 'JetBrains Mono', ui-monospace, monospace;
     min-width: 0;
   }
   .symsel-cmd-input::placeholder {
-    color: #545E6E;
+    color: #5B6474;
   }
 
   /* ---------- List ---------- */
@@ -157,9 +157,9 @@ const CSS = `
   .symsel-cmd-empty {
     padding: 24px 12px;
     text-align: center;
-    color: #545E6E;
+    color: #5B6474;
     font-size: 11.5px;
-    font-family: 'IBM Plex Mono', ui-monospace, monospace;
+    font-family: 'JetBrains Mono', ui-monospace, monospace;
     line-height: 1.6;
   }
 
@@ -173,12 +173,12 @@ const CSS = `
   }
   .symsel-cmd-group [cmdk-group-heading] {
     padding: 8px 10px 4px;
-    font-family: 'IBM Plex Mono', ui-monospace, monospace;
+    font-family: 'JetBrains Mono', ui-monospace, monospace;
     font-size: 9px;
     font-weight: 700;
     letter-spacing: .14em;
     text-transform: uppercase;
-    color: #545E6E;
+    color: #5B6474;
     user-select: none;
   }
 
@@ -190,23 +190,23 @@ const CSS = `
     padding: 8px 10px;
     border-radius: 7px;
     cursor: pointer;
-    color: #8892A3;
+    color: #949CAB;
     font-size: 12.5px;
-    font-family: 'IBM Plex Mono', ui-monospace, monospace;
+    font-family: 'JetBrains Mono', ui-monospace, monospace;
     user-select: none;
     transition: background-color .12s ease, color .12s ease;
     scroll-margin-top: 8px;
   }
   .symsel-cmd-item[data-selected="true"] {
     background: color-mix(in srgb, var(--accent) 8%, transparent);
-    color: #E7E9EE;
+    color: #EEF0F5;
   }
   .symsel-cmd-item[data-selected="true"] .symsel-cmd-item-code {
     color: var(--accent);
   }
   .symsel-cmd-item:hover {
     background: rgba(255,255,255,.04);
-    color: #E7E9EE;
+    color: #EEF0F5;
   }
 
   .symsel-cmd-item-icon {
@@ -220,14 +220,14 @@ const CSS = `
 
   .symsel-cmd-item-code {
     font-weight: 700;
-    color: #E7E9EE;
+    color: #EEF0F5;
     letter-spacing: .02em;
     flex-shrink: 0;
     min-width: 52px;
   }
 
   .symsel-cmd-item-label {
-    color: #545E6E;
+    color: #5B6474;
     font-weight: 400;
     font-size: 11.5px;
     overflow: hidden;
@@ -237,7 +237,7 @@ const CSS = `
     min-width: 0;
   }
   .symsel-cmd-item[data-selected="true"] .symsel-cmd-item-label {
-    color: #8892A3;
+    color: #949CAB;
   }
 
   .symsel-cmd-item-check {

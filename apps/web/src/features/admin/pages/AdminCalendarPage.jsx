@@ -1,4 +1,4 @@
-﻿import { useState, useMemo } from 'react';
+import { useState, useMemo } from 'react';
 import {
   Calendar, RefreshCw, Trash2, Upload, FileJson, Search,
   ChevronLeft, ChevronRight,
@@ -43,8 +43,8 @@ const CSS = `
     border-radius: 8px;
     border: none;
     background: transparent;
-    color: #8892A3;
-    font-family: 'IBM Plex Mono', ui-monospace, monospace;
+    color: #949CAB;
+    font-family: 'JetBrains Mono', ui-monospace, monospace;
     font-size: 11.5px;
     font-weight: 600;
     letter-spacing: .02em;
@@ -52,10 +52,10 @@ const CSS = `
     transition: all .18s;
     white-space: nowrap;
   }
-  .acal-tab:hover:not(.is-active) { color: #E7E9EE; background: rgba(255,255,255,.04); }
+  .acal-tab:hover:not(.is-active) { color: #EEF0F5; background: rgba(255,255,255,.04); }
   .acal-tab.is-active {
     background: linear-gradient(135deg, var(--accent), var(--accent-2));
-    color: #0D1117;
+    color: #060709;
     font-weight: 700;
   }
 
@@ -75,8 +75,8 @@ const CSS = `
     border-radius: 10px;
     border: 1px solid rgba(255,255,255,.1);
     background: rgba(255,255,255,.03);
-    color: #8892A3;
-    font-family: 'IBM Plex Mono', monospace;
+    color: #949CAB;
+    font-family: 'JetBrains Mono', monospace;
     font-size: 11.5px;
     font-weight: 600;
     letter-spacing: .02em;
@@ -85,7 +85,7 @@ const CSS = `
     white-space: nowrap;
   }
   .acal-btn:hover:not(:disabled) {
-    color: #E7E9EE;
+    color: #EEF0F5;
     background: rgba(255,255,255,.06);
     border-color: rgba(255,255,255,.2);
     transform: translateY(-1px);
@@ -100,13 +100,13 @@ const CSS = `
     background: color-mix(in srgb, var(--accent) 12%, transparent);
   }
   .acal-btn.danger {
-    color: #f87171;
-    border-color: rgba(239,68,68,.32);
-    background: rgba(239,68,68,.05);
+    color: #F45866;
+    border-color: rgba(244,88,102,.32);
+    background: rgba(244,88,102,.05);
   }
   .acal-btn.danger:hover:not(:disabled) {
-    background: rgba(239,68,68,.12);
-    border-color: rgba(239,68,68,.55);
+    background: rgba(244,88,102,.12);
+    border-color: rgba(244,88,102,.55);
   }
 
   .acal-btn-icon {
@@ -115,14 +115,14 @@ const CSS = `
     border-radius: 7px;
     border: 1px solid rgba(255,255,255,.09);
     background: rgba(255,255,255,.025);
-    color: #8892A3;
+    color: #949CAB;
     cursor: pointer;
     transition: all .18s;
   }
   .acal-btn-icon:hover:not(:disabled) {
-    color: #f87171;
-    background: rgba(239,68,68,.08);
-    border-color: rgba(239,68,68,.42);
+    color: #F45866;
+    background: rgba(244,88,102,.08);
+    border-color: rgba(244,88,102,.42);
   }
   .acal-btn-icon:disabled { opacity: .35; cursor: not-allowed; }
 
@@ -130,11 +130,11 @@ const CSS = `
   .acal-search input {
     width: 100%;
     padding: 9px 12px 9px 34px;
-    background: rgba(10,13,19,.6);
+    background: rgba(6,7,9,.65);
     border: 1px solid rgba(255,255,255,.1);
     border-radius: 10px;
-    color: #E7E9EE;
-    font-family: 'IBM Plex Mono', monospace;
+    color: #EEF0F5;
+    font-family: 'JetBrains Mono', monospace;
     font-size: 12.5px;
     outline: none;
     box-sizing: border-box;
@@ -142,16 +142,16 @@ const CSS = `
   .acal-search input:focus { border-color: var(--accent); box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 15%, transparent); }
   .acal-search-icon {
     position: absolute; left: 12px; top: 50%;
-    transform: translateY(-50%); color: #545E6E; pointer-events: none;
+    transform: translateY(-50%); color: #5B6474; pointer-events: none;
   }
 
   .acal-input-sm, .acal-select, .acal-input {
     padding: 9px 12px;
-    background: rgba(10,13,19,.6);
+    background: rgba(6,7,9,.65);
     border: 1px solid rgba(255,255,255,.1);
     border-radius: 10px;
-    color: #E7E9EE;
-    font-family: 'IBM Plex Mono', monospace;
+    color: #EEF0F5;
+    font-family: 'JetBrains Mono', monospace;
     font-size: 12px;
     outline: none;
     box-sizing: border-box;
@@ -179,15 +179,16 @@ const CSS = `
     border: 1px solid rgba(255,255,255,.06);
   }
   .acal-kpi-label {
-    font-family: 'IBM Plex Mono', monospace;
+    font-family: 'JetBrains Mono', monospace;
     font-size: 9.5px; font-weight: 700;
     letter-spacing: .14em; text-transform: uppercase;
-    color: #545E6E;
+    color: #5B6474;
   }
   .acal-kpi-value {
-    font-family: 'IBM Plex Mono', monospace;
+    font-family: 'JetBrains Mono', monospace;
+    font-variant-numeric: tabular-nums;
     font-size: 20px; font-weight: 700;
-    color: #E7E9EE;
+    color: #EEF0F5;
     letter-spacing: -.01em;
     line-height: 1.15;
   }
@@ -196,9 +197,9 @@ const CSS = `
 
   .acal-card {
     border-radius: 14px;
-    background: linear-gradient(180deg, rgba(15,18,26,.72), rgba(15,18,26,.55));
+    background: linear-gradient(180deg, rgba(16,18,23,.86), rgba(11,13,18,.78));
     border: 1px solid rgba(255,255,255,.08);
-    box-shadow: 0 20px 50px -30px rgba(0,0,0,.9);
+    box-shadow: 0 20px 50px -30px rgba(0,0,0,.9), inset 0 1px 0 rgba(255,255,255,.06);
     overflow: hidden;
   }
   .acal-card-head {
@@ -206,10 +207,10 @@ const CSS = `
     padding: 14px 18px 12px;
     border-bottom: 1px solid rgba(255,255,255,.05);
   }
-  .acal-card-title { font-size: 13px; font-weight: 700; color: #E7E9EE; }
+  .acal-card-title { font-size: 13px; font-weight: 700; color: #EEF0F5; }
   .acal-card-note {
     margin-left: auto;
-    font-family: 'IBM Plex Mono', monospace;
+    font-family: 'JetBrains Mono', monospace;
     font-size: 10px; letter-spacing: .06em;
     text-transform: uppercase;
     color: var(--accent); opacity: .85;
@@ -220,7 +221,8 @@ const CSS = `
   .acal-table {
     width: 100%;
     border-collapse: collapse;
-    font-family: 'IBM Plex Mono', monospace;
+    font-family: 'JetBrains Mono', monospace;
+    font-variant-numeric: tabular-nums;
     font-size: 11.5px;
   }
   .acal-th {
@@ -228,7 +230,7 @@ const CSS = `
     text-align: left;
     font-size: 9.5px; font-weight: 700;
     letter-spacing: .08em; text-transform: uppercase;
-    color: #8892A3; background: rgba(0,0,0,.2);
+    color: #949CAB; background: rgba(0,0,0,.22);
     border-bottom: 1px solid rgba(255,255,255,.08);
     white-space: nowrap;
   }
@@ -237,13 +239,13 @@ const CSS = `
   .acal-td {
     padding: 9px 12px;
     border-bottom: 1px solid rgba(255,255,255,.04);
-    color: #E7E9EE;
+    color: #EEF0F5;
     vertical-align: middle;
   }
-  .acal-td.muted { color: #8892A3; }
+  .acal-td.muted { color: #949CAB; }
   .acal-td.right { text-align: right; }
-  .acal-td.ok { color: #35C4A1; font-weight: 700; }
-  .acal-td.bad { color: #ef4444; font-weight: 700; }
+  .acal-td.ok { color: #18D49E; font-weight: 700; }
+  .acal-td.bad { color: #F45866; font-weight: 700; }
 
   .acal-cur {
     padding: 2px 8px; border-radius: 4px;
@@ -255,34 +257,35 @@ const CSS = `
 
   .acal-pill {
     display: inline-flex;
-    padding: 2px 8px; border-radius: 99px;
+    padding: 2px 8px; border-radius: 5px;
     font-size: 10px; font-weight: 700;
     letter-spacing: .06em; text-transform: uppercase;
     border: 1px solid;
   }
-  .acal-pill.high   { color: #f87171; background: rgba(239,68,68,.08); border-color: rgba(239,68,68,.30); }
-  .acal-pill.medium { color: #60a5fa; background: rgba(96,165,250,.08); border-color: rgba(96,165,250,.30); }
-  .acal-pill.low    { color: #8892A3; background: rgba(255,255,255,.03); border-color: rgba(255,255,255,.10); }
+  .acal-pill.high   { color: #F45866; background: rgba(244,88,102,.08); border-color: rgba(244,88,102,.30); }
+  .acal-pill.medium { color: #4DA6FF; background: rgba(77,166,255,.08); border-color: rgba(77,166,255,.30); }
+  .acal-pill.low    { color: #949CAB; background: rgba(255,255,255,.03); border-color: rgba(255,255,255,.10); }
 
   .acal-pager {
     display: flex; align-items: center; justify-content: space-between; gap: 10px;
     padding: 12px 4px 0;
   }
   .acal-pager-info {
-    font-family: 'IBM Plex Mono', monospace;
+    font-family: 'JetBrains Mono', monospace;
+    font-variant-numeric: tabular-nums;
     font-size: 11px;
-    color: #8892A3;
+    color: #949CAB;
   }
 
   .acal-hint {
     margin: 0 0 12px;
-    font-family: 'IBM Plex Mono', monospace;
+    font-family: 'JetBrains Mono', monospace;
     font-size: 11.5px;
-    color: #8892A3;
+    color: #949CAB;
     line-height: 1.6;
   }
   .acal-hint code {
-    color: #E7E9EE;
+    color: #EEF0F5;
     background: rgba(255,255,255,.04);
     padding: 1px 6px;
     border-radius: 4px;
@@ -303,23 +306,23 @@ const CSS = `
     min-width: 160px;
   }
   .acal-label {
-    font-family: 'IBM Plex Mono', monospace;
+    font-family: 'JetBrains Mono', monospace;
     font-size: 9.5px;
     font-weight: 700;
     letter-spacing: .14em;
     text-transform: uppercase;
-    color: #545E6E;
+    color: #5B6474;
   }
 
   .acal-textarea {
     width: 100%;
     min-height: 220px;
     padding: 12px 14px;
-    background: rgba(10,13,19,.6);
+    background: rgba(6,7,9,.65);
     border: 1px solid rgba(255,255,255,.1);
     border-radius: 10px;
-    color: #E7E9EE;
-    font-family: 'IBM Plex Mono', monospace;
+    color: #EEF0F5;
+    font-family: 'JetBrains Mono', monospace;
     font-size: 11.5px;
     line-height: 1.55;
     outline: none;
@@ -334,8 +337,8 @@ const CSS = `
   .acal-loading, .acal-empty {
     padding: 40px 20px;
     text-align: center;
-    color: #545E6E;
-    font-family: 'IBM Plex Mono', monospace;
+    color: #5B6474;
+    font-family: 'JetBrains Mono', monospace;
     font-size: 12px;
   }
 

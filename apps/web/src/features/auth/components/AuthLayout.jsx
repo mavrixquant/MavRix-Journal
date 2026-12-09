@@ -12,23 +12,23 @@ const S = {
     justifyContent: 'center',
     alignItems: 'center',
     padding: '32px 16px',
-    position: 'relative', 
-    overflowY: 'auto', 
-    color: '#E7E9EE',
-    fontFamily: "Inter, ui-sans-serif, system-ui, -apple-system, sans-serif",
+    position: 'relative',
+    overflowY: 'auto',
+    color: '#F2F4F8',
+    fontFamily: "var(--font-sans, 'Plus Jakarta Sans', ui-sans-serif, system-ui, sans-serif)",
     WebkitFontSmoothing: 'antialiased',
     background:
       'radial-gradient(900px 520px at 15% -5%, color-mix(in srgb, var(--accent) 10%, transparent), transparent 60%),' +
-      'radial-gradient(800px 500px at 88% 8%, rgba(34,211,238,.06), transparent 60%),' +
-      'linear-gradient(180deg, #07090D 0%, #0A0D14 45%, #07090D 100%)',
+      'radial-gradient(800px 500px at 88% 8%, rgba(46,216,230,.055), transparent 60%),' +
+      'linear-gradient(180deg, #060709 0%, #0A0B0E 45%, #060709 100%)',
   },
   gridOverlay: {
     position: 'absolute',
     inset: 0,
     pointerEvents: 'none',
     backgroundImage:
-      'linear-gradient(rgba(255,255,255,.028) 1px, transparent 1px),' +
-      'linear-gradient(90deg, rgba(255,255,255,.028) 1px, transparent 1px)',
+      'linear-gradient(rgba(255,255,255,.024) 1px, transparent 1px),' +
+      'linear-gradient(90deg, rgba(255,255,255,.024) 1px, transparent 1px)',
     backgroundSize: '72px 72px',
     WebkitMaskImage:
       'radial-gradient(ellipse 80% 55% at 50% 0%, black 30%, transparent 78%)',
@@ -44,35 +44,35 @@ const S = {
     alignItems: 'center',
     gap: 8,
     padding: '8px 14px',
-    borderRadius: 10,
-    border: '1px solid rgba(255,255,255,.085)',
-    background: 'rgba(15,18,25,.7)',
+    borderRadius: 9,
+    border: '1px solid rgba(255,255,255,.09)',
+    background: 'rgba(16,18,23,.78)',
     backdropFilter: 'blur(10px)',
-    color: '#8892A3',
+    color: '#9098A9',
     textDecoration: 'none',
-    fontFamily: "'IBM Plex Mono', ui-monospace, monospace",
+    fontFamily: "var(--font-mono, 'JetBrains Mono', ui-monospace, monospace)",
     fontSize: 11.5,
     fontWeight: 600,
     letterSpacing: '.02em',
-    transition: 'all .22s',
+    transition: 'all .18s cubic-bezier(0.16, 1, 0.3, 1)',
   },
   card: {
     position: 'relative',
     width: '100%',
     maxWidth: 440,
     background:
-      'linear-gradient(180deg, rgba(18,21,28,.82), rgba(12,16,23,.72))',
+      'linear-gradient(180deg, rgba(21,24,32,.88), rgba(13,15,20,.84))',
     backdropFilter: 'blur(20px) saturate(140%)',
     WebkitBackdropFilter: 'blur(20px) saturate(140%)',
-    border: '1px solid rgba(255,255,255,.085)',
-    borderRadius: 20,
-    padding: '40px 32px 32px',
+    border: '1px solid rgba(255,255,255,.09)',
+    borderRadius: 18,
+    padding: '38px 32px 30px',
     boxShadow:
-      '0 40px 100px -40px rgba(0,0,0,.9),' +
+      '0 40px 100px -40px rgba(0,0,0,.92),' +
       '0 0 0 1px color-mix(in srgb, var(--accent) 10%, transparent),' +
-      'inset 0 1px 0 rgba(255,255,255,.03)',
+      'inset 0 1px 0 rgba(255,255,255,.05)',
     zIndex: 10,
-    animation: 'authIn .55s cubic-bezier(.2,.8,.25,1)',
+    animation: 'authIn .45s cubic-bezier(0.16, 1, 0.3, 1)',
     overflow: 'hidden',
   },
   cardStripe: {
@@ -102,7 +102,7 @@ const S = {
   },
   logo: { height: 42, width: 'auto', display: 'block' },
   eyebrow: {
-    fontFamily: "'IBM Plex Mono', ui-monospace, monospace",
+    fontFamily: "var(--font-mono, 'JetBrains Mono', ui-monospace, monospace)",
     fontSize: 10,
     fontWeight: 700,
     letterSpacing: '.18em',
@@ -113,29 +113,29 @@ const S = {
     alignItems: 'center',
     gap: 8,
   },
-  eyebrowRule: { width: 12, height: 1, background: 'color-mix(in srgb, var(--accent) 28%, transparent)' },
+  eyebrowRule: { width: 12, height: 1, background: 'color-mix(in srgb, var(--accent) 32%, transparent)' },
   title: {
-    fontSize: '1.65rem',
+    fontFamily: "var(--font-display, 'Outfit', ui-sans-serif, system-ui, sans-serif)",
+    fontSize: '1.75rem',
     fontWeight: 700,
     margin: '0 0 8px',
-    letterSpacing: '-.02em',
-    color: '#E7E9EE',
+    letterSpacing: '-.025em',
+    color: '#F2F4F8',
     lineHeight: 1.15,
   },
   sub: {
-    color: '#8892A3',
+    color: '#9098A9',
     fontSize: 13,
     margin: 0,
-    lineHeight: 1.6,
-    fontFamily: "'IBM Plex Mono', ui-monospace, monospace",
-    letterSpacing: '.01em',
+    lineHeight: 1.55,
+    fontFamily: "var(--font-sans, 'Plus Jakarta Sans', ui-sans-serif, sans-serif)",
   },
   footer: {
     textAlign: 'center',
     marginTop: 22,
-    fontSize: 13,
-    color: '#8892A3',
-    fontFamily: "'IBM Plex Mono', ui-monospace, monospace",
+    fontSize: 12.5,
+    color: '#9098A9',
+    fontFamily: "var(--font-sans, 'Plus Jakarta Sans', ui-sans-serif, sans-serif)",
   },
   footerLink: {
     color: 'var(--accent)',
@@ -147,7 +147,7 @@ const S = {
 
 const CSS = `
   @keyframes authIn {
-    from { opacity: 0; transform: translateY(20px) scale(.98); }
+    from { opacity: 0; transform: translateY(14px) scale(.985); }
     to   { opacity: 1; transform: none; }
   }
   @keyframes authGrad {
@@ -155,55 +155,48 @@ const CSS = `
     100% { background-position: 200% 50%; }
   }
 
-  /* ──────────────────────────────────────────────────────────────
-     AuthBackground canvas — MUST be absolutely positioned.
-     Without this, the canvas sizes itself to 100% of its parent,
-     the parent grows to fit the canvas, and the loop repeats
-     forever → infinite page height / infinite scroll.
-     ────────────────────────────────────────────────────────────── */
   .auth-particles {
     position: absolute;
     inset: 0;
     z-index: 1;
     pointer-events: none;
-    opacity: .7;
+    opacity: .68;
   }
 
   .auth-form-input {
     width: 100%;
-    background: rgba(10,13,19,.6);
-    border: 1px solid rgba(255,255,255,.1);
+    background: #0A0B0E;
+    border: 1px solid rgba(255,255,255,.11);
     border-radius: 10px;
     padding: 13px 16px;
-    color: #E7E9EE;
-    font-size: 14px;
-    font-family: 'IBM Plex Mono', ui-monospace, monospace;
+    color: #F2F4F8;
+    font-size: 13.5px;
+    font-family: var(--font-mono, 'JetBrains Mono', ui-monospace, monospace);
     line-height: 20px;
     outline: none;
     box-sizing: border-box;
-    transition: all .2s ease;
+    transition: all .18s cubic-bezier(0.16, 1, 0.3, 1);
   }
   .auth-form-input.has-icon { padding-left: 44px; }
   .auth-form-input.has-trail { padding-right: 44px; }
-  .auth-form-input::placeholder { color: #545E6E; }
-  .auth-form-input:hover { border-color: rgba(255,255,255,.2); }
+  .auth-form-input::placeholder { color: #596173; }
+  .auth-form-input:hover { border-color: rgba(255,255,255,.22); }
   .auth-form-input:focus {
     border-color: var(--accent);
-    box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 15%, transparent);
-    background: rgba(10,13,19,.9);
+    box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 16%, transparent);
+    background: #0D0F14;
   }
   .auth-form-input[data-invalid="true"] {
-    border-color: rgba(239,68,68,.6);
-    box-shadow: 0 0 0 3px rgba(239,68,68,.10);
+    border-color: rgba(244,88,102,.65);
+    box-shadow: 0 0 0 3px rgba(244,88,102,.12);
   }
 
-  /* Chrome autofill fix — kills the yellow flash */
   .auth-form-input:-webkit-autofill,
   .auth-form-input:-webkit-autofill:hover,
   .auth-form-input:-webkit-autofill:focus {
-    -webkit-box-shadow: 0 0 0 1000px rgba(10,13,19,.95) inset;
-    -webkit-text-fill-color: #E7E9EE;
-    caret-color: #E7E9EE;
+    -webkit-box-shadow: 0 0 0 1000px #0D0F14 inset;
+    -webkit-text-fill-color: #F2F4F8;
+    caret-color: #F2F4F8;
     transition: background-color 9999s ease-out 0s;
   }
 `;
@@ -234,12 +227,12 @@ export default function AuthLayout({
           onMouseEnter={(e) => {
             e.currentTarget.style.color = 'var(--accent)';
             e.currentTarget.style.borderColor = 'color-mix(in srgb, var(--accent) 28%, transparent)';
-            e.currentTarget.style.background = 'color-mix(in srgb, var(--accent) 6%, transparent)';
+            e.currentTarget.style.background = 'color-mix(in srgb, var(--accent) 7%, transparent)';
           }}
           onMouseLeave={(e) => {
-            e.currentTarget.style.color = '#8892A3';
-            e.currentTarget.style.borderColor = 'rgba(255,255,255,.085)';
-            e.currentTarget.style.background = 'rgba(15,18,25,.7)';
+            e.currentTarget.style.color = '#9098A9';
+            e.currentTarget.style.borderColor = 'rgba(255,255,255,.09)';
+            e.currentTarget.style.background = 'rgba(16,18,23,.78)';
           }}
         >
           <ArrowLeft size={14} />

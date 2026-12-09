@@ -7,7 +7,7 @@ const RGBA = /^rgba?\(\s*([\d.]+)\s*,\s*([\d.]+)\s*,\s*([\d.]+)\s*(?:,\s*([\d.]+
 const h2 = (n) => Math.max(0, Math.min(255, Math.round(n))).toString(16).padStart(2, '0');
 
 /** Any CSS colour we use -> { hex: '#rrggbb', alpha: 0..1 }. */
-export function parseColor(c, fallback = '#E7E9EE') {
+export function parseColor(c, fallback = '#EEF0F5') {
   if (typeof c !== 'string') return { hex: fallback, alpha: 1 };
   const s = c.trim();
   if (HEX6.test(s)) return { hex: s.toLowerCase(), alpha: 1 };

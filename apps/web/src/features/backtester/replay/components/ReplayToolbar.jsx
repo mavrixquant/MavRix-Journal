@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { Pause, Play, RotateCcw, StepBack, StepForward, SkipForward } from 'lucide-react';
 import { BACKTEST_INTERVALS } from '@mavrix/shared';
 import { tradeTimeToUtcSeconds } from '@/shared/trading/tradeTime';
-import IndicatorMenu from '@/features/charts/components/IndicatorMenu';
+import IndicatorMenu from '@/shared/charts/IndicatorMenu';
 import { SPEEDS } from '../hooks/useReplayEngine';
 import { INTERVAL_SECONDS, dayKey, clockOf, snapToBar } from '../../lib/time';
 import { useSettings } from '@/app/layout/Settings/SettingsProvider';

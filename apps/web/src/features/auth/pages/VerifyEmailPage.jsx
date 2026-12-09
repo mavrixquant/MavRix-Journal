@@ -89,12 +89,12 @@ export default function VerifyEmail() {
         <div
           style={{
             display: 'inline-block',
-            padding: '6px 14px',
-            borderRadius: 999,
+            padding: '5px 12px',
+            borderRadius: 6,
             background: 'color-mix(in srgb, var(--accent) 10%, transparent)',
             border: '1px solid color-mix(in srgb, var(--accent) 28%, transparent)',
             color: 'var(--accent)',
-            fontFamily: "'IBM Plex Mono', ui-monospace, monospace",
+            fontFamily: "var(--font-mono, 'JetBrains Mono', ui-monospace, monospace)",
             fontSize: 11.5,
             fontWeight: 700,
             letterSpacing: '.02em',

@@ -3,12 +3,12 @@ import { Check } from 'lucide-react';
 import { useSettings } from '../SettingsProvider';
 
 const ACCENTS = [
-  { hex: '#F59E0B', label: 'Amber'  },
-  { hex: '#4C8BF5', label: 'Blue'   },
-  { hex: '#35C4A1', label: 'Green'  },
-  { hex: '#A78BFA', label: 'Violet' },
-  { hex: '#F43F5E', label: 'Rose'   },
-  { hex: '#22D3EE', label: 'Cyan'   },
+  { hex: '#E4B45A', label: 'Gold'    },
+  { hex: '#4DA6FF', label: 'Azure'   },
+  { hex: '#18D49E', label: 'Jade'    },
+  { hex: '#B388FF', label: 'Orchid'  },
+  { hex: '#F45866', label: 'Coral'   },
+  { hex: '#2ED8E6', label: 'Glacier' },
 ];
 
 const DENSITY = [

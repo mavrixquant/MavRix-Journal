@@ -6,42 +6,42 @@ const S = {
     alignItems: 'center',
     justifyContent: 'center',
     gap: 8,
-    padding: 14,
-    borderRadius: 11,
+    padding: 13.5,
+    borderRadius: 10,
     border: 'none',
-    fontFamily: "'IBM Plex Mono', ui-monospace, monospace",
-    fontSize: 13.5,
+    fontFamily: "var(--font-mono, 'JetBrains Mono', ui-monospace, monospace)",
+    fontSize: 13,
     fontWeight: 700,
     letterSpacing: '.02em',
     cursor: 'pointer',
     overflow: 'hidden',
     transition:
-      'transform .25s cubic-bezier(.175,.885,.32,1.275), box-shadow .3s',
+      'transform .2s cubic-bezier(0.16, 1, 0.3, 1), box-shadow .22s ease, background-color .18s ease, border-color .18s ease',
   },
   primary: {
     background: 'linear-gradient(135deg, var(--accent), var(--accent-2))',
-    color: '#0D1117',
+    color: '#090A0D',
     boxShadow:
-      '0 10px 30px -8px color-mix(in srgb, var(--accent) 55%, transparent), inset 0 1px 0 rgba(255,255,255,.4)',
+      '0 10px 30px -8px color-mix(in srgb, var(--accent) 55%, transparent), inset 0 1px 0 rgba(255,255,255,.45)',
   },
   ghost: {
     background: 'rgba(255,255,255,.035)',
     border: '1px solid rgba(255,255,255,.12)',
-    color: '#E7E9EE',
+    color: '#F2F4F8',
     backdropFilter: 'blur(8px)',
   },
   danger: {
     background: 'transparent',
     border: '1px solid transparent',
-    color: '#545E6E',
+    color: '#596173',
     fontSize: 11.5,
     padding: 10,
   },
   spinner: {
     width: 16,
     height: 16,
-    border: '2px solid rgba(10,13,19,.25)',
-    borderTopColor: '#0A0D13',
+    border: '2px solid rgba(9,10,13,.25)',
+    borderTopColor: '#090A0D',
     borderRadius: '50%',
     animation: 'authSpin .8s linear infinite',
   },
@@ -49,7 +49,7 @@ const S = {
     width: 16,
     height: 16,
     border: '2px solid rgba(255,255,255,.2)',
-    borderTopColor: '#E7E9EE',
+    borderTopColor: '#F2F4F8',
     borderRadius: '50%',
     animation: 'authSpin .8s linear infinite',
   },
@@ -66,27 +66,27 @@ const CSS = `
     position: absolute;
     inset: 0;
     pointer-events: none;
-    background: linear-gradient(105deg, transparent 32%, rgba(255,255,255,.3) 50%, transparent 68%);
+    background: linear-gradient(105deg, transparent 32%, rgba(255,255,255,.28) 50%, transparent 68%);
     animation: authShine 4.2s ease-in-out infinite;
   }
   .auth-btn-primary:hover:not(:disabled) {
-    transform: translateY(-2px);
-    box-shadow: 0 16px 42px -10px color-mix(in srgb, var(--accent) 70%, transparent), inset 0 1px 0 rgba(255,255,255,.5);
+    transform: translateY(-1px);
+    box-shadow: 0 14px 36px -8px color-mix(in srgb, var(--accent) 68%, transparent), inset 0 1px 0 rgba(255,255,255,.55);
   }
   .auth-btn-primary:disabled { opacity: .65; cursor: not-allowed; }
   .auth-btn-primary:disabled::after { display: none; }
 
   .auth-btn-ghost:hover:not(:disabled) {
     background: rgba(255,255,255,.07);
-    border-color: rgba(255,255,255,.24);
+    border-color: rgba(255,255,255,.22);
     transform: translateY(-1px);
   }
   .auth-btn-ghost:disabled { opacity: .55; cursor: not-allowed; }
 
   .auth-btn-danger:hover:not(:disabled) {
-    color: #f87171;
-    background: rgba(239,68,68,.06);
-    border-color: rgba(239,68,68,.28);
+    color: #FB7185;
+    background: rgba(244,88,102,.08);
+    border-color: rgba(244,88,102,.28);
   }
 `;
 

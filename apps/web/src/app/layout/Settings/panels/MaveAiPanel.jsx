@@ -52,7 +52,8 @@ const CSS = `
   }
   .mave-hero-text h3 {
     margin: 0 0 6px;
-    font-size: 15px;
+    font-family: var(--font-display, 'Outfit', sans-serif);
+    font-size: 16px;
     font-weight: 700;
     color: var(--ink-1);
   }
@@ -61,7 +62,7 @@ const CSS = `
     font-size: 12.5px;
     color: var(--ink-2);
     line-height: 1.6;
-    font-family: 'IBM Plex Mono', monospace;
+    font-family: 'JetBrains Mono', monospace;
   }
 
   .mave-cred-list {
@@ -91,7 +92,7 @@ const CSS = `
     margin-bottom: 3px;
   }
   .mave-cred-meta {
-    font-family: 'IBM Plex Mono', monospace;
+    font-family: 'JetBrains Mono', monospace;
     font-size: 10.5px;
     color: var(--ink-3);
     letter-spacing: .02em;
@@ -115,7 +116,7 @@ const CSS = `
   .mave-cred-models::-webkit-scrollbar { width: 6px; }
   .mave-cred-models::-webkit-scrollbar-thumb {
     background: rgba(255,255,255,.08);
-    border-radius: 99px;
+    border-radius: 4px;
   }
   .mave-cred-model-row {
     display: flex;
@@ -123,7 +124,7 @@ const CSS = `
     gap: 8px;
     padding: 5px 8px;
     border-radius: 6px;
-    font-family: 'IBM Plex Mono', monospace;
+    font-family: 'JetBrains Mono', monospace;
     font-size: 11.5px;
     color: var(--ink-2);
     cursor: pointer;
@@ -144,7 +145,7 @@ const CSS = `
     padding: 16px;
     text-align: center;
     color: var(--ink-3);
-    font-family: 'IBM Plex Mono', monospace;
+    font-family: 'JetBrains Mono', monospace;
     font-size: 11px;
   }
 
@@ -154,7 +155,7 @@ const CSS = `
     gap: 14px;
     padding: 16px;
     border-radius: 12px;
-    background: rgba(0,0,0,.15);
+    background: rgba(6,7,9,.45);
     border: 1px solid rgba(255,255,255,.05);
   }
   .mave-field { display: flex; flex-direction: column; gap: 6px; }
@@ -162,7 +163,7 @@ const CSS = `
     display: flex;
     justify-content: space-between;
     align-items: center;
-    font-family: 'IBM Plex Mono', monospace;
+    font-family: 'JetBrains Mono', monospace;
     font-size: 10px;
     font-weight: 700;
     letter-spacing: .14em;
@@ -183,11 +184,11 @@ const CSS = `
   .mave-input, .mave-select {
     width: 100%;
     padding: 10px 12px;
-    background: rgba(10,13,19,.6);
-    border: 1px solid rgba(255,255,255,.1);
+    background: rgba(6,7,9,.7);
+    border: 1px solid rgba(255,255,255,.11);
     border-radius: 10px;
     color: var(--ink-1);
-    font-family: 'IBM Plex Mono', monospace;
+    font-family: 'JetBrains Mono', monospace;
     font-size: 13px;
     outline: none;
     box-sizing: border-box;
@@ -199,7 +200,7 @@ const CSS = `
   }
   .mave-select {
     appearance: none;
-    background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 20 20' fill='%23545E6E'><path d='M5.293 7.293a1 1 0 011.414 0L10 10.586l3.293-3.293a1 1 0 111.414 1.414l-4 4a1 1 0 01-1.414 0l-4-4a1 1 0 010-1.414z'/></svg>");
+    background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 20 20' fill='%235B6474'><path d='M5.293 7.293a1 1 0 011.414 0L10 10.586l3.293-3.293a1 1 0 111.414 1.414l-4 4a1 1 0 01-1.414 0l-4-4a1 1 0 010-1.414z'/></svg>");
     background-repeat: no-repeat;
     background-position: right 12px center;
     padding-right: 32px;
@@ -210,6 +211,9 @@ const CSS = `
     align-items: center;
     gap: 10px;
     margin-top: 4px;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .mave-cred, .mave-cred-model-row, .mave-input, .mave-select { transition: none !important; }
   }
 `;
 
@@ -313,7 +317,7 @@ export default function MaveAiPanel() {
     return (
       <div style={{ padding: '40px 0', textAlign: 'center', color: 'var(--ink-3)' }}>
         <Loader2 size={20} className="settings-spin" style={{ margin: '0 auto 12px' }} />
-        <span style={{ fontFamily: "'IBM Plex Mono', monospace", fontSize: 12 }}>
+        <span style={{ fontFamily: "'JetBrains Mono', monospace", fontSize: 12 }}>
           Loading AI configuration…
         </span>
       </div>

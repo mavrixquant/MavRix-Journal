@@ -100,7 +100,7 @@ function loadDrawings(symbol) {
   const old = readJson(oldLinesKey(symbol), []);
   if (Array.isArray(old) && old.length) {
     const t = Math.floor(Date.now() / 1000);
-    return old.filter((p) => Number.isFinite(p)).map((p, i) => ({ id: `legacy${i}`, type: 'hline', color: '#F5B544', pts: [{ t, p }] }));
+    return old.filter((p) => Number.isFinite(p)).map((p, i) => ({ id: `legacy${i}`, type: 'hline', color: '#E4B45A', pts: [{ t, p }] }));
   }
   return [];
 }
@@ -356,7 +356,7 @@ export default function MarketChartPage() {
         time: displayBars[idx].time,
         position: long ? 'belowBar' : 'aboveBar',
         shape: long ? 'arrowUp' : 'arrowDown',
-        color: win === false ? '#FF5C5C' : win ? '#35C4A1' : '#F5B544',
+        color: win === false ? '#F45866' : win ? '#18D49E' : '#E4B45A',
         text: label,
       });
       rows.push({
@@ -562,7 +562,7 @@ export default function MarketChartPage() {
                   {barsQuery.isLoading && bars.length === 0 && <div className="mk-skel" aria-hidden />}
                   {barsQuery.isError && bars.length === 0 && (
                     <div className="mk-state" role="alert">
-                      <AlertTriangle size={22} color="#F5B544" />
+                      <AlertTriangle size={22} color="#E4B45A" />
                       <b>Couldn’t load {symbol} {interval.toUpperCase()} data</b>
                       <p>The market data service didn’t respond. Check your connection and try again.</p>
                       <button type="button" className="mk-retry" onClick={() => barsQuery.refetch()}><RotateCw size={12} /> Retry</button>

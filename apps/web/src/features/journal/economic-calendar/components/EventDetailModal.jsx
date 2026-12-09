@@ -13,7 +13,7 @@ const CSS = `
     position: fixed;
     inset: 0;
     z-index: 9999;
-    background: rgba(4,6,9,.72);
+    background: rgba(6,7,9,.76);
     backdrop-filter: blur(10px);
     display: flex;
     align-items: center;
@@ -24,27 +24,28 @@ const CSS = `
   .edm-modal {
     --line: rgba(255,255,255,.085);
     --line-soft: rgba(255,255,255,.05);
-    --ink-1: #E7E9EE;
-    --ink-2: #8892A3;
-    --ink-3: #545E6E;
+    --ink-1: #EEF0F5;
+    --ink-2: #949CAB;
+    --ink-3: #5B6474;
     --impact-high: var(--accent);
-    --impact-medium: #60A5FA;
-    --impact-low: #545E6E;
-    --win: #22c55e;
+    --impact-medium: #4DA6FF;
+    --impact-low: #5B6474;
+    --win: #18D49E;
     width: 100%;
     max-width: 520px;
     max-height: calc(100vh - 32px);
-    background: linear-gradient(180deg, #12161F, #0C1017);
+    background: linear-gradient(180deg, #151820, #0B0D12);
     border: 1px solid var(--line);
     border-radius: 18px;
-    box-shadow: 0 40px 100px -30px rgba(0,0,0,.95), 0 0 0 1px color-mix(in srgb, var(--accent) 10%, transparent);
+    box-shadow: 0 40px 100px -30px rgba(0,0,0,.95), inset 0 1px 0 rgba(255,255,255,.06), 0 0 0 1px color-mix(in srgb, var(--accent) 10%, transparent);
     color: var(--ink-1);
-    font-family: Inter, ui-sans-serif, system-ui, sans-serif;
+    font-family: var(--font-sans, 'Plus Jakarta Sans', ui-sans-serif, system-ui, sans-serif);
+    font-variant-numeric: tabular-nums;
     display: flex;
     flex-direction: column;
     overflow: hidden;
     position: relative;
-    animation: edmIn .28s cubic-bezier(.2,.8,.25,1);
+    animation: edmIn .28s cubic-bezier(0.16, 1, 0.3, 1);
   }
   .edm-modal::before {
     content: '';
@@ -71,7 +72,7 @@ const CSS = `
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    font-family: 'IBM Plex Mono', ui-monospace, monospace;
+    font-family: var(--font-mono, 'JetBrains Mono', ui-monospace, monospace);
     font-size: 12px;
     font-weight: 700;
   }
@@ -82,8 +83,8 @@ const CSS = `
     box-shadow: 0 0 24px -8px color-mix(in srgb, var(--accent) 60%, transparent);
   }
   .edm-impact.medium {
-    background: rgba(96,165,250,.12);
-    border: 1px solid rgba(96,165,250,.35);
+    background: rgba(77,166,255,.12);
+    border: 1px solid rgba(77,166,255,.35);
     color: var(--impact-medium);
   }
   .edm-impact.low {
@@ -97,10 +98,11 @@ const CSS = `
   }
   .edm-name {
     margin: 0;
-    font-size: 16px;
+    font-family: var(--font-display, 'Outfit', sans-serif);
+    font-size: 16.5px;
     font-weight: 700;
     color: var(--ink-1);
-    letter-spacing: -.01em;
+    letter-spacing: -.015em;
     line-height: 1.3;
   }
   .edm-sub {
@@ -108,7 +110,7 @@ const CSS = `
     display: flex;
     align-items: center;
     gap: 8px;
-    font-family: 'IBM Plex Mono', ui-monospace, monospace;
+    font-family: var(--font-mono, 'JetBrains Mono', ui-monospace, monospace);
     font-size: 11px;
     color: var(--ink-2);
     letter-spacing: .02em;
@@ -118,7 +120,7 @@ const CSS = `
     display: inline-flex;
     align-items: center;
     padding: 2px 8px;
-    border-radius: 99px;
+    border-radius: 5px;
     border: 1px solid rgba(255,255,255,.1);
     background: rgba(255,255,255,.03);
     font-size: 10px;
@@ -162,7 +164,7 @@ const CSS = `
     gap: 4px;
   }
   .edm-val-label {
-    font-family: 'IBM Plex Mono', ui-monospace, monospace;
+    font-family: var(--font-mono, 'JetBrains Mono', ui-monospace, monospace);
     font-size: 9.5px;
     font-weight: 700;
     letter-spacing: .14em;
@@ -170,7 +172,7 @@ const CSS = `
     color: var(--ink-3);
   }
   .edm-val-value {
-    font-family: 'IBM Plex Mono', ui-monospace, monospace;
+    font-family: var(--font-mono, 'JetBrains Mono', ui-monospace, monospace);
     font-size: 17px;
     font-weight: 700;
     color: var(--ink-1);
@@ -185,7 +187,7 @@ const CSS = `
     gap: 8px;
   }
   .edm-section-title {
-    font-family: 'IBM Plex Mono', ui-monospace, monospace;
+    font-family: var(--font-mono, 'JetBrains Mono', ui-monospace, monospace);
     font-size: 10px;
     font-weight: 700;
     letter-spacing: .14em;
@@ -196,7 +198,7 @@ const CSS = `
     display: grid;
     grid-template-columns: 120px 1fr;
     gap: 6px 14px;
-    font-family: 'IBM Plex Mono', ui-monospace, monospace;
+    font-family: var(--font-mono, 'JetBrains Mono', ui-monospace, monospace);
     font-size: 12px;
   }
   .edm-kv dt { color: var(--ink-3); }
@@ -221,7 +223,7 @@ const CSS = `
     border: 1px solid rgba(255,255,255,.1);
     background: rgba(255,255,255,.03);
     color: var(--ink-2);
-    font-family: 'IBM Plex Mono', ui-monospace, monospace;
+    font-family: var(--font-mono, 'JetBrains Mono', ui-monospace, monospace);
     font-size: 11.5px;
     font-weight: 600;
     text-decoration: none;

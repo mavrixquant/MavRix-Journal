@@ -9,10 +9,11 @@ const CSS = `
   .cg-root {
     --line: rgba(255,255,255,.085);
     --line-soft: rgba(255,255,255,.05);
-    --ink-1: #E7E9EE;
-    --ink-2: #8892A3;
-    --ink-3: #545E6E;
-    font-family: Inter, ui-sans-serif, system-ui, -apple-system, sans-serif;
+    --ink-1: #EEF0F5;
+    --ink-2: #949CAB;
+    --ink-3: #5B6474;
+    font-family: var(--font-sans, 'Plus Jakarta Sans', ui-sans-serif, system-ui, -apple-system, sans-serif);
+    font-variant-numeric: tabular-nums;
     flex: 1;
     min-height: 0;
     display: flex;
@@ -30,7 +31,7 @@ const CSS = `
     border-bottom: 1px solid var(--line-soft);
   }
   .cg-month {
-    font-family: 'IBM Plex Mono', ui-monospace, monospace;
+    font-family: var(--font-mono, 'JetBrains Mono', ui-monospace, monospace);
     font-size: 13px;
     font-weight: 700;
     letter-spacing: .06em;
@@ -50,7 +51,7 @@ const CSS = `
     background: rgba(255,255,255,.03);
     color: var(--ink-2);
     cursor: pointer;
-    transition: all .18s;
+    transition: all .18s cubic-bezier(0.16, 1, 0.3, 1);
   }
   .cg-nav-btn:hover {
     color: var(--accent);
@@ -82,7 +83,7 @@ const CSS = `
   }
   .cg-dow {
     text-align: center;
-    font-family: 'IBM Plex Mono', ui-monospace, monospace;
+    font-family: var(--font-mono, 'JetBrains Mono', ui-monospace, monospace);
     font-size: 9.5px;
     font-weight: 700;
     letter-spacing: .1em;
@@ -108,7 +109,7 @@ const CSS = `
     flex-direction: column;
     gap: 6px;
     cursor: pointer;
-    transition: all .18s cubic-bezier(.2,.8,.25,1);
+    transition: all .18s cubic-bezier(0.16, 1, 0.3, 1);
     position: relative;
     overflow: hidden;
     text-align: left;
@@ -129,7 +130,7 @@ const CSS = `
     transform: none;
   }
   .cg-day-num {
-    font-family: 'IBM Plex Mono', ui-monospace, monospace;
+    font-family: var(--font-mono, 'JetBrains Mono', ui-monospace, monospace);
     font-size: 11.5px;
     font-weight: 700;
     color: var(--ink-1);
@@ -149,10 +150,10 @@ const CSS = `
     flex-shrink: 0;
   }
   .cg-dot.high   { background: var(--accent); box-shadow: 0 0 6px color-mix(in srgb, var(--accent) 55%, transparent); }
-  .cg-dot.medium { background: #60A5FA; }
-  .cg-dot.low    { background: #545E6E; }
+  .cg-dot.medium { background: #4DA6FF; }
+  .cg-dot.low    { background: #5B6474; }
   .cg-more {
-    font-family: 'IBM Plex Mono', ui-monospace, monospace;
+    font-family: var(--font-mono, 'JetBrains Mono', ui-monospace, monospace);
     font-size: 9px;
     color: var(--ink-2);
     line-height: 1;
@@ -162,7 +163,7 @@ const CSS = `
     position: absolute;
     top: 5px;
     right: 6px;
-    font-family: 'IBM Plex Mono', ui-monospace, monospace;
+    font-family: var(--font-mono, 'JetBrains Mono', ui-monospace, monospace);
     font-size: 9px;
     font-weight: 600;
     color: var(--ink-3);

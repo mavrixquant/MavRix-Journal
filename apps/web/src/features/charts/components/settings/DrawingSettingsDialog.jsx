@@ -90,15 +90,15 @@ export default function DrawingSettingsDialog({
           {type === 'rr' ? (
             <>
               <Section>Colours</Section>
-              <Row label="Profit zone"><ColorField value={st.profitColor || '#35C4A1'} onChange={(c) => setStyle({ profitColor: c })} label="Profit colour" /></Row>
-              <Row label="Loss zone"><ColorField value={st.lossColor || '#FF5C5C'} onChange={(c) => setStyle({ lossColor: c })} label="Loss colour" /></Row>
-              <Row label="Entry line"><ColorField value={st.entryColor || '#E7E9EE'} onChange={(c) => setStyle({ entryColor: c })} label="Entry colour" /></Row>
+              <Row label="Profit zone"><ColorField value={st.profitColor || '#18D49E'} onChange={(c) => setStyle({ profitColor: c })} label="Profit colour" /></Row>
+              <Row label="Loss zone"><ColorField value={st.lossColor || '#F45866'} onChange={(c) => setStyle({ lossColor: c })} label="Loss colour" /></Row>
+              <Row label="Entry line"><ColorField value={st.entryColor || '#EEF0F5'} onChange={(c) => setStyle({ entryColor: c })} label="Entry colour" /></Row>
             </>
           ) : type === 'measure' ? (
             <>
               <Section>Colours</Section>
-              <Row label="Up move"><ColorField value={st.upColor || '#35C4A1'} onChange={(c) => setStyle({ upColor: c })} label="Up colour" /></Row>
-              <Row label="Down move"><ColorField value={st.downColor || '#FF5C5C'} onChange={(c) => setStyle({ downColor: c })} label="Down colour" /></Row>
+              <Row label="Up move"><ColorField value={st.upColor || '#18D49E'} onChange={(c) => setStyle({ upColor: c })} label="Up colour" /></Row>
+              <Row label="Down move"><ColorField value={st.downColor || '#F45866'} onChange={(c) => setStyle({ downColor: c })} label="Down colour" /></Row>
             </>
           ) : (
             <Row label={type === 'rect' ? 'Border colour' : 'Colour'}><ColorField value={parseColor(draft.color).hex} onChange={setColor} /></Row>

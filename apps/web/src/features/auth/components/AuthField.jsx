@@ -8,7 +8,7 @@ const S = {
     left: 14,
     top: '50%',
     transform: 'translateY(-50%)',
-    color: '#545E6E',
+    color: '#596173',
     pointerEvents: 'none',
     display: 'inline-flex',
     alignItems: 'center',
@@ -27,17 +27,17 @@ const S = {
     justifyContent: 'center',
     background: 'none',
     border: 'none',
-    color: '#545E6E',
+    color: '#596173',
     cursor: 'pointer',
     borderRadius: 6,
-    transition: 'all .2s',
+    transition: 'all .18s cubic-bezier(0.16, 1, 0.3, 1)',
   },
   error: {
     marginTop: 6,
     marginLeft: 4,
-    fontFamily: "'IBM Plex Mono', ui-monospace, monospace",
+    fontFamily: "var(--font-mono, 'JetBrains Mono', ui-monospace, monospace)",
     fontSize: 11,
-    color: '#fca5a5',
+    color: '#FDA4AF',
     letterSpacing: '.01em',
   },
 };
@@ -87,7 +87,7 @@ const AuthField = forwardRef(function AuthField(
             e.currentTarget.style.background = 'color-mix(in srgb, var(--accent) 8%, transparent)';
           }}
           onMouseLeave={(e) => {
-            e.currentTarget.style.color = '#545E6E';
+            e.currentTarget.style.color = '#596173';
             e.currentTarget.style.background = 'none';
           }}
         >

@@ -41,24 +41,24 @@ const CSS = `
   .abr-search { position: relative; flex: 1; min-width: 220px; }
   .abr-search input {
     width: 100%; padding: 9px 12px 9px 34px;
-    background: rgba(10,13,19,.6);
+    background: rgba(6,7,9,.65);
     border: 1px solid rgba(255,255,255,.1);
-    border-radius: 10px; color: #E7E9EE;
-    font-family: 'IBM Plex Mono', ui-monospace, monospace;
+    border-radius: 10px; color: #EEF0F5;
+    font-family: 'JetBrains Mono', ui-monospace, monospace;
     font-size: 12.5px; outline: none; box-sizing: border-box;
   }
   .abr-search input:focus { border-color: var(--accent); box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 15%, transparent); }
   .abr-search-icon {
     position: absolute; left: 12px; top: 50%;
-    transform: translateY(-50%); color: #545E6E; pointer-events: none;
+    transform: translateY(-50%); color: #5B6474; pointer-events: none;
   }
   .abr-select {
     padding: 9px 12px;
-    background: rgba(10,13,19,.6);
+    background: rgba(6,7,9,.65);
     border: 1px solid rgba(255,255,255,.1);
     border-radius: 10px;
-    color: #E7E9EE;
-    font-family: 'IBM Plex Mono', ui-monospace, monospace;
+    color: #EEF0F5;
+    font-family: 'JetBrains Mono', ui-monospace, monospace;
     font-size: 12px;
     outline: none;
     color-scheme: dark;
@@ -68,17 +68,22 @@ const CSS = `
 
   .abr-card {
     border-radius: 14px;
-    background: linear-gradient(180deg, rgba(15,18,26,.72), rgba(15,18,26,.55));
+    background: linear-gradient(180deg, rgba(16,18,23,.86), rgba(11,13,18,.78));
     border: 1px solid rgba(255,255,255,.08);
-    box-shadow: 0 20px 50px -30px rgba(0,0,0,.9);
+    box-shadow: 0 20px 50px -30px rgba(0,0,0,.9), inset 0 1px 0 rgba(255,255,255,.06);
     overflow: hidden;
   }
-  .abr-table { width: 100%; border-collapse: collapse; font-family: 'IBM Plex Mono', ui-monospace, monospace; font-size: 11.5px; }
+  .abr-table {
+    width: 100%; border-collapse: collapse;
+    font-family: 'JetBrains Mono', ui-monospace, monospace;
+    font-variant-numeric: tabular-nums;
+    font-size: 11.5px;
+  }
   .abr-th {
     padding: 10px 12px; text-align: left;
     font-size: 9.5px; font-weight: 700;
     letter-spacing: .08em; text-transform: uppercase;
-    color: #8892A3; background: rgba(0,0,0,.2);
+    color: #949CAB; background: rgba(0,0,0,.22);
     border-bottom: 1px solid rgba(255,255,255,.08);
     white-space: nowrap;
   }
@@ -87,42 +92,42 @@ const CSS = `
   .abr-td {
     padding: 10px 12px;
     border-bottom: 1px solid rgba(255,255,255,.04);
-    color: #E7E9EE;
+    color: #EEF0F5;
     vertical-align: top;
   }
-  .abr-td.muted { color: #8892A3; }
+  .abr-td.muted { color: #949CAB; }
   .abr-td.actor { word-break: break-all; }
 
   .abr-title-cell { display: flex; flex-direction: column; gap: 3px; max-width: 420px; }
-  .abr-title { font-weight: 700; color: #E7E9EE; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .abr-desc-preview { color: #8892A3; font-size: 10.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .abr-title { font-weight: 700; color: #EEF0F5; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .abr-desc-preview { color: #949CAB; font-size: 10.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
   .abr-pill {
     display: inline-flex; align-items: center;
-    padding: 2px 8px; border-radius: 99px;
+    padding: 2px 8px; border-radius: 5px;
     font-size: 9.5px; font-weight: 700;
     letter-spacing: .06em; text-transform: uppercase;
     border: 1px solid; white-space: nowrap;
   }
   .abr-pill.status-open        { color: var(--accent); background: color-mix(in srgb, var(--accent) 10%, transparent); border-color: var(--accent-soft2); }
-  .abr-pill.status-in_progress { color: #60a5fa; background: rgba(96,165,250,.1); border-color: rgba(96,165,250,.3); }
-  .abr-pill.status-resolved    { color: #4ade80; background: rgba(74,222,128,.1); border-color: rgba(74,222,128,.3); }
-  .abr-pill.status-closed      { color: #8892A3; background: rgba(255,255,255,.03); border-color: rgba(255,255,255,.1); }
+  .abr-pill.status-in_progress { color: #4DA6FF; background: rgba(77,166,255,.1); border-color: rgba(77,166,255,.3); }
+  .abr-pill.status-resolved    { color: #18D49E; background: rgba(24,212,158,.1); border-color: rgba(24,212,158,.3); }
+  .abr-pill.status-closed      { color: #949CAB; background: rgba(255,255,255,.03); border-color: rgba(255,255,255,.1); }
 
-  .abr-pill.sev-low      { color: #8892A3; background: rgba(255,255,255,.03); border-color: rgba(255,255,255,.1); }
-  .abr-pill.sev-medium   { color: #60a5fa; background: rgba(96,165,250,.1); border-color: rgba(96,165,250,.3); }
+  .abr-pill.sev-low      { color: #949CAB; background: rgba(255,255,255,.03); border-color: rgba(255,255,255,.1); }
+  .abr-pill.sev-medium   { color: #4DA6FF; background: rgba(77,166,255,.1); border-color: rgba(77,166,255,.3); }
   .abr-pill.sev-high     { color: var(--accent); background: color-mix(in srgb, var(--accent) 10%, transparent); border-color: var(--accent-soft2); }
-  .abr-pill.sev-critical { color: #f87171; background: rgba(239,68,68,.1); border-color: rgba(239,68,68,.32); }
+  .abr-pill.sev-critical { color: #F45866; background: rgba(244,88,102,.1); border-color: rgba(244,88,102,.32); }
 
   .abr-expand-icon {
     display: inline-flex;
-    color: #545E6E;
+    color: #5B6474;
     width: 14px;
   }
   .abr-details {
     padding: 16px 18px !important;
     background: rgba(0,0,0,.28);
-    color: #8892A3;
+    color: #949CAB;
     font-size: 11px;
     word-break: break-word;
   }
@@ -136,12 +141,12 @@ const CSS = `
   .abr-details-label {
     font-size: 9.5px; font-weight: 700;
     letter-spacing: .14em; text-transform: uppercase;
-    color: #545E6E;
+    color: #5B6474;
   }
   .abr-details-value {
-    font-family: 'IBM Plex Mono', ui-monospace, monospace;
+    font-family: 'JetBrains Mono', ui-monospace, monospace;
     font-size: 11.5px;
-    color: #E7E9EE;
+    color: #EEF0F5;
     line-height: 1.55;
     word-break: break-word;
     white-space: pre-wrap;
@@ -154,8 +159,8 @@ const CSS = `
     border-radius: 10px;
     border: 1px solid rgba(255,255,255,.08);
     background: rgba(0,0,0,.25);
-    color: #E7E9EE;
-    font-family: 'IBM Plex Mono', ui-monospace, monospace;
+    color: #EEF0F5;
+    font-family: 'JetBrains Mono', ui-monospace, monospace;
     font-size: 12px;
     line-height: 1.65;
     white-space: pre-wrap;
@@ -172,11 +177,11 @@ const CSS = `
   }
   .abr-admin-note {
     padding: 8px 11px;
-    background: rgba(10,13,19,.6);
+    background: rgba(6,7,9,.65);
     border: 1px solid rgba(255,255,255,.1);
     border-radius: 9px;
-    color: #E7E9EE;
-    font-family: 'IBM Plex Mono', ui-monospace, monospace;
+    color: #EEF0F5;
+    font-family: 'JetBrains Mono', ui-monospace, monospace;
     font-size: 11.5px;
     outline: none;
     resize: vertical;
@@ -193,8 +198,8 @@ const CSS = `
     padding: 8px 14px; border-radius: 9px;
     border: 1px solid rgba(255,255,255,.1);
     background: rgba(255,255,255,.03);
-    color: #8892A3;
-    font-family: 'IBM Plex Mono', ui-monospace, monospace;
+    color: #949CAB;
+    font-family: 'JetBrains Mono', ui-monospace, monospace;
     font-size: 11px; font-weight: 600;
     letter-spacing: .02em;
     cursor: pointer;
@@ -202,32 +207,32 @@ const CSS = `
     white-space: nowrap;
   }
   .abr-btn:hover:not(:disabled) {
-    color: #E7E9EE;
+    color: #EEF0F5;
     background: rgba(255,255,255,.06);
     border-color: rgba(255,255,255,.22);
   }
   .abr-btn:disabled { opacity: .4; cursor: not-allowed; }
   .abr-btn-primary {
     background: linear-gradient(135deg, var(--accent), var(--accent-2));
-    color: #0D1117;
+    color: #060709;
     border: none;
     font-weight: 700;
   }
   .abr-btn-primary:hover:not(:disabled) { transform: translateY(-1px); }
   .abr-btn-danger {
-    color: #f87171;
-    border-color: rgba(239,68,68,.32);
-    background: rgba(239,68,68,.05);
+    color: #F45866;
+    border-color: rgba(244,88,102,.32);
+    background: rgba(244,88,102,.05);
   }
   .abr-btn-danger:hover:not(:disabled) {
-    background: rgba(239,68,68,.12);
-    border-color: rgba(239,68,68,.55);
-    color: #fca5a5;
+    background: rgba(244,88,102,.12);
+    border-color: rgba(244,88,102,.55);
+    color: #FF8A95;
   }
 
   .abr-loading {
     padding: 60px 24px; text-align: center;
-    color: #8892A3; font-family: 'IBM Plex Mono', ui-monospace, monospace;
+    color: #949CAB; font-family: 'JetBrains Mono', ui-monospace, monospace;
     font-size: 12.5px;
   }
 

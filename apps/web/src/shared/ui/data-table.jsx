@@ -33,13 +33,13 @@ const CSS = `
     --dt-accent-2: var(--accent-2);
     --dt-line: rgba(255,255,255,.085);
     --dt-line-soft: rgba(255,255,255,.05);
-    --dt-ink-1: #E7E9EE;
-    --dt-ink-2: #8892A3;
-    --dt-ink-3: #545E6E;
-    --dt-panel: #11151F;
-    --dt-panel-2: #151A26;
+    --dt-ink-1: #EEF0F5;
+    --dt-ink-2: #949CAB;
+    --dt-ink-3: #5B6474;
+    --dt-panel: #101217;
+    --dt-panel-2: #151820;
     width: 100%;
-    font-family: Inter, ui-sans-serif, system-ui, sans-serif;
+    font-family: var(--font-sans, 'Plus Jakarta Sans', system-ui, sans-serif);
     color: var(--dt-ink-1);
   }
   .dt-toolbar {
@@ -57,11 +57,11 @@ const CSS = `
   }
   .dt-search-input {
     width: 100%;
-    background: rgba(10,13,19,.6);
+    background: rgba(11,13,18,.68);
     border: 1px solid var(--dt-line);
     border-radius: 8px;
     color: var(--dt-ink-1);
-    font-family: 'IBM Plex Mono', ui-monospace, monospace;
+    font-family: 'JetBrains Mono', ui-monospace, monospace;
     font-size: 12px;
     padding: 8px 12px 8px 34px;
     outline: none;
@@ -95,7 +95,7 @@ const CSS = `
     border: 1px solid var(--dt-line);
     background: rgba(255,255,255,.03);
     color: var(--dt-ink-2);
-    font-family: 'IBM Plex Mono', ui-monospace, monospace;
+    font-family: 'JetBrains Mono', ui-monospace, monospace;
     font-size: 11.5px;
     font-weight: 600;
     letter-spacing: .02em;
@@ -121,23 +121,23 @@ const CSS = `
     --dt-accent-2: var(--accent-2);
     --dt-line: rgba(255,255,255,.085);
     --dt-line-soft: rgba(255,255,255,.05);
-    --dt-ink-1: #E7E9EE;
-    --dt-ink-2: #8892A3;
-    --dt-ink-3: #545E6E;
-    --dt-panel: #11151F;
+    --dt-ink-1: #EEF0F5;
+    --dt-ink-2: #949CAB;
+    --dt-ink-3: #5B6474;
+    --dt-panel: #101217;
 
     z-index: 9999;
     min-width: 240px;
     max-height: 380px;
     overflow-y: auto;
-    background: #11151F;
-    border: 1px solid #212836;
+    background: #101217;
+    border: 1px solid rgba(255,255,255,.12);
     border-radius: 10px;
-    box-shadow: 0 16px 40px -12px rgba(0,0,0,.7);
+    box-shadow: inset 0 1px 0 rgba(255,255,255,.05), 0 16px 40px -12px rgba(0,0,0,.78);
     padding: 6px;
-    font-family: Inter, ui-sans-serif, system-ui, sans-serif;
+    font-family: var(--font-sans, 'Plus Jakarta Sans', system-ui, sans-serif);
     color: var(--dt-ink-1);
-    animation: dtPanelIn 140ms cubic-bezier(.2,.8,.25,1);
+    animation: dtPanelIn 140ms var(--ease-out, cubic-bezier(0.16, 1, 0.3, 1));
   }
   @keyframes dtPanelIn {
     from { opacity: 0; transform: translateY(-4px) scale(.985); }
@@ -145,7 +145,7 @@ const CSS = `
   }
 
   .dt-cols-header {
-    font-family: 'IBM Plex Mono', ui-monospace, monospace;
+    font-family: 'JetBrains Mono', ui-monospace, monospace;
     font-size: 9.5px;
     font-weight: 700;
     letter-spacing: .14em;
@@ -177,7 +177,7 @@ const CSS = `
     cursor: pointer;
     font-size: 12px;
     color: var(--dt-ink-2);
-    font-family: 'IBM Plex Mono', ui-monospace, monospace;
+    font-family: 'JetBrains Mono', ui-monospace, monospace;
     user-select: none;
     transition: background-color .12s ease, opacity .12s ease;
     will-change: transform;
@@ -244,7 +244,7 @@ const CSS = `
     width: 100%;
     border-collapse: separate;
     border-spacing: 0;
-    font-family: 'IBM Plex Mono', ui-monospace, monospace;
+    font-family: 'JetBrains Mono', ui-monospace, monospace;
     font-size: 12px;
     table-layout: fixed;
   }
@@ -252,7 +252,7 @@ const CSS = `
     position: sticky;
     top: 0;
     z-index: 5;
-    background: #151A26;
+    background: #151820;
   }
   .dt-th {
     padding: 10px 12px;
@@ -266,7 +266,7 @@ const CSS = `
     border-bottom: 1px solid var(--dt-line);
     user-select: none;
     position: relative;
-    background: #151A26;
+    background: #151820;
   }
   .dt-th.sortable { cursor: pointer; }
   .dt-th.sortable:hover { color: var(--dt-accent); }
@@ -305,44 +305,44 @@ const CSS = `
   .dt-td.sticky-left {
     position: sticky;
     left: 0;
-    background: #0D1117;
+    background: #0B0D12;
     z-index: 2;
   }
-  .dt-row:hover .dt-td.sticky-left { background: #10151D; }
+  .dt-row:hover .dt-td.sticky-left { background: #101217; }
 
   .dt-th.sticky-right { box-shadow: -10px 0 14px -10px rgba(0,0,0,.7); }
   .dt-td.sticky-right {
     position: sticky;
     right: 0;
-    background: #0D1117;
+    background: #0B0D12;
     z-index: 3;
     overflow: visible;
     box-shadow: -10px 0 14px -10px rgba(0,0,0,.7);
   }
-  .dt-row:hover .dt-td.sticky-right { background: #10151D; }
+  .dt-row:hover .dt-td.sticky-right { background: #101217; }
 
-  .dt-cell-num { text-align: right; }
-  .dt-cell-pos { color: #35C4A1; font-weight: 700; }
-  .dt-cell-neg { color: #FF5C5C; font-weight: 700; }
+  .dt-cell-num { text-align: right; font-variant-numeric: tabular-nums; }
+  .dt-cell-pos { color: #18D49E; font-weight: 700; }
+  .dt-cell-neg { color: #F45866; font-weight: 700; }
 
   .dt-tag {
     display: inline-block;
-    padding: 2px 8px;
-    border-radius: 99px;
+    padding: 2px 7px;
+    border-radius: 5px;
     font-size: 10px;
     font-weight: 700;
     letter-spacing: .04em;
     text-transform: uppercase;
   }
-  .dt-tag-win  { background: rgba(53,196,161,.12); color: #35C4A1; }
-  .dt-tag-loss { background: rgba(255,92,92,.12);  color: #FF5C5C; }
-  .dt-tag-be   { background: rgba(108,118,134,.15); color: #8892A3; }
+  .dt-tag-win  { background: rgba(24,212,158,.12); color: #18D49E; border: 1px solid rgba(24,212,158,.26); }
+  .dt-tag-loss { background: rgba(244,88,102,.12); color: #F45866; border: 1px solid rgba(244,88,102,.26); }
+  .dt-tag-be   { background: rgba(122,130,148,.14); color: #949CAB; border: 1px solid rgba(122,130,148,.24); }
 
   .dt-empty {
     padding: 40px 20px;
     text-align: center;
     color: var(--dt-ink-3);
-    font-family: 'IBM Plex Mono', ui-monospace, monospace;
+    font-family: 'JetBrains Mono', ui-monospace, monospace;
     font-size: 12px;
   }
   .dt-empty-cell {
@@ -353,7 +353,7 @@ const CSS = `
 
   .dt-count {
     margin-left: auto;
-    font-family: 'IBM Plex Mono', ui-monospace, monospace;
+    font-family: 'JetBrains Mono', ui-monospace, monospace;
     font-size: 11px;
     color: var(--dt-ink-3);
     letter-spacing: .02em;
@@ -778,14 +778,14 @@ export default function DataTable({
                         position: 'sticky',
                         right: 0,
                         zIndex: 7,
-                        background: '#151A26',
+                        background: '#151820',
                       }
                     : isStickyLeft
                       ? {
                           position: 'sticky',
                           left: 0,
                           zIndex: 6,
-                          background: '#151A26',
+                          background: '#151820',
                         }
                       : {};
 

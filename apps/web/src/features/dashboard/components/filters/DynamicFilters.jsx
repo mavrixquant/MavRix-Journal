@@ -16,7 +16,7 @@ const CSS = `
     gap: 8px;
     flex-wrap: wrap;
     align-items: center;
-    font-family: Inter, ui-sans-serif, system-ui, sans-serif;
+    font-family: var(--font-sans, 'Plus Jakarta Sans', ui-sans-serif, system-ui, sans-serif);
   }
 
   .dyn-filter-trigger {
@@ -26,25 +26,26 @@ const CSS = `
     height: 34px;
     padding: 0 12px;
     border-radius: 8px;
-    border: 1px solid #212836;
-    background: #161B26;
-    color: #C5C9D3;
+    border: 1px solid rgba(255,255,255,.085);
+    background: #151820;
+    color: #949CAB;
     font-size: 12px;
     font-weight: 500;
     cursor: pointer;
-    transition: all .15s ease;
+    transition: all .15s var(--ease-out, cubic-bezier(0.16, 1, 0.3, 1));
   }
   .dyn-filter-trigger:hover {
-    border-color: #3A4456;
-    background: #1A2029;
+    border-color: rgba(255,255,255,.16);
+    background: #1C202B;
+    color: #EEF0F5;
   }
   .dyn-filter-trigger.has-selection {
     background: color-mix(in srgb, var(--accent) 8%, transparent);
     border-color: var(--accent);
-    color: #FFFFFF;
+    color: #EEF0F5;
   }
   .dyn-filter-trigger[data-state="open"] {
-    border-color: #3A4456;
+    border-color: rgba(255,255,255,.18);
   }
 
   .dyn-badge {
@@ -54,30 +55,30 @@ const CSS = `
     min-width: 18px;
     height: 18px;
     padding: 0 6px;
-    border-radius: 9px;
+    border-radius: 5px;
     background: var(--accent);
-    color: #0D1117;
-    font-family: 'IBM Plex Mono', ui-monospace, monospace;
+    color: #060709;
+    font-family: 'JetBrains Mono', ui-monospace, monospace;
     font-size: 10px;
     font-weight: 700;
   }
 
   .dyn-label {
     font-size: 11px;
-    color: #545E6E;
+    color: #5B6474;
     font-weight: 400;
   }
   .dyn-filter-trigger.has-selection .dyn-label {
-    color: rgba(255, 255, 255, 0.55);
+    color: rgba(238, 240, 245, 0.58);
   }
 
   .dyn-pop {
     width: 260px;
     padding: 0;
-    background: #11151F !important;
-    border: 1px solid #212836 !important;
+    background: #101217 !important;
+    border: 1px solid rgba(255,255,255,.09) !important;
     border-radius: 10px !important;
-    box-shadow: 0 16px 40px -12px rgba(0, 0, 0, 0.7) !important;
+    box-shadow: 0 16px 40px -12px rgba(0, 0, 0, 0.78), inset 0 1px 0 rgba(255,255,255,.06) !important;
     overflow: hidden;
   }
 
@@ -92,19 +93,19 @@ const CSS = `
     align-items: center;
     gap: 8px;
     padding: 10px 12px;
-    border-bottom: 1px solid #1A2029;
+    border-bottom: 1px solid rgba(255,255,255,.06);
   }
   .dyn-cmd-input {
     flex: 1;
     background: transparent;
     border: none;
     outline: none;
-    color: #E7E9EE;
+    color: #EEF0F5;
     font-size: 12.5px;
-    font-family: 'IBM Plex Mono', ui-monospace, monospace;
+    font-family: 'JetBrains Mono', ui-monospace, monospace;
   }
   .dyn-cmd-input::placeholder {
-    color: #545E6E;
+    color: #5B6474;
   }
 
   .dyn-cmd-list {
@@ -115,9 +116,9 @@ const CSS = `
   .dyn-cmd-empty {
     padding: 16px 12px;
     text-align: center;
-    color: #545E6E;
+    color: #5B6474;
     font-size: 11.5px;
-    font-family: 'IBM Plex Mono', ui-monospace, monospace;
+    font-family: 'JetBrains Mono', ui-monospace, monospace;
   }
 
   .dyn-cmd-item {
@@ -134,7 +135,7 @@ const CSS = `
   }
   .dyn-cmd-item[data-selected="true"] {
     background: color-mix(in srgb, var(--accent) 6%, transparent);
-    color: #FFFFFF;
+    color: #EEF0F5;
     font-weight: 500;
   }
   .dyn-cmd-item[data-selected="true"] .dyn-cmd-item-check {
@@ -147,7 +148,7 @@ const CSS = `
 
   .dyn-cmd-item[data-selected="true"]:hover,
   .dyn-cmd-item[data-selected="false"]:hover {
-    background: #161B26;
+    background: #151820;
   }
 
   .dyn-cmd-item-label {
@@ -162,8 +163,8 @@ const CSS = `
     align-items: center;
     justify-content: space-between;
     padding: 8px 12px;
-    border-top: 1px solid #1A2029;
-    background: rgba(0, 0, 0, 0.15);
+    border-top: 1px solid rgba(255,255,255,.06);
+    background: rgba(0, 0, 0, 0.18);
   }
   .dyn-cmd-foot-btn {
     background: none;
@@ -175,7 +176,7 @@ const CSS = `
     cursor: pointer;
     padding: 3px 6px;
     border-radius: 4px;
-    font-family: 'IBM Plex Mono', ui-monospace, monospace;
+    font-family: 'JetBrains Mono', ui-monospace, monospace;
   }
   .dyn-cmd-foot-btn.all {
     color: var(--accent);
@@ -184,10 +185,10 @@ const CSS = `
     background: color-mix(in srgb, var(--accent) 10%, transparent);
   }
   .dyn-cmd-foot-btn.clear {
-    color: #545E6E;
+    color: #5B6474;
   }
   .dyn-cmd-foot-btn.clear:hover {
-    color: #8892A3;
+    color: #949CAB;
     background: rgba(255, 255, 255, 0.04);
   }
 `;

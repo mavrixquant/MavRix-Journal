@@ -143,20 +143,17 @@ export default function EquityDrawdownChart({ equity, isMoney, range = 'all' }) 
               </text>
             ))}
 
-            {/* live end-point */}
+            {/* end-point marker */}
             {last && hover == null && (
-              <g>
-                <circle cx={geo.x(geo.N - 1)} cy={geo.yEq(last.y)} r="9" fill="var(--accent)" opacity=".18" className="vz-pulse" />
-                <circle cx={geo.x(geo.N - 1)} cy={geo.yEq(last.y)} r="3.5" fill="var(--accent)" />
-              </g>
+              <circle cx={geo.x(geo.N - 1)} cy={geo.yEq(last.y)} r="3.5" fill="var(--accent)" />
             )}
 
             {hp && (
               <g pointerEvents="none">
                 <line className="vz-cursor" x1={geo.x(hover)} x2={geo.x(hover)} y1={M.t} y2={M.t + geo.innerH} />
-                <circle cx={geo.x(hover)} cy={geo.yEq(hp.y)} r="4.5" fill="var(--accent)" stroke="#0A0D14" strokeWidth="2" />
+                <circle cx={geo.x(hover)} cy={geo.yEq(hp.y)} r="4.5" fill="var(--accent)" stroke="#060709" strokeWidth="2" />
                 {geo.showDD && (
-                  <circle cx={geo.x(hover)} cy={geo.yDD(model.dd[hover])} r="3.5" fill="var(--d-loss)" stroke="#0A0D14" strokeWidth="2" />
+                  <circle cx={geo.x(hover)} cy={geo.yDD(model.dd[hover])} r="3.5" fill="var(--d-loss)" stroke="#060709" strokeWidth="2" />
                 )}
               </g>
             )}

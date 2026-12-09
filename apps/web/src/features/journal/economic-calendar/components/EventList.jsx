@@ -18,11 +18,12 @@ const CSS = `
   .el-root {
     --line: rgba(255,255,255,.085);
     --line-soft: rgba(255,255,255,.05);
-    --ink-1: #E7E9EE;
-    --ink-2: #8892A3;
-    --ink-3: #545E6E;
-    --win: #22c55e;
-    font-family: Inter, ui-sans-serif, system-ui, -apple-system, sans-serif;
+    --ink-1: #EEF0F5;
+    --ink-2: #949CAB;
+    --ink-3: #5B6474;
+    --win: #18D49E;
+    font-family: var(--font-sans, 'Plus Jakarta Sans', ui-sans-serif, system-ui, -apple-system, sans-serif);
+    font-variant-numeric: tabular-nums;
     flex: 1;
     min-height: 0;
     display: flex;
@@ -37,7 +38,7 @@ const CSS = `
     gap: 12px;
     padding: 12px 18px 10px;
     border-bottom: 1px solid var(--line-soft);
-    font-family: 'IBM Plex Mono', ui-monospace, monospace;
+    font-family: var(--font-mono, 'JetBrains Mono', ui-monospace, monospace);
     font-size: 9px;
     font-weight: 700;
     letter-spacing: .14em;
@@ -73,7 +74,7 @@ const CSS = `
     z-index: 2;
     padding: 8px 12px;
     margin-bottom: 6px;
-    background: rgba(15,18,25,.95);
+    background: rgba(11,13,18,.95);
     backdrop-filter: blur(10px);
     -webkit-backdrop-filter: blur(10px);
     border-bottom: 1px solid var(--line-soft);
@@ -82,7 +83,7 @@ const CSS = `
     gap: 10px;
   }
   .el-day-title {
-    font-family: 'IBM Plex Mono', ui-monospace, monospace;
+    font-family: var(--font-mono, 'JetBrains Mono', ui-monospace, monospace);
     font-size: 11px;
     font-weight: 700;
     letter-spacing: .12em;
@@ -91,14 +92,14 @@ const CSS = `
   }
   .el-day-title.is-today { color: var(--accent); }
   .el-day-sub {
-    font-family: 'IBM Plex Mono', ui-monospace, monospace;
+    font-family: var(--font-mono, 'JetBrains Mono', ui-monospace, monospace);
     font-size: 10px;
     color: var(--ink-3);
     letter-spacing: .04em;
   }
   .el-day-count {
     margin-left: auto;
-    font-family: 'IBM Plex Mono', ui-monospace, monospace;
+    font-family: var(--font-mono, 'JetBrains Mono', ui-monospace, monospace);
     font-size: 10px;
     color: var(--ink-3);
   }
@@ -118,7 +119,7 @@ const CSS = `
     border: 1px solid transparent;
     background: rgba(255,255,255,.015);
     cursor: pointer;
-    transition: all .15s cubic-bezier(.2,.8,.25,1);
+    transition: all .15s cubic-bezier(0.16, 1, 0.3, 1);
     text-align: left;
     width: 100%;
     font-family: inherit;
@@ -141,10 +142,10 @@ const CSS = `
       color-mix(in srgb, var(--accent) 5%, transparent) 60%,
       color-mix(in srgb, var(--accent) 1.5%, transparent) 100%
     );
-    border-color: color-mix(in srgb, var(--accent) 42%, transparent);
+    border-color: color-mix(in srgb, var(--accent) 44%, transparent);
     box-shadow:
-      inset 3px 0 0 var(--accent),
-      0 0 20px -8px color-mix(in srgb, var(--accent) 45%, transparent);
+      inset 0 1px 0 rgba(255,255,255,.08),
+      0 0 22px -8px color-mix(in srgb, var(--accent) 45%, transparent);
   }
   .el-row.is-current-pending:hover {
     background: linear-gradient(
@@ -160,12 +161,12 @@ const CSS = `
     font-weight: 700;
   }
   .el-row.is-current-pending .el-name {
-    color: #FFFFFF;
+    color: #EEF0F5;
     font-weight: 600;
   }
 
   .el-time {
-    font-family: 'IBM Plex Mono', ui-monospace, monospace;
+    font-family: var(--font-mono, 'JetBrains Mono', ui-monospace, monospace);
     font-size: 11.5px;
     font-weight: 600;
     color: var(--ink-2);
@@ -180,20 +181,15 @@ const CSS = `
     height: 6px;
     border-radius: 50%;
     background: var(--accent);
-    box-shadow: 0 0 8px color-mix(in srgb, var(--accent) 70%, transparent);
-    animation: elPulse 1.8s ease-in-out infinite;
+    box-shadow: 0 0 8px color-mix(in srgb, var(--accent) 65%, transparent);
     flex-shrink: 0;
-  }
-  @keyframes elPulse {
-    0%, 100% { opacity: .35; transform: scale(.8); }
-    50%      { opacity: 1;   transform: scale(1.15); }
   }
 
   .el-cur {
     display: inline-flex;
     align-items: center;
     gap: 5px;
-    font-family: 'IBM Plex Mono', ui-monospace, monospace;
+    font-family: var(--font-mono, 'JetBrains Mono', ui-monospace, monospace);
     font-size: 10px;
     font-weight: 700;
     letter-spacing: .08em;
@@ -206,8 +202,8 @@ const CSS = `
     flex-shrink: 0;
   }
   .el-cur-dot.high   { background: var(--accent); box-shadow: 0 0 6px color-mix(in srgb, var(--accent) 50%, transparent); }
-  .el-cur-dot.medium { background: #60A5FA; }
-  .el-cur-dot.low    { background: #545E6E; }
+  .el-cur-dot.medium { background: #4DA6FF; }
+  .el-cur-dot.low    { background: #5B6474; }
 
   .el-name {
     font-size: 13px;
@@ -220,7 +216,7 @@ const CSS = `
   }
 
   .el-val {
-    font-family: 'IBM Plex Mono', ui-monospace, monospace;
+    font-family: var(--font-mono, 'JetBrains Mono', ui-monospace, monospace);
     font-size: 11.5px;
     color: var(--ink-2);
     text-align: right;
@@ -241,7 +237,6 @@ const CSS = `
   }
 
   @media (prefers-reduced-motion: reduce) {
-    .el-pulse { animation: none !important; opacity: 1; }
     .el-row { transition: none !important; }
   }
 

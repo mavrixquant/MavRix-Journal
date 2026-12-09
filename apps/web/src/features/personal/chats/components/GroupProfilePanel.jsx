@@ -185,7 +185,7 @@ export default function GroupProfilePanel({
             {members.length > 3 && (
               <div className="panel-add-member" style={{ marginBottom: 12 }}>
                 <div style={{ position: 'relative', display: 'flex', alignItems: 'center' }}>
-                  <Search size={14} style={{ position: 'absolute', left: 10,top:10, color: '#545E6E', pointerEvents: 'none' }} />
+                  <Search size={14} style={{ position: 'absolute', left: 10,top:10, color: '#5B6474', pointerEvents: 'none' }} />
                   <input
                     type="text"
                     placeholder="Search members..."
@@ -203,7 +203,7 @@ export default function GroupProfilePanel({
                         right: 8,
                         background: 'transparent',
                         border: 'none',
-                        color: '#8892A3',
+                        color: '#949CAB',
                         cursor: 'pointer',
                         padding: 4,
                         display: 'flex',

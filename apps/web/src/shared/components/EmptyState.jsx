@@ -5,16 +5,16 @@ import { Link } from 'react-router-dom';
 const CSS = `
   .emptystate {
     --line: rgba(255,255,255,.10);
-    --ink-1: #E7E9EE;
-    --ink-2: #8892A3;
-    --ink-3: #545E6E;
+    --ink-1: #EEF0F5;
+    --ink-2: #949CAB;
+    --ink-3: #5B6474;
 
     display: flex;
     flex-direction: column;
     align-items: center;
     justify-content: center;
     text-align: center;
-    font-family: Inter, ui-sans-serif, system-ui, -apple-system, sans-serif;
+    font-family: var(--font-sans, 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif);
     color: var(--ink-1);
     -webkit-font-smoothing: antialiased;
     width: 100%;
@@ -64,7 +64,7 @@ const CSS = `
 
   /* ---------- Eyebrow ---------- */
   .emptystate-eyebrow {
-    font-family: 'IBM Plex Mono', ui-monospace, monospace;
+    font-family: 'JetBrains Mono', ui-monospace, monospace;
     font-size: 10px;
     font-weight: 700;
     letter-spacing: .18em;
@@ -77,6 +77,7 @@ const CSS = `
   /* ---------- Title ---------- */
   .emptystate-title {
     margin: 0 0 6px;
+    font-family: var(--font-display, 'Outfit', system-ui, sans-serif);
     font-weight: 700;
     color: var(--ink-1);
     letter-spacing: -.01em;
@@ -92,7 +93,7 @@ const CSS = `
     max-width: 420px;
     color: var(--ink-2);
     line-height: 1.65;
-    font-family: 'IBM Plex Mono', ui-monospace, monospace;
+    font-family: 'JetBrains Mono', ui-monospace, monospace;
     letter-spacing: .01em;
   }
   .emptystate--sm .emptystate-desc { font-size: 11.5px; max-width: 340px; }
@@ -122,14 +123,14 @@ const CSS = `
     border: 1px solid rgba(255,255,255,.1);
     background: rgba(255,255,255,.03);
     color: var(--ink-2);
-    font-family: 'IBM Plex Mono', ui-monospace, monospace;
+    font-family: 'JetBrains Mono', ui-monospace, monospace;
     font-size: 11.5px;
     font-weight: 600;
     letter-spacing: .02em;
     cursor: pointer;
     text-decoration: none;
     white-space: nowrap;
-    transition: all .22s cubic-bezier(.2,.8,.25,1);
+    transition: all .22s var(--ease-out, cubic-bezier(0.16, 1, 0.3, 1));
   }
   .emptystate--sm .emptystate-btn {
     padding: 7px 14px;
@@ -155,14 +156,14 @@ const CSS = `
   .emptystate-btn--primary {
     background: linear-gradient(135deg, var(--accent), var(--accent-2));
     border-color: transparent;
-    color: #0D1117;
+    color: #060709;
     font-weight: 700;
     box-shadow:
       0 10px 30px -8px color-mix(in srgb, var(--accent) 55%, transparent),
       inset 0 1px 0 rgba(255,255,255,.4);
   }
   .emptystate-btn--primary:hover:not(:disabled) {
-    color: #0D1117;
+    color: #060709;
     background: linear-gradient(135deg, var(--accent), var(--accent-2));
     border-color: transparent;
     box-shadow:
@@ -176,14 +177,14 @@ const CSS = `
   }
 
   .emptystate-btn--danger {
-    color: #f87171;
-    border-color: rgba(239,68,68,.3);
-    background: rgba(239,68,68,.05);
+    color: #F45866;
+    border-color: rgba(244,88,102,.3);
+    background: rgba(244,88,102,.05);
   }
   .emptystate-btn--danger:hover:not(:disabled) {
-    color: #fca5a5;
-    background: rgba(239,68,68,.12);
-    border-color: rgba(239,68,68,.55);
+    color: #FDA4AF;
+    background: rgba(244,88,102,.12);
+    border-color: rgba(244,88,102,.55);
   }
 
   @media (prefers-reduced-motion: reduce) {

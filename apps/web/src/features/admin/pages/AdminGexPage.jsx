@@ -80,23 +80,23 @@ const CSS = `
     border-radius: 10px;
     border: 1px solid transparent;
     background: transparent;
-    color: #8892A3;
-    font-family: 'IBM Plex Mono', ui-monospace, monospace;
+    color: #949CAB;
+    font-family: 'JetBrains Mono', ui-monospace, monospace;
     font-size: 12px;
     font-weight: 600;
     letter-spacing: .02em;
     cursor: pointer;
-    transition: all .22s cubic-bezier(.2,.8,.25,1);
+    transition: all .22s cubic-bezier(0.16, 1, 0.3, 1);
     text-align: left;
   }
   .gexp-sym:hover:not(.is-active) {
-    color: #E7E9EE;
+    color: #EEF0F5;
     background: rgba(255,255,255,.04);
   }
   .gexp-sym.is-active {
     background: color-mix(in srgb, var(--sym-color) 12%, transparent);
     border-color: color-mix(in srgb, var(--sym-color) 45%, transparent);
-    color: #FFFFFF;
+    color: #EEF0F5;
     box-shadow: 0 0 26px -10px color-mix(in srgb, var(--sym-color) 60%, transparent);
   }
   .gexp-sym-dot {
@@ -114,12 +114,12 @@ const CSS = `
   }
   .gexp-sym-name {
     font-size: 11px;
-    color: #545E6E;
+    color: #5B6474;
     font-weight: 500;
     letter-spacing: .02em;
   }
   .gexp-sym.is-active .gexp-sym-name {
-    color: rgba(255,255,255,.6);
+    color: rgba(238,240,245,.62);
   }
 
   .gexp-top {
@@ -132,9 +132,9 @@ const CSS = `
 
   .gexp-card {
     border-radius: 14px;
-    background: linear-gradient(180deg, rgba(15,18,26,.72), rgba(15,18,26,.55));
+    background: linear-gradient(180deg, rgba(16,18,23,.86), rgba(11,13,18,.78));
     border: 1px solid rgba(255,255,255,.08);
-    box-shadow: 0 20px 50px -30px rgba(0,0,0,.9);
+    box-shadow: 0 20px 50px -30px rgba(0,0,0,.9), inset 0 1px 0 rgba(255,255,255,.06);
     overflow: hidden;
     display: flex;
     flex-direction: column;
@@ -145,10 +145,10 @@ const CSS = `
     display: flex; align-items: center; gap: 10px;
     flex-shrink: 0;
   }
-  .gexp-card-title { font-size: 13px; font-weight: 700; color: #E7E9EE; letter-spacing: -.005em; }
+  .gexp-card-title { font-size: 13px; font-weight: 700; color: #EEF0F5; letter-spacing: -.005em; }
   .gexp-card-sub {
     margin-left: auto;
-    font-family: 'IBM Plex Mono', ui-monospace, monospace;
+    font-family: 'JetBrains Mono', ui-monospace, monospace;
     font-size: 10px; font-weight: 600;
     letter-spacing: .06em; text-transform: uppercase;
     color: var(--accent); opacity: .85;
@@ -158,13 +158,13 @@ const CSS = `
   .gexp-field { display: flex; flex-direction: column; gap: 6px; }
   .gexp-label {
     display: flex; align-items: center; justify-content: space-between;
-    font-family: 'IBM Plex Mono', ui-monospace, monospace;
+    font-family: 'JetBrains Mono', ui-monospace, monospace;
     font-size: 10px; font-weight: 700; letter-spacing: .14em;
-    text-transform: uppercase; color: #545E6E;
+    text-transform: uppercase; color: #5B6474;
   }
   .gexp-label-hint {
     font-weight: 500; letter-spacing: .02em;
-    text-transform: none; color: #8892A3;
+    text-transform: none; color: #949CAB;
   }
   .gexp-label-hint.is-strong {
     color: var(--accent);
@@ -173,10 +173,10 @@ const CSS = `
 
   .gexp-input {
     width: 100%; padding: 9px 12px;
-    background: rgba(10,13,19,.6);
+    background: rgba(6,7,9,.65);
     border: 1px solid rgba(255,255,255,.1);
-    border-radius: 10px; color: #E7E9EE;
-    font-family: 'IBM Plex Mono', ui-monospace, monospace;
+    border-radius: 10px; color: #EEF0F5;
+    font-family: 'JetBrains Mono', ui-monospace, monospace;
     font-size: 13px; outline: none;
     box-sizing: border-box; color-scheme: dark;
     transition: all .18s;
@@ -190,10 +190,10 @@ const CSS = `
   .gexp-textarea {
     width: 100%; min-height: 260px;
     padding: 12px 14px;
-    background: rgba(10,13,19,.6);
+    background: rgba(6,7,9,.65);
     border: 1px solid rgba(255,255,255,.1);
-    border-radius: 10px; color: #E7E9EE;
-    font-family: 'IBM Plex Mono', ui-monospace, monospace;
+    border-radius: 10px; color: #EEF0F5;
+    font-family: 'JetBrains Mono', ui-monospace, monospace;
     font-size: 12px; line-height: 1.6;
     outline: none; box-sizing: border-box;
     resize: vertical; transition: all .18s;
@@ -203,7 +203,7 @@ const CSS = `
     border-color: var(--accent);
     box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 15%, transparent);
   }
-  .gexp-textarea::placeholder { color: #545E6E; }
+  .gexp-textarea::placeholder { color: #5B6474; }
 
   .gexp-row { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
   .gexp-row-end { justify-content: flex-end; }
@@ -213,14 +213,14 @@ const CSS = `
     display: inline-flex; align-items: center; gap: 7px;
     padding: 9px 14px; border-radius: 10px;
     border: 1px solid rgba(255,255,255,.1);
-    background: rgba(255,255,255,.03); color: #8892A3;
-    font-family: 'IBM Plex Mono', ui-monospace, monospace;
+    background: rgba(255,255,255,.03); color: #949CAB;
+    font-family: 'JetBrains Mono', ui-monospace, monospace;
     font-size: 11.5px; font-weight: 600; letter-spacing: .02em;
-    cursor: pointer; transition: all .22s cubic-bezier(.2,.8,.25,1);
+    cursor: pointer; transition: all .22s cubic-bezier(0.16, 1, 0.3, 1);
     white-space: nowrap;
   }
   .gexp-btn:hover:not(:disabled) {
-    color: #E7E9EE; background: rgba(255,255,255,.06);
+    color: #EEF0F5; background: rgba(255,255,255,.06);
     border-color: rgba(255,255,255,.2); transform: translateY(-1px);
   }
   .gexp-btn:active:not(:disabled) { transform: translateY(0) scale(.98); }
@@ -229,7 +229,7 @@ const CSS = `
   .gexp-btn-primary {
     border: none;
     background: linear-gradient(135deg, var(--accent), var(--accent-2));
-    color: #0D1117; font-weight: 700;
+    color: #060709; font-weight: 700;
     box-shadow:
       0 10px 30px -8px color-mix(in srgb, var(--accent) 55%, transparent),
       inset 0 1px 0 rgba(255,255,255,.4);
@@ -246,7 +246,7 @@ const CSS = `
       color-mix(in srgb, var(--accent) 32%, transparent),
       color-mix(in srgb, var(--accent-2) 28%, transparent)
     );
-    color: rgba(13,17,23,.55); box-shadow: none;
+    color: rgba(6,7,9,.55); box-shadow: none;
   }
 
   .gexp-empty-preview {
@@ -254,27 +254,27 @@ const CSS = `
     border: 1px dashed rgba(255,255,255,.10);
     border-radius: 12px;
     background: rgba(255,255,255,.015);
-    color: #545E6E;
-    font-family: 'IBM Plex Mono', ui-monospace, monospace;
+    color: #5B6474;
+    font-family: 'JetBrains Mono', ui-monospace, monospace;
     font-size: 12px; line-height: 1.7;
   }
 
   .gexp-banner {
     display: flex; gap: 10px;
     padding: 11px 14px; border-radius: 10px;
-    font-family: 'IBM Plex Mono', ui-monospace, monospace;
+    font-family: 'JetBrains Mono', ui-monospace, monospace;
     font-size: 11.5px; line-height: 1.6;
     align-items: flex-start;
   }
   .gexp-banner.ok {
-    background: rgba(34,197,94,.08);
-    border: 1px solid rgba(34,197,94,.28);
-    color: #86efac;
+    background: rgba(24,212,158,.08);
+    border: 1px solid rgba(24,212,158,.28);
+    color: #18D49E;
   }
   .gexp-banner.err {
-    background: rgba(239,68,68,.08);
-    border: 1px solid rgba(239,68,68,.28);
-    color: #fca5a5;
+    background: rgba(244,88,102,.08);
+    border: 1px solid rgba(244,88,102,.28);
+    color: #FF8A95;
   }
   .gexp-banner svg { flex-shrink: 0; margin-top: 2px; }
 
@@ -290,23 +290,24 @@ const CSS = `
     display: flex; flex-direction: column; gap: 2px;
   }
   .gexp-count-label {
-    font-family: 'IBM Plex Mono', ui-monospace, monospace;
+    font-family: 'JetBrains Mono', ui-monospace, monospace;
     font-size: 9.5px; font-weight: 700;
     letter-spacing: .14em; text-transform: uppercase;
-    color: #545E6E;
+    color: #5B6474;
   }
   .gexp-count-value {
-    font-family: 'IBM Plex Mono', ui-monospace, monospace;
+    font-family: 'JetBrains Mono', ui-monospace, monospace;
+    font-variant-numeric: tabular-nums;
     font-size: 18px; font-weight: 700;
-    color: #E7E9EE; letter-spacing: -.01em; line-height: 1.1;
+    color: #EEF0F5; letter-spacing: -.01em; line-height: 1.1;
   }
   .gexp-count-value.is-bl  { color: var(--accent); }
-  .gexp-count-value.is-gex { color: #60A5FA; }
+  .gexp-count-value.is-gex { color: #4DA6FF; }
 
   .gexp-output-wrap {
     border-radius: 10px;
     border: 1px solid rgba(255,255,255,.08);
-    background: rgba(10,13,19,.6);
+    background: rgba(6,7,9,.65);
     overflow: hidden;
   }
   .gexp-output-head {
@@ -314,17 +315,17 @@ const CSS = `
     padding: 8px 12px;
     background: rgba(0,0,0,.22);
     border-bottom: 1px solid rgba(255,255,255,.05);
-    font-family: 'IBM Plex Mono', ui-monospace, monospace;
+    font-family: 'JetBrains Mono', ui-monospace, monospace;
     font-size: 10px; font-weight: 700;
     letter-spacing: .12em; text-transform: uppercase;
-    color: #545E6E;
+    color: #5B6474;
   }
   .gexp-output-copy {
     display: inline-flex; align-items: center; gap: 5px;
     padding: 4px 9px; border-radius: 7px;
     border: 1px solid rgba(255,255,255,.1);
-    background: rgba(255,255,255,.03); color: #8892A3;
-    font-family: 'IBM Plex Mono', ui-monospace, monospace;
+    background: rgba(255,255,255,.03); color: #949CAB;
+    font-family: 'JetBrains Mono', ui-monospace, monospace;
     font-size: 10px; font-weight: 600; letter-spacing: .04em;
     text-transform: uppercase; cursor: pointer;
     transition: all .18s;
@@ -335,27 +336,27 @@ const CSS = `
     background: color-mix(in srgb, var(--accent) 6%, transparent);
   }
   .gexp-output-copy.is-copied {
-    color: #4ade80;
-    border-color: rgba(34,197,94,.35);
-    background: rgba(34,197,94,.06);
+    color: #18D49E;
+    border-color: rgba(24,212,158,.35);
+    background: rgba(24,212,158,.06);
   }
   .gexp-output-body {
     padding: 12px 14px; max-height: 220px;
     overflow-y: auto;
-    font-family: 'IBM Plex Mono', ui-monospace, monospace;
+    font-family: 'JetBrains Mono', ui-monospace, monospace;
     font-size: 11.5px; line-height: 1.65;
-    color: #E7E9EE; word-break: break-all;
+    color: #EEF0F5; word-break: break-all;
     white-space: pre-wrap;
   }
   .gexp-output-body::-webkit-scrollbar { width: 8px; }
   .gexp-output-body::-webkit-scrollbar-thumb {
-    background: rgba(255,255,255,.08); border-radius: 99px;
+    background: rgba(255,255,255,.08); border-radius: 4px;
   }
 
   /* ---------- Download modal ---------- */
   .gexp-dl-overlay {
     position: fixed; inset: 0;
-    background: rgba(4,6,9,.78);
+    background: rgba(6,7,9,.80);
     backdrop-filter: blur(10px);
     -webkit-backdrop-filter: blur(10px);
     display: flex; align-items: center; justify-content: center;
@@ -364,15 +365,15 @@ const CSS = `
   }
   .gexp-dl-modal {
     width: 100%; max-width: 460px;
-    background: linear-gradient(180deg, #12161F, #0C1017);
+    background: linear-gradient(180deg, #151820, #0B0D12);
     border: 1px solid rgba(255,255,255,.10);
     border-radius: 16px;
-    color: #E7E9EE;
-    font-family: Inter, ui-sans-serif, system-ui, -apple-system, sans-serif;
+    color: #EEF0F5;
+    font-family: var(--font-sans, 'Plus Jakarta Sans', ui-sans-serif, system-ui, -apple-system, sans-serif);
     overflow: hidden;
     position: relative;
-    animation: gexpDlIn .24s cubic-bezier(.2,.8,.25,1);
-    box-shadow: 0 40px 100px -30px rgba(0,0,0,.95);
+    animation: gexpDlIn .24s cubic-bezier(0.16, 1, 0.3, 1);
+    box-shadow: 0 40px 100px -30px rgba(0,0,0,.95), inset 0 1px 0 rgba(255,255,255,.06);
   }
   .gexp-dl-modal::before {
     content: '';
@@ -388,22 +389,22 @@ const CSS = `
   .gexp-dl-icon { color: var(--accent); flex-shrink: 0; margin-top: 2px; }
   .gexp-dl-title {
     margin: 0; font-size: 16px; font-weight: 700;
-    letter-spacing: -.01em; color: #FFFFFF;
+    letter-spacing: -.01em; color: #EEF0F5;
   }
   .gexp-dl-sub {
     margin: 5px 0 0;
-    font-family: 'IBM Plex Mono', ui-monospace, monospace;
-    font-size: 11px; line-height: 1.6; color: #8892A3;
+    font-family: 'JetBrains Mono', ui-monospace, monospace;
+    font-size: 11px; line-height: 1.6; color: #949CAB;
   }
   .gexp-dl-close {
     margin-left: auto;
     width: 28px; height: 28px;
     display: inline-flex; align-items: center; justify-content: center;
     border-radius: 8px; border: 1px solid rgba(255,255,255,.09);
-    background: rgba(255,255,255,.025); color: #8892A3;
+    background: rgba(255,255,255,.025); color: #949CAB;
     cursor: pointer; transition: all .18s;
   }
-  .gexp-dl-close:hover { color: #E7E9EE; background: rgba(255,255,255,.06); }
+  .gexp-dl-close:hover { color: #EEF0F5; background: rgba(255,255,255,.06); }
 
   .gexp-dl-body {
     padding: 6px 22px 18px;
@@ -411,9 +412,9 @@ const CSS = `
   }
   .gexp-dl-group { display: flex; flex-direction: column; gap: 8px; }
   .gexp-dl-label {
-    font-family: 'IBM Plex Mono', ui-monospace, monospace;
+    font-family: 'JetBrains Mono', ui-monospace, monospace;
     font-size: 10px; font-weight: 700;
-    letter-spacing: .14em; text-transform: uppercase; color: #545E6E;
+    letter-spacing: .14em; text-transform: uppercase; color: #5B6474;
   }
   .gexp-dl-options { display: grid; gap: 8px; }
   .gexp-dl-options.is-2 { grid-template-columns: 1fr 1fr; }
@@ -422,14 +423,14 @@ const CSS = `
     padding: 10px 12px; border-radius: 10px;
     border: 1px solid rgba(255,255,255,.09);
     background: rgba(255,255,255,.02);
-    color: #8892A3; cursor: pointer; text-align: left;
-    font-family: 'IBM Plex Mono', ui-monospace, monospace;
+    color: #949CAB; cursor: pointer; text-align: left;
+    font-family: 'JetBrains Mono', ui-monospace, monospace;
     font-size: 11.5px; font-weight: 600;
     transition: all .16s;
   }
-  .gexp-dl-opt:hover { color: #E7E9EE; border-color: rgba(255,255,255,.18); background: rgba(255,255,255,.04); }
+  .gexp-dl-opt:hover { color: #EEF0F5; border-color: rgba(255,255,255,.18); background: rgba(255,255,255,.04); }
   .gexp-dl-opt.is-active {
-    color: #FFFFFF;
+    color: #EEF0F5;
     border-color: color-mix(in srgb, var(--accent) 50%, transparent);
     background: color-mix(in srgb, var(--accent) 10%, transparent);
     box-shadow: 0 0 22px -12px color-mix(in srgb, var(--accent) 60%, transparent);
@@ -439,10 +440,10 @@ const CSS = `
   .gexp-dl-opt-main { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
   .gexp-dl-opt-name { font-weight: 700; letter-spacing: .02em; }
   .gexp-dl-opt-desc {
-    font-size: 10px; font-weight: 500; color: #545E6E;
+    font-size: 10px; font-weight: 500; color: #5B6474;
     letter-spacing: 0; white-space: normal; line-height: 1.45;
   }
-  .gexp-dl-opt.is-active .gexp-dl-opt-desc { color: rgba(255,255,255,.55); }
+  .gexp-dl-opt.is-active .gexp-dl-opt-desc { color: rgba(238,240,245,.6); }
 
   .gexp-dl-foot {
     display: flex; justify-content: flex-end; gap: 10px;
@@ -463,14 +464,15 @@ const CSS = `
 
   .gexp-table {
     width: 100%; border-collapse: collapse;
-    font-family: 'IBM Plex Mono', ui-monospace, monospace;
+    font-family: 'JetBrains Mono', ui-monospace, monospace;
+    font-variant-numeric: tabular-nums;
     font-size: 12px;
   }
   .gexp-th {
     padding: 11px 14px; text-align: left;
     font-size: 10px; font-weight: 700;
     letter-spacing: .08em; text-transform: uppercase;
-    color: #8892A3; background: rgba(0,0,0,.2);
+    color: #949CAB; background: rgba(0,0,0,.22);
     border-bottom: 1px solid rgba(255,255,255,.08);
     white-space: nowrap;
   }
@@ -480,15 +482,15 @@ const CSS = `
   .gexp-td {
     padding: 11px 14px;
     border-bottom: 1px solid rgba(255,255,255,.04);
-    color: #E7E9EE; vertical-align: middle;
+    color: #EEF0F5; vertical-align: middle;
   }
-  .gexp-td.muted { color: #8892A3; }
+  .gexp-td.muted { color: #949CAB; }
   .gexp-td.right { text-align: right; }
   .gexp-td.date { font-weight: 700; }
 
   .gexp-pill {
     display: inline-flex;
-    padding: 2px 8px; border-radius: 99px;
+    padding: 2px 8px; border-radius: 5px;
     font-size: 10px; font-weight: 700;
     letter-spacing: .04em; border: 1px solid;
   }
@@ -498,9 +500,9 @@ const CSS = `
     border-color: color-mix(in srgb, var(--accent) 30%, transparent);
   }
   .gexp-pill.gex {
-    color: #60A5FA;
-    background: rgba(96,165,250,.08);
-    border-color: rgba(96,165,250,.30);
+    color: #4DA6FF;
+    background: rgba(77,166,255,.08);
+    border-color: rgba(77,166,255,.30);
   }
 
   .gexp-actions { display: inline-flex; align-items: center; gap: 6px; }
@@ -510,13 +512,13 @@ const CSS = `
     border-radius: 7px;
     border: 1px solid rgba(255,255,255,.09);
     background: rgba(255,255,255,.025);
-    color: #8892A3; cursor: pointer;
+    color: #949CAB; cursor: pointer;
     transition: all .18s;
   }
   .gexp-btn-icon:hover:not(:disabled) {
-    color: #f87171;
-    border-color: rgba(239,68,68,.42);
-    background: rgba(239,68,68,.08);
+    color: #F45866;
+    border-color: rgba(244,88,102,.42);
+    background: rgba(244,88,102,.08);
   }
   .gexp-btn-icon.gexp-btn-edit:hover:not(:disabled) {
     color: var(--accent);
@@ -527,15 +529,16 @@ const CSS = `
 
   .gexp-empty, .gexp-loading {
     padding: 60px 24px; text-align: center;
-    color: #545E6E;
-    font-family: 'IBM Plex Mono', ui-monospace, monospace;
+    color: #5B6474;
+    font-family: 'JetBrains Mono', ui-monospace, monospace;
     font-size: 12.5px;
   }
-  .gexp-loading { color: #8892A3; }
+  .gexp-loading { color: #949CAB; }
 
   @media (prefers-reduced-motion: reduce) {
     .gexp-sym, .gexp-btn, .gexp-btn-primary, .gexp-output-copy,
     .gexp-btn-icon { transition: none !important; }
+    .gexp-dl-overlay, .gexp-dl-modal, .gexp-dl-modal::before { animation: none !important; }
   }
 `;
 
@@ -817,7 +820,7 @@ export default function AdminGexPage() {
               <Layers size={14} style={{ color: 'var(--accent)' }} />
               <span className="gexp-card-title">Preview</span>
               {preview && !preview.ok && (
-                <span className="gexp-card-sub" style={{ color: '#f87171' }}>Invalid</span>
+                <span className="gexp-card-sub" style={{ color: '#F45866' }}>Invalid</span>
               )}
               {hasPreview && (
                 <span className="gexp-card-sub">Ready to save</span>

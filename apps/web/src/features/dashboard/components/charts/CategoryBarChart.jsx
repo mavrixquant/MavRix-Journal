@@ -19,11 +19,11 @@ function EmptyState() {
         minHeight: 0,
         gap: 8,
         color: chartColors.textDim,
-        fontFamily: "'IBM Plex Mono', monospace",
+        fontFamily: "'JetBrains Mono', monospace",
         fontSize: 12,
         border: `1px dashed ${chartColors.grid}`,
         borderRadius: 10,
-        background: 'rgba(17,21,31,.4)',
+        background: 'rgba(16,18,23,.55)',
       }}
     >
       <svg
@@ -85,7 +85,7 @@ export default function CategoryBarChart({ data, label, horizontal = false }) {
     const valueAxisConfig = baseAxis({
       ticks: {
         color: chartColors.text,
-        font: { family: "'IBM Plex Mono', monospace", size: 10 },
+        font: { family: "'JetBrains Mono', monospace", size: 10 },
         callback: (val) =>
           isMoney ? `$${val}` : `${val > 0 ? '+' : ''}${val}R`,
       },
@@ -94,7 +94,7 @@ export default function CategoryBarChart({ data, label, horizontal = false }) {
     const categoryAxisConfig = baseCategoryAxis({
       ticks: {
         color: chartColors.textLight,
-        font: { family: "'Inter', sans-serif", size: 11, weight: 500 },
+        font: { family: "'Plus Jakarta Sans', sans-serif", size: 11, weight: 500 },
       },
     });
 

@@ -6,9 +6,9 @@ import HealthCheckTestRow from './HealthCheckTestRow';
 const CSS = `
   .hcp-panel {
     border-radius: 14px;
-    background: linear-gradient(180deg, rgba(15,18,26,.72), rgba(15,18,26,.55));
+    background: linear-gradient(180deg, rgba(16,18,23,.86), rgba(11,13,18,.78));
     border: 1px solid rgba(255,255,255,.08);
-    box-shadow: 0 20px 50px -30px rgba(0,0,0,.9);
+    box-shadow: 0 20px 50px -30px rgba(0,0,0,.9), inset 0 1px 0 rgba(255,255,255,.06);
     overflow: hidden;
     transition: border-color .22s ease;
   }
@@ -17,7 +17,8 @@ const CSS = `
     border-color: color-mix(in srgb, var(--accent) 42%, transparent);
     box-shadow:
       0 20px 50px -30px rgba(0,0,0,.9),
-      0 0 30px -16px color-mix(in srgb, var(--accent) 60%, transparent);
+      0 0 30px -16px color-mix(in srgb, var(--accent) 60%, transparent),
+      inset 0 1px 0 rgba(255,255,255,.06);
   }
 
   .hcp-head {
@@ -31,7 +32,7 @@ const CSS = `
     cursor: pointer;
     text-align: left;
     outline: none;
-    font-family: Inter, ui-sans-serif, system-ui, sans-serif;
+    font-family: var(--font-sans, 'Plus Jakarta Sans', ui-sans-serif, system-ui, sans-serif);
     transition: background-color .15s ease;
   }
   .hcp-head:hover { background: rgba(255,255,255,.02); }
@@ -39,8 +40,8 @@ const CSS = `
 
   .hcp-chevron {
     flex-shrink: 0;
-    color: #545E6E;
-    transition: transform .25s cubic-bezier(.2,.8,.25,1), color .2s ease;
+    color: #5B6474;
+    transition: transform .25s cubic-bezier(0.16, 1, 0.3, 1), color .2s ease;
   }
   .hcp-panel.is-expanded .hcp-chevron {
     transform: rotate(180deg);
@@ -50,15 +51,15 @@ const CSS = `
   .hcp-title {
     font-size: 13.5px;
     font-weight: 700;
-    color: #E7E9EE;
+    color: #EEF0F5;
     letter-spacing: -.005em;
   }
   .hcp-desc {
     flex: 1;
     min-width: 0;
-    font-family: 'IBM Plex Mono', ui-monospace, monospace;
+    font-family: 'JetBrains Mono', ui-monospace, monospace;
     font-size: 11px;
-    color: #8892A3;
+    color: #949CAB;
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
@@ -77,25 +78,26 @@ const CSS = `
     min-width: 24px;
     height: 20px;
     padding: 0 8px;
-    border-radius: 10px;
-    font-family: 'IBM Plex Mono', ui-monospace, monospace;
+    border-radius: 5px;
+    font-family: 'JetBrains Mono', ui-monospace, monospace;
+    font-variant-numeric: tabular-nums;
     font-size: 10.5px;
     font-weight: 700;
     letter-spacing: .02em;
     border: 1px solid;
   }
   .hcp-badge.pass {
-    color: #4ade80;
-    background: rgba(34,197,94,.08);
-    border-color: rgba(34,197,94,.28);
+    color: #18D49E;
+    background: rgba(24,212,158,.08);
+    border-color: rgba(24,212,158,.28);
   }
   .hcp-badge.fail {
-    color: #f87171;
-    background: rgba(239,68,68,.08);
-    border-color: rgba(239,68,68,.28);
+    color: #F45866;
+    background: rgba(244,88,102,.08);
+    border-color: rgba(244,88,102,.28);
   }
   .hcp-badge.skip {
-    color: #8892A3;
+    color: #949CAB;
     background: rgba(255,255,255,.03);
     border-color: rgba(255,255,255,.10);
   }
@@ -103,18 +105,13 @@ const CSS = `
     color: var(--accent);
     background: color-mix(in srgb, var(--accent) 10%, transparent);
     border-color: color-mix(in srgb, var(--accent) 30%, transparent);
-    animation: hcpPulse 1.4s ease-in-out infinite;
-  }
-  @keyframes hcpPulse {
-    0%, 100% { opacity: 1; }
-    50%      { opacity: .55; }
   }
 
   .hcp-total {
     flex-shrink: 0;
-    font-family: 'IBM Plex Mono', ui-monospace, monospace;
+    font-family: 'JetBrains Mono', ui-monospace, monospace;
     font-size: 10.5px;
-    color: #545E6E;
+    color: #5B6474;
     letter-spacing: .02em;
     padding-left: 8px;
     border-left: 1px solid rgba(255,255,255,.06);
@@ -125,7 +122,7 @@ const CSS = `
   .hcp-body {
     border-top: 1px solid rgba(255,255,255,.05);
     background: rgba(0,0,0,.14);
-    animation: hcpFadeIn .22s ease;
+    animation: hcpFadeIn .22s cubic-bezier(0.16, 1, 0.3, 1);
   }
   @keyframes hcpFadeIn {
     from { opacity: 0; transform: translateY(-4px); }
@@ -135,7 +132,6 @@ const CSS = `
   @media (prefers-reduced-motion: reduce) {
     .hcp-chevron, .hcp-head { transition: none !important; }
     .hcp-body { animation: none !important; }
-    .hcp-badge.running { animation: none !important; }
   }
 
   @media (max-width: 700px) {
@@ -202,8 +198,8 @@ export default function HealthCheckPhasePanel({
               <div
                 style={{
                   padding: '12px 16px',
-                  color: '#8892A3',
-                  fontFamily: "'IBM Plex Mono', monospace",
+                  color: '#949CAB',
+                  fontFamily: "'JetBrains Mono', monospace",
                   fontSize: 11,
                 }}
               >

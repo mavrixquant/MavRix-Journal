@@ -16,9 +16,9 @@ const CSS = `
     display: flex; align-items: center; gap: 16px;
     padding: 20px 24px;
     border-radius: 14px;
-    background: linear-gradient(180deg, rgba(15,18,26,.72), rgba(15,18,26,.55));
-    border: 1px solid rgba(255,255,255,.08);
-    box-shadow: 0 20px 50px -30px rgba(0,0,0,.9);
+    background: linear-gradient(180deg, rgba(16,18,23,.86), rgba(11,13,18,.78));
+    border: 1px solid rgba(255,255,255,.07);
+    box-shadow: 0 20px 50px -30px rgba(0,0,0,.9), inset 0 1px 0 rgba(255,255,255,.06);
   }
   .asp-stat-icon {
     width: 48px; height: 48px;
@@ -32,20 +32,21 @@ const CSS = `
   }
   .asp-stat-meta { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
   .asp-stat-label {
-    font-family: 'IBM Plex Mono', ui-monospace, monospace;
+    font-family: 'JetBrains Mono', ui-monospace, monospace;
     font-size: 10px; font-weight: 700;
     letter-spacing: .14em; text-transform: uppercase;
-    color: #545E6E;
+    color: #5B6474;
   }
   .asp-stat-value {
-    font-family: 'IBM Plex Mono', ui-monospace, monospace;
+    font-family: 'JetBrains Mono', ui-monospace, monospace;
     font-size: 26px; font-weight: 700;
-    color: #E7E9EE; letter-spacing: -.01em;
+    color: #EEF0F5; letter-spacing: -.01em;
     line-height: 1.1;
+    font-variant-numeric: tabular-nums;
   }
   .asp-stat-sub {
-    font-family: 'IBM Plex Mono', ui-monospace, monospace;
-    font-size: 10.5px; color: #545E6E;
+    font-family: 'JetBrains Mono', ui-monospace, monospace;
+    font-size: 10.5px; color: #5B6474;
   }
   .asp-stat-actions {
     margin-left: auto;
@@ -56,9 +57,9 @@ const CSS = `
 
   .asp-card {
     border-radius: 14px;
-    background: linear-gradient(180deg, rgba(15,18,26,.72), rgba(15,18,26,.55));
-    border: 1px solid rgba(255,255,255,.08);
-    box-shadow: 0 20px 50px -30px rgba(0,0,0,.9);
+    background: linear-gradient(180deg, rgba(16,18,23,.86), rgba(11,13,18,.78));
+    border: 1px solid rgba(255,255,255,.07);
+    box-shadow: 0 20px 50px -30px rgba(0,0,0,.9), inset 0 1px 0 rgba(255,255,255,.06);
     overflow: hidden;
   }
   .asp-card-head {
@@ -68,11 +69,11 @@ const CSS = `
   }
   .asp-card-title {
     font-size: 13px; font-weight: 700;
-    color: #E7E9EE;
+    color: #EEF0F5;
   }
   .asp-card-note {
     margin-left: auto;
-    font-family: 'IBM Plex Mono', ui-monospace, monospace;
+    font-family: 'JetBrains Mono', ui-monospace, monospace;
     font-size: 10px; letter-spacing: .06em;
     text-transform: uppercase; color: var(--accent);
     opacity: .85;
@@ -83,14 +84,15 @@ const CSS = `
   .asp-input {
     flex: 1; min-width: 220px;
     padding: 9px 12px;
-    background: rgba(10,13,19,.6);
+    background: rgba(6,7,9,.65);
     border: 1px solid rgba(255,255,255,.1);
     border-radius: 10px;
-    color: #E7E9EE;
-    font-family: 'IBM Plex Mono', ui-monospace, monospace;
+    color: #EEF0F5;
+    font-family: 'JetBrains Mono', ui-monospace, monospace;
     font-size: 12.5px;
     outline: none;
     box-sizing: border-box;
+    transition: border-color .18s cubic-bezier(0.16, 1, 0.3, 1), box-shadow .2s cubic-bezier(0.16, 1, 0.3, 1);
   }
   .asp-input:focus { border-color: var(--accent); box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 15%, transparent); }
 
@@ -100,37 +102,41 @@ const CSS = `
     border-radius: 10px;
     border: 1px solid rgba(255,255,255,.1);
     background: rgba(255,255,255,.03);
-    color: #8892A3;
-    font-family: 'IBM Plex Mono', ui-monospace, monospace;
+    color: #949CAB;
+    font-family: 'JetBrains Mono', ui-monospace, monospace;
     font-size: 11.5px; font-weight: 600;
     cursor: pointer;
-    transition: all .18s;
+    transition: all .18s cubic-bezier(0.16, 1, 0.3, 1);
     white-space: nowrap;
   }
   .asp-btn:hover:not(:disabled) {
-    color: #E7E9EE;
+    color: #EEF0F5;
     border-color: rgba(255,255,255,.22);
     background: rgba(255,255,255,.06);
   }
   .asp-btn:disabled { opacity: .4; cursor: not-allowed; }
   .asp-btn.danger {
-    color: #f87171;
-    border-color: rgba(239,68,68,.35);
-    background: rgba(239,68,68,.05);
+    color: #F45866;
+    border-color: rgba(244,88,102,.35);
+    background: rgba(244,88,102,.05);
   }
   .asp-btn.danger:hover:not(:disabled) {
-    background: rgba(239,68,68,.12);
-    border-color: rgba(239,68,68,.55);
+    background: rgba(244,88,102,.12);
+    border-color: rgba(244,88,102,.55);
+    color: #FF8A95;
   }
 
   .asp-hint {
     margin: 0;
-    font-family: 'IBM Plex Mono', ui-monospace, monospace;
+    font-family: 'JetBrains Mono', ui-monospace, monospace;
     font-size: 11.5px;
     line-height: 1.65;
-    color: #8892A3;
+    color: #949CAB;
   }
-  .asp-hint strong { color: #E7E9EE; font-weight: 700; }
+  .asp-hint strong { color: #EEF0F5; font-weight: 700; }
+  @media (prefers-reduced-motion: reduce) {
+    .asp-input, .asp-btn { transition: none !important; }
+  }
 `;
 
 export default function AdminSessionsPage() {
@@ -199,7 +205,7 @@ export default function AdminSessionsPage() {
 
         <div className="asp-card">
           <div className="asp-card-head">
-            <Power size={14} style={{ color: '#ef4444' }} />
+            <Power size={14} style={{ color: '#F45866' }} />
             <span className="asp-card-title">Force disconnect a user</span>
           </div>
           <div className="asp-card-body">

@@ -59,8 +59,8 @@ function StrategyPicker({ strategies, selectedIds, onChange }) {
                   <span
                     className="af-strat-dot"
                     style={{
-                      background: s.color || '#8892A3',
-                      boxShadow: `0 0 6px ${s.color || '#8892A3'}aa`,
+                      background: s.color || '#949CAB',
+                      boxShadow: `0 0 6px ${s.color || '#949CAB'}aa`,
                     }}
                   />
                   <span className="af-strat-name">{s.name}</span>

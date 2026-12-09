@@ -1,4 +1,4 @@
-import { useMemo } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Pencil, Plus, Wallet, TrendingUp } from 'lucide-react';
 
@@ -8,6 +8,7 @@ import { useDashboardAccount } from '@/app/providers/useDashboardAccount';
 import { usePageHeader } from '@/app/layout/PageHeaderProvider';
 import { useAccounts } from '@/shared/api/accounts';
 import EmptyState from '@/shared/components/EmptyState';
+import Portal from '@/shared/components/Portal';
 
 import { useEnrichedTrades } from '@/features/dashboard/hooks/useEnrichedTrades';
 import { useUserLayouts } from '@/features/dashboard/hooks/useUserLayouts';
@@ -44,6 +45,9 @@ export default function DashboardView({ kind, header = null }) {
   const { isLoading: accountsLoading } = useAccounts();
   const isBacktest = kind === 'backtest';
 
+  const [fabOpen, setFabOpen] = useState(false);
+  const fabRef = useRef(null);
+
   const compatibleAccounts = useMemo(
     () =>
       (state.accounts || []).filter((a) =>
@@ -72,6 +76,28 @@ export default function DashboardView({ kind, header = null }) {
       ? { title: 'Backtester Dashboard', badge: account?.type, badgeVariant: 'is-backtest' }
       : { title: 'Journal Dashboard', badge: account?.type }
   );
+
+  useEffect(() => {
+    if (editor.editMode) setFabOpen(false);
+  }, [editor.editMode]);
+
+  useEffect(() => {
+    if (!fabOpen) return undefined;
+    const handlePointerDown = (e) => {
+      if (fabRef.current && !fabRef.current.contains(e.target)) {
+        setFabOpen(false);
+      }
+    };
+    const handleKeyDown = (e) => {
+      if (e.key === 'Escape') setFabOpen(false);
+    };
+    document.addEventListener('pointerdown', handlePointerDown);
+    document.addEventListener('keydown', handleKeyDown);
+    return () => {
+      document.removeEventListener('pointerdown', handlePointerDown);
+      document.removeEventListener('keydown', handleKeyDown);
+    };
+  }, [fabOpen]);
 
   const bootstrapping =
     !user ||
@@ -107,16 +133,56 @@ export default function DashboardView({ kind, header = null }) {
       <DashboardGrid editor={editor} layouts={layouts} activeId={activeId} gridMetrics={gridMetrics} />
 
       {!editor.editMode && (
-        <div className="dfab">
-          <button type="button" className="ghost" onClick={editor.enterEdit}>
-            <Pencil size={14} /><span>Customize</span>
-          </button>
-          {!isBacktest && (
-            <button type="button" className="solid" onClick={() => navigate('/journal/logs?addTrade=1')}>
-              <Plus size={15} /><span>Add trade</span>
+        <Portal>
+          <div ref={fabRef} className={`dfab${fabOpen ? ' is-open' : ''}`}>
+            <div
+              id="dashboard-fab-menu"
+              className="dfab-menu"
+              role="menu"
+              aria-hidden={!fabOpen}
+            >
+              <button
+                type="button"
+                role="menuitem"
+                className="dfab-item ghost"
+                tabIndex={fabOpen ? 0 : -1}
+                onClick={() => {
+                  setFabOpen(false);
+                  editor.enterEdit();
+                }}
+              >
+                <Pencil size={14} />
+                <span>Customize</span>
+              </button>
+              {!isBacktest && (
+                <button
+                  type="button"
+                  role="menuitem"
+                  className="dfab-item solid"
+                  tabIndex={fabOpen ? 0 : -1}
+                  onClick={() => {
+                    setFabOpen(false);
+                    navigate('/journal/logs?addTrade=1');
+                  }}
+                >
+                  <Plus size={15} />
+                  <span>Add trade</span>
+                </button>
+              )}
+            </div>
+
+            <button
+              type="button"
+              className="dfab-trigger"
+              aria-expanded={fabOpen}
+              aria-controls="dashboard-fab-menu"
+              aria-label={fabOpen ? 'Close quick actions' : 'Open quick actions'}
+              onClick={() => setFabOpen((v) => !v)}
+            >
+              <Plus size={20} className="dfab-trigger-icon" />
             </button>
-          )}
-        </div>
+          </div>
+        </Portal>
       )}
     </div>
   );

@@ -21,7 +21,7 @@ import {
 const LEGEND_CSS = `
   .mk-ind button { opacity: .45; transition: opacity .12s, color .12s; cursor: pointer; }
   .mk-ind:hover button, .mk-ind button:focus-visible { opacity: 1; }
-  .mk-ind button:hover { color: #E7E9EE; }
+  .mk-ind button:hover { color: #EEF0F5; }
   @media (hover: none) { .mk-ind button { opacity: .85; } }
   @media (prefers-reduced-motion: reduce) { .mk-ind button { transition: none; } }
 `;
@@ -76,7 +76,7 @@ const CandlestickChart = forwardRef(function CandlestickChart({
   chartType = 'candles', enabledIndicators = [], onToggleIndicator,
   logScale = false, magnet = false,
   tool = 'cursor', onToolChange,
-  drawings = [], onDrawingsChange, selectedId = null, onSelect, drawColor = '#F5B544',
+  drawings = [], onDrawingsChange, selectedId = null, onSelect, drawColor = '#E4B45A',
   markers = [], trades = [], showTrades = true, showTradeLabels = false, onSelectTrade,
   focus = null, fitKey = null, fitMode = 'recent',
   hasMoreOlder = false, onRequestOlder, displayOffset = 0, onAtEdgeChange,
@@ -165,7 +165,7 @@ const CandlestickChart = forwardRef(function CandlestickChart({
     const chart = createChart(el, {
       layout: {
         background: { type: ColorType.Solid, color: 'transparent' }, textColor: chartTheme.text,
-        fontFamily: "'IBM Plex Mono', monospace", fontSize: 11, attributionLogo: false,
+        fontFamily: "'JetBrains Mono', monospace", fontSize: 11, attributionLogo: false,
         panes: { separatorColor: chartTheme.border, separatorHoverColor: 'rgba(255,255,255,.12)' },
       },
       grid: { vertLines: { color: chartTheme.grid }, horzLines: { color: chartTheme.grid } },
@@ -680,7 +680,7 @@ const CandlestickChart = forwardRef(function CandlestickChart({
         const style = lineMap[cat] || lineMap.gex || {};
         if (style.visible === false) return; // Hidden by user
 
-        const color = style.color || '#F5B544';
+        const color = style.color || '#E4B45A';
         const lineWidth = style.width || 2;
         const lineStyle = LS[style.lineStyle] ?? (style.dash ? LineStyle.Dashed : LineStyle.Solid);
 
@@ -745,7 +745,7 @@ const CandlestickChart = forwardRef(function CandlestickChart({
       const out = document.createElement('canvas');
       out.width = src.width; out.height = src.height;
       const ctx = out.getContext('2d');
-      ctx.fillStyle = '#0A0D13'; ctx.fillRect(0, 0, out.width, out.height); ctx.drawImage(src, 0, 0);
+      ctx.fillStyle = '#060709'; ctx.fillRect(0, 0, out.width, out.height); ctx.drawImage(src, 0, 0);
       out.toBlob((blob) => {
         if (!blob) return;
         const url = URL.createObjectURL(blob);
@@ -840,7 +840,7 @@ const CandlestickChart = forwardRef(function CandlestickChart({
             renderTrigger={({ ref, onClick, open }) => (
               <button
                 ref={ref} type="button" className={`mk-swatch${open ? ' is-on' : ''}`} onClick={onClick}
-                style={{ background: 'conic-gradient(from 90deg, #ff5c5c, #f5b544, #35c4a1, #5ea8ff, #b58cff, #ff5c5c)' }}
+                style={{ background: 'conic-gradient(from 90deg, #F45866, #E4B45A, #18D49E, #4DA6FF, #B388FF, #F45866)' }}
                 aria-haspopup="dialog" aria-expanded={open} aria-label="More colours" title="More colours"
               />
             )}
@@ -848,7 +848,7 @@ const CandlestickChart = forwardRef(function CandlestickChart({
           <span className="mk-sel-sep" />
           <button type="button" className="mk-sel-del" style={{ color: 'inherit' }} onClick={() => setDlg({ kind: 'drawing', id: selected.id })} aria-label="Drawing settings" title="Settings (double-click)"><Settings2 size={13} /></button>
           <button type="button" className="mk-sel-del" style={{ color: 'inherit' }} onClick={() => duplicateDrawing(selected)} aria-label="Duplicate drawing" title="Duplicate"><Copy size={13} /></button>
-          <button type="button" className="mk-sel-del" style={{ color: selected.locked ? '#F5B544' : 'inherit' }} onClick={() => onDrawingsChange?.(drawings.map((d) => (d.id === selected.id ? { ...d, locked: !d.locked } : d)))} aria-pressed={!!selected.locked} aria-label={selected.locked ? 'Unlock drawing' : 'Lock drawing'} title={selected.locked ? 'Unlock' : 'Lock'}>{selected.locked ? <Lock size={13} /> : <Unlock size={13} />}</button>
+          <button type="button" className="mk-sel-del" style={{ color: selected.locked ? '#E4B45A' : 'inherit' }} onClick={() => onDrawingsChange?.(drawings.map((d) => (d.id === selected.id ? { ...d, locked: !d.locked } : d)))} aria-pressed={!!selected.locked} aria-label={selected.locked ? 'Unlock drawing' : 'Lock drawing'} title={selected.locked ? 'Unlock' : 'Lock'}>{selected.locked ? <Lock size={13} /> : <Unlock size={13} />}</button>
           <button type="button" className="mk-sel-del" onClick={removeSelected} aria-label="Delete drawing" title="Delete (Del)"><Trash2 size={13} /></button>
         </div>
       )}

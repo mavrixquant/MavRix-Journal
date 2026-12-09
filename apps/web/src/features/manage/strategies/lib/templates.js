@@ -6,7 +6,7 @@ export const STRATEGY_TEMPLATES = [
   {
     key: 'orb',
     name: 'Opening Range Breakout',
-    color: '#F59E0B',
+    color: '#E4B45A',
     direction: null,
     timeframe: '5m',
     sessions: ['NY AM'],
@@ -23,7 +23,7 @@ export const STRATEGY_TEMPLATES = [
   {
     key: 'vwap',
     name: 'VWAP Reversion',
-    color: '#4C8BF5',
+    color: '#4DA6FF',
     direction: null,
     timeframe: '5m',
     sessions: ['NY AM', 'NY PM'],
@@ -40,7 +40,7 @@ export const STRATEGY_TEMPLATES = [
   {
     key: 'trend',
     name: 'Trend Pullback',
-    color: '#35C4A1',
+    color: '#18D49E',
     direction: null,
     timeframe: '15m',
     sessions: ['London', 'NY AM'],
@@ -57,7 +57,7 @@ export const STRATEGY_TEMPLATES = [
   {
     key: 'sweep',
     name: 'Liquidity Sweep Reversal',
-    color: '#A78BFA',
+    color: '#B388FF',
     direction: null,
     timeframe: '1m',
     sessions: ['London', 'NY Pre-Market', 'NY AM'],

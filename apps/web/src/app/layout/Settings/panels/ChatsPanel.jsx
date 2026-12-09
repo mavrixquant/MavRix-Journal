@@ -71,7 +71,7 @@ function BlockedUsersSection() {
           />
           <span
             style={{
-              fontFamily: "'IBM Plex Mono', monospace",
+              fontFamily: "'JetBrains Mono', ui-monospace, monospace",
               fontSize: 12.5,
               color: 'var(--ink-2)',
               letterSpacing: '.01em',
@@ -106,7 +106,7 @@ function BlockedUsersSection() {
                   background: 'rgba(255,255,255,.05)',
                   border: '1px solid rgba(255,255,255,.1)',
                   color: 'var(--ink-2)',
-                  fontFamily: "'IBM Plex Mono', monospace",
+                  fontFamily: "'JetBrains Mono', ui-monospace, monospace",
                   fontSize: 12,
                   fontWeight: 700,
                   display: 'inline-flex',
@@ -145,7 +145,7 @@ function BlockedUsersSection() {
                 </div>
                 <div
                   style={{
-                    fontFamily: "'IBM Plex Mono', monospace",
+                    fontFamily: "'JetBrains Mono', ui-monospace, monospace",
                     fontSize: 11,
                     color: 'var(--ink-3)',
                     overflow: 'hidden',

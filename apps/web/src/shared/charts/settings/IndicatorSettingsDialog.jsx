@@ -1,5 +1,5 @@
 import { useMemo, useRef, useState } from 'react';
-import { INDICATOR_BY_ID, indicatorStore } from '../indicators';
+import { INDICATOR_BY_ID, indicatorStore, resolveIndicator } from '../indicators';
 import { composeColor, parseColor } from '../../utils/colorUtil';
 import {
   CheckField, ColorField, LineStyleField, NumberField, Note, RangeField, Row, SelectField, Section, WidthField,
@@ -11,7 +11,7 @@ import SettingsDialog from './SettingsDialog';
  * the snapshot taken when the dialog opened.
  */
 export default function IndicatorSettingsDialog({ indicatorId, onClose }) {
-  const ind = INDICATOR_BY_ID[indicatorId];
+  const ind = resolveIndicator(indicatorId) || INDICATOR_BY_ID[indicatorId];
   const snapshot = useRef(indicatorStore.snapshot(indicatorId));
   const [, force] = useState(0);
   const [tab, setTab] = useState('inputs');

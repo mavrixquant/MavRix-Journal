@@ -30,7 +30,7 @@ function ResultTag({ value }) {
 
 function DirText({ value }) {
   if (!value) return '—';
-  const color = value === 'Long' ? '#35C4A1' : '#FF5C5C';
+  const color = value === 'Long' ? '#18D49E' : '#F45866';
   return <span style={{ color, fontWeight: 600 }}>{value}</span>;
 }
 
@@ -165,10 +165,10 @@ export default function TradeTable() {
     return (
       <div
         style={{
-          color: '#545E6E',
+          color: '#5B6474',
           textAlign: 'center',
           padding: 20,
-          fontFamily: "'IBM Plex Mono', monospace",
+          fontFamily: "'JetBrains Mono', monospace",
           fontSize: 12,
         }}
       >

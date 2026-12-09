@@ -1,10 +1,10 @@
 
 import { useSyncExternalStore, useMemo } from 'react';
 
-const DEFAULT_ACCENT = '#F59E0B';
-const DEFAULT_ACCENT_2 = '#FDE68A';
-const DEFAULT_SOFT = 'rgba(245,158,11,.10)';
-const DEFAULT_SOFT2 = 'rgba(245,158,11,.28)';
+const DEFAULT_ACCENT = '#E4B45A';
+const DEFAULT_ACCENT_2 = '#F6DA98';
+const DEFAULT_SOFT = 'rgba(228,180,90,.11)';
+const DEFAULT_SOFT2 = 'rgba(228,180,90,.28)';
 
 
 const listeners = new Set();

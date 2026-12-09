@@ -14,9 +14,9 @@ const CSS = `
   .asy-tile {
     padding: 18px 20px;
     border-radius: 14px;
-    background: linear-gradient(180deg, rgba(15,18,26,.72), rgba(15,18,26,.55));
-    border: 1px solid rgba(255,255,255,.08);
-    box-shadow: 0 20px 50px -30px rgba(0,0,0,.9);
+    background: linear-gradient(180deg, rgba(16,18,23,.86), rgba(11,13,18,.78));
+    border: 1px solid rgba(255,255,255,.07);
+    box-shadow: 0 20px 50px -30px rgba(0,0,0,.9), inset 0 1px 0 rgba(255,255,255,.06);
     display: flex; flex-direction: column; gap: 12px;
   }
   .asy-tile-head {
@@ -31,41 +31,46 @@ const CSS = `
     color: var(--accent);
     flex-shrink: 0;
   }
-  .asy-tile-icon.ok  { color: #35C4A1; background: rgba(53,196,161,.10); border-color: rgba(53,196,161,.30); }
-  .asy-tile-icon.bad { color: #ef4444; background: rgba(239,68,68,.10); border-color: rgba(239,68,68,.30); }
+  .asy-tile-icon.ok  { color: #18D49E; background: rgba(24,212,158,.10); border-color: rgba(24,212,158,.30); }
+  .asy-tile-icon.bad { color: #F45866; background: rgba(244,88,102,.10); border-color: rgba(244,88,102,.30); }
 
   .asy-tile-title {
-    font-family: 'IBM Plex Mono', ui-monospace, monospace;
+    font-family: 'JetBrains Mono', ui-monospace, monospace;
     font-size: 10px; font-weight: 700;
     letter-spacing: .14em; text-transform: uppercase;
-    color: #545E6E;
+    color: #5B6474;
   }
   .asy-tile-value {
-    font-family: 'IBM Plex Mono', ui-monospace, monospace;
+    font-family: 'JetBrains Mono', ui-monospace, monospace;
     font-size: 22px; font-weight: 700;
-    color: #E7E9EE; letter-spacing: -.01em;
+    color: #EEF0F5; letter-spacing: -.01em;
     line-height: 1.15;
+    font-variant-numeric: tabular-nums;
   }
-  .asy-tile-value.ok  { color: #35C4A1; }
-  .asy-tile-value.bad { color: #ef4444; }
+  .asy-tile-value.ok  { color: #18D49E; }
+  .asy-tile-value.bad { color: #F45866; }
 
   .asy-kv {
     display: grid;
     grid-template-columns: 120px 1fr;
     gap: 6px 14px;
-    font-family: 'IBM Plex Mono', ui-monospace, monospace;
+    font-family: 'JetBrains Mono', ui-monospace, monospace;
     font-size: 11.5px;
+    font-variant-numeric: tabular-nums;
   }
-  .asy-kv dt { color: #545E6E; }
-  .asy-kv dd { color: #E7E9EE; margin: 0; word-break: break-all; }
+  .asy-kv dt { color: #5B6474; }
+  .asy-kv dd { color: #EEF0F5; margin: 0; word-break: break-all; }
 
   .asy-loading {
     padding: 60px 24px; text-align: center;
-    color: #8892A3; font-family: 'IBM Plex Mono', ui-monospace, monospace;
+    color: #949CAB; font-family: 'JetBrains Mono', ui-monospace, monospace;
     font-size: 12.5px;
   }
   .spin { animation: asySpin 1s linear infinite; }
   @keyframes asySpin { to { transform: rotate(360deg); } }
+  @media (prefers-reduced-motion: reduce) {
+    .spin { animation: none !important; }
+  }
 `;
 
 function fmtUptime(seconds) {

@@ -1,4 +1,3 @@
-
 import navLogo from '@/assets/navLOGO.png';
 
 const CSS = `
@@ -13,9 +12,9 @@ const CSS = `
     gap: 22px;
     background:
       radial-gradient(900px 520px at 15% -5%, color-mix(in srgb, var(--accent) 8%, transparent), transparent 60%),
-      linear-gradient(180deg, #07090D 0%, #0A0D14 55%, #07090D 100%);
-    font-family: Inter, ui-sans-serif, system-ui, -apple-system, sans-serif;
-    color: #E7E9EE;
+      linear-gradient(180deg, #060709 0%, #0A0B0E 55%, #060709 100%);
+    font-family: var(--font-sans);
+    color: #F2F4F8;
     -webkit-font-smoothing: antialiased;
   }
 
@@ -37,15 +36,15 @@ const CSS = `
     height: 42px;
     width: auto;
     display: block;
-    filter: drop-shadow(0 4px 20px color-mix(in srgb, var(--accent) 40%, transparent));
-    animation: bootIn .55s cubic-bezier(.2,.8,.25,1);
+    filter: drop-shadow(0 4px 20px color-mix(in srgb, var(--accent) 36%, transparent));
+    animation: bootIn .45s cubic-bezier(0.16, 1, 0.3, 1);
   }
 
   .boot-bar {
     position: relative;
-    width: 120px;
+    width: 128px;
     height: 2px;
-    border-radius: 99px;
+    border-radius: 4px;
     overflow: hidden;
     background: rgba(255,255,255,.06);
   }
@@ -62,17 +61,17 @@ const CSS = `
       transparent);
     background-size: 200% 100%;
     background-position: 0% 50%;
-    animation: bootSlide 1.4s linear infinite;
+    animation: bootSlide 1.35s linear infinite;
   }
 
   .boot-label {
     position: relative;
-    font-family: 'IBM Plex Mono', ui-monospace, monospace;
+    font-family: var(--font-mono);
     font-size: 10px;
     font-weight: 700;
     letter-spacing: .22em;
     text-transform: uppercase;
-    color: #8892A3;
+    color: #9098A9;
   }
 
   @keyframes bootIn {

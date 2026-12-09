@@ -11,11 +11,11 @@ const hexToRgba = (hex, a = 1) => {
 export default function AuthBackground({ accent }) {
   const [resolvedAccent] = useState(() => {
     if (accent) return accent;
-    if (typeof window === 'undefined') return '#F59E0B';
+    if (typeof window === 'undefined') return '#E4B45A';
     return (
       getComputedStyle(document.documentElement)
         .getPropertyValue('--accent')
-        .trim() || '#F59E0B'
+        .trim() || '#E4B45A'
     );
   });
 

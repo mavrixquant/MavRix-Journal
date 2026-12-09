@@ -75,7 +75,7 @@ export default function ConfirmDangerModal({
 const CSS = `
   .cdm-overlay {
     position: fixed; inset: 0;
-    background: rgba(4,6,9,.78);
+    background: rgba(6,7,9,.80);
     backdrop-filter: blur(10px);
     display: flex; align-items: center; justify-content: center;
     z-index: 3000; padding: 16px;
@@ -83,15 +83,15 @@ const CSS = `
   }
   .cdm-modal {
     width: 100%; max-width: 460px;
-    background: linear-gradient(180deg, #12161F, #0C1017);
+    background: linear-gradient(180deg, #151820, #0B0D12);
     border: 1px solid rgba(255,255,255,.10);
     border-radius: 16px;
-    color: #E7E9EE;
-    font-family: Inter, ui-sans-serif, system-ui, sans-serif;
+    color: #EEF0F5;
+    font-family: var(--font-sans, 'Plus Jakarta Sans', ui-sans-serif, system-ui, sans-serif);
     overflow: hidden;
     position: relative;
-    animation: cdmIn .24s cubic-bezier(.2,.8,.25,1);
-    box-shadow: 0 40px 100px -30px rgba(0,0,0,.95);
+    animation: cdmIn .24s cubic-bezier(0.16, 1, 0.3, 1);
+    box-shadow: 0 40px 100px -30px rgba(0,0,0,.95), inset 0 1px 0 rgba(255,255,255,.06);
   }
   .cdm-modal::before {
     content: '';
@@ -100,28 +100,28 @@ const CSS = `
     background-size: 200% 100%;
     animation: cdmGrad 4s linear infinite;
   }
-  .cdm-modal.is-danger { --cdm-accent: #ef4444; --cdm-accent-2: #fca5a5; }
+  .cdm-modal.is-danger { --cdm-accent: #F45866; --cdm-accent-2: #FF8A95; }
   .cdm-modal.is-amber  { --cdm-accent: var(--accent); --cdm-accent-2: var(--accent-2); }
 
   .cdm-body { padding: 24px 24px 12px; }
   .cdm-title {
     margin: 0 0 8px;
     font-size: 17px; font-weight: 700;
-    letter-spacing: -.01em; color: #FFFFFF;
+    letter-spacing: -.01em; color: #EEF0F5;
   }
   .cdm-desc {
     margin: 0 0 18px;
     font-size: 13px; line-height: 1.6;
-    color: #8892A3;
-    font-family: 'IBM Plex Mono', ui-monospace, monospace;
+    color: #949CAB;
+    font-family: 'JetBrains Mono', ui-monospace, monospace;
     letter-spacing: .005em;
   }
   .cdm-label {
     display: block; margin-bottom: 6px;
-    font-family: 'IBM Plex Mono', ui-monospace, monospace;
+    font-family: 'JetBrains Mono', ui-monospace, monospace;
     font-size: 10px; font-weight: 700;
     letter-spacing: .14em; text-transform: uppercase;
-    color: #545E6E;
+    color: #5B6474;
   }
   .cdm-label code {
     color: var(--cdm-accent);
@@ -134,11 +134,11 @@ const CSS = `
   }
   .cdm-input {
     width: 100%; padding: 10px 12px;
-    background: rgba(10,13,19,.7);
+    background: rgba(6,7,9,.72);
     border: 1px solid rgba(255,255,255,.1);
     border-radius: 10px;
-    color: #E7E9EE;
-    font-family: 'IBM Plex Mono', ui-monospace, monospace;
+    color: #EEF0F5;
+    font-family: 'JetBrains Mono', ui-monospace, monospace;
     font-size: 13px;
     outline: none;
     box-sizing: border-box;
@@ -157,7 +157,7 @@ const CSS = `
   .cdm-btn {
     padding: 9px 18px;
     border-radius: 10px;
-    font-family: 'IBM Plex Mono', ui-monospace, monospace;
+    font-family: 'JetBrains Mono', ui-monospace, monospace;
     font-size: 11.5px; font-weight: 700;
     letter-spacing: .02em;
     cursor: pointer;
@@ -168,15 +168,15 @@ const CSS = `
   .cdm-cancel {
     background: rgba(255,255,255,.03);
     border-color: rgba(255,255,255,.1);
-    color: #8892A3;
+    color: #949CAB;
   }
   .cdm-cancel:hover:not(:disabled) {
-    color: #E7E9EE;
+    color: #EEF0F5;
     background: rgba(255,255,255,.06);
   }
   .cdm-confirm {
     background: linear-gradient(135deg, var(--cdm-accent), var(--cdm-accent-2));
-    color: #0D1117;
+    color: #060709;
     box-shadow: 0 10px 30px -8px color-mix(in srgb, var(--cdm-accent) 55%, transparent);
   }
   .cdm-confirm:hover:not(:disabled) { transform: translateY(-1px); }
@@ -190,5 +190,9 @@ const CSS = `
   @keyframes cdmGrad {
     0%   { background-position: 0% 50%; }
     100% { background-position: 200% 50%; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .cdm-overlay, .cdm-modal, .cdm-modal::before { animation: none !important; }
+    .cdm-btn, .cdm-input { transition: none !important; }
   }
 `;

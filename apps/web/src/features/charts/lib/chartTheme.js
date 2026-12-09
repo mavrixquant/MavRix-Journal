@@ -1,26 +1,26 @@
 export const chartTheme = {
   background: 'transparent',
 
-  text: '#8892A3',
-  textLight: '#E7E9EE',
+  text: '#949CAB',
+  textLight: '#EEF0F5',
   border: 'rgba(255,255,255,.09)',
   grid: 'rgba(255,255,255,.035)',
   crosshair: 'rgba(255,255,255,.30)',
 
-  up: '#35C4A1',
-  down: '#FF5C5C',
-  upWick: '#2BB392',
-  downWick: '#F04747',
+  up: '#18D49E',
+  down: '#F45866',
+  upWick: '#14B88A',
+  downWick: '#DF4454',
 
-  volumeUp: 'rgba(53, 196, 161, 0.32)',
-  volumeDown: 'rgba(255, 92, 92, 0.32)',
+  volumeUp: 'rgba(24, 212, 158, 0.32)',
+  volumeDown: 'rgba(244, 88, 102, 0.32)',
 
   get accent() {
-    if (typeof window === 'undefined') return '#F59E0B';
+    if (typeof window === 'undefined') return '#E4B45A';
     return (
       getComputedStyle(document.documentElement)
         .getPropertyValue('--accent')
-        .trim() || '#F59E0B'
+        .trim() || '#E4B45A'
     );
   },
 };

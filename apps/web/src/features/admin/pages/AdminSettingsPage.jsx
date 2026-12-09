@@ -11,9 +11,9 @@ const CSS = `
 
   .asg-card {
     border-radius: 14px;
-    background: linear-gradient(180deg, rgba(15,18,26,.72), rgba(15,18,26,.55));
-    border: 1px solid rgba(255,255,255,.08);
-    box-shadow: 0 20px 50px -30px rgba(0,0,0,.9);
+    background: linear-gradient(180deg, rgba(16,18,23,.86), rgba(11,13,18,.78));
+    border: 1px solid rgba(255,255,255,.07);
+    box-shadow: 0 20px 50px -30px rgba(0,0,0,.9), inset 0 1px 0 rgba(255,255,255,.06);
     overflow: hidden;
   }
   .asg-card-head {
@@ -23,11 +23,11 @@ const CSS = `
   }
   .asg-card-title {
     font-size: 13px; font-weight: 700;
-    color: #E7E9EE;
+    color: #EEF0F5;
   }
   .asg-card-note {
     margin-left: auto;
-    font-family: 'IBM Plex Mono', ui-monospace, monospace;
+    font-family: 'JetBrains Mono', ui-monospace, monospace;
     font-size: 10px; letter-spacing: .06em;
     text-transform: uppercase; color: var(--accent);
     opacity: .85;
@@ -51,15 +51,15 @@ const CSS = `
   }
   .asg-row-text { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
   .asg-row-label {
-    font-family: 'IBM Plex Mono', ui-monospace, monospace;
+    font-family: 'JetBrains Mono', ui-monospace, monospace;
     font-size: 11.5px; font-weight: 700;
-    color: #E7E9EE;
+    color: #EEF0F5;
     letter-spacing: .01em;
   }
   .asg-row-desc {
-    font-family: 'IBM Plex Mono', ui-monospace, monospace;
+    font-family: 'JetBrains Mono', ui-monospace, monospace;
     font-size: 10.5px; line-height: 1.55;
-    color: #8892A3;
+    color: #949CAB;
   }
 
   .asg-switch {
@@ -69,7 +69,7 @@ const CSS = `
     background: rgba(255,255,255,.08);
     border: 1px solid rgba(255,255,255,.1);
     cursor: pointer;
-    transition: background .18s, border-color .18s;
+    transition: background .18s cubic-bezier(0.16, 1, 0.3, 1), border-color .18s cubic-bezier(0.16, 1, 0.3, 1);
     flex-shrink: 0;
   }
   .asg-switch.on {
@@ -82,34 +82,34 @@ const CSS = `
     top: 2px; left: 2px;
     width: 18px; height: 18px;
     border-radius: 50%;
-    background: #E7E9EE;
+    background: #EEF0F5;
     box-shadow: 0 2px 6px rgba(0,0,0,.4);
-    transition: transform .18s cubic-bezier(.2,.8,.25,1);
+    transition: transform .18s cubic-bezier(0.16, 1, 0.3, 1);
   }
   .asg-switch.on .asg-switch-dot {
-    background: #0D1117;
+    background: #060709;
     transform: translateX(18px);
   }
 
   .asg-input, .asg-textarea {
     padding: 9px 12px;
-    background: rgba(10,13,19,.6);
+    background: rgba(6,7,9,.65);
     border: 1px solid rgba(255,255,255,.1);
     border-radius: 9px;
-    color: #E7E9EE;
-    font-family: 'IBM Plex Mono', ui-monospace, monospace;
+    color: #EEF0F5;
+    font-family: 'JetBrains Mono', ui-monospace, monospace;
     font-size: 12.5px;
     outline: none;
     box-sizing: border-box;
-    transition: all .18s;
+    transition: all .18s cubic-bezier(0.16, 1, 0.3, 1);
     min-width: 100px;
   }
-  .asg-input.num { width: 130px; text-align: right; }
+  .asg-input.num { width: 130px; text-align: right; font-variant-numeric: tabular-nums; }
   .asg-textarea {
     min-height: 70px;
     resize: vertical;
     width: 100%;
-    font-family: 'Inter', sans-serif;
+    font-family: var(--font-sans, 'Plus Jakarta Sans', ui-sans-serif, system-ui, -apple-system, sans-serif);
     font-size: 13px;
   }
   .asg-input:focus, .asg-textarea:focus {
@@ -131,21 +131,21 @@ const CSS = `
     border-radius: 10px;
     border: 1px solid rgba(255,255,255,.1);
     background: rgba(255,255,255,.03);
-    color: #8892A3;
-    font-family: 'IBM Plex Mono', ui-monospace, monospace;
+    color: #949CAB;
+    font-family: 'JetBrains Mono', ui-monospace, monospace;
     font-size: 11.5px; font-weight: 600;
     cursor: pointer;
-    transition: all .18s;
+    transition: all .18s cubic-bezier(0.16, 1, 0.3, 1);
   }
   .asg-btn:hover:not(:disabled) {
-    color: #E7E9EE;
+    color: #EEF0F5;
     border-color: rgba(255,255,255,.22);
     background: rgba(255,255,255,.06);
   }
   .asg-btn:disabled { opacity: .4; cursor: not-allowed; }
   .asg-btn-primary {
     background: linear-gradient(135deg, var(--accent), var(--accent-2));
-    color: #0D1117;
+    color: #060709;
     border: none;
     font-weight: 700;
     box-shadow: 0 10px 30px -8px color-mix(in srgb, var(--accent) 55%, transparent);
@@ -153,15 +153,18 @@ const CSS = `
   .asg-btn-primary:hover:not(:disabled) { transform: translateY(-1px); }
   .asg-btn-primary:disabled {
     background: color-mix(in srgb, var(--accent) 35%, transparent);
-    color: rgba(13,17,23,.5);
+    color: rgba(6,7,9,.5);
     box-shadow: none;
     transform: none;
   }
 
   .asg-loading {
     padding: 60px 24px; text-align: center;
-    color: #8892A3; font-family: 'IBM Plex Mono', ui-monospace, monospace;
+    color: #949CAB; font-family: 'JetBrains Mono', ui-monospace, monospace;
     font-size: 12.5px;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .asg-switch, .asg-switch-dot, .asg-input, .asg-textarea, .asg-btn { transition: none !important; }
   }
 `;
 

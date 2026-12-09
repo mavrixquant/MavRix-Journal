@@ -1,4 +1,4 @@
-﻿import * as svc from '../services/adminCalendar.service.js';
+import * as svc from '../services/adminCalendar.service.js';
 import { buildActor } from '../lib/buildActor.js';
 
 export async function listEvents(req, res, next) {

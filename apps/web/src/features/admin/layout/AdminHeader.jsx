@@ -52,7 +52,7 @@ export default function AdminHeader({ user, onMobileMenuClick }) {
         alignItems: 'center',
         padding: '0 24px',
         borderBottom: '1px solid rgba(255,255,255,.08)',
-        background: '#0F121A',
+        background: '#0B0D12',
       }}
     >
       <button

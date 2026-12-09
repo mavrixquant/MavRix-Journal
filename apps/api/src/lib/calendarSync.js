@@ -1,4 +1,4 @@
-﻿
+
 import { prisma } from './prisma.js';
 import { broadcastToAll } from './broadcaster.js';
 

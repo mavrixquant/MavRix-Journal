@@ -5,16 +5,16 @@ const CSS = `
   .cs-root {
     --line: rgba(255,255,255,.085);
     --line-soft: rgba(255,255,255,.05);
-    --ink-1: #E7E9EE;
-    --ink-2: #8892A3;
-    --ink-3: #545E6E;
+    --ink-1: #EEF0F5;
+    --ink-2: #949CAB;
+    --ink-3: #5B6474;
 
     min-height: calc(100vh - 120px);
     display: flex;
     align-items: center;
     justify-content: center;
     padding: 32px 16px;
-    font-family: Inter, ui-sans-serif, system-ui, -apple-system, sans-serif;
+    font-family: var(--font-sans, 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif);
     color: var(--ink-1);
     -webkit-font-smoothing: antialiased;
   }
@@ -61,7 +61,7 @@ const CSS = `
     box-shadow: 0 0 40px -8px color-mix(in srgb, var(--accent) 50%, transparent);
   }
   .cs-eyebrow {
-    font-family: 'IBM Plex Mono', ui-monospace, monospace;
+    font-family: 'JetBrains Mono', ui-monospace, monospace;
     font-size: 10px;
     font-weight: 700;
     letter-spacing: .18em;
@@ -72,6 +72,7 @@ const CSS = `
   }
   .cs-title {
     margin: 0 0 10px;
+    font-family: var(--font-display, 'Outfit', system-ui, sans-serif);
     font-size: 22px;
     font-weight: 700;
     letter-spacing: -.02em;
@@ -82,18 +83,18 @@ const CSS = `
     margin: 0;
     font-size: 13.5px;
     line-height: 1.7;
-    color: rgba(255,255,255,.62);
-    font-family: 'IBM Plex Mono', ui-monospace, monospace;
+    color: rgba(255,255,255,.64);
+    font-family: 'JetBrains Mono', ui-monospace, monospace;
     letter-spacing: .01em;
     max-width: 400px;
   }
   .cs-note {
     margin-top: 22px;
-    padding: 8px 14px;
-    border-radius: 999px;
+    padding: 7px 14px;
+    border-radius: 6px;
     background: rgba(255,255,255,.03);
     border: 1px solid var(--line-soft);
-    font-family: 'IBM Plex Mono', ui-monospace, monospace;
+    font-family: 'JetBrains Mono', ui-monospace, monospace;
     font-size: 10.5px;
     font-weight: 600;
     letter-spacing: .08em;

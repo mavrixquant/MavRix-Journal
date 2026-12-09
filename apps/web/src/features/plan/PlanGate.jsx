@@ -9,19 +9,20 @@ const CSS = `
     align-items: center;
     justify-content: center;
     padding: 40px 16px;
-    font-family: Inter, ui-sans-serif, system-ui, sans-serif;
+    font-family: var(--font-sans, 'Plus Jakarta Sans', system-ui, sans-serif);
   }
   .plan-lock-card {
     position: relative;
     max-width: 520px;
     width: 100%;
     padding: 56px 40px 48px;
-    border-radius: 26px;
+    border-radius: 22px;
     background:
       radial-gradient(400px 220px at 50% 0%, color-mix(in srgb, var(--accent) 12%, transparent), transparent 70%),
-      linear-gradient(180deg, rgba(255,255,255,.045), rgba(255,255,255,.012));
+      linear-gradient(180deg, rgba(255,255,255,.045), rgba(255,255,255,.012)),
+      #101217;
     border: 1px solid rgba(255,255,255,.1);
-    box-shadow: 0 40px 90px -50px color-mix(in srgb, var(--accent) 50%, transparent);
+    box-shadow: inset 0 1px 0 rgba(255,255,255,.06), 0 40px 90px -50px color-mix(in srgb, var(--accent) 50%, transparent);
     display: flex;
     flex-direction: column;
     align-items: center;
@@ -50,7 +51,7 @@ const CSS = `
     box-shadow: 0 0 40px -8px color-mix(in srgb, var(--accent) 50%, transparent);
   }
   .plan-lock-eyebrow {
-    font-family: 'IBM Plex Mono', ui-monospace, monospace;
+    font-family: 'JetBrains Mono', ui-monospace, monospace;
     font-size: 10px;
     font-weight: 700;
     letter-spacing: .18em;
@@ -61,18 +62,19 @@ const CSS = `
   }
   .plan-lock-title {
     margin: 0 0 10px;
+    font-family: var(--font-display, 'Outfit', system-ui, sans-serif);
     font-size: 22px;
     font-weight: 700;
     letter-spacing: -.02em;
-    color: #E7E9EE;
+    color: #EEF0F5;
     line-height: 1.2;
   }
   .plan-lock-desc {
     margin: 0 0 6px;
     font-size: 13.5px;
     line-height: 1.7;
-    color: rgba(255,255,255,.62);
-    font-family: 'IBM Plex Mono', ui-monospace, monospace;
+    color: rgba(255,255,255,.64);
+    font-family: 'JetBrains Mono', ui-monospace, monospace;
     max-width: 380px;
   }
   .plan-lock-cta {
@@ -82,7 +84,7 @@ const CSS = `
     background: color-mix(in srgb, var(--accent) 10%, transparent);
     border: 1px solid var(--accent-soft2);
     color: var(--accent);
-    font-family: 'IBM Plex Mono', ui-monospace, monospace;
+    font-family: 'JetBrains Mono', ui-monospace, monospace;
     font-size: 12px;
     font-weight: 700;
     letter-spacing: .02em;

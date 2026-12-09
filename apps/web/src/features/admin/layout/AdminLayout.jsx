@@ -27,7 +27,7 @@ export default function AdminLayout() {
         width: '100%',
         height: 'var(--app-vh, 100vh)',
         overflow: 'hidden',
-        background: '#07090D',
+        background: '#060709',
         position: 'relative',
         zIndex: 1,
       }}

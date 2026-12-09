@@ -87,8 +87,8 @@ function classify(type) {
 
 const KIND_META = {
   bl: { label: 'BL', color: 'var(--accent)' },
-  gex: { label: 'GEX', color: '#378ADD' },
-  other: { label: 'Other', color: '#8892A3' },
+  gex: { label: 'GEX', color: '#4DA6FF' },
+  other: { label: 'Other', color: '#949CAB' },
 };
 
 const fmt = (n) =>
@@ -105,11 +105,11 @@ const CSS = `
   .gxp-root {
     --line: rgba(255,255,255,.085);
     --line-soft: rgba(255,255,255,.05);
-    --ink-1: #E7E9EE;
-    --ink-2: #8892A3;
-    --ink-3: #545E6E;
-    --panel: linear-gradient(180deg, rgba(15,18,26,.74), rgba(15,18,26,.55));
-    --mono: 'IBM Plex Mono', ui-monospace, monospace;
+    --ink-1: #EEF0F5;
+    --ink-2: #949CAB;
+    --ink-3: #5B6474;
+    --panel: linear-gradient(180deg, rgba(16,18,23,.88), rgba(11,13,18,.78));
+    --mono: 'JetBrains Mono', ui-monospace, monospace;
 
     width: 100%;
     margin: 0 auto;
@@ -118,7 +118,7 @@ const CSS = `
     flex-direction: column;
     gap: 16px;
     color: var(--ink-1);
-    font-family: Inter, ui-sans-serif, system-ui, -apple-system, sans-serif;
+    font-family: var(--font-sans);
     -webkit-font-smoothing: antialiased;
   }
   .gxp-root *, .gxp-root *::before, .gxp-root *::after { box-sizing: border-box; }
@@ -127,7 +127,7 @@ const CSS = `
     border-radius: 14px;
     background: var(--panel);
     border: 1px solid var(--line);
-    box-shadow: 0 20px 50px -30px rgba(0,0,0,.9);
+    box-shadow: inset 0 1px 0 rgba(255,255,255,.06), 0 20px 50px -30px rgba(0,0,0,.92);
     overflow: hidden;
   }
 
@@ -160,7 +160,7 @@ const CSS = `
     font-family: var(--mono);
     cursor: pointer;
     text-align: left;
-    transition: all .22s cubic-bezier(.2,.8,.25,1);
+    transition: all .22s var(--ease-out, cubic-bezier(0.16, 1, 0.3, 1));
   }
   .gxp-sym:hover:not(.is-active) { color: var(--ink-1); background: rgba(255,255,255,.04); }
   .gxp-sym.is-active {
@@ -227,7 +227,7 @@ const CSS = `
     font-family: var(--mono);
     font-size: 11px; font-weight: 600; letter-spacing: .04em; text-transform: uppercase;
     text-decoration: none; white-space: nowrap;
-    transition: all .22s cubic-bezier(.2,.8,.25,1);
+    transition: all .22s var(--ease-out, cubic-bezier(0.16, 1, 0.3, 1));
   }
   .gxp-tv-link:hover {
     color: var(--accent);
@@ -252,7 +252,7 @@ const CSS = `
     scrollbar-color: rgba(255,255,255,.1) transparent;
   }
   .gxp-strip::-webkit-scrollbar { height: 6px; }
-  .gxp-strip::-webkit-scrollbar-thumb { background: rgba(255,255,255,.08); border-radius: 99px; }
+  .gxp-strip::-webkit-scrollbar-thumb { background: rgba(255,255,255,.1); border-radius: 4px; }
   .gxp-chip {
     position: relative;
     flex: 0 0 auto;
@@ -267,14 +267,14 @@ const CSS = `
     text-align: left;
     font-family: inherit;
     display: flex; flex-direction: column; gap: 3px;
-    transition: all .16s cubic-bezier(.2,.8,.25,1);
+    transition: all .18s cubic-bezier(0.16, 1, 0.3, 1);
   }
   .gxp-chip:hover { color: var(--ink-1); background: rgba(255,255,255,.05); border-color: rgba(255,255,255,.1); }
   .gxp-chip.is-active {
     color: var(--accent);
     border-color: var(--accent-soft2);
     background: linear-gradient(180deg, color-mix(in srgb, var(--accent) 16%, transparent), color-mix(in srgb, var(--accent) 4%, transparent));
-    box-shadow: 0 0 22px -10px color-mix(in srgb, var(--accent) 55%, transparent), inset 0 1px 0 rgba(255,255,255,.05);
+    box-shadow: 0 0 22px -10px color-mix(in srgb, var(--accent) 55%, transparent), inset 0 1px 0 rgba(255,255,255,.06);
   }
   .gxp-chip.is-active::after {
     content: ''; position: absolute; left: 12px; right: 12px; bottom: -1px; height: 2px;
@@ -289,15 +289,17 @@ const CSS = `
   .gxp-chip.is-active .gxp-chip-wd { color: color-mix(in srgb, var(--accent) 70%, transparent); }
   .gxp-chip-date {
     font-family: var(--mono); font-size: 15px; font-weight: 700; letter-spacing: -.01em; color: var(--ink-1);
+    font-variant-numeric: tabular-nums;
   }
   .gxp-chip.is-active .gxp-chip-date { color: var(--accent); }
   .gxp-chip-date small { font-size: 10.5px; font-weight: 600; color: var(--ink-3); margin-left: 4px; }
   .gxp-chip-meta {
     display: flex; align-items: center; gap: 6px;
     font-family: var(--mono); font-size: 9.5px; font-weight: 600; color: var(--ink-3);
+    font-variant-numeric: tabular-nums;
   }
   .gxp-chip-bl { color: var(--accent); }
-  .gxp-chip-gex { color: #378ADD; }
+  .gxp-chip-gex { color: #4DA6FF; }
 
   /* ============ STATS ============ */
   .gxp-stats {
@@ -310,12 +312,12 @@ const CSS = `
     padding: 14px 16px 15px;
     display: flex; flex-direction: column; gap: 8px;
     overflow: hidden;
+    border-color: color-mix(in srgb, var(--stat-color, var(--accent)) 22%, var(--line));
   }
   .gxp-stat::before {
-    content: ''; position: absolute; inset: 0 auto 0 0; width: 3px;
-    background: var(--stat-color, var(--accent));
-    box-shadow: 0 0 14px var(--stat-color, var(--accent));
-    opacity: .85;
+    content: ''; position: absolute; left: 16px; right: 16px; top: 0; height: 1px;
+    background: linear-gradient(90deg, transparent, var(--stat-color, var(--accent)), transparent);
+    opacity: .65;
   }
   .gxp-stat-top {
     display: flex; align-items: center; gap: 8px;
@@ -326,10 +328,11 @@ const CSS = `
   .gxp-stat-val {
     font-family: var(--mono); font-size: 22px; font-weight: 700;
     letter-spacing: -.02em; color: var(--ink-1); line-height: 1.1;
+    font-variant-numeric: tabular-nums;
   }
   .gxp-stat-sub { font-family: var(--mono); font-size: 10.5px; color: var(--ink-3); font-weight: 600; }
   .gxp-mix {
-    display: flex; height: 6px; border-radius: 99px; overflow: hidden;
+    display: flex; height: 6px; border-radius: 3px; overflow: hidden;
     background: rgba(255,255,255,.05); gap: 2px;
   }
   .gxp-mix > span { display: block; height: 100%; }
@@ -351,7 +354,7 @@ const CSS = `
   .gxp-title { font-size: 13px; font-weight: 700; letter-spacing: -.005em; color: var(--ink-1); }
   .gxp-pill {
     display: inline-flex; align-items: center; gap: 6px;
-    padding: 2px 9px; border-radius: 99px; border: 1px solid;
+    padding: 2px 9px; border-radius: 5px; border: 1px solid;
     font-family: var(--mono); font-size: 10px; font-weight: 700;
     letter-spacing: .06em; text-transform: uppercase;
   }
@@ -389,12 +392,12 @@ const CSS = `
   .gxp-seg { display: flex; gap: 6px; flex-wrap: wrap; }
   .gxp-seg-btn {
     display: inline-flex; align-items: center; gap: 6px;
-    padding: 5px 10px; border-radius: 99px;
+    padding: 5px 10px; border-radius: 6px;
     border: 1px solid var(--line); background: transparent;
     color: var(--ink-2); cursor: pointer;
     font-family: var(--mono); font-size: 10px; font-weight: 700;
     letter-spacing: .06em; text-transform: uppercase;
-    transition: all .16s;
+    transition: all .16s cubic-bezier(0.16, 1, 0.3, 1);
   }
   .gxp-seg-btn:hover { color: var(--ink-1); background: rgba(255,255,255,.04); }
   .gxp-seg-btn.is-active {
@@ -410,7 +413,7 @@ const CSS = `
     max-height: 560px;
   }
   .gxp-rows::-webkit-scrollbar { width: 6px; }
-  .gxp-rows::-webkit-scrollbar-thumb { background: rgba(255,255,255,.08); border-radius: 99px; }
+  .gxp-rows::-webkit-scrollbar-thumb { background: rgba(255,255,255,.1); border-radius: 4px; }
   .gxp-row {
     position: relative;
     display: grid; grid-template-columns: 8px 1fr auto 28px; align-items: center; gap: 10px;
@@ -420,7 +423,7 @@ const CSS = `
   }
   .gxp-row:hover { background: rgba(255,255,255,.04); border-color: rgba(255,255,255,.06); }
   .gxp-row-dot { width: 8px; height: 8px; border-radius: 2px; background: var(--k); box-shadow: 0 0 8px var(--k); }
-  .gxp-row-price { font-family: var(--mono); font-size: 13px; font-weight: 700; color: var(--ink-1); letter-spacing: -.01em; }
+  .gxp-row-price { font-family: var(--mono); font-size: 13px; font-weight: 700; color: var(--ink-1); letter-spacing: -.01em; font-variant-numeric: tabular-nums; }
   .gxp-row-label {
     font-family: var(--mono); font-size: 10.5px; font-weight: 600; color: var(--ink-3);
     max-width: 120px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: right;
@@ -447,22 +450,22 @@ const CSS = `
     color: var(--ink-2); cursor: pointer;
     font-family: var(--mono); font-size: 10px; font-weight: 600;
     letter-spacing: .04em; text-transform: uppercase;
-    transition: all .18s;
+    transition: all .18s cubic-bezier(0.16, 1, 0.3, 1);
   }
   .gxp-btn:hover { color: var(--accent); border-color: var(--accent-soft2); background: color-mix(in srgb, var(--accent) 7%, transparent); }
-  .gxp-btn.is-copied { color: #4ade80; border-color: rgba(34,197,94,.35); background: rgba(34,197,94,.06); }
+  .gxp-btn.is-copied { color: #18D49E; border-color: rgba(24,212,158,.35); background: rgba(24,212,158,.08); }
   .gxp-btn.is-primary {
-    color: #0B0E14; font-weight: 700;
+    color: #060709; font-weight: 700;
     background: linear-gradient(180deg, var(--accent), var(--accent-2));
     border-color: transparent;
     box-shadow: 0 6px 20px -8px color-mix(in srgb, var(--accent) 70%, transparent);
   }
-  .gxp-btn.is-primary:hover { color: #0B0E14; filter: brightness(1.08); }
-  .gxp-btn.is-primary.is-copied { color: #052e16; background: #4ade80; box-shadow: none; }
+  .gxp-btn.is-primary:hover { color: #060709; filter: brightness(1.08); }
+  .gxp-btn.is-primary.is-copied { color: #060709; background: #18D49E; box-shadow: none; }
 
   .gxp-code {
     margin: 0; padding: 12px 14px; max-height: 150px; overflow-y: auto;
-    border-radius: 10px; border: 1px solid var(--line-soft); background: rgba(10,13,19,.6);
+    border-radius: 10px; border: 1px solid var(--line-soft); background: rgba(6,7,9,.72);
     font-family: var(--mono); font-size: 11.5px; line-height: 1.7; color: var(--ink-1);
     white-space: pre-wrap; word-break: break-all;
   }
@@ -804,27 +807,27 @@ export default function GexPage() {
                     <div className="gxp-stat-val">{day.levelCount}</div>
                     <div className="gxp-mix" aria-hidden>
                       <span style={{ width: `${(counts.bl / total) * 100}%`, background: 'var(--accent)' }} />
-                      <span style={{ width: `${(counts.gex / total) * 100}%`, background: '#378ADD' }} />
-                      <span style={{ width: `${(counts.other / total) * 100}%`, background: '#8892A3' }} />
+                      <span style={{ width: `${(counts.gex / total) * 100}%`, background: '#4DA6FF' }} />
+                      <span style={{ width: `${(counts.other / total) * 100}%`, background: '#949CAB' }} />
                     </div>
                     <div className="gxp-stat-sub">
                       {day.blCount} BL · {day.gexCount} GEX{day.otherCount > 0 ? ` · ${day.otherCount} other` : ''}
                     </div>
                   </div>
 
-                  <div className="gxp-panel gxp-stat" style={{ '--stat-color': '#4ade80' }}>
+                  <div className="gxp-panel gxp-stat" style={{ '--stat-color': '#18D49E' }}>
                     <div className="gxp-stat-top"><ArrowUpToLine size={13} /> Highest</div>
                     <div className="gxp-stat-val">{stats ? fmt(stats.hi) : '—'}</div>
                     <div className="gxp-stat-sub">Top of the ladder</div>
                   </div>
 
-                  <div className="gxp-panel gxp-stat" style={{ '--stat-color': '#f87171' }}>
+                  <div className="gxp-panel gxp-stat" style={{ '--stat-color': '#F45866' }}>
                     <div className="gxp-stat-top"><ArrowDownToLine size={13} /> Lowest</div>
                     <div className="gxp-stat-val">{stats ? fmt(stats.lo) : '—'}</div>
                     <div className="gxp-stat-sub">Bottom of the ladder</div>
                   </div>
 
-                  <div className="gxp-panel gxp-stat" style={{ '--stat-color': '#378ADD' }}>
+                  <div className="gxp-panel gxp-stat" style={{ '--stat-color': '#4DA6FF' }}>
                     <div className="gxp-stat-top"><MoveVertical size={13} /> Range</div>
                     <div className="gxp-stat-val">{stats ? fmt(stats.span) : '—'}</div>
                     <div className="gxp-stat-sub">points, high to low</div>

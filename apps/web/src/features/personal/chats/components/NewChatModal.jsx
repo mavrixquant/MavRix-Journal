@@ -22,17 +22,17 @@ const CSS = `
   .ncm-modal {
     --line: rgba(255,255,255,.085);
     --line-soft: rgba(255,255,255,.05);
-    --ink-1: #E7E9EE; --ink-2: #8892A3; --ink-3: #545E6E;
+    --ink-1: #EEF0F5; --ink-2: #949CAB; --ink-3: #5B6474;
     width: 100%; max-width: 520px; max-height: 80vh; max-height: 80dvh;
     display: flex; flex-direction: column;
-    background: linear-gradient(180deg, #12161F, #0C1017);
+    background: linear-gradient(180deg, #151820, #0B0D12);
     border: 1px solid var(--line);
     border-radius: 16px;
-    box-shadow: 0 40px 100px -30px rgba(0,0,0,.95), 0 0 0 1px var(--accent-soft);
+    box-shadow: inset 0 1px 0 rgba(255,255,255,.06), 0 40px 100px -30px rgba(0,0,0,.95), 0 0 0 1px var(--accent-soft);
     color: var(--ink-1);
     overflow: hidden; position: relative;
-    animation: ncmPop .28s cubic-bezier(.2,.8,.25,1);
-    font-family: Inter, ui-sans-serif, system-ui, -apple-system, sans-serif;
+    animation: ncmPop .28s cubic-bezier(0.16, 1, 0.3, 1);
+    font-family: var(--font-sans);
   }
   .ncm-modal::before {
     content: ''; position: absolute;
@@ -51,7 +51,7 @@ const CSS = `
   .ncm-title { margin: 0; font-size: 15px; font-weight: 700; letter-spacing: -.01em; }
   .ncm-sub {
     margin: 3px 0 0;
-    font-family: 'IBM Plex Mono', ui-monospace, monospace;
+    font-family: 'JetBrains Mono', ui-monospace, monospace;
     font-size: 10.5px; color: var(--ink-3); letter-spacing: .02em;
   }
   .ncm-close {
@@ -79,9 +79,9 @@ const CSS = `
     width: 100%; padding: 10px 14px 10px 32px;
     border-radius: 10px;
     border: 1px solid rgba(255,255,255,.1);
-    background: rgba(10,13,19,.7);
+    background: rgba(6,7,9,.72);
     color: var(--ink-1);
-    font-family: 'IBM Plex Mono', ui-monospace, monospace;
+    font-family: 'JetBrains Mono', ui-monospace, monospace;
     font-size: 13px; outline: none; box-sizing: border-box;
     transition: border-color .2s, box-shadow .2s;
   }
@@ -97,7 +97,7 @@ const CSS = `
   }
   .ncm-list::-webkit-scrollbar { width: 6px; }
   .ncm-list::-webkit-scrollbar-thumb {
-    background: rgba(255,255,255,.08); border-radius: 99px;
+    background: rgba(255,255,255,.1); border-radius: 4px;
   }
 
   .ncm-user {
@@ -121,7 +121,7 @@ const CSS = `
     background: linear-gradient(135deg, color-mix(in srgb, var(--accent) 20%, transparent), color-mix(in srgb, var(--accent) 5%, transparent));
     border: 1px solid var(--accent-soft2);
     color: var(--accent);
-    font-family: 'IBM Plex Mono', ui-monospace, monospace;
+    font-family: 'JetBrains Mono', ui-monospace, monospace;
     font-size: 13px; font-weight: 700;
     display: inline-flex; align-items: center; justify-content: center;
     overflow: hidden; letter-spacing: .02em;
@@ -133,7 +133,7 @@ const CSS = `
     overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
   }
   .ncm-user-email {
-    font-family: 'IBM Plex Mono', ui-monospace, monospace;
+    font-family: 'JetBrains Mono', ui-monospace, monospace;
     font-size: 11px; color: var(--ink-3);
     overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
     margin-top: 2px;
@@ -145,7 +145,7 @@ const CSS = `
     justify-content: center; gap: 8px;
     padding: 48px 20px; text-align: center;
     color: var(--ink-3);
-    font-family: 'IBM Plex Mono', ui-monospace, monospace;
+    font-family: 'JetBrains Mono', ui-monospace, monospace;
     font-size: 12px; line-height: 1.7;
   }
   .ncm-hint strong { color: var(--ink-2); font-weight: 600; font-size: 13px; }

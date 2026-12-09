@@ -196,7 +196,7 @@ export default function SessionsPage() {
               <div className="ssp-srow-state">
                 {r.live ? (
                   <>
-                    <span className="ssp-live"><i className="ssp-dot is-pulse" /> Live</span>
+                    <span className="ssp-live"><i className="ssp-dot" /> Live</span>
                     <small>ends in {fmtDur(r.endAt - now)}</small>
                   </>
                 ) : (

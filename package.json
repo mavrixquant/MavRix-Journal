@@ -14,7 +14,8 @@
   "scripts": {
     "dev:web": "npm run dev -w apps/web",
     "dev:api": "npm run dev -w apps/api",
-    "dev": "npm run dev --workspaces --if-present",
+    "dev": "npm run dev --workspace=apps/web",
+    "build": "npm run build --workspace=apps/web",
     "build:web": "npm run build -w apps/web",
     "lint": "npm run lint --workspaces --if-present",
     "prisma:generate": "npm run prisma:generate -w apps/api",

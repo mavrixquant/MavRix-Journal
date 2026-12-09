@@ -83,8 +83,8 @@ function FallbackModal({ eyebrow = 'Changelog', title, onClose, action, children
               style={{
                 padding: '28px 8px',
                 textAlign: 'center',
-                color: '#8892A3',
-                fontFamily: "'IBM Plex Mono', monospace",
+                color: '#949CAB',
+                fontFamily: "'JetBrains Mono', ui-monospace, monospace",
                 fontSize: 13,
                 lineHeight: 1.65,
               }}

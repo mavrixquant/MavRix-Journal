@@ -73,8 +73,8 @@ const CSS = `
     text-decoration-color: var(--accent);
   }
   .msg-row.is-own .msg-link {
-    color: #0D1117;
-    text-decoration-color: rgba(13, 17, 23, 0.45);
+    color: #060709;
+    text-decoration-color: rgba(6, 7, 9, 0.45);
     font-weight: 600;
   }
   .msg-row.is-own .msg-link:hover {

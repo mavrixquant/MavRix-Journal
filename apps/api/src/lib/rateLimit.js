@@ -5,15 +5,9 @@
 // Redis sliding window when USE_REDIS_RATE_LIMIT=true
 // ============================================================================
 
-import Redis from 'ioredis';
-
-const USE_REDIS = process.env.USE_REDIS_RATE_LIMIT === 'true';
-
-let redis;
-if (USE_REDIS) {
-  redis = new Redis(process.env.REDIS_URL);
-  redis.on('error', (err) => console.error('[Redis] Rate limit error:', err));
-}
+// MOCKED — in-memory, data lost on container sleep
+const USE_REDIS = false;
+const redis = null;
 
 const buckets = new Map(); // In-memory fallback
 

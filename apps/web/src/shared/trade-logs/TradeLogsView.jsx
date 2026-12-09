@@ -41,12 +41,12 @@ const CSS = `
   .jm-root {
     --line: rgba(255,255,255,.085);
     --line-soft: rgba(255,255,255,.05);
-    --ink-1: #E7E9EE;
-    --ink-2: #8892A3;
-    --ink-3: #545E6E;
-    --win: #35C4A1;
-    --loss: #FF5C5C;
-    --glass: linear-gradient(180deg, rgba(17,21,29,.78), rgba(13,16,23,.62));
+    --ink-1: #EEF0F5;
+    --ink-2: #949CAB;
+    --ink-3: #5B6474;
+    --win: #18D49E;
+    --loss: #F45866;
+    --glass: linear-gradient(180deg, rgba(21,24,32,.84), rgba(11,13,18,.72));
 
     width: 100%;
     max-width: 1680px;
@@ -56,12 +56,12 @@ const CSS = `
     flex-direction: column;
     gap: 16px;
     color: var(--ink-1);
-    font-family: Inter, ui-sans-serif, system-ui, -apple-system, sans-serif;
+    font-family: var(--font-sans, 'Plus Jakarta Sans', ui-sans-serif, system-ui, -apple-system, sans-serif);
     -webkit-font-smoothing: antialiased;
     font-variant-numeric: tabular-nums;
   }
   .jm-root * { box-sizing: border-box; }
-  .jm-mono { font-family: 'IBM Plex Mono', ui-monospace, monospace; }
+  .jm-mono { font-family: 'JetBrains Mono', ui-monospace, monospace; }
 
   /* ── Command bar ───────────────────────────────── */
   .jm-bar {
@@ -98,16 +98,16 @@ const CSS = `
   }
   .jm-acct-sub {
     display: flex; align-items: center; gap: 8px;
-    font-family: 'IBM Plex Mono', ui-monospace, monospace;
+    font-family: 'JetBrains Mono', ui-monospace, monospace;
     font-size: 10.5px; color: var(--ink-3); letter-spacing: .04em; text-transform: uppercase;
   }
   .jm-badge {
-    padding: 1px 8px; border-radius: 99px; border: 1px solid;
+    padding: 1px 8px; border-radius: 5px; border: 1px solid;
     font-size: 9.5px; font-weight: 700; letter-spacing: .1em;
   }
-  .jm-badge.is-live { color: #4DD6B3; background: rgba(77,214,179,.10); border-color: rgba(77,214,179,.35); }
+  .jm-badge.is-live { color: #18D49E; background: rgba(24,212,158,.10); border-color: rgba(24,212,158,.35); }
   .jm-badge.is-demo { color: var(--accent); background: color-mix(in srgb, var(--accent) 10%, transparent); border-color: var(--accent-soft2); }
-  .jm-badge.is-backtest { color: #60a5fa; background: rgba(96,165,250,.10); border-color: rgba(96,165,250,.32); }
+  .jm-badge.is-backtest { color: #4DA6FF; background: rgba(77,166,255,.10); border-color: rgba(77,166,255,.32); }
 
   .jm-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
   .jm-btn {
@@ -117,10 +117,10 @@ const CSS = `
     border: 1px solid rgba(255,255,255,.1);
     background: rgba(255,255,255,.03);
     color: var(--ink-2);
-    font-family: 'IBM Plex Mono', ui-monospace, monospace;
+    font-family: 'JetBrains Mono', ui-monospace, monospace;
     font-size: 11.5px; font-weight: 600; letter-spacing: .02em;
     cursor: pointer; white-space: nowrap;
-    transition: all .2s cubic-bezier(.2,.8,.25,1);
+    transition: all .2s var(--ease-out, cubic-bezier(0.16, 1, 0.3, 1));
   }
   .jm-btn:hover { color: var(--accent); background: color-mix(in srgb, var(--accent) 7%, transparent); border-color: var(--accent-soft2); transform: translateY(-1px); }
   .jm-btn:focus-visible, .jm-btn-primary:focus-visible, .jm-seg button:focus-visible {
@@ -132,12 +132,12 @@ const CSS = `
     height: 40px; padding: 0 20px;
     border-radius: 11px; border: none;
     background: linear-gradient(135deg, var(--accent), var(--accent-2));
-    color: #0D1117;
-    font-family: 'IBM Plex Mono', ui-monospace, monospace;
+    color: #060709;
+    font-family: 'JetBrains Mono', ui-monospace, monospace;
     font-size: 11.5px; font-weight: 700; letter-spacing: .02em;
     cursor: pointer; white-space: nowrap;
     box-shadow: 0 10px 30px -8px color-mix(in srgb, var(--accent) 55%, transparent), inset 0 1px 0 rgba(255,255,255,.4);
-    transition: transform .25s cubic-bezier(.175,.885,.32,1.275), box-shadow .3s;
+    transition: transform .25s var(--ease-out, cubic-bezier(0.16, 1, 0.3, 1)), box-shadow .3s;
   }
   .jm-btn-primary::after {
     content: ''; position: absolute; inset: 0; pointer-events: none;
@@ -171,32 +171,32 @@ const CSS = `
 
   .jm-eyebrow {
     display: block;
-    font-family: 'IBM Plex Mono', ui-monospace, monospace;
+    font-family: 'JetBrains Mono', ui-monospace, monospace;
     font-size: 10px; font-weight: 700; letter-spacing: .16em; text-transform: uppercase;
     color: var(--ink-3);
   }
   .jm-pnl {
     display: block; margin: 8px 0 4px;
-    font-family: 'IBM Plex Mono', ui-monospace, monospace;
+    font-family: 'JetBrains Mono', ui-monospace, monospace;
     font-size: clamp(28px, 3.2vw, 42px); font-weight: 700; letter-spacing: -.03em; line-height: 1.05;
   }
-  .jm-pnl.pos { color: var(--win); text-shadow: 0 0 40px rgba(53,196,161,.25); }
-  .jm-pnl.neg { color: var(--loss); text-shadow: 0 0 40px rgba(255,92,92,.25); }
+  .jm-pnl.pos { color: var(--win); text-shadow: 0 0 40px rgba(24,212,158,.25); }
+  .jm-pnl.neg { color: var(--loss); text-shadow: 0 0 40px rgba(244,88,102,.25); }
   .jm-pnl.zero { color: var(--ink-1); }
   .jm-pnl-sub {
     display: flex; align-items: center; gap: 10px; flex-wrap: wrap;
-    font-family: 'IBM Plex Mono', ui-monospace, monospace;
+    font-family: 'JetBrains Mono', ui-monospace, monospace;
     font-size: 11.5px; color: var(--ink-2);
   }
   .jm-delta { padding: 2px 8px; border-radius: 6px; font-weight: 700; font-size: 11px; }
-  .jm-delta.pos { color: #4DD6B3; background: rgba(53,196,161,.10); }
-  .jm-delta.neg { color: #FF7676; background: rgba(255,92,92,.10); }
+  .jm-delta.pos { color: #18D49E; background: rgba(24,212,158,.10); }
+  .jm-delta.neg { color: #F45866; background: rgba(244,88,102,.10); }
   .jm-spark { display: block; width: 100%; height: 88px; margin-top: 14px; overflow: visible; }
   .jm-spark-empty {
     height: 88px; margin-top: 14px; border-radius: 10px;
     display: grid; place-items: center;
     border: 1px dashed rgba(255,255,255,.1);
-    font-family: 'IBM Plex Mono', ui-monospace, monospace; font-size: 11px; color: var(--ink-3);
+    font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 11px; color: var(--ink-3);
   }
 
   .jm-ring-cell { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; }
@@ -205,9 +205,9 @@ const CSS = `
   .jm-ring-center {
     position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center;
   }
-  .jm-ring-val { font-family: 'IBM Plex Mono', ui-monospace, monospace; font-size: 24px; font-weight: 700; letter-spacing: -.02em; }
-  .jm-ring-lab { font-family: 'IBM Plex Mono', ui-monospace, monospace; font-size: 9px; font-weight: 700; letter-spacing: .16em; color: var(--ink-3); margin-top: 2px; }
-  .jm-wl { display: flex; gap: 14px; font-family: 'IBM Plex Mono', ui-monospace, monospace; font-size: 11.5px; font-weight: 700; }
+  .jm-ring-val { font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 24px; font-weight: 700; letter-spacing: -.02em; }
+  .jm-ring-lab { font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 9px; font-weight: 700; letter-spacing: .16em; color: var(--ink-3); margin-top: 2px; }
+  .jm-wl { display: flex; gap: 14px; font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 11.5px; font-weight: 700; }
   .jm-wl span { display: inline-flex; align-items: center; gap: 6px; }
   .jm-wl i { width: 8px; height: 8px; border-radius: 50%; display: inline-block; }
 
@@ -220,7 +220,7 @@ const CSS = `
   .jm-stat:hover { border-color: rgba(255,255,255,.12); background: rgba(255,255,255,.035); }
   .jm-stat-val {
     display: block; margin-top: 6px;
-    font-family: 'IBM Plex Mono', ui-monospace, monospace;
+    font-family: 'JetBrains Mono', ui-monospace, monospace;
     font-size: 15px; font-weight: 700; letter-spacing: -.01em;
     white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
   }
@@ -243,7 +243,7 @@ const CSS = `
   }
   .jm-card-title { display: flex; align-items: baseline; gap: 10px; }
   .jm-card-title h3 { margin: 0; font-size: 14px; font-weight: 700; letter-spacing: -.01em; }
-  .jm-card-count { font-family: 'IBM Plex Mono', ui-monospace, monospace; font-size: 11px; color: var(--ink-3); }
+  .jm-card-count { font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 11px; color: var(--ink-3); }
   .jm-filters { display: flex; gap: 10px; flex-wrap: wrap; }
   .jm-seg {
     display: inline-flex; gap: 2px; padding: 3px;
@@ -252,12 +252,12 @@ const CSS = `
   .jm-seg button {
     padding: 6px 12px; border-radius: 7px; border: none; background: transparent;
     color: var(--ink-2); cursor: pointer; white-space: nowrap;
-    font-family: 'IBM Plex Mono', ui-monospace, monospace; font-size: 11px; font-weight: 600; letter-spacing: .02em;
+    font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 11px; font-weight: 600; letter-spacing: .02em;
     transition: all .18s;
   }
   .jm-seg button:hover:not(.on) { color: var(--ink-1); background: rgba(255,255,255,.05); }
   .jm-seg button.on {
-    color: #0D1117; font-weight: 700;
+    color: #060709; font-weight: 700;
     background: linear-gradient(135deg, var(--accent), var(--accent-2));
     box-shadow: 0 6px 16px -8px color-mix(in srgb, var(--accent) 60%, transparent);
   }
@@ -270,24 +270,24 @@ const CSS = `
     display: inline-flex; align-items: center; justify-content: center;
     border-radius: 8px; border: 1px solid rgba(255,255,255,.09);
     background: rgba(255,255,255,.025); color: var(--ink-2);
-    cursor: pointer; flex-shrink: 0; transition: all .18s cubic-bezier(.2,.8,.25,1);
+    cursor: pointer; flex-shrink: 0; transition: all .18s var(--ease-out, cubic-bezier(0.16, 1, 0.3, 1));
   }
   .jm-row-btn:hover { color: var(--accent); background: color-mix(in srgb, var(--accent) 10%, transparent); border-color: var(--accent-soft2); transform: translateY(-1px); }
   .jm-row-btn:active { transform: scale(.94); }
-  .jm-row-btn.is-danger:hover { color: #FF7676; background: rgba(255,92,92,.10); border-color: rgba(255,92,92,.42); }
+  .jm-row-btn.is-danger:hover { color: #F45866; background: rgba(244,88,102,.10); border-color: rgba(244,88,102,.42); }
   .jm-row-btn:focus-visible { outline: none; box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 22%, transparent); }
 
   .jm-dir {
     display: inline-flex; align-items: center; gap: 5px;
-    padding: 2px 9px; border-radius: 6px; font-size: 11px; font-weight: 700;
-    font-family: 'IBM Plex Mono', ui-monospace, monospace; letter-spacing: .03em;
+    padding: 2px 9px; border-radius: 5px; font-size: 11px; font-weight: 700;
+    font-family: 'JetBrains Mono', ui-monospace, monospace; letter-spacing: .03em;
   }
-  .jm-dir.long { color: #35C4A1; background: rgba(53,196,161,.10); }
-  .jm-dir.short { color: #FF5C5C; background: rgba(255,92,92,.10); }
+  .jm-dir.long { color: #18D49E; background: rgba(24,212,158,.10); }
+  .jm-dir.short { color: #F45866; background: rgba(244,88,102,.10); }
 
   .jm-strat-chip {
-    display: inline-flex; align-items: center; gap: 6px; padding: 2px 9px; border-radius: 99px;
-    border: 1px solid; font-family: 'IBM Plex Mono', ui-monospace, monospace;
+    display: inline-flex; align-items: center; gap: 6px; padding: 2px 9px; border-radius: 5px;
+    border: 1px solid; font-family: 'JetBrains Mono', ui-monospace, monospace;
     font-size: 10.5px; font-weight: 600; max-width: 100%; overflow: hidden; white-space: nowrap;
   }
   .jm-strat-chip-dot { width: 7px; height: 7px; border-radius: 50%; flex-shrink: 0; }
@@ -372,7 +372,7 @@ function DirText({ value }) {
 
 function StrategyCell({ strategy }) {
   if (!strategy) return <span style={{ color: 'var(--ink-3)' }}>—</span>;
-  const color = strategy.color || '#8892A3';
+  const color = strategy.color || '#949CAB';
   return (
     <span
       className="jm-strat-chip"
@@ -405,7 +405,7 @@ function EquitySpark({ values }) {
   const line = pts.map((p, i) => `${i ? 'L' : 'M'}${p[0].toFixed(1)},${p[1].toFixed(1)}`).join(' ');
   const area = `${line} L${W},${H} L0,${H} Z`;
   const up = values[values.length - 1] >= 0;
-  const color = up ? '#35C4A1' : '#FF5C5C';
+  const color = up ? '#18D49E' : '#F45866';
   const zeroY = y(0);
   const last = pts[pts.length - 1];
 
@@ -433,12 +433,12 @@ function WinRing({ winRate, hasData }) {
   return (
     <div className="jm-ring">
       <svg viewBox="0 0 132 132" aria-hidden>
-        <circle cx="66" cy="66" r={r} fill="none" stroke={hasData ? 'rgba(255,92,92,.28)' : 'rgba(255,255,255,.07)'} strokeWidth="10" />
+        <circle cx="66" cy="66" r={r} fill="none" stroke={hasData ? 'rgba(244,88,102,.28)' : 'rgba(255,255,255,.07)'} strokeWidth="10" />
         {hasData && (
           <circle
-            cx="66" cy="66" r={r} fill="none" stroke="#35C4A1" strokeWidth="10" strokeLinecap="round"
+            cx="66" cy="66" r={r} fill="none" stroke="#18D49E" strokeWidth="10" strokeLinecap="round"
             strokeDasharray={`${dash} ${c - dash}`}
-            style={{ filter: 'drop-shadow(0 0 8px rgba(53,196,161,.45))', transition: 'stroke-dasharray .6s cubic-bezier(.2,.8,.25,1)' }}
+            style={{ filter: 'drop-shadow(0 0 8px rgba(24,212,158,.45))', transition: 'stroke-dasharray .6s cubic-bezier(.16,1,.3,1)' }}
           />
         )}
       </svg>
@@ -520,7 +520,7 @@ function buildColumns(dynamicKeys, currency, isBacktest, { onEdit, onDelete, onV
       cell: (ctx) => {
         const v = ctx.getValue();
         if (v == null) return <span style={{ color: 'var(--ink-3)' }}>—</span>;
-        return <span style={{ color: '#8892A3' }}>{formatMoney(Number(v), currency)}</span>;
+        return <span style={{ color: '#949CAB' }}>{formatMoney(Number(v), currency)}</span>;
       },
     },
     {

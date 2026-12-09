@@ -11,11 +11,11 @@ const CSS = `
     
     --line: rgba(255,255,255,.085);
     --line-soft: rgba(255,255,255,.05);
-    --ink-1: #E7E9EE;
-    --ink-2: #8892A3;
-    --ink-3: #545E6E;
-    --win: #35C4A1;
-    --loss: #FF5C5C;
+    --ink-1: #EEF0F5;
+    --ink-2: #949CAB;
+    --ink-3: #5B6474;
+    --win: #18D49E;
+    --loss: #F45866;
 
     position: fixed;
     inset: 0;
@@ -35,16 +35,17 @@ const CSS = `
     max-height: calc(100vh - 32px);
     display: flex;
     flex-direction: column;
-    background: linear-gradient(180deg, #12161F, #0C1017);
+    background: linear-gradient(180deg, #151820, #0B0D12);
     border: 1px solid var(--line);
     border-radius: 18px;
     box-shadow:
       0 40px 100px -30px rgba(0,0,0,.95),
-      0 0 0 1px color-mix(in srgb, var(--accent) 10%, transparent);
+      0 0 0 1px color-mix(in srgb, var(--accent) 10%, transparent),
+      inset 0 1px 0 rgba(255,255,255,.06);
     color: var(--ink-1);
-    font-family: Inter, ui-sans-serif, system-ui, sans-serif;
+    font-family: var(--font-sans, 'Plus Jakarta Sans', ui-sans-serif, system-ui, sans-serif);
     overflow: hidden;
-    animation: limModalIn .28s cubic-bezier(.2,.8,.25,1);
+    animation: limModalIn .28s var(--ease-out, cubic-bezier(0.16, 1, 0.3, 1));
     position: relative;
   }
   .lim-modal::before {
@@ -65,10 +66,11 @@ const CSS = `
   }
   .lim-title {
     margin: 0;
+    font-family: var(--font-display, 'Outfit', system-ui, sans-serif);
     font-size: 18px;
     font-weight: 700;
     letter-spacing: -.02em;
-    color: #FFFFFF;
+    color: #EEF0F5;
   }
   .lim-sub {
     margin: 5px 0 0;
@@ -100,13 +102,13 @@ const CSS = `
   .lim-card {
     padding: 13px 15px;
     border-radius: 10px;
-    background: #161B26;
-    border: 1px solid #212836;
+    background: #151820;
+    border: 1px solid rgba(255,255,255,.075);
     cursor: pointer;
     transition: all .15s;
   }
   .lim-card:hover {
-    border-color: #3A4456;
+    border-color: rgba(255,255,255,.15);
   }
   .lim-card.active {
     background: color-mix(in srgb, var(--accent) 5%, transparent);
@@ -152,10 +154,10 @@ const CSS = `
   }
   .lim-num {
     width: 60px;
-    background: #0D1117;
-    border: 1px solid #2A3241;
+    background: #080A0E;
+    border: 1px solid rgba(255,255,255,.1);
     border-radius: 6px;
-    font-family: 'IBM Plex Mono', ui-monospace, monospace;
+    font-family: 'JetBrains Mono', ui-monospace, monospace;
     font-size: 12px;
     text-align: center;
     padding: 5px 6px;
@@ -175,7 +177,7 @@ const CSS = `
   .lim-num.positive:enabled { color: var(--win); }
   .lim-num.negative:enabled { color: var(--loss); }
   .lim-unit {
-    font-family: 'IBM Plex Mono', ui-monospace, monospace;
+    font-family: 'JetBrains Mono', ui-monospace, monospace;
     font-size: 11px;
     color: var(--ink-2);
   }
@@ -197,7 +199,7 @@ const CSS = `
   .lim-btn {
     padding: 9px 18px;
     border-radius: 9px;
-    font-family: 'IBM Plex Mono', ui-monospace, monospace;
+    font-family: 'JetBrains Mono', ui-monospace, monospace;
     font-size: 11.5px;
     font-weight: 700;
     letter-spacing: .02em;
@@ -217,7 +219,7 @@ const CSS = `
   }
   .lim-btn-apply {
     background: linear-gradient(135deg, var(--accent), var(--accent-2));
-    color: #0D1117;
+    color: #060709;
     box-shadow:
       0 10px 30px -8px color-mix(in srgb, var(--accent) 55%, transparent),
       inset 0 1px 0 rgba(255,255,255,.4);
