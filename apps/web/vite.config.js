@@ -8,15 +8,6 @@ export default defineConfig({
   resolve: {
     alias: {
       '@': fileURLToPath(new URL('./src', import.meta.url)),
-      '@mavrix/shared/validators': fileURLToPath(
-        new URL('../../packages/shared/src/validators.js', import.meta.url)
-      ),
-      '@mavrix/shared/constants': fileURLToPath(
-        new URL('../../packages/shared/src/constants.js', import.meta.url)
-      ),
-      '@mavrix/shared': fileURLToPath(
-        new URL('../../packages/shared/src/index.js', import.meta.url)
-      ),
     },
   },
   build: {
@@ -27,9 +18,6 @@ export default defineConfig({
     chunkSizeWarningLimit: 1000,
   },
   server: {
-    host: '0.0.0.0',
-    port: 3000,
-    allowedHosts: true,
     hmr: {
       overlay: false,
     },
