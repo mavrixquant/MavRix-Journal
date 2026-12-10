@@ -209,3 +209,89 @@ export function BehaviorTagsPanel({ behavior, fmt }) {
     </div>
   );
 }
+
+export function PreparationPanel({ behavior, fmt }) {
+  const { prepRows = [] } = behavior;
+  if (!prepRows.length) {
+    return (
+      <Empty title="No checklist correlation yet">
+        Complete your Daily Notebook pre-market checklist on trading days to see how preparation impacts P&amp;L and win rate.
+      </Empty>
+    );
+  }
+  const maxAbs = Math.max(1e-9, ...prepRows.map((r) => Math.abs(r.expectancy)));
+  const complete = prepRows.find((r) => r.key === '100% Complete');
+  const skipped = prepRows.find((r) => r.key === 'No Checklist');
+  const delta = complete && skipped ? complete.winRate - skipped.winRate : null;
+
+  return (
+    <div className="ax-behavior">
+      {delta != null && Math.abs(delta) >= 5 && (
+        <p className={`ax-note ${delta >= 0 ? 'pos' : 'neg'}`} style={{ marginTop: 0, marginBottom: 12 }}>
+          {delta >= 0
+            ? `Win rate is ${delta.toFixed(0)} points higher on days with a 100% completed pre-market checklist.`
+            : `Win rate is ${Math.abs(delta).toFixed(0)} points lower on 100% checklist days in this sample.`}
+        </p>
+      )}
+      <div className="ax-bars">
+        {prepRows.map((r) => (
+          <div key={r.key} className="ax-bar-row is-wide">
+            <span className="ax-bar-name">{r.key}</span>
+            <i className="ax-bar-track">
+              <b
+                className={r.expectancy >= 0 ? 'pos' : 'neg'}
+                style={{ width: `${Math.max(2, (Math.abs(r.expectancy) / maxAbs) * 100)}%` }}
+              />
+            </i>
+            <span className={`ax-bar-val ${r.expectancy >= 0 ? 'pos' : 'neg'}`}>{fmt(r.expectancy)}</span>
+            <span className="ax-bar-pct">{fmtPct(r.winRate, 0)}</span>
+            <span className="ax-bar-n" title={`${r.days} days · ${r.n} trades`}>{r.n}</span>
+          </div>
+        ))}
+        <p className="ax-foot">
+          Expectancy per trade, win rate, and trade count grouped by Daily Notebook checklist completion.
+        </p>
+      </div>
+    </div>
+  );
+}
+
+export function CustomTagsPanel({ behavior, fmt }) {
+  const { customTagRows = [] } = behavior;
+  if (!customTagRows.length) {
+    return (
+      <Empty title="No custom tags yet">
+        Create custom setup, mistake, or market-condition tags when logging or reviewing trades.
+      </Empty>
+    );
+  }
+  const maxAbs = Math.max(1e-9, ...customTagRows.map((r) => Math.abs(r.total)));
+
+  return (
+    <div className="ax-bars">
+      {customTagRows.map((r) => (
+        <div key={r.id} className="ax-bar-row is-wide">
+          <span
+            className="ax-bar-name"
+            style={r.color ? { color: r.color } : undefined}
+          >
+            {r.label}
+          </span>
+          <i className="ax-bar-track">
+            <b
+              className={r.total >= 0 ? 'pos' : 'neg'}
+              style={{ width: `${Math.max(2, (Math.abs(r.total) / maxAbs) * 100)}%` }}
+            />
+          </i>
+          <span className={`ax-bar-val ${r.total >= 0 ? 'pos' : 'neg'}`}>{fmt(r.total)}</span>
+          <span className="ax-bar-pct">{fmtPct(r.winRate, 0)}</span>
+          <span className="ax-bar-n">{r.n}</span>
+        </div>
+      ))}
+      <p className="ax-foot">
+        Net result, win rate, and trade count across your personal setup and condition tags.
+      </p>
+    </div>
+  );
+}
+

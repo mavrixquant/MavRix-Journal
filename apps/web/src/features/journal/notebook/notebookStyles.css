@@ -866,6 +866,48 @@
   font-family: var(--nb-mono);
 }
 
+.nb-trade-row {
+  cursor: pointer;
+  transition: background-color 0.14s ease;
+}
+
+.nb-trade-row:hover td,
+.nb-trade-row:focus-visible td {
+  background: rgba(255, 255, 255, 0.035);
+}
+
+.nb-trade-row:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+
+.nb-scope-select {
+  height: 30px;
+  padding: 0 10px;
+  border-radius: 8px;
+  border: 1px solid var(--nb-line);
+  background: rgba(8, 10, 15, 0.72);
+  color: var(--nb-ink-1);
+  font-family: var(--nb-mono);
+  font-size: 11px;
+  font-weight: 600;
+  outline: none;
+  cursor: pointer;
+  transition: border-color 0.14s;
+}
+
+.nb-scope-select:hover,
+.nb-scope-select:focus-visible {
+  border-color: var(--accent);
+}
+
+.nb-review-scores {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
 .nb-review-grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));

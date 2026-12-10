@@ -6,6 +6,8 @@ import {
   GROUP_NAME_MAX, GROUP_DESCRIPTION_MAX, GROUP_ICON_EMOJI_MAX,
   GROUP_DISCOVER_DEFAULT_LIMIT, GROUP_DISCOVER_MAX_LIMIT, STRATEGY_SESSIONS, PLAYBOOK_MAX_ITEMS,
   TRADE_BEHAVIOR_TAG_IDS, normalizeBehaviorTags,
+  CUSTOM_TAG_CATEGORY_IDS, CUSTOM_TAG_TONES, CUSTOM_TAG_COLORS,
+  normalizeCustomTagIds, normalizePlaybookChecks,
 } from './constants.js';
 import { IMPACT_LEVELS, MAX_CALENDAR_EVENTS_PER_REQUEST } from './calendar.js';
 import { GEX_SYMBOLS } from './gex.js';
@@ -171,11 +173,55 @@ export const tradeSchema = z.object({
     (v) => (v === undefined ? [] : normalizeBehaviorTags(v)),
     z.array(z.enum(TRADE_BEHAVIOR_TAG_IDS)).max(TRADE_BEHAVIOR_TAG_IDS.length)
   ).optional().default([]),
+  customTagIds: z.preprocess(
+    (v) => (v === undefined ? [] : normalizeCustomTagIds(v)),
+    z.array(z.string().min(1).max(64)).max(30)
+  ).optional().default([]),
   executionScore: z.preprocess(
     (v) => (v === '' || v === null || v === undefined || v === 'null' ? null : Number(v)),
     z.number().int().min(1).max(5).nullable()
   ).optional().default(null),
+  playbookChecks: z.preprocess(
+    (v) => (v === undefined ? {} : normalizePlaybookChecks(v)),
+    z.record(z.string().min(1).max(64), z.boolean())
+  ).optional().default({}),
 }).passthrough();
+
+const tagColorEnum = z.enum(CUSTOM_TAG_COLORS.map((c) => c.hex));
+
+export const userTagSchema = z.object({
+  name: z.string().trim().min(1, 'Tag name is required').max(40),
+  category: z.enum(CUSTOM_TAG_CATEGORY_IDS).optional().default('setup'),
+  tone: z.enum(CUSTOM_TAG_TONES).optional().default('neutral'),
+  color: tagColorEnum.optional().default('#F59E0B'),
+});
+
+export const userTagUpdateSchema = userTagSchema.partial().refine(
+  (d) => Object.keys(d).length > 0,
+  { message: 'At least one field is required' }
+);
+
+export const bulkTradeUpdateSchema = z.object({
+  tradeIds: z.array(z.string().min(1).max(64)).min(1).max(500),
+  strategyId: z.string().min(1).max(64).nullable().optional(),
+  executionScore: z.preprocess(
+    (v) => (v === '' || v === null || v === undefined || v === 'null' ? null : Number(v)),
+    z.number().int().min(1).max(5).nullable()
+  ).optional(),
+  addBehaviorTags: z.array(z.enum(TRADE_BEHAVIOR_TAG_IDS)).max(TRADE_BEHAVIOR_TAG_IDS.length).optional(),
+  removeBehaviorTags: z.array(z.enum(TRADE_BEHAVIOR_TAG_IDS)).max(TRADE_BEHAVIOR_TAG_IDS.length).optional(),
+  addCustomTagIds: z.array(z.string().min(1).max(64)).max(30).optional(),
+  removeCustomTagIds: z.array(z.string().min(1).max(64)).max(30).optional(),
+}).refine(
+  (d) =>
+    d.strategyId !== undefined ||
+    d.executionScore !== undefined ||
+    (d.addBehaviorTags && d.addBehaviorTags.length > 0) ||
+    (d.removeBehaviorTags && d.removeBehaviorTags.length > 0) ||
+    (d.addCustomTagIds && d.addCustomTagIds.length > 0) ||
+    (d.removeCustomTagIds && d.removeCustomTagIds.length > 0),
+  { message: 'At least one update action is required' }
+);
 
 export const tradeBatchSchema = z.object({
   accountId: z.string().min(1),

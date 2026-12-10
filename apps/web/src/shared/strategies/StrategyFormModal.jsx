@@ -8,8 +8,9 @@ import {
   STRATEGY_SESSIONS, STRATEGY_TIMEFRAMES, PLAYBOOK_SECTIONS,
 } from '@mavrix/shared';
 
-import ChipInput from './components/ChipInput';
-import PlaybookEditor from './components/PlaybookEditor';
+import ChipInput from './ChipInput';
+import PlaybookEditor from './PlaybookEditor';
+import './strategyFormModal.css';
 
 const EMPTY_PLAYBOOK = Object.fromEntries(PLAYBOOK_SECTIONS.map((s) => [s.key, []]));
 

@@ -4,7 +4,9 @@ import {
   generateTradeId,
   normalizeBehaviorTags,
   normalizeColumnConfigs,
+  normalizeCustomTagIds,
   normalizeExecutionScore,
+  normalizePlaybookChecks,
 } from '@mavrix/shared';
 import { broadcastToUser } from '../lib/broadcaster.js';
 
@@ -31,7 +33,9 @@ const RESERVED = new Set([
   'commission',
   'notes',
   'behaviorTags',
+  'customTagIds',
   'executionScore',
+  'playbookChecks',
 ]);
 
 // Fields removed from the Trade model but still sent by older clients.
@@ -64,6 +68,10 @@ function splitTradePayload(rawPayload) {
     if (RESERVED.has(k)) {
       if (k === 'behaviorTags') {
         reserved.behaviorTags = normalizeBehaviorTags(v);
+      } else if (k === 'customTagIds') {
+        reserved.customTagIds = normalizeCustomTagIds(v);
+      } else if (k === 'playbookChecks') {
+        reserved.playbookChecks = normalizePlaybookChecks(v);
       } else if (k === 'executionScore') {
         if (v === 'null' || v === null || v === undefined || v === '') {
           reserved.executionScore = null;
@@ -115,6 +123,7 @@ function serialize(t) {
           color: t.strategy.color,
           status: t.strategy.status,
           direction: t.strategy.direction,
+          playbook: t.strategy.playbook && typeof t.strategy.playbook === 'object' ? t.strategy.playbook : {},
         }
       : null,
     tradeId: t.tradeId,
@@ -135,7 +144,9 @@ function serialize(t) {
     commission: t.commission,
     notes: t.notes,
     behaviorTags: Array.isArray(t.behaviorTags) ? t.behaviorTags : [],
+    customTagIds: Array.isArray(t.customTagIds) ? t.customTagIds : [],
     executionScore: t.executionScore ?? null,
+    playbookChecks: normalizePlaybookChecks(t.playbookChecks),
     ...dyn,
     createdAt: t.createdAt,
     updatedAt: t.updatedAt,
@@ -209,7 +220,7 @@ export async function createTrade(userId, payload) {
       data: { accountId, tradeId, ...reserved, dynamic },
       include: { strategy: true },
     });
-    notify(userId, [['trades', accountId], ['strategies']]);
+    notify(userId, [['trades', accountId], ['strategies'], ['notebook']]);
     return serialize(t);
   } catch (err) {
     if (err.code === 'P2002') {
@@ -271,7 +282,7 @@ export async function bulkCreateTrades(userId, { accountId, trades, columnConfig
     }
   });
 
-  notify(userId, [['trades', accountId], ['accounts'], ['strategies']]);
+  notify(userId, [['trades', accountId], ['accounts'], ['strategies'], ['notebook']]);
   return { created: prepared.length };
 }
 
@@ -302,7 +313,7 @@ export async function updateTrade(userId, id, payload) {
       data: { ...reserved, tradeId, dynamic: nextDynamic },
       include: { strategy: true },
     });
-    notify(userId, [['trades', existing.accountId], ['strategies']]);
+    notify(userId, [['trades', existing.accountId], ['strategies'], ['notebook']]);
     return serialize(t);
   } catch (err) {
     if (err.code === 'P2002') {
@@ -312,18 +323,81 @@ export async function updateTrade(userId, id, payload) {
   }
 }
 
+export async function bulkUpdateTrades(userId, payload) {
+  const tradeIds = [...new Set(payload.tradeIds || [])];
+  if (tradeIds.length === 0) {
+    throw new HttpError(400, 'Select at least one trade');
+  }
+
+  const trades = await prisma.trade.findMany({
+    where: { id: { in: tradeIds }, account: { userId } },
+    select: { id: true, accountId: true, behaviorTags: true, customTagIds: true },
+  });
+  if (trades.length !== tradeIds.length) {
+    throw new HttpError(404, 'One or more trades do not exist or are not yours.');
+  }
+
+  if (payload.strategyId !== undefined && payload.strategyId !== null) {
+    await assertStrategyOwnership(userId, payload.strategyId);
+  }
+
+  const addCustom = normalizeCustomTagIds(payload.addCustomTagIds || []);
+  const removeCustomSet = new Set(payload.removeCustomTagIds || []);
+  if (addCustom.length > 0) {
+    const ownedTags = await prisma.userTag.findMany({
+      where: { id: { in: addCustom }, userId },
+      select: { id: true },
+    });
+    if (ownedTags.length !== addCustom.length) {
+      throw new HttpError(400, 'One or more custom tags are invalid or not yours.');
+    }
+  }
+
+  const addBehavior = normalizeBehaviorTags(payload.addBehaviorTags || []);
+  const removeBehaviorSet = new Set(payload.removeBehaviorTags || []);
+  const hasBehaviorMutation = addBehavior.length > 0 || removeBehaviorSet.size > 0;
+  const hasCustomMutation = addCustom.length > 0 || removeCustomSet.size > 0;
+
+  const updates = trades.map((t) => {
+    const data = {};
+    if (payload.strategyId !== undefined) {
+      data.strategyId = payload.strategyId;
+    }
+    if (payload.executionScore !== undefined) {
+      data.executionScore = payload.executionScore;
+    }
+    if (hasBehaviorMutation) {
+      const base = Array.isArray(t.behaviorTags) ? t.behaviorTags : [];
+      const filtered = base.filter((tag) => !removeBehaviorSet.has(tag));
+      data.behaviorTags = normalizeBehaviorTags([...filtered, ...addBehavior]);
+    }
+    if (hasCustomMutation) {
+      const base = Array.isArray(t.customTagIds) ? t.customTagIds : [];
+      const filtered = base.filter((id) => !removeCustomSet.has(id));
+      data.customTagIds = normalizeCustomTagIds([...filtered, ...addCustom]);
+    }
+    return prisma.trade.update({ where: { id: t.id }, data });
+  });
+
+  await prisma.$transaction(updates, { timeout: 30000 });
+
+  const accountKeys = [...new Set(trades.map((t) => t.accountId))].map((aid) => ['trades', aid]);
+  notify(userId, [...accountKeys, ['trades'], ['strategies'], ['notebook']]);
+  return { updated: trades.length };
+}
+
 export async function deleteTrade(userId, id) {
   const existing = await assertTradeOwnership(userId, id);
   const accountId = existing.accountId;
   await prisma.trade.delete({ where: { id } });
-  notify(userId, [['trades', accountId], ['strategies']]);
+  notify(userId, [['trades', accountId], ['strategies'], ['notebook']]);
   return { ok: true };
 }
 
 export async function deleteTradesByAccount(userId, accountId) {
   await assertAccountOwnership(userId, accountId);
   const res = await prisma.trade.deleteMany({ where: { accountId } });
-  notify(userId, [['trades', accountId], ['strategies']]);
+  notify(userId, [['trades', accountId], ['strategies'], ['notebook']]);
   return { deleted: res.count };
 }
 

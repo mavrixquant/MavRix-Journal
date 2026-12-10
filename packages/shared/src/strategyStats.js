@@ -1,7 +1,13 @@
 // Pure, dependency-free strategy analytics. Used by the API (authoritative
 // numbers) and safe to import in the web app. Output is JSON-safe: no
 // Infinity / NaN ever leaves this file.
-import { SESSION_RANGES } from './constants.js';
+import {
+  SESSION_RANGES,
+  getStrategyPlaybookRules,
+  normalizePlaybookChecks,
+  getBehaviorTagMeta,
+  EXECUTION_SCORE_LABELS,
+} from './constants.js';
 
 const num = (v) => {
   const n = Number(v);
@@ -335,4 +341,102 @@ export function computePlanCompliance(strategy, rawTrades) {
     add('maxTrades', 'Stayed within daily trade cap', `${strategy.maxTradesPerDay} / day`, over);
   }
   return checks;
+}
+
+// Per-rule playbook checklist adherence + execution discipline summary across a strategy's trades.
+export function computeStrategyDisciplineSummary(strategy, rawTrades) {
+  const rules = getStrategyPlaybookRules(strategy);
+  const trades = rawTrades || [];
+
+  const ruleMap = new Map(
+    rules.map((r) => [r.id, { ...r, followedCount: 0, checkedTrades: 0, netFollowed: 0, netSkipped: 0 }])
+  );
+
+  let tradesWithChecks = 0;
+  let adherencePctSum = 0;
+  let highAdherenceNet = 0;
+  let highAdherenceCount = 0;
+  let lowAdherenceNet = 0;
+  let lowAdherenceCount = 0;
+
+  let scoreSum = 0;
+  let scoredCount = 0;
+  const tagCounts = new Map();
+
+  for (const t of trades) {
+    const pnl = num(t.pnl);
+    const checks = normalizePlaybookChecks(t.playbookChecks);
+    const checkedIds = Object.keys(checks);
+
+    if (rules.length > 0 && checkedIds.length > 0) {
+      tradesWithChecks += 1;
+      let hit = 0;
+      for (const r of rules) {
+        const rec = ruleMap.get(r.id);
+        rec.checkedTrades += 1;
+        if (checks[r.id]) {
+          hit += 1;
+          rec.followedCount += 1;
+          rec.netFollowed += pnl;
+        } else {
+          rec.netSkipped += pnl;
+        }
+      }
+      const pct = (hit / rules.length) * 100;
+      adherencePctSum += pct;
+      if (pct >= 80) {
+        highAdherenceCount += 1;
+        highAdherenceNet += pnl;
+      } else {
+        lowAdherenceCount += 1;
+        lowAdherenceNet += pnl;
+      }
+    }
+
+    const score = Number(t.executionScore);
+    if (Number.isInteger(score) && score >= 1 && score <= 5) {
+      scoreSum += score;
+      scoredCount += 1;
+    }
+
+    const bTags = Array.isArray(t.behaviorTags) ? t.behaviorTags : [];
+    for (const id of bTags) {
+      const meta = getBehaviorTagMeta(id);
+      const key = meta?.id || id;
+      const cur = tagCounts.get(key) || {
+        id: key,
+        label: meta?.label || key,
+        tone: meta?.tone || 'positive',
+        n: 0,
+        net: 0,
+      };
+      cur.n += 1;
+      cur.net = r2(cur.net + pnl);
+      tagCounts.set(key, cur);
+    }
+  }
+
+  return {
+    totalRules: rules.length,
+    tradesWithChecks,
+    avgAdherencePct: tradesWithChecks > 0 ? r2(adherencePctSum / tradesWithChecks) : null,
+    highAdherence: { n: highAdherenceCount, net: r2(highAdherenceNet) },
+    lowAdherence: { n: lowAdherenceCount, net: r2(lowAdherenceNet) },
+    rules: [...ruleMap.values()].map((r) => ({
+      id: r.id,
+      text: r.text,
+      section: r.section,
+      sectionLabel: r.sectionLabel,
+      checkedTrades: r.checkedTrades,
+      followedCount: r.followedCount,
+      followRate: r.checkedTrades > 0 ? r2((r.followedCount / r.checkedTrades) * 100) : null,
+      netFollowed: r2(r.netFollowed),
+      netSkipped: r2(r.netSkipped),
+    })),
+    avgExecutionScore: scoredCount > 0 ? r2(scoreSum / scoredCount) : null,
+    avgExecutionLabel:
+      scoredCount > 0 ? EXECUTION_SCORE_LABELS[Math.round(scoreSum / scoredCount)] || '' : '',
+    scoredCount,
+    behaviorTags: [...tagCounts.values()].sort((a, b) => a.net - b.net || b.n - a.n),
+  };
 }

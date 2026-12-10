@@ -18,7 +18,9 @@ import { EdgeExplorer, Histogram, HourHeatmap } from './Explore';
 import {
   BehaviorPanel,
   BehaviorTagsPanel,
+  CustomTagsPanel,
   ExecutionScorePanel,
+  PreparationPanel,
   RiskMetrics,
   WinnersLosers,
 } from './Risk';
@@ -178,14 +180,28 @@ export function RiskTab({ stats, behavior, fmt }) {
           <BehaviorTagsPanel behavior={behavior} fmt={fmt} />
         </Card>
       </div>
+      <div className="ax-grid c2">
+        <Card title="Preparation vs. performance" note="Pre-market checklist completion">
+          <PreparationPanel behavior={behavior} fmt={fmt} />
+        </Card>
+        <Card title="Custom tags" note="Setup, mistake & condition tags">
+          <CustomTagsPanel behavior={behavior} fmt={fmt} />
+        </Card>
+      </div>
     </div>
   );
 }
 
-export function TradesTab({ outcomes, fmt, strategyName }) {
+export function TradesTab({ outcomes, fmt, strategyName, strategyById, customTagById }) {
   return (
     <Card title="Filtered trades" flush>
-      <TradesTable outcomes={outcomes} fmt={fmt} strategyName={strategyName} />
+      <TradesTable
+        outcomes={outcomes}
+        fmt={fmt}
+        strategyName={strategyName}
+        strategyById={strategyById}
+        customTagById={customTagById}
+      />
     </Card>
   );
 }

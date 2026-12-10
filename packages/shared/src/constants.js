@@ -202,5 +202,119 @@ export function formatExecutionScoreLabel(score) {
   return n ? EXECUTION_SCORE_LABELS[n] || '' : '';
 }
 
+export const CUSTOM_TAG_CATEGORIES = [
+  { id: 'setup', label: 'Setup' },
+  { id: 'mistake', label: 'Mistake' },
+  { id: 'condition', label: 'Market Condition' },
+];
+
+export const CUSTOM_TAG_CATEGORY_IDS = CUSTOM_TAG_CATEGORIES.map((c) => c.id);
+export const CUSTOM_TAG_TONES = ['positive', 'neutral', 'mistake'];
+export const CUSTOM_TAG_COLORS = STRATEGY_COLORS;
+
+export function normalizeCustomTagIds(raw) {
+  if (raw == null || raw === '') return [];
+  const list = Array.isArray(raw) ? raw : String(raw).split(/[,;|]/);
+  const seen = new Set();
+  const out = [];
+  for (const item of list) {
+    const id = item == null ? '' : String(item).trim();
+    if (id && id.length <= 64 && !seen.has(id)) {
+      seen.add(id);
+      out.push(id);
+    }
+  }
+  return out;
+}
+
+export function normalizePlaybookChecks(raw) {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return {};
+  const out = {};
+  for (const [k, v] of Object.entries(raw)) {
+    const id = String(k || '').trim();
+    if (!id || id.length > 64) continue;
+    if (v === true) out[id] = true;
+  }
+  return out;
+}
+
+export function getStrategyPlaybookRules(strategy) {
+  if (!strategy || !strategy.playbook || typeof strategy.playbook !== 'object') return [];
+  const out = [];
+  for (const sec of PLAYBOOK_SECTIONS) {
+    const list = Array.isArray(strategy.playbook[sec.key]) ? strategy.playbook[sec.key] : [];
+    for (const rule of list) {
+      if (rule && rule.id && rule.text) {
+        out.push({
+          id: String(rule.id),
+          text: String(rule.text),
+          section: sec.key,
+          sectionLabel: sec.label,
+        });
+      }
+    }
+  }
+  return out;
+}
+
+export function computePlaybookAdherence(strategy, playbookChecks) {
+  const rules = getStrategyPlaybookRules(strategy);
+  if (rules.length === 0) {
+    return { total: 0, checked: 0, pct: null, rules: [] };
+  }
+  const checks = normalizePlaybookChecks(playbookChecks);
+  let checked = 0;
+  const annotated = rules.map((r) => {
+    const followed = !!checks[r.id];
+    if (followed) checked += 1;
+    return { ...r, followed };
+  });
+  return {
+    total: rules.length,
+    checked,
+    pct: Math.round((checked / rules.length) * 100),
+    rules: annotated,
+  };
+}
+
+export function computeRealizedR(trade) {
+  if (!trade || typeof trade !== 'object') return null;
+
+  // Backtest mode: slPoints + mae/mfe
+  const slPts = Number(trade.slPoints);
+  if (Number.isFinite(slPts) && slPts > 0) {
+    const mae = Number(trade.mae);
+    const mfe = Number(trade.mfe);
+    if (Number.isFinite(mae) && Number.isFinite(mfe)) {
+      if (mae >= slPts) return -1;
+      return +(mfe / slPts).toFixed(2);
+    }
+  }
+
+  // Live / Demo mode: entryPrice, stopLoss, exitPrice
+  const entry = Number(trade.entryPrice);
+  const sl = Number(trade.stopLoss);
+  const exit = Number(trade.exitPrice);
+  if (
+    Number.isFinite(entry) &&
+    Number.isFinite(sl) &&
+    Number.isFinite(exit) &&
+    entry !== sl
+  ) {
+    const dir = String(trade.direction || trade.dir || '').toLowerCase();
+    const risk = dir === 'short' ? sl - entry : entry - sl;
+    if (risk > 0) {
+      const reward = dir === 'short' ? entry - exit : exit - entry;
+      return +(reward / risk).toFixed(2);
+    }
+    const absRisk = Math.abs(entry - sl);
+    if (absRisk > 0) {
+      const reward = dir === 'short' ? entry - exit : exit - entry;
+      return +(reward / absRisk).toFixed(2);
+    }
+  }
+
+  return null;
+}
 
 export * from './calendar.js';

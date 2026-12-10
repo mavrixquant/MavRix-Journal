@@ -31,6 +31,13 @@ export async function bulkCreate(req, res, next) {
   } catch (e) { next(e); }
 }
 
+export async function bulkUpdate(req, res, next) {
+  try {
+    const result = await tradesService.bulkUpdateTrades(req.userId, req.body);
+    res.json(result);
+  } catch (e) { next(e); }
+}
+
 export async function update(req, res, next) {
   try {
     const trade = await tradesService.updateTrade(req.userId, req.params.id, req.body);

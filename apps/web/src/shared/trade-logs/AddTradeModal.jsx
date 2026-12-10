@@ -4,15 +4,20 @@ import { FaTimes, FaPlus, FaCheck } from 'react-icons/fa';
 import Portal from '@/shared/components/Portal';
 import { useCreateTrade, useUpdateTrade } from '@/shared/api/trades';
 import { useStrategies } from '@/shared/api/strategies';
+import StrategyFormModal from '@/shared/strategies/StrategyFormModal';
 import {
   EXECUTION_SCORES,
   EXECUTION_SCORE_LABELS,
-  TRADE_BEHAVIOR_TAGS,
   normalizeBehaviorTags,
   normalizeColumnConfigs,
+  normalizeCustomTagIds,
   normalizeExecutionScore,
+  normalizePlaybookChecks,
+  computeRealizedR,
 } from '@mavrix/shared';
 import { SymbolSelect } from '@/shared/symbols';
+import UnifiedTagPicker from './UnifiedTagPicker';
+import PlaybookChecklistField from './PlaybookChecklistField';
 
 
 function resolveSLPoints(rawSl) {
@@ -114,14 +119,16 @@ const EMPTY = {
   commission: '',
   notes: '',
   behaviorTags: [],
+  customTagIds: [],
   executionScore: null,
+  playbookChecks: {},
 };
 
 const RESERVED_TRADE_KEYS = new Set([
   'id', 'accountId', 'tradeId', 'date', 'entryTime', 'exitTime', 'direction', 'symbol', 'strategyId',
   'strategy', 'mae', 'mfe', 'slPoints', 'entryPrice', 'exitPrice', 'takeProfit',
   'stopLoss', 'pnl', 'quantity', 'commission', 'notes',
-  'behaviorTags', 'executionScore', 'dynamic', 'createdAt', 'updatedAt',
+  'behaviorTags', 'customTagIds', 'executionScore', 'playbookChecks', 'dynamic', 'createdAt', 'updatedAt',
 ]);
 
 const CSS = `
@@ -564,6 +571,7 @@ export default function AddTradeModal({ isOpen, onClose, account, trade = null, 
   const [form, setForm] = useState(EMPTY);
   const [custom, setCustom] = useState({});
   const [error, setError] = useState('');
+  const [strategyModalOpen, setStrategyModalOpen] = useState(false);
 
   const createTrade = useCreateTrade();
   const updateTrade = useUpdateTrade();
@@ -581,6 +589,21 @@ export default function AddTradeModal({ isOpen, onClose, account, trade = null, 
     }
     return visible.sort((a, b) => a.name.localeCompare(b.name));
   }, [allStrategies, isEdit, trade]);
+
+  const selectedStrategy = useMemo(
+    () => allStrategies.find((s) => s.id === form.strategyId) || null,
+    [allStrategies, form.strategyId]
+  );
+
+  const liveRealizedR = useMemo(() => {
+    if (isBacktest) return null;
+    return computeRealizedR({
+      direction: form.direction,
+      entryPrice: form.entryPrice === '' ? null : Number(form.entryPrice),
+      exitPrice: form.exitPrice === '' ? null : Number(form.exitPrice),
+      stopLoss: form.stopLoss === '' ? null : Number(form.stopLoss),
+    });
+  }, [isBacktest, form.direction, form.entryPrice, form.exitPrice, form.stopLoss]);
 
   const columnConfigs = useMemo(
     () => normalizeColumnConfigs(account?.columnConfigs || {}),
@@ -617,7 +640,9 @@ export default function AddTradeModal({ isOpen, onClose, account, trade = null, 
         commission: trade.commission != null ? String(trade.commission) : '',
         notes: trade.notes || '',
         behaviorTags: normalizeBehaviorTags(trade.behaviorTags),
+        customTagIds: normalizeCustomTagIds(trade.customTagIds),
         executionScore: normalizeExecutionScore(trade.executionScore),
+        playbookChecks: normalizePlaybookChecks(trade.playbookChecks),
       });
 
       const initialCustom = {};
@@ -707,7 +732,9 @@ export default function AddTradeModal({ isOpen, onClose, account, trade = null, 
       quantity: Number(form.quantity),
       notes: form.notes.trim(),
       behaviorTags: normalizeBehaviorTags(form.behaviorTags),
+      customTagIds: normalizeCustomTagIds(form.customTagIds),
       executionScore: normalizeExecutionScore(form.executionScore),
+      playbookChecks: form.strategyId ? normalizePlaybookChecks(form.playbookChecks) : {},
     };
     const parsedCommission = form.commission === '' ? null : Number(form.commission);
     const commissionValue = Number.isFinite(parsedCommission) && parsedCommission >= 0 ? parsedCommission : null;
@@ -747,7 +774,6 @@ export default function AddTradeModal({ isOpen, onClose, account, trade = null, 
       setError(err?.message || `Could not ${isEdit ? 'update' : 'save'} trade.`);
     }
   };
-  const showStrategyPicker = availableStrategies.length > 0;
 
   return (
     <Portal>
@@ -851,16 +877,41 @@ export default function AddTradeModal({ isOpen, onClose, account, trade = null, 
                   </div>
                 </div>
 
-                {showStrategyPicker && (
-                  <div>
-                    <label className="at-label">
-                      Strategy
+                <div>
+                  <div className="at-section-head" style={{ marginBottom: 6 }}>
+                    <label className="at-label" style={{ marginBottom: 0 }}>
+                      Strategy / Playbook
                       <span className="opt">optional</span>
                     </label>
+                    <button
+                      type="button"
+                      className="utp-link-btn"
+                      disabled={saving}
+                      onClick={() => setStrategyModalOpen(true)}
+                      style={{
+                        border: '1px solid rgba(255,255,255,.12)',
+                        background: 'rgba(255,255,255,.04)',
+                        color: 'var(--accent)',
+                        padding: '3px 8px',
+                        borderRadius: 6,
+                        fontFamily: "'JetBrains Mono', ui-monospace, monospace",
+                        fontSize: 10,
+                        fontWeight: 700,
+                        cursor: 'pointer',
+                      }}
+                    >
+                      + Create strategy
+                    </button>
+                  </div>
+                  {availableStrategies.length > 0 ? (
                     <select
                       className="at-select"
                       value={form.strategyId}
-                      onChange={(e) => set('strategyId', e.target.value)}
+                      onChange={(e) => {
+                        const nextId = e.target.value;
+                        set('strategyId', nextId);
+                        if (!nextId) set('playbookChecks', {});
+                      }}
                       disabled={saving}
                     >
                       <option value="">-- None --</option>
@@ -872,7 +923,20 @@ export default function AddTradeModal({ isOpen, onClose, account, trade = null, 
                         </option>
                       ))}
                     </select>
-                  </div>
+                  ) : (
+                    <p className="at-field-hint" style={{ marginTop: 0 }}>
+                      No playbooks saved yet. Create one to check setup rules on each trade.
+                    </p>
+                  )}
+                </div>
+
+                {selectedStrategy && (
+                  <PlaybookChecklistField
+                    strategy={selectedStrategy}
+                    value={form.playbookChecks}
+                    onChange={(next) => set('playbookChecks', next)}
+                    disabled={saving}
+                  />
                 )}
               </div>
 
@@ -1067,6 +1131,24 @@ export default function AddTradeModal({ isOpen, onClose, account, trade = null, 
                         disabled={saving}
                       />
                     </div>
+
+                    {liveRealizedR != null && (
+                      <div className="at-r-preview">
+                        <div className="at-r-row">
+                          <span className="at-r-label">Realized R-Multiple (from Entry / Stop Loss / Exit)</span>
+                          <span
+                            style={{
+                              fontWeight: 700,
+                              fontVariantNumeric: 'tabular-nums',
+                              color: liveRealizedR >= 0 ? '#18D49E' : '#F45866',
+                            }}
+                          >
+                            {liveRealizedR >= 0 ? '+' : ''}
+                            {liveRealizedR.toFixed(2)}R
+                          </span>
+                        </div>
+                      </div>
+                    )}
                   </>
                 )}
               </div>
@@ -1107,41 +1189,13 @@ export default function AddTradeModal({ isOpen, onClose, account, trade = null, 
                   </div>
                 </div>
 
-                <div className="at-tag-groups">
-                  {[
-                    { key: 'positive', heading: 'Positive Habits' },
-                    { key: 'mistake', heading: 'Mistakes & Psychology' },
-                  ].map((group) => {
-                    const tags = TRADE_BEHAVIOR_TAGS.filter((t) => t.tone === group.key);
-                    return (
-                      <div key={group.key}>
-                        <span className="at-tag-sub">{group.heading}</span>
-                        <div className="at-tag-grid" role="group" aria-label={group.heading}>
-                          {tags.map((tag) => {
-                            const active = form.behaviorTags.includes(tag.id);
-                            return (
-                              <button
-                                key={tag.id}
-                                type="button"
-                                aria-pressed={active}
-                                className={`at-tag-btn is-${tag.tone}${active ? ' is-active' : ''}`}
-                                disabled={saving}
-                                onClick={() => {
-                                  const next = active
-                                    ? form.behaviorTags.filter((id) => id !== tag.id)
-                                    : [...form.behaviorTags, tag.id];
-                                  set('behaviorTags', next);
-                                }}
-                              >
-                                {tag.label}
-                              </button>
-                            );
-                          })}
-                        </div>
-                      </div>
-                    );
-                  })}
-                </div>
+                <UnifiedTagPicker
+                  behaviorTags={form.behaviorTags}
+                  customTagIds={form.customTagIds}
+                  onBehaviorChange={(v) => set('behaviorTags', v)}
+                  onCustomChange={(v) => set('customTagIds', v)}
+                  disabled={saving}
+                />
               </div>
 
               <div>
@@ -1212,6 +1266,14 @@ export default function AddTradeModal({ isOpen, onClose, account, trade = null, 
           </form>
         </div>
       </div>
+
+      <StrategyFormModal
+        isOpen={strategyModalOpen}
+        onClose={() => setStrategyModalOpen(false)}
+        onSaved={(created) => {
+          if (created?.id) set('strategyId', created.id);
+        }}
+      />
     </Portal>
   );
 }

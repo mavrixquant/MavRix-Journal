@@ -10,6 +10,8 @@ const BLOCKS_KEY = 'stb';
 const ACTIVE_FILTER_KEY = 'aft';
 const FILTER_PARAMS_KEY = 'fp';
 const STRATEGY_KEY = 'strat';
+const TAG_KEY = 'tag';
+const SCORE_KEY = 'esc';
 
 function serializeSelections(selections) {
   const parts = [];
@@ -76,8 +78,10 @@ export function useFilterUrlSync() {
     const aft = searchParams.get(ACTIVE_FILTER_KEY);
     const fp = searchParams.get(FILTER_PARAMS_KEY);
     const strat = searchParams.get(STRATEGY_KEY);
+    const tag = searchParams.get(TAG_KEY);
+    const esc = searchParams.get(SCORE_KEY);
 
-    if (!fs && !stm && !ss && !stb && !aft && !fp && !strat) return;
+    if (!fs && !stm && !ss && !stb && !aft && !fp && !strat && !tag && !esc) return;
 
     if (fs) {
       dispatch({
@@ -89,6 +93,18 @@ export function useFilterUrlSync() {
       dispatch({
         type: actions.SET_STRATEGY_IDS,
         payload: strat.split(',').filter(Boolean),
+      });
+    }
+    if (tag) {
+      dispatch({
+        type: actions.SET_TAG_IDS,
+        payload: tag.split(',').filter(Boolean),
+      });
+    }
+    if (esc) {
+      dispatch({
+        type: actions.SET_EXECUTION_SCORES,
+        payload: esc.split(',').filter(Boolean),
       });
     }
     if (stm) {
@@ -127,6 +143,8 @@ export function useFilterUrlSync() {
 
     setOrDelete(DYN_KEY, serializeSelections(state.filterSelections));
     setOrDelete(STRATEGY_KEY, (state.strategyIds || []).join(','));
+    setOrDelete(TAG_KEY, (state.tagIds || []).join(','));
+    setOrDelete(SCORE_KEY, (state.executionScores || []).join(','));
     setOrDelete(ST_MODE_KEY, state.stMode === 'session' ? '' : state.stMode);
     setOrDelete(SESSIONS_KEY, state.selectedSessions.join('|'));
     setOrDelete(BLOCKS_KEY, state.selectedTimeBlocks.join('|'));
@@ -155,6 +173,8 @@ export function useFilterUrlSync() {
   }, [
     state.filterSelections,
     state.strategyIds,
+    state.tagIds,
+    state.executionScores,
     state.stMode,
     state.selectedSessions,
     state.selectedTimeBlocks,

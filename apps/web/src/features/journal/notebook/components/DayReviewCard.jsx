@@ -1,34 +1,74 @@
 import { Link } from 'react-router-dom';
 import { ArrowUpRight } from 'lucide-react';
-import { getBehaviorTagMeta } from '@mavrix/shared';
+import { computePlaybookAdherence, getBehaviorTagMeta } from '@mavrix/shared';
 import { fmtMoney, toneColor } from '@/features/dashboard/components/viz/format';
+
+function resolveTagToneColor(tone) {
+  if (tone === 'mistake') return 'var(--nb-loss)';
+  if (tone === 'neutral') return 'var(--nb-ink-2)';
+  return 'var(--nb-win)';
+}
+
+function resolveScopeLabel(scope, accounts) {
+  if (!scope || scope === 'live_demo') return 'Live & Demo';
+  if (scope === 'all') return 'All accounts';
+  const match = accounts.find((a) => a.id === scope);
+  return match ? match.name : 'Selected account';
+}
 
 export default function DayReviewCard({
   date,
   dayTrades,
+  scope = 'live_demo',
+  onScopeChange,
+  accounts = [],
+  avgTradeScore = null,
+  userTagMap = new Map(),
+  onSelectTrade,
   eodReview,
   lessons,
   disciplineRating,
   onChange,
 }) {
+  const scopeLabel = resolveScopeLabel(scope, accounts);
+
   return (
     <section className="nb-card" aria-label="Session Trades and End of Day Review">
       <div className="nb-card-head">
         <div className="nb-card-title-group">
           <h2 className="nb-card-title">Session Trades &amp; Review</h2>
           <span className="nb-card-sub">
-            {dayTrades.length} {dayTrades.length === 1 ? 'trade' : 'trades'} across Live &amp; Demo on {date}
+            {dayTrades.length} {dayTrades.length === 1 ? 'trade' : 'trades'} · {scopeLabel} · {date}
           </span>
         </div>
 
-        <Link
-          to="/journal/logs"
-          className="nb-ghost-btn"
-          style={{ textDecoration: 'none' }}
-        >
-          <span>Trade logs</span>
-          <ArrowUpRight size={12} />
-        </Link>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+          {onScopeChange && (
+            <select
+              className="nb-scope-select"
+              value={scope}
+              onChange={(e) => onScopeChange(e.target.value)}
+              aria-label="Notebook trades account scope"
+            >
+              <option value="live_demo">Live &amp; Demo</option>
+              <option value="all">All accounts</option>
+              {accounts.map((acc) => (
+                <option key={acc.id} value={acc.id}>
+                  {acc.name} ({acc.type})
+                </option>
+              ))}
+            </select>
+          )}
+
+          <Link
+            to="/journal/logs"
+            className="nb-ghost-btn"
+            style={{ textDecoration: 'none' }}
+          >
+            <span>Trade logs</span>
+            <ArrowUpRight size={12} />
+          </Link>
+        </div>
       </div>
 
       <div className="nb-card-body">
@@ -42,7 +82,7 @@ export default function DayReviewCard({
               color: 'var(--nb-ink-3)',
             }}
           >
-            No Live or Demo trades logged on {date}.
+            No trades logged in {scopeLabel} on {date}.
           </div>
         ) : (
           <div className="nb-trades-table-wrap">
@@ -54,8 +94,9 @@ export default function DayReviewCard({
                   <th>Symbol</th>
                   <th>Side</th>
                   <th>Strategy</th>
+                  <th>Adherence</th>
                   <th>Score</th>
-                  <th>Behavior</th>
+                  <th>Tags</th>
                   <th>Notes</th>
                   <th className="is-right">Net P&amp;L</th>
                 </tr>
@@ -64,11 +105,45 @@ export default function DayReviewCard({
                 {dayTrades.map((t) => {
                   const dir = String(t.direction || '').toLowerCase();
                   const isLong = dir === 'long' || dir === 'buy';
-                  const tags = Array.isArray(t.behaviorTags) ? t.behaviorTags : [];
-                  const metas = tags.map((id) => getBehaviorTagMeta(id) || { id, label: id, tone: 'positive' });
+                  const bTags = Array.isArray(t.behaviorTags) ? t.behaviorTags : [];
+                  const cTags = Array.isArray(t.customTagIds) ? t.customTagIds : [];
+                  const tagItems = [
+                    ...bTags.map((id) => {
+                      const meta = getBehaviorTagMeta(id);
+                      return {
+                        key: `b:${id}`,
+                        label: meta?.label || id,
+                        color: resolveTagToneColor(meta?.tone || 'positive'),
+                      };
+                    }),
+                    ...cTags
+                      .map((id) => {
+                        const tag = userTagMap.get(id);
+                        if (!tag) return null;
+                        return {
+                          key: `c:${id}`,
+                          label: tag.name,
+                          color: tag.color || resolveTagToneColor(tag.tone),
+                        };
+                      })
+                      .filter(Boolean),
+                  ];
+                  const adh = computePlaybookAdherence(t.strategy, t.playbookChecks);
                   const score = t.executionScore;
                   return (
-                    <tr key={t.id}>
+                    <tr
+                      key={t.id}
+                      className={onSelectTrade ? 'nb-trade-row' : undefined}
+                      tabIndex={onSelectTrade ? 0 : undefined}
+                      onClick={() => onSelectTrade?.(t)}
+                      onKeyDown={(e) => {
+                        if (onSelectTrade && (e.key === 'Enter' || e.key === ' ')) {
+                          e.preventDefault();
+                          onSelectTrade(t);
+                        }
+                      }}
+                      title={onSelectTrade ? 'Click to review tags, playbook adherence, and notes' : undefined}
+                    >
                       <td style={{ fontFamily: 'var(--nb-mono)', color: 'var(--nb-ink-2)' }}>
                         {t.entryTime || '—'}
                       </td>
@@ -93,6 +168,22 @@ export default function DayReviewCard({
                       <td
                         style={{
                           fontFamily: 'var(--nb-mono)',
+                          fontWeight: 600,
+                          color:
+                            adh.pct == null
+                              ? 'var(--nb-ink-3)'
+                              : adh.pct >= 80
+                                ? 'var(--nb-win)'
+                                : adh.pct >= 50
+                                  ? 'var(--accent)'
+                                  : 'var(--nb-loss)',
+                        }}
+                      >
+                        {adh.pct != null ? `${adh.pct}%` : '—'}
+                      </td>
+                      <td
+                        style={{
+                          fontFamily: 'var(--nb-mono)',
                           fontWeight: 700,
                           color:
                             score == null
@@ -108,26 +199,21 @@ export default function DayReviewCard({
                       </td>
                       <td
                         style={{
-                          maxWidth: 210,
+                          maxWidth: 220,
                           overflow: 'hidden',
                           textOverflow: 'ellipsis',
                           fontFamily: 'var(--nb-mono)',
                           fontSize: 11,
                         }}
-                        title={metas.map((m) => m.label).join(', ')}
+                        title={tagItems.map((m) => m.label).join(', ')}
                       >
-                        {metas.length === 0 ? (
+                        {tagItems.length === 0 ? (
                           <span style={{ color: 'var(--nb-ink-3)' }}>—</span>
                         ) : (
-                          metas.map((m, i) => (
-                            <span key={m.id}>
+                          tagItems.map((m, i) => (
+                            <span key={m.key}>
                               {i > 0 && <span style={{ color: 'var(--nb-ink-3)' }}> · </span>}
-                              <span
-                                style={{
-                                  color: m.tone === 'mistake' ? 'var(--nb-loss)' : 'var(--nb-win)',
-                                  fontWeight: 600,
-                                }}
-                              >
+                              <span style={{ color: m.color, fontWeight: 600 }}>
                                 {m.label}
                               </span>
                             </span>
@@ -136,7 +222,7 @@ export default function DayReviewCard({
                       </td>
                       <td
                         style={{
-                          maxWidth: 240,
+                          maxWidth: 220,
                           overflow: 'hidden',
                           textOverflow: 'ellipsis',
                           color: 'var(--nb-ink-2)',
@@ -162,9 +248,16 @@ export default function DayReviewCard({
         <div className="nb-field-group">
           <div className="nb-label-row">
             <span className="nb-label">Execution Discipline</span>
-            <span className="nb-card-sub">
-              {disciplineRating ? `${disciplineRating} / 5` : 'Unrated'}
-            </span>
+            <div className="nb-review-scores">
+              <span className="nb-card-sub">
+                Day rating: {disciplineRating ? `${disciplineRating} / 5` : 'Unrated'}
+              </span>
+              {avgTradeScore != null && (
+                <span className="nb-card-sub" style={{ color: 'var(--nb-ink-2)' }}>
+                  · Avg trade score: {avgTradeScore.toFixed(2)} / 5
+                </span>
+              )}
+            </div>
           </div>
           <div className="nb-rating-row" role="group" aria-label="Execution discipline rating">
             {[1, 2, 3, 4, 5].map((n) => {

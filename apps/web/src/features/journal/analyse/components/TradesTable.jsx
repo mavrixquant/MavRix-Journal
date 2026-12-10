@@ -1,12 +1,37 @@
 import { useMemo, useState } from 'react';
 import { Search } from 'lucide-react';
-import { getBehaviorTagMeta } from '@mavrix/shared';
+import { computePlaybookAdherence, getBehaviorTagMeta } from '@mavrix/shared';
 import { fmtDuration } from './Card';
 
 const PAGE = 25;
 
-const tagLabelList = (tags) =>
-  (tags || []).map((id) => getBehaviorTagMeta(id)?.label || id).join(' · ');
+function resolveTags(o, customTagById) {
+  const items = [];
+  for (const id of o.behaviorTags || []) {
+    const meta = getBehaviorTagMeta(id);
+    items.push({
+      key: `b:${id}`,
+      label: meta?.label || id,
+      tone: meta?.tone || 'positive',
+      color: null,
+    });
+  }
+  for (const id of o.customTagIds || []) {
+    const tag = customTagById?.get(id);
+    if (tag) {
+      items.push({
+        key: `c:${id}`,
+        label: tag.name,
+        tone: tag.tone || 'neutral',
+        color: tag.color || null,
+      });
+    }
+  }
+  return items;
+}
+
+const tagLabelList = (o, customTagById) =>
+  resolveTags(o, customTagById).map((t) => t.label).join(' · ');
 
 const COLS = [
   { id: 'date', label: 'Date', get: (o) => `${o.date} ${String(o.entryMinutes ?? 0).padStart(4, '0')}` },
@@ -15,20 +40,34 @@ const COLS = [
   { id: 'dir', label: 'Side', get: (o) => o.dir },
   { id: 'session', label: 'Session', get: (o) => o.session },
   { id: 'strategy', label: 'Strategy', get: (o) => o.__strategy },
+  { id: 'adherence', label: 'Adherence', get: (o) => o.__adherence ?? -1, right: true },
   { id: 'executionScore', label: 'Score', get: (o) => o.executionScore ?? 0, right: true },
-  { id: 'behaviorTags', label: 'Behavior', get: (o) => tagLabelList(o.behaviorTags) },
+  { id: 'behaviorTags', label: 'Tags', get: (o) => o.__tagsText },
   { id: 'duration', label: 'Hold', get: (o) => o.durationMinutes ?? 0, right: true },
   { id: 'score', label: 'Result', get: (o) => o.score, right: true },
 ];
 
-export default function TradesTable({ outcomes, fmt, strategyName }) {
+export default function TradesTable({ outcomes, fmt, strategyName, strategyById, customTagById }) {
   const [sort, setSort] = useState({ id: 'date', dir: -1 });
   const [page, setPage] = useState(0);
   const [query, setQuery] = useState('');
 
   const rows = useMemo(() => {
     const q = query.trim().toLowerCase();
-    let list = outcomes.map((o) => ({ ...o, __strategy: strategyName(o) || '' }));
+    let list = outcomes.map((o) => {
+      const strat =
+        (typeof o.strategy === 'object' && o.strategy) ||
+        (o.strategyId != null ? strategyById?.get(o.strategyId) : null);
+      const adh = computePlaybookAdherence(strat, o.playbookChecks);
+      const tags = resolveTags(o, customTagById);
+      return {
+        ...o,
+        __strategy: strategyName(o) || '',
+        __adherence: adh.total > 0 ? adh.pct : null,
+        __tags: tags,
+        __tagsText: tags.map((t) => t.label).join(' · '),
+      };
+    });
     if (q) {
       list = list.filter((o) =>
         [
@@ -37,7 +76,7 @@ export default function TradesTable({ outcomes, fmt, strategyName }) {
           o.session,
           o.__strategy,
           o.executionScore ? `${o.executionScore}/5` : '',
-          tagLabelList(o.behaviorTags),
+          o.__tagsText,
           o.notes,
           o.date,
         ]
@@ -53,7 +92,7 @@ export default function TradesTable({ outcomes, fmt, strategyName }) {
       if (av === bv) return 0;
       return (av > bv ? 1 : -1) * sort.dir;
     });
-  }, [outcomes, query, sort, strategyName]);
+  }, [outcomes, query, sort, strategyName, strategyById, customTagById]);
 
   const pages = Math.max(1, Math.ceil(rows.length / PAGE));
   const cur = Math.min(page, pages - 1);
@@ -75,7 +114,7 @@ export default function TradesTable({ outcomes, fmt, strategyName }) {
               setQuery(e.target.value);
               setPage(0);
             }}
-            placeholder="Search symbol, strategy, session, notes"
+            placeholder="Search symbol, strategy, tag, session, notes"
             aria-label="Search trades"
           />
         </label>
@@ -111,19 +150,25 @@ export default function TradesTable({ outcomes, fmt, strategyName }) {
                 <td>{o.dir}</td>
                 <td>{o.session}</td>
                 <td>{o.__strategy || '-'}</td>
+                <td className={`ax-r ${o.__adherence != null && o.__adherence >= 80 ? 'pos' : o.__adherence != null && o.__adherence < 50 ? 'neg' : ''}`}>
+                  {o.__adherence != null ? `${o.__adherence}%` : '-'}
+                </td>
                 <td className={`ax-r ${o.executionScore >= 4 ? 'pos' : o.executionScore && o.executionScore <= 2 ? 'neg' : ''}`}>
                   {o.executionScore ? `${o.executionScore}/5` : '-'}
                 </td>
-                <td title={tagLabelList(o.behaviorTags) || undefined}>
-                  {o.behaviorTags?.length ? (
-                    o.behaviorTags.map((id, idx) => {
-                      const meta = getBehaviorTagMeta(id);
-                      const label = meta?.label || id;
-                      const cls = meta?.tone === 'mistake' ? 'neg' : 'pos';
+                <td title={tagLabelList(o, customTagById) || undefined}>
+                  {o.__tags.length ? (
+                    o.__tags.map((t, idx) => {
+                      const cls = t.tone === 'mistake' ? 'neg' : t.tone === 'positive' ? 'pos' : '';
                       return (
-                        <span key={id}>
+                        <span key={t.key}>
                           {idx > 0 && ' · '}
-                          <span className={cls}>{label}</span>
+                          <span
+                            className={cls}
+                            style={t.color ? { color: t.color, fontWeight: 600 } : undefined}
+                          >
+                            {t.label}
+                          </span>
                         </span>
                       );
                     })

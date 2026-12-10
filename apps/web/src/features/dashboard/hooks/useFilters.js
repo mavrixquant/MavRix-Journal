@@ -25,6 +25,8 @@ export function useFilters() {
   const setActiveFilterType = (t) => dispatch({ type: actions.SET_ACTIVE_FILTER_TYPE, payload: t });
   const setFilterParams = (p) => dispatch({ type: actions.SET_FILTER_PARAMS, payload: p });
   const setStrategyIds = (ids) => dispatch({ type: actions.SET_STRATEGY_IDS, payload: ids });
+  const setTagIds = (ids) => dispatch({ type: actions.SET_TAG_IDS, payload: ids });
+  const setExecutionScores = (scores) => dispatch({ type: actions.SET_EXECUTION_SCORES, payload: scores });
 
   const getFilteredTrades = () => {
     if (!selectedAccount) return [];
@@ -34,6 +36,8 @@ export function useFilters() {
   return {
     filterSelections: state.filterSelections,
     strategyIds: state.strategyIds || [],
+    tagIds: state.tagIds || [],
+    executionScores: state.executionScores || [],
     stMode: state.stMode,
     selectedSessions: state.selectedSessions,
     selectedTimeBlocks: state.selectedTimeBlocks,
@@ -42,6 +46,8 @@ export function useFilters() {
     SL: resolveSL(selectedAccount),
     setFilterSelection,
     setStrategyIds,
+    setTagIds,
+    setExecutionScores,
     resetAllFilters,
     setSTMode,
     setSelectedSessions,

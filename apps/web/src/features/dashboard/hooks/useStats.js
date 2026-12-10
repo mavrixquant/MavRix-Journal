@@ -27,6 +27,9 @@ export function useStats() {
   }, [
     state.trades,
     state.filterSelections,
+    state.strategyIds,
+    state.tagIds,
+    state.executionScores,
     state.stMode,
     state.selectedSessions,
     state.selectedTimeBlocks,

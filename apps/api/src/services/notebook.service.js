@@ -105,18 +105,38 @@ function serializeDayTrade(t) {
     accountType: t.account?.type || '',
     strategyId: t.strategyId || null,
     strategyName: t.strategy?.name || '',
+    strategy: t.strategy
+      ? {
+          id: t.strategy.id,
+          name: t.strategy.name,
+          color: t.strategy.color,
+          status: t.strategy.status,
+          direction: t.strategy.direction,
+          playbook: t.strategy.playbook && typeof t.strategy.playbook === 'object' ? t.strategy.playbook : {},
+        }
+      : null,
     date: t.date,
     entryTime: t.entryTime,
     exitTime: t.exitTime,
     direction: t.direction,
     symbol: t.symbol,
+    entryPrice: t.entryPrice ?? null,
+    exitPrice: t.exitPrice ?? null,
+    takeProfit: t.takeProfit ?? null,
+    stopLoss: t.stopLoss ?? null,
+    quantity: t.quantity ?? null,
+    mae: t.mae ?? null,
+    mfe: t.mfe ?? null,
+    slPoints: t.slPoints ?? null,
     pnl: t.pnl,
     commission: t.commission,
     netPnl,
     result,
     notes: t.notes || '',
     behaviorTags: Array.isArray(t.behaviorTags) ? t.behaviorTags : [],
+    customTagIds: Array.isArray(t.customTagIds) ? t.customTagIds : [],
     executionScore: t.executionScore ?? null,
+    playbookChecks: normalizeChecks(t.playbookChecks),
   };
 }
 
@@ -249,31 +269,53 @@ export async function getMonthSummary(userId, month) {
   }
 }
 
-export async function getEntry(userId, date) {
+function buildAccountScopeWhere(userId, scope = 'live_demo') {
+  if (scope === 'all') return { userId };
+  if (scope && scope !== 'live_demo') return { userId, id: scope };
+  return { userId, type: { in: ['Live', 'Demo'] } };
+}
+
+export async function getEntry(userId, date, { scope = 'live_demo' } = {}) {
+  const normalizedScope = typeof scope === 'string' && scope.trim() ? scope.trim() : 'live_demo';
   try {
-    const [row, dayTrades] = await Promise.all([
+    const [row, dayTradesRaw] = await Promise.all([
       prisma.dailyNotebookEntry.findUnique({
         where: { userId_date: { userId, date } },
       }),
       prisma.trade.findMany({
         where: {
           date,
-          account: {
-            userId,
-            type: { in: ['Live', 'Demo'] },
-          },
+          account: buildAccountScopeWhere(userId, normalizedScope),
         },
         include: {
           account: { select: { id: true, name: true, type: true } },
-          strategy: { select: { id: true, name: true } },
+          strategy: {
+            select: {
+              id: true,
+              name: true,
+              color: true,
+              status: true,
+              direction: true,
+              playbook: true,
+            },
+          },
         },
         orderBy: [{ entryTime: 'asc' }, { createdAt: 'asc' }],
       }),
     ]);
 
+    const dayTrades = dayTradesRaw.map(serializeDayTrade);
+    const scored = dayTrades.filter((t) => typeof t.executionScore === 'number');
+    const avgTradeScore =
+      scored.length > 0
+        ? +(scored.reduce((s, t) => s + t.executionScore, 0) / scored.length).toFixed(2)
+        : null;
+
     return {
       entry: serializeEntry(row, date),
-      dayTrades: dayTrades.map(serializeDayTrade),
+      dayTrades,
+      scope: normalizedScope,
+      avgTradeScore,
     };
   } catch (err) {
     return handlePrismaMissingTable(err);

@@ -36,7 +36,8 @@ export const getMonth = wrap(async (req, res) => {
 
 export const getEntry = wrap(async (req, res) => {
   const date = parseDate(req.query.date);
-  res.json(await svc.getEntry(req.userId, date));
+  const scope = typeof req.query.scope === 'string' && req.query.scope.trim() ? req.query.scope.trim() : 'live_demo';
+  res.json(await svc.getEntry(req.userId, date, { scope }));
 });
 
 export const upsertEntry = wrap(async (req, res) => {

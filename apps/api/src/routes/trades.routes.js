@@ -1,5 +1,5 @@
 import { Router } from 'express';
-import { tradeBatchSchema } from '@mavrix/shared/validators';
+import { tradeBatchSchema, bulkTradeUpdateSchema } from '@mavrix/shared/validators';
 import { requireAuth } from '../middleware/auth.js';
 import * as tradesController from '../controllers/trades.controller.js';
 
@@ -14,9 +14,17 @@ const validateBatch = (req, _res, next) => {
   } catch (e) { next(e); }
 };
 
+const validateBulkUpdate = (req, _res, next) => {
+  try {
+    req.body = bulkTradeUpdateSchema.parse(req.body);
+    next();
+  } catch (e) { next(e); }
+};
+
 tradesRoutes.get('/', tradesController.list);
 tradesRoutes.post('/', tradesController.create);
 tradesRoutes.post('/bulk', validateBatch, tradesController.bulkCreate);
+tradesRoutes.patch('/bulk', validateBulkUpdate, tradesController.bulkUpdate);
 
 tradesRoutes.delete('/by-account/:accountId', tradesController.removeByAccount);
 tradesRoutes.post('/by-account/:accountId/columns', tradesController.addColumn);

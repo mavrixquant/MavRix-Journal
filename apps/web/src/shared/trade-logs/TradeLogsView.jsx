@@ -9,30 +9,40 @@ import {
   FaEdit,
   FaTrash,
   FaChartLine,
+  FaClipboardCheck,
+  FaTimes,
 } from 'react-icons/fa';
 import { toast } from 'sonner';
 
 import { useAccounts } from '@/shared/api/accounts';
-import { useTrades, useDeleteTrade } from '@/shared/api/trades';
+import { useTrades, useDeleteTrade, useBulkUpdateTrades } from '@/shared/api/trades';
 import { useStrategies } from '@/shared/api/strategies';
+import { useTags } from '@/shared/api/tags';
 import { enrichTradesFromDB } from '@/shared/trading/enrich';
 import { tradeTimeToUtcSeconds } from '@/shared/trading/tradeTime';
 import { resolveTimezone } from '@/shared/format/datetime';
 import UploadModal from './UploadModal';
 import AddTradeModal from './AddTradeModal';
+import TradeReviewDrawer from './TradeReviewDrawer';
 import ColumnManagerModal from './ColumnManagerModal';
 import { downloadTradeTemplate } from './downloadTemplate';
 import DataTable from '@/shared/ui/data-table';
 import { PageSkeleton } from '@/shared/ui/page-skeleton';
 import Alert from '@/shared/components/Alert';
 import EmptyState from '@/shared/components/EmptyState';
-import { formatExecutionScoreLabel, getBehaviorTagMeta } from '@mavrix/shared';
+import {
+  EXECUTION_SCORES,
+  TRADE_BEHAVIOR_TAGS,
+  computePlaybookAdherence,
+  formatExecutionScoreLabel,
+  getBehaviorTagMeta,
+} from '@mavrix/shared';
 import './tradeLogsModals.css';
 
 const RESERVED_TRADE_FIELDS = new Set([
   'id','accountId','tradeId','strategyId','date','entryTime','exitTime','direction','symbol',
   'mae','mfe','slPoints','entryPrice','exitPrice','takeProfit','stopLoss',
-  'pnl','quantity','commission','notes','behaviorTags','executionScore','dynamic','strategy','createdAt','updatedAt',
+  'pnl','quantity','commission','notes','behaviorTags','customTagIds','executionScore','playbookChecks','dynamic','strategy','createdAt','updatedAt',
 ]);
 
 /* ────────────────────────────────────────────────────────────────
@@ -245,7 +255,46 @@ const CSS = `
   .jm-card-title { display: flex; align-items: baseline; gap: 10px; }
   .jm-card-title h3 { margin: 0; font-size: 14px; font-weight: 700; letter-spacing: -.01em; }
   .jm-card-count { font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 11px; color: var(--ink-3); }
-  .jm-filters { display: flex; gap: 10px; flex-wrap: wrap; }
+  .jm-filters { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+  .jm-filter-select {
+    height: 32px; padding: 0 26px 0 10px; border-radius: 8px;
+    background: rgba(0,0,0,.38); border: 1px solid rgba(255,255,255,.09);
+    color: var(--ink-1); font-family: 'JetBrains Mono', ui-monospace, monospace;
+    font-size: 11px; font-weight: 600; outline: none; cursor: pointer;
+    appearance: none; -webkit-appearance: none;
+    background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 20 20' fill='%23949CAB'><path d='M5.293 7.293a1 1 0 011.414 0L10 10.586l3.293-3.293a1 1 0 111.414 1.414l-4 4a1 1 0 01-1.414 0l-4-4a1 1 0 010-1.414z'/></svg>");
+    background-repeat: no-repeat; background-position: right 8px center;
+  }
+  .jm-filter-select:focus { border-color: var(--accent); }
+  .jm-filter-select option { background: #12151C; color: var(--ink-1); }
+  .jm-filter-clear {
+    height: 32px; padding: 0 10px; border-radius: 8px;
+    border: 1px solid rgba(255,255,255,.1); background: rgba(255,255,255,.04);
+    color: var(--ink-2); font-family: 'JetBrains Mono', ui-monospace, monospace;
+    font-size: 11px; font-weight: 600; cursor: pointer;
+    display: inline-flex; align-items: center; gap: 5px;
+  }
+  .jm-filter-clear:hover { color: var(--ink-1); border-color: rgba(255,255,255,.22); }
+  .jm-bulk-bar {
+    display: flex; align-items: center; gap: 10px; flex-wrap: wrap;
+    padding: 10px 20px; border-bottom: 1px solid var(--line-soft);
+    background: color-mix(in srgb, var(--accent) 7%, rgba(12,14,19,.92));
+  }
+  .jm-bulk-count {
+    font-family: 'JetBrains Mono', ui-monospace, monospace;
+    font-size: 11.5px; font-weight: 700; color: var(--accent); margin-right: 4px;
+  }
+  .jm-bulk-group { display: inline-flex; align-items: center; gap: 5px; }
+  .jm-bulk-apply {
+    height: 32px; padding: 0 11px; border-radius: 8px; border: none;
+    background: var(--accent); color: #060709;
+    font-family: 'JetBrains Mono', ui-monospace, monospace;
+    font-size: 11px; font-weight: 700; cursor: pointer;
+  }
+  .jm-bulk-apply:disabled { opacity: .45; cursor: not-allowed; }
+  .jm-check {
+    width: 15px; height: 15px; accent-color: var(--accent); cursor: pointer;
+  }
   .jm-seg {
     display: inline-flex; gap: 2px; padding: 3px;
     border-radius: 10px; background: rgba(0,0,0,.34); border: 1px solid rgba(255,255,255,.06);
@@ -415,17 +464,32 @@ function ScoreCell({ value }) {
   );
 }
 
-function BehaviorTagsCell({ tags }) {
-  const list = Array.isArray(tags) ? tags : [];
-  if (list.length === 0) return <span style={{ color: 'var(--ink-3)' }}>—</span>;
-  const metas = list.map((id) => getBehaviorTagMeta(id) || { id, label: id, tone: 'positive' });
-  const title = metas.map((m) => m.label).join(', ');
+function BehaviorTagsCell({ behaviorTags, customTagIds, userTagMap }) {
+  const bList = Array.isArray(behaviorTags) ? behaviorTags : [];
+  const cList = Array.isArray(customTagIds) ? customTagIds : [];
+  const items = [
+    ...bList.map((id) => {
+      const m = getBehaviorTagMeta(id) || { id, label: id, tone: 'positive' };
+      return { key: `b:${id}`, label: m.label, tone: m.tone, color: null };
+    }),
+    ...cList
+      .map((id) => userTagMap?.[id])
+      .filter(Boolean)
+      .map((t) => ({ key: `c:${t.id}`, label: t.name, tone: t.tone, color: t.color })),
+  ];
+  if (items.length === 0) return <span style={{ color: 'var(--ink-3)' }}>—</span>;
+  const title = items.map((m) => m.label).join(', ');
   return (
     <span className="jm-beh-list" title={title}>
-      {metas.map((m, i) => (
-        <span key={m.id}>
+      {items.map((m, i) => (
+        <span key={m.key}>
           {i > 0 && <span className="jm-beh-sep" aria-hidden="true"> · </span>}
-          <span className={`jm-beh-item is-${m.tone}`}>{m.label}</span>
+          <span
+            className={`jm-beh-item is-${m.tone}`}
+            style={m.color ? { color: m.color, fontWeight: 600 } : undefined}
+          >
+            {m.label}
+          </span>
         </span>
       ))}
     </span>
@@ -506,7 +570,22 @@ function Stat({ label, value, tone }) {
 /* ────────────────────────────────────────────────────────────────
    Table columns
    ──────────────────────────────────────────────────────────────── */
-function buildColumns(dynamicKeys, currency, isBacktest, { onEdit, onDelete, onViewChart }) {
+function buildColumns(
+  dynamicKeys,
+  currency,
+  isBacktest,
+  {
+    userTagMap,
+    selectedIds,
+    allVisibleSelected,
+    onToggleAll,
+    onToggleRow,
+    onReview,
+    onEdit,
+    onDelete,
+    onViewChart,
+  }
+) {
   const price = (ctx) => {
     const v = ctx.getValue();
     if (v == null || v === '') return '—';
@@ -517,6 +596,37 @@ function buildColumns(dynamicKeys, currency, isBacktest, { onEdit, onDelete, onV
         {n.toLocaleString('en-US', { minimumFractionDigits: 0, maximumFractionDigits: 8 })}
       </span>
     );
+  };
+
+  const selectCol = {
+    id: '__select',
+    header: () => (
+      <input
+        type="checkbox"
+        className="jm-check"
+        checked={allVisibleSelected}
+        onChange={onToggleAll}
+        aria-label="Select all visible trades"
+      />
+    ),
+    meta: { label: 'Select' },
+    size: 42,
+    enableSorting: false,
+    enableResizing: false,
+    enableHiding: false,
+    cell: (ctx) => {
+      const id = ctx.row.original.id;
+      return (
+        <input
+          type="checkbox"
+          className="jm-check"
+          checked={selectedIds.has(id)}
+          onChange={() => onToggleRow(id)}
+          onClick={(e) => e.stopPropagation()}
+          aria-label="Select trade"
+        />
+      );
+    },
   };
 
   const common = [
@@ -546,6 +656,22 @@ function buildColumns(dynamicKeys, currency, isBacktest, { onEdit, onDelete, onV
         { id: 'exitPrice', accessorKey: 'exitPrice', header: 'Exit Price', meta: { label: 'Exit Price' }, size: 110, cell: price },
         { id: 'takeProfit', accessorKey: 'takeProfit', header: 'Take Profit', meta: { label: 'Take Profit' }, size: 110, cell: price },
         { id: 'stopLoss', accessorKey: 'stopLoss', header: 'Stop Loss', meta: { label: 'Stop Loss' }, size: 110, cell: price },
+        {
+          id: 'realizedR',
+          accessorKey: 'realizedR',
+          header: 'R',
+          meta: { label: 'Realized R' },
+          size: 76,
+          cell: (ctx) => {
+            const v = ctx.getValue();
+            if (v == null) return <span style={{ color: 'var(--ink-3)' }}>—</span>;
+            return (
+              <span className={v >= 0 ? 'dt-cell-pos' : 'dt-cell-neg'}>
+                {v >= 0 ? '+' : ''}{v.toFixed(2)}R
+              </span>
+            );
+          },
+        },
       ];
 
   const common2 = [
@@ -584,23 +710,43 @@ function buildColumns(dynamicKeys, currency, isBacktest, { onEdit, onDelete, onV
       },
     },
     {
+      id: 'adherence',
+      accessorFn: (row) => computePlaybookAdherence(row.strategy, row.playbookChecks)?.pct ?? null,
+      header: 'Adherence',
+      meta: { label: 'Playbook Adherence' },
+      size: 92,
+      cell: (ctx) => {
+        const v = ctx.getValue();
+        if (v == null) return <span style={{ color: 'var(--ink-3)' }}>—</span>;
+        const cls = v >= 80 ? 'is-high' : v < 50 ? 'is-low' : 'is-mid';
+        return <span className={`jm-score ${cls}`}>{v}%</span>;
+      },
+    },
+    {
       id: 'executionScore',
       accessorKey: 'executionScore',
       header: 'Score',
       meta: { label: 'Execution Score' },
-      size: 86,
+      size: 80,
       cell: (ctx) => <ScoreCell value={ctx.getValue()} />,
     },
     {
       id: 'behaviorTags',
-      accessorFn: (row) =>
-        (row.behaviorTags || [])
-          .map((id) => getBehaviorTagMeta(id)?.label || id)
-          .join(', '),
-      header: 'Behavior',
-      meta: { label: 'Behavior Tags' },
-      size: 210,
-      cell: (ctx) => <BehaviorTagsCell tags={ctx.row.original.behaviorTags} />,
+      accessorFn: (row) => {
+        const b = (row.behaviorTags || []).map((id) => getBehaviorTagMeta(id)?.label || id);
+        const c = (row.customTagIds || []).map((id) => userTagMap?.[id]?.name).filter(Boolean);
+        return [...b, ...c].join(', ');
+      },
+      header: 'Tags',
+      meta: { label: 'Tags' },
+      size: 230,
+      cell: (ctx) => (
+        <BehaviorTagsCell
+          behaviorTags={ctx.row.original.behaviorTags}
+          customTagIds={ctx.row.original.customTagIds}
+          userTagMap={userTagMap}
+        />
+      ),
     },
     { id: 'notes', accessorKey: 'notes', header: 'Notes', meta: { label: 'Notes' }, size: 220, cell: (ctx) => ctx.getValue() || '—' },
   ];
@@ -618,7 +764,7 @@ function buildColumns(dynamicKeys, currency, isBacktest, { onEdit, onDelete, onV
     id: '__actions',
     header: '',
     meta: { label: 'Actions' },
-    size: 104,
+    size: 154,
     enableSorting: false,
     enableResizing: false,
     enableHiding: false,
@@ -626,6 +772,9 @@ function buildColumns(dynamicKeys, currency, isBacktest, { onEdit, onDelete, onV
       const row = ctx.row.original;
       return (
         <div className="jm-row-actions">
+          <button type="button" className="jm-row-btn" onClick={() => onReview(row)} title="Review trade" aria-label="Review trade">
+            <FaClipboardCheck size={11} />
+          </button>
           {onViewChart && (
             <button type="button" className="jm-row-btn" onClick={() => onViewChart(row)} title="View on Chart" aria-label="View on Chart">
               <FaChartLine size={11} />
@@ -642,7 +791,7 @@ function buildColumns(dynamicKeys, currency, isBacktest, { onEdit, onDelete, onV
     },
   };
 
-  return [...common, ...modeSpecific, ...common2, ...dynamicCols, actionsCol];
+  return [selectCol, ...common, ...modeSpecific, ...common2, ...dynamicCols, actionsCol];
 }
 
 /* ────────────────────────────────────────────────────────────────
@@ -667,12 +816,23 @@ export default function TradeLogsView({
   const [addTradeOpen, setAddTradeOpen] = useState(false);
   const [columnsOpen, setColumnsOpen] = useState(false);
   const [editingTrade, setEditingTrade] = useState(null);
+  const [reviewingTrade, setReviewingTrade] = useState(null);
   const [deletingTrade, setDeletingTrade] = useState(null);
   const [resultFilter, setResultFilter] = useState('all');
   const [dirFilter, setDirFilter] = useState('all');
   const [behaviorFilter, setBehaviorFilter] = useState('all');
+  const [strategyFilter, setStrategyFilter] = useState('all');
+  const [tagFilter, setTagFilter] = useState('all');
+  const [symbolFilter, setSymbolFilter] = useState('all');
+  const [scoreFilter, setScoreFilter] = useState('all');
+
+  const [selectedIds, setSelectedIds] = useState(() => new Set());
+  const [bulkStrategy, setBulkStrategy] = useState('');
+  const [bulkTag, setBulkTag] = useState('');
+  const [bulkScore, setBulkScore] = useState('');
 
   const deleteTrade = useDeleteTrade();
+  const bulkUpdate = useBulkUpdateTrades();
 
   const selectedAccount = useMemo(
     () => accounts.find((a) => a.id === accountId) || null,
@@ -682,6 +842,12 @@ export default function TradeLogsView({
 
   const { data: rawTrades = [], isLoading: tradesLoading } = useTrades(accountId);
   const { data: strategies = [] } = useStrategies();
+  const { data: userTags = [] } = useTags();
+
+  const userTagMap = useMemo(
+    () => Object.fromEntries(userTags.map((t) => [t.id, t])),
+    [userTags]
+  );
 
   const [dataTableMaxHeight, setDataTableMaxHeight] = useState(620);
   useEffect(() => {
@@ -699,6 +865,23 @@ export default function TradeLogsView({
     [rawTrades]
   );
 
+  useEffect(() => {
+    const valid = new Set(enrichedTrades.map((t) => t.id));
+    setSelectedIds((prev) => {
+      if (prev.size === 0) return prev;
+      const next = new Set([...prev].filter((id) => valid.has(id)));
+      return next.size === prev.size ? prev : next;
+    });
+  }, [enrichedTrades]);
+
+  const symbolOptions = useMemo(() => {
+    const s = new Set();
+    enrichedTrades.forEach((t) => {
+      if (t.symbol && t.symbol !== '—') s.add(t.symbol);
+    });
+    return [...s].sort();
+  }, [enrichedTrades]);
+
   const currency = selectedAccount?.currency || 'USD';
 
   useEffect(() => {
@@ -713,6 +896,10 @@ export default function TradeLogsView({
   const handleEdit = useCallback((row) => {
     setEditingTrade(row);
     setAddTradeOpen(true);
+  }, []);
+
+  const handleReview = useCallback((row) => {
+    setReviewingTrade(row);
   }, []);
 
   const handleDeleteRequest = useCallback((row) => setDeletingTrade(row), []);
@@ -745,16 +932,6 @@ export default function TradeLogsView({
     if (ts != null) params.set('focusTs', String(ts));
     navigate(`/utilities/chart?${params.toString()}`);
   }, [navigate, userTz]);
-
-  const columns = useMemo(
-    () =>
-      buildColumns(dynamicKeys, currency, isBacktest, {
-        onEdit: handleEdit,
-        onDelete: handleDeleteRequest,
-        onViewChart: isBacktest ? null : handleViewOnChart,
-      }),
-    [dynamicKeys, currency, isBacktest, handleEdit, handleDeleteRequest, handleViewOnChart]
-  );
 
   const stats = useMemo(() => {
     const s = {
@@ -794,6 +971,20 @@ export default function TradeLogsView({
         if (resultFilter === 'wins' && !(pnl > 0)) return false;
         if (resultFilter === 'losses' && !(pnl < 0)) return false;
         if (dirFilter !== 'all' && t.dir !== dirFilter) return false;
+        if (strategyFilter === '__untagged__' && t.strategyId) return false;
+        if (strategyFilter !== 'all' && strategyFilter !== '__untagged__' && t.strategyId !== strategyFilter) return false;
+        if (symbolFilter !== 'all' && t.symbol !== symbolFilter) return false;
+        if (scoreFilter === 'unrated' && t.executionScore != null) return false;
+        if (scoreFilter !== 'all' && scoreFilter !== 'unrated' && String(t.executionScore) !== scoreFilter) return false;
+        if (tagFilter !== 'all') {
+          if (tagFilter.startsWith('b:')) {
+            const id = tagFilter.slice(2);
+            if (!(t.behaviorTags || []).includes(id)) return false;
+          } else if (tagFilter.startsWith('c:')) {
+            const id = tagFilter.slice(2);
+            if (!(t.customTagIds || []).includes(id)) return false;
+          }
+        }
         if (behaviorFilter !== 'all') {
           const tags = Array.isArray(t.behaviorTags) ? t.behaviorTags : [];
           const hasMistake = tags.some((id) => getBehaviorTagMeta(id)?.tone === 'mistake');
@@ -807,7 +998,74 @@ export default function TradeLogsView({
         }
         return true;
       }),
-    [enrichedTrades, resultFilter, dirFilter, behaviorFilter]
+    [enrichedTrades, resultFilter, dirFilter, behaviorFilter, strategyFilter, symbolFilter, scoreFilter, tagFilter]
+  );
+
+  const allVisibleSelected = useMemo(
+    () => filteredTrades.length > 0 && filteredTrades.every((t) => selectedIds.has(t.id)),
+    [filteredTrades, selectedIds]
+  );
+
+  const handleToggleAll = useCallback(() => {
+    setSelectedIds((prev) => {
+      const next = new Set(prev);
+      if (filteredTrades.length > 0 && filteredTrades.every((t) => prev.has(t.id))) {
+        filteredTrades.forEach((t) => next.delete(t.id));
+      } else {
+        filteredTrades.forEach((t) => next.add(t.id));
+      }
+      return next;
+    });
+  }, [filteredTrades]);
+
+  const handleToggleRow = useCallback((id) => {
+    setSelectedIds((prev) => {
+      const next = new Set(prev);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+  }, []);
+
+  const runBulkAction = useCallback(async (patch, okMsg) => {
+    const tradeIds = [...selectedIds];
+    if (tradeIds.length === 0) return;
+    try {
+      await bulkUpdate.mutateAsync({ tradeIds, ...patch });
+      toast.success(okMsg);
+      setSelectedIds(new Set());
+    } catch (err) {
+      toast.error(err?.message || 'Bulk update failed');
+    }
+  }, [selectedIds, bulkUpdate]);
+
+  const columns = useMemo(
+    () =>
+      buildColumns(dynamicKeys, currency, isBacktest, {
+        userTagMap,
+        selectedIds,
+        allVisibleSelected,
+        onToggleAll: handleToggleAll,
+        onToggleRow: handleToggleRow,
+        onReview: handleReview,
+        onEdit: handleEdit,
+        onDelete: handleDeleteRequest,
+        onViewChart: isBacktest ? null : handleViewOnChart,
+      }),
+    [
+      dynamicKeys,
+      currency,
+      isBacktest,
+      userTagMap,
+      selectedIds,
+      allVisibleSelected,
+      handleToggleAll,
+      handleToggleRow,
+      handleReview,
+      handleEdit,
+      handleDeleteRequest,
+      handleViewOnChart,
+    ]
   );
 
   const loading = accountsLoading || (accountId && tradesLoading);
@@ -958,8 +1216,196 @@ export default function TradeLogsView({
                   </button>
                 ))}
               </div>
+
+              <select
+                className="jm-filter-select"
+                aria-label="Filter by strategy"
+                value={strategyFilter}
+                onChange={(e) => setStrategyFilter(e.target.value)}
+              >
+                <option value="all">Strategy: All</option>
+                <option value="__untagged__">Untagged</option>
+                {strategies.map((s) => (
+                  <option key={s.id} value={s.id}>{s.name}</option>
+                ))}
+              </select>
+
+              <select
+                className="jm-filter-select"
+                aria-label="Filter by tag"
+                value={tagFilter}
+                onChange={(e) => setTagFilter(e.target.value)}
+              >
+                <option value="all">Tag: All</option>
+                <optgroup label="Psychology">
+                  {TRADE_BEHAVIOR_TAGS.map((tag) => (
+                    <option key={tag.id} value={`b:${tag.id}`}>{tag.label}</option>
+                  ))}
+                </optgroup>
+                {userTags.length > 0 && (
+                  <optgroup label="Custom Tags">
+                    {userTags.map((tag) => (
+                      <option key={tag.id} value={`c:${tag.id}`}>{tag.name}</option>
+                    ))}
+                  </optgroup>
+                )}
+              </select>
+
+              {symbolOptions.length > 1 && (
+                <select
+                  className="jm-filter-select"
+                  aria-label="Filter by symbol"
+                  value={symbolFilter}
+                  onChange={(e) => setSymbolFilter(e.target.value)}
+                >
+                  <option value="all">Symbol: All</option>
+                  {symbolOptions.map((sym) => (
+                    <option key={sym} value={sym}>{sym}</option>
+                  ))}
+                </select>
+              )}
+
+              <select
+                className="jm-filter-select"
+                aria-label="Filter by execution score"
+                value={scoreFilter}
+                onChange={(e) => setScoreFilter(e.target.value)}
+              >
+                <option value="all">Score: All</option>
+                <option value="unrated">Unrated</option>
+                {EXECUTION_SCORES.map((sc) => (
+                  <option key={sc} value={String(sc)}>{sc}/5</option>
+                ))}
+              </select>
+
+              {(strategyFilter !== 'all' || tagFilter !== 'all' || symbolFilter !== 'all' || scoreFilter !== 'all') && (
+                <button
+                  type="button"
+                  className="jm-filter-clear"
+                  onClick={() => {
+                    setStrategyFilter('all');
+                    setTagFilter('all');
+                    setSymbolFilter('all');
+                    setScoreFilter('all');
+                  }}
+                >
+                  <FaTimes size={10} /> Clear
+                </button>
+              )}
             </div>
           </div>
+
+          {selectedIds.size > 0 && (
+            <div className="jm-bulk-bar" role="region" aria-label="Bulk trade actions">
+              <span className="jm-bulk-count">{selectedIds.size} selected</span>
+
+              <div className="jm-bulk-group">
+                <select
+                  className="jm-filter-select"
+                  value={bulkStrategy}
+                  onChange={(e) => setBulkStrategy(e.target.value)}
+                  aria-label="Bulk strategy"
+                >
+                  <option value="">Assign strategy…</option>
+                  <option value="__clear__">Clear strategy</option>
+                  {strategies.filter((s) => s.status !== 'archived').map((s) => (
+                    <option key={s.id} value={s.id}>{s.name}</option>
+                  ))}
+                </select>
+                <button
+                  type="button"
+                  className="jm-bulk-apply"
+                  disabled={!bulkStrategy || bulkUpdate.isPending}
+                  onClick={() => {
+                    const isClear = bulkStrategy === '__clear__';
+                    runBulkAction(
+                      { strategyId: isClear ? null : bulkStrategy },
+                      isClear ? 'Cleared strategy on selected trades' : 'Assigned strategy to selected trades'
+                    );
+                    setBulkStrategy('');
+                  }}
+                >
+                  Apply
+                </button>
+              </div>
+
+              <div className="jm-bulk-group">
+                <select
+                  className="jm-filter-select"
+                  value={bulkTag}
+                  onChange={(e) => setBulkTag(e.target.value)}
+                  aria-label="Bulk add tag"
+                >
+                  <option value="">Add tag…</option>
+                  <optgroup label="Psychology">
+                    {TRADE_BEHAVIOR_TAGS.map((tag) => (
+                      <option key={tag.id} value={`b:${tag.id}`}>{tag.label}</option>
+                    ))}
+                  </optgroup>
+                  {userTags.length > 0 && (
+                    <optgroup label="Custom Tags">
+                      {userTags.map((tag) => (
+                        <option key={tag.id} value={`c:${tag.id}`}>{tag.name}</option>
+                      ))}
+                    </optgroup>
+                  )}
+                </select>
+                <button
+                  type="button"
+                  className="jm-bulk-apply"
+                  disabled={!bulkTag || bulkUpdate.isPending}
+                  onClick={() => {
+                    const patch = bulkTag.startsWith('b:')
+                      ? { addBehaviorTags: [bulkTag.slice(2)] }
+                      : { addCustomTagIds: [bulkTag.slice(2)] };
+                    runBulkAction(patch, 'Added tag to selected trades');
+                    setBulkTag('');
+                  }}
+                >
+                  Add
+                </button>
+              </div>
+
+              <div className="jm-bulk-group">
+                <select
+                  className="jm-filter-select"
+                  value={bulkScore}
+                  onChange={(e) => setBulkScore(e.target.value)}
+                  aria-label="Bulk execution score"
+                >
+                  <option value="">Set score…</option>
+                  <option value="__clear__">Clear score</option>
+                  {EXECUTION_SCORES.map((sc) => (
+                    <option key={sc} value={String(sc)}>{sc}/5</option>
+                  ))}
+                </select>
+                <button
+                  type="button"
+                  className="jm-bulk-apply"
+                  disabled={!bulkScore || bulkUpdate.isPending}
+                  onClick={() => {
+                    const isClear = bulkScore === '__clear__';
+                    runBulkAction(
+                      { executionScore: isClear ? null : Number(bulkScore) },
+                      isClear ? 'Cleared score on selected trades' : `Set score ${bulkScore}/5 on selected trades`
+                    );
+                    setBulkScore('');
+                  }}
+                >
+                  Set
+                </button>
+              </div>
+
+              <div style={{ flex: 1 }} />
+              <button
+                type="button"
+                className="jm-filter-clear"
+                onClick={() => setSelectedIds(new Set())}
+              >
+                Clear selection
+              </button>
+            </div>
+          )}
 
           <div className="jm-body">
             <DataTable
@@ -1008,6 +1454,13 @@ export default function TradeLogsView({
           account={selectedAccount}
           trade={editingTrade}
           currentR={currentR}
+        />
+
+        <TradeReviewDrawer
+          isOpen={!!reviewingTrade}
+          onClose={() => setReviewingTrade(null)}
+          trade={reviewingTrade}
+          onOpenFullEdit={(t) => handleEdit(t)}
         />
 
         <ColumnManagerModal

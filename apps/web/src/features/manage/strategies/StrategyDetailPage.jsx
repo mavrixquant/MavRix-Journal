@@ -5,19 +5,24 @@ import {
   FaCheckCircle, FaExclamationTriangle, FaTimesCircle, FaInfoCircle,
 } from 'react-icons/fa';
 import { toast } from 'sonner';
-import { PLAYBOOK_SECTIONS } from '@mavrix/shared';
+import {
+  PLAYBOOK_SECTIONS,
+  getBehaviorTagMeta,
+  computePlaybookAdherence,
+} from '@mavrix/shared';
 
 import {
   useStrategyPerformance, useUpdateStrategy, useArchiveStrategy,
   useDuplicateStrategy, useDeleteStrategy,
 } from '@/shared/api/strategies';
+import { useTags } from '@/shared/api/tags';
 import Alert from '@/shared/components/Alert';
 import EmptyState from '@/shared/components/EmptyState';
 import DataTable from '@/shared/ui/data-table';
 import { PageSkeleton } from '@/shared/ui/page-skeleton';
 import { usePageHeader } from '@/app/layout/PageHeaderProvider';
 
-import StrategyFormModal from './StrategyFormModal';
+import StrategyFormModal from '@/shared/strategies/StrategyFormModal';
 import { EquityChart, BarList, MonthlyBars, DailyHeatmap, Histogram } from './components/charts';
 import { Stat, Segmented, ScopeBar, StatusPill, Menu } from './components/ui';
 import { money, pct, pf, tone, minutes, fmtDate, rangeToFilter } from './lib/format';
@@ -67,6 +72,7 @@ export default function StrategyDetailPage() {
   );
 
   const { data, isLoading, isFetching, error } = useStrategyPerformance(id, filters);
+  const { data: userTags = [] } = useTags();
   const updateM = useUpdateStrategy();
   const archiveM = useArchiveStrategy();
   const duplicateM = useDuplicateStrategy();
@@ -74,6 +80,11 @@ export default function StrategyDetailPage() {
 
   const strategy = data?.strategy;
   const s = data?.stats;
+
+  const userTagMap = useMemo(
+    () => Object.fromEntries(userTags.map((t) => [t.id, t])),
+    [userTags]
+  );
 
   usePageHeader({
     title: strategy?.name || 'Strategy',
@@ -90,11 +101,52 @@ export default function StrategyDetailPage() {
     { id: 'account', accessorKey: 'accountName', header: 'Account', meta: { label: 'Account' }, size: 130, cell: (c) => c.getValue() || '—' },
     { id: 'quantity', accessorKey: 'quantity', header: 'Qty', meta: { label: 'Qty' }, size: 70, cell: (c) => c.getValue() ?? '—' },
     {
+      id: 'adherence',
+      header: 'Adherence',
+      meta: { label: 'Playbook Adherence' },
+      size: 95,
+      accessorFn: (row) => {
+        const res = computePlaybookAdherence(strategy, row.playbookChecks);
+        return res ? res.pct : null;
+      },
+      cell: (c) => {
+        const val = c.getValue();
+        if (val == null) return '—';
+        const cls = val >= 80 ? 'pos' : val >= 50 ? 'warn' : 'neg';
+        return <span className={cls}>{val}%</span>;
+      },
+    },
+    {
+      id: 'executionScore',
+      accessorKey: 'executionScore',
+      header: 'Score',
+      meta: { label: 'Execution Score' },
+      size: 72,
+      cell: (c) => {
+        const v = c.getValue();
+        if (!v) return '—';
+        const cls = v >= 4 ? 'pos' : v <= 2 ? 'neg' : 'warn';
+        return <span className={cls}>{v}/5</span>;
+      },
+    },
+    {
+      id: 'tags',
+      header: 'Tags',
+      meta: { label: 'Tags' },
+      size: 180,
+      accessorFn: (row) => {
+        const b = (row.behaviorTags || []).map((tid) => getBehaviorTagMeta(tid)?.label || tid);
+        const cu = (row.customTagIds || []).map((cid) => userTagMap[cid]?.name).filter(Boolean);
+        return [...b, ...cu].join(', ');
+      },
+      cell: (c) => c.getValue() || '—',
+    },
+    {
       id: 'pnl', accessorKey: 'pnl', header: 'P&L', meta: { label: 'P&L' }, size: 100,
       cell: (c) => <span className={tone(c.getValue())}>{money(c.getValue(), { sign: true })}</span>,
     },
     { id: 'notes', accessorKey: 'notes', header: 'Notes', meta: { label: 'Notes' }, size: 220, cell: (c) => c.getValue() || '' },
-  ], []);
+  ], [strategy, userTagMap]);
 
   const run = async (fn, ok) => {
     try { await fn(); if (ok) toast.success(ok); } catch (e) { toast.error(e?.message || 'Action failed'); }
@@ -105,7 +157,7 @@ export default function StrategyDetailPage() {
   if (error || !strategy) {
     return (
       <div className="sx-root page-fade-in">
-        <Link to="/manage/strategies" className="sx-back"><FaArrowLeft size={11} /> Back to Strategies</Link>
+        <Link to="/journal/strategies" className="sx-back"><FaArrowLeft size={11} /> Back to Playbooks</Link>
         <EmptyState size="lg" icon={FaBrain} eyebrow="Not found" title="Strategy not found"
           description={error?.message || 'The strategy you tried to open does not exist.'} />
       </div>
@@ -116,6 +168,7 @@ export default function StrategyDetailPage() {
   const filtered = account !== 'all' || accountId !== 'all' || range !== 'all';
   const playbookCount = PLAYBOOK_SECTIONS.reduce((n, sec) => n + (strategy.playbook?.[sec.key]?.length || 0), 0);
   const issues = data.compliance.filter((c) => c.violations > 0).length;
+  const discipline = data.discipline;
 
   const tabs = [
     { id: 'performance', label: 'Performance' },
@@ -129,7 +182,7 @@ export default function StrategyDetailPage() {
   return (
     <div className="sx-root page-fade-in" style={{ '--sx-c': strategy.color }}>
       <div className="sx-detail-top">
-        <Link to="/manage/strategies" className="sx-back"><FaArrowLeft size={11} /> Back to Strategies</Link>
+        <Link to="/journal/strategies" className="sx-back"><FaArrowLeft size={11} /> Back to Playbooks</Link>
         <div className="sx-detail-actions">
           <button type="button" className="sx-btn" onClick={() => setEditOpen(true)}><FaEdit size={11} /> Edit</button>
           {strategy.status !== 'archived' && (
@@ -138,7 +191,7 @@ export default function StrategyDetailPage() {
             </button>
           )}
           <Menu items={[
-            { label: 'Duplicate', icon: <FaCopy />, onClick: () => run(async () => { const c = await duplicateM.mutateAsync(id); toast.success(`Created "${c.name}"`); navigate(`/manage/strategies/${c.id}`); }) },
+            { label: 'Duplicate', icon: <FaCopy />, onClick: () => run(async () => { const c = await duplicateM.mutateAsync(id); toast.success(`Created "${c.name}"`); navigate(`/journal/strategies/${c.id}`); }) },
             strategy.status !== 'archived'
               ? { label: 'Archive', icon: <FaArchive />, onClick: () => setConfirm('archive') }
               : { label: 'Restore', icon: <FaPlay />, onClick: () => run(() => updateM.mutateAsync({ id, patch: { status: 'active' } }), 'Strategy restored') },
@@ -289,6 +342,57 @@ export default function StrategyDetailPage() {
 
       {tab === 'insights' && (
         <div className="sx-stack">
+          <Panel
+            title="Playbook rule adherence"
+            sub={discipline?.ruleCount ? 'How consistently you check off your playbook rules when executing this setup' : 'Add rules on the Playbook tab to measure per-rule follow rates'}
+          >
+            {!discipline || discipline.ruleCount === 0 ? (
+              <p className="sx-muted">No playbook rules defined yet.</p>
+            ) : discipline.checkedTrades === 0 ? (
+              <p className="sx-muted">Check off playbook rules inside Add Trade or Trade Review to compare high- vs. low-adherence P&amp;L.</p>
+            ) : (
+              <div className="sx-stack">
+                <div className="sx-plan">
+                  <Row
+                    k="Avg rule adherence"
+                    v={discipline.avgAdherence != null ? `${discipline.avgAdherence}%` : '—'}
+                    t={discipline.avgAdherence >= 80 ? 'pos' : discipline.avgAdherence >= 50 ? 'warn' : 'neg'}
+                  />
+                  <Row
+                    k="High adherence (>=80%)"
+                    v={discipline.highAdherence.n ? `${discipline.highAdherence.n} trades · ${money(discipline.highAdherence.net, { sign: true })}` : '—'}
+                    t={tone(discipline.highAdherence.net)}
+                  />
+                  <Row
+                    k="Low adherence (<80%)"
+                    v={discipline.lowAdherence.n ? `${discipline.lowAdherence.n} trades · ${money(discipline.lowAdherence.net, { sign: true })}` : '—'}
+                    t={tone(discipline.lowAdherence.net)}
+                  />
+                  <Row
+                    k="Avg execution score"
+                    v={discipline.avgExecutionScore != null ? `${discipline.avgExecutionScore} / 5 (${discipline.scoredTrades} rated)` : '—'}
+                  />
+                </div>
+                <div className="sx-compl">
+                  {discipline.rules.map((r) => (
+                    <div key={r.id} className="sx-compl-row">
+                      <div className="sx-compl-top">
+                        <span>{r.text} <em>{r.section}</em></span>
+                        <b className={r.followRate >= 80 ? 'pos' : r.followRate >= 50 ? 'warn' : 'neg'}>{r.followRate}%</b>
+                      </div>
+                      <div className="sx-meter">
+                        <i style={{ width: `${r.followRate}%` }} className={r.followRate >= 80 ? 'w' : r.followRate >= 50 ? 'm' : 'l'} />
+                      </div>
+                      <span className="sx-compl-sub">
+                        Followed {r.followedCount}/{discipline.checkedTrades} reviewed trades · {money(r.followedNet, { sign: true })} net when followed
+                      </span>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+          </Panel>
+
           <Panel title="Plan adherence" sub="Your written plan, checked against what you actually did">
             {data.compliance.length === 0 ? (
               <p className="sx-muted">Add sessions, instruments, a direction or a daily trade cap to the trade plan and adherence is measured here.</p>
@@ -341,7 +445,7 @@ export default function StrategyDetailPage() {
         confirmText="Delete" cancelText="Cancel"
         onConfirm={async () => {
           setConfirm(null);
-          await run(async () => { await deleteM.mutateAsync(id); toast.success(`Deleted "${strategy.name}"`); navigate('/manage/strategies'); });
+          await run(async () => { await deleteM.mutateAsync(id); toast.success(`Deleted "${strategy.name}"`); navigate('/journal/strategies'); });
         }}
         onCancel={() => setConfirm(null)} />
     </div>

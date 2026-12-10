@@ -41,6 +41,35 @@ export function applyStrategyFilter(trades, strategyIds) {
   return trades.filter(t => t.strategyId != null && wanted.has(t.strategyId));
 }
 
+export function applyTagFilter(trades, tagIds) {
+  if (!trades || trades.length === 0) return trades;
+  if (!Array.isArray(tagIds) || tagIds.length === 0) return trades;
+  const wanted = new Set(tagIds);
+  return trades.filter((t) => {
+    const bTags = Array.isArray(t.behaviorTags) ? t.behaviorTags : [];
+    const cTags = Array.isArray(t.customTagIds) ? t.customTagIds : [];
+    for (const b of bTags) {
+      if (wanted.has(`b:${b}`) || wanted.has(b)) return true;
+    }
+    for (const c of cTags) {
+      if (wanted.has(`c:${c}`) || wanted.has(c)) return true;
+    }
+    return false;
+  });
+}
+
+export function applyExecutionScoreFilter(trades, executionScores) {
+  if (!trades || trades.length === 0) return trades;
+  if (!Array.isArray(executionScores) || executionScores.length === 0) return trades;
+  const wanted = new Set(executionScores.map((s) => String(s)));
+  return trades.filter((t) => {
+    if (t.executionScore == null || t.executionScore === '') {
+      return wanted.has('unrated');
+    }
+    return wanted.has(String(t.executionScore));
+  });
+}
+
 export function applySessionTimeFilter(trades, stMode, selectedSessions, selectedTimeBlocks) {
   if (!trades || trades.length === 0) return trades;
   if (stMode === 'session' && selectedSessions.length === 0) return trades;
@@ -109,6 +138,8 @@ export function applyLimitsFilter(trades, activeFilterType, filterParams, curren
 export function applyFilters(trades, state, accountOrSL) {
   let filtered = applyDynamicFilters(trades, state.filterSelections, state.dynamicFilterKeys);
   filtered = applyStrategyFilter(filtered, state.strategyIds || []);
+  filtered = applyTagFilter(filtered, state.tagIds || []);
+  filtered = applyExecutionScoreFilter(filtered, state.executionScores || []);
   filtered = applySessionTimeFilter(filtered, state.stMode, state.selectedSessions, state.selectedTimeBlocks);
   filtered = applyLimitsFilter(filtered, state.activeFilterType, state.filterParams, state.currentR, accountOrSL);
   return filtered;

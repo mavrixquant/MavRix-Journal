@@ -3,6 +3,7 @@
 import {
   EXECUTION_SCORES,
   EXECUTION_SCORE_LABELS,
+  computePlaybookAdherence,
   getBehaviorTagMeta,
 } from '@mavrix/shared';
 
@@ -10,6 +11,8 @@ export const SESSION_ORDER = [
   'Asia', 'London', 'NY Pre-Market', 'NY AM', 'NY Lunch', 'NY PM', 'After Hours',
 ];
 export const DOW_ORDER = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+export const ADHERENCE_ORDER = ['High (80%+)', 'Partial (50–79%)', 'Low (<50%)'];
+export const CHECKLIST_ORDER = ['100% Complete', 'Partial', 'No Checklist'];
 
 // Values that mean "not set". The last entry is the mojibake form of an em dash,
 // kept so data saved with the wrong encoding is still treated as blank.
@@ -88,7 +91,13 @@ const pad2 = (n) => String(n).padStart(2, '0');
 export const hourLabel = (minutes) => `${pad2(Math.floor((Number(minutes) || 0) / 60))}:00`;
 
 /** Dimensions the Edge Explorer and the insights can slice by. */
-export function buildDimensions({ dynamicKeys = [], strategyNameById }) {
+export function buildDimensions({
+  dynamicKeys = [],
+  strategyNameById,
+  strategyById,
+  customTagById,
+  checklistByDate,
+}) {
   const strategyName = (o) => {
     if (o.strategyId != null && strategyNameById?.has(o.strategyId)) {
       return strategyNameById.get(o.strategyId);
@@ -96,6 +105,24 @@ export function buildDimensions({ dynamicKeys = [], strategyNameById }) {
     if (typeof o.strategy === 'string') return o.strategy;
     return o.strategy?.name ?? null;
   };
+  const adherenceBucket = (o) => {
+    const strat =
+      (typeof o.strategy === 'object' && o.strategy) ||
+      (o.strategyId != null ? strategyById?.get(o.strategyId) : null);
+    if (!strat) return null;
+    const checks = o.playbookChecks && typeof o.playbookChecks === 'object' ? o.playbookChecks : {};
+    if (Object.keys(checks).length === 0) return null;
+    const adh = computePlaybookAdherence(strat, checks);
+    if (!adh.total || adh.pct == null) return null;
+    if (adh.pct >= 80) return 'High (80%+)';
+    if (adh.pct >= 50) return 'Partial (50–79%)';
+    return 'Low (<50%)';
+  };
+  const checklistBucket = (o) => {
+    if (!checklistByDate || checklistByDate.size === 0 || !o.date) return null;
+    return checklistByDate.get(o.date) || 'No Checklist';
+  };
+
   const base = [
     { id: 'session', label: 'Session', get: (o) => o.session, order: SESSION_ORDER },
     { id: 'dow', label: 'Day of week', get: (o) => o.dowName, order: DOW_ORDER },
@@ -103,6 +130,12 @@ export function buildDimensions({ dynamicKeys = [], strategyNameById }) {
     { id: 'symbol', label: 'Symbol', get: (o) => o.symbol },
     { id: 'dir', label: 'Direction', get: (o) => o.dir },
     { id: 'strategy', label: 'Strategy', get: strategyName },
+    {
+      id: 'playbookAdherence',
+      label: 'Playbook adherence',
+      get: adherenceBucket,
+      order: ADHERENCE_ORDER,
+    },
     {
       id: 'executionScore',
       label: 'Execution score',
@@ -115,6 +148,19 @@ export function buildDimensions({ dynamicKeys = [], strategyNameById }) {
       get: (o) =>
         (o.behaviorTags || []).map((id) => getBehaviorTagMeta(id)?.label || id),
       multi: true,
+    },
+    {
+      id: 'customTag',
+      label: 'Custom tag',
+      get: (o) =>
+        (o.customTagIds || []).map((id) => customTagById?.get(id)?.name).filter(Boolean),
+      multi: true,
+    },
+    {
+      id: 'preMarketChecklist',
+      label: 'Pre-market checklist',
+      get: checklistBucket,
+      order: CHECKLIST_ORDER,
     },
   ];
   const dyn = dynamicKeys.map((k) => ({
@@ -193,7 +239,7 @@ export function buildDaily(outcomes) {
   return [...map.values()].sort((a, b) => a.date.localeCompare(b.date));
 }
 
-export function buildBehavior(outcomes) {
+export function buildBehavior(outcomes, { customTagById, checklistByDate } = {}) {
   const out = outcomes || [];
   const after = { win: [], loss: [] };
   for (let i = 1; i < out.length; i += 1) {
@@ -260,6 +306,50 @@ export function buildBehavior(outcomes) {
     })
     .sort((a, b) => a.total - b.total || b.n - a.n);
 
+  const customTagRows = groupRows(
+    out,
+    (o) => (o.customTagIds || []).filter((id) => customTagById?.has(id)),
+    { multi: true }
+  )
+    .map((r) => {
+      const tag = customTagById?.get(r.key);
+      return {
+        ...r,
+        id: r.key,
+        label: tag?.name || r.key,
+        tone: tag?.tone || 'neutral',
+        category: tag?.category || 'setup',
+        color: tag?.color || null,
+      };
+    })
+    .sort((a, b) => b.total - a.total || b.n - a.n);
+
+  let prepRows = [];
+  if (checklistByDate && checklistByDate.size > 0) {
+    const prepMap = new Map(CHECKLIST_ORDER.map((k) => [k, []]));
+    for (const o of out) {
+      if (!o.date) continue;
+      const status = checklistByDate.get(o.date) || 'No Checklist';
+      if (!prepMap.has(status)) prepMap.set(status, []);
+      prepMap.get(status).push(o);
+    }
+    prepRows = CHECKLIST_ORDER.map((key) => {
+      const arr = prepMap.get(key) || [];
+      const days = new Set(arr.map((o) => o.date)).size;
+      const rated = arr.filter((o) => o.executionScore >= 1 && o.executionScore <= 5);
+      const avgExecScore =
+        rated.length > 0
+          ? +(rated.reduce((s, o) => s + o.executionScore, 0) / rated.length).toFixed(2)
+          : null;
+      return {
+        key,
+        days,
+        avgExecScore,
+        ...summarizeGroup(arr),
+      };
+    }).filter((r) => r.n > 0);
+  }
+
   return {
     afterWin: summarizeGroup(after.win),
     afterLoss: summarizeGroup(after.loss),
@@ -270,6 +360,8 @@ export function buildBehavior(outcomes) {
     avgScore: scoredCount > 0 ? +(scoreSum / scoredCount).toFixed(2) : null,
     scoreRows,
     tagRows,
+    customTagRows,
+    prepRows,
   };
 }
 

@@ -15,6 +15,7 @@ import { friendsRoutes } from './friends.routes.js';
 import { bugReportRoutes } from './bugReport.routes.js';
 import { notificationsRoutes } from './notifications.routes.js';
 import { notebookRoutes } from './notebook.routes.js';
+import { tagsRoutes } from './tags.routes.js';
 import { getMetrics } from '../lib/metrics.js';
 
 export const apiRouter = Router();
@@ -39,6 +40,7 @@ apiRouter.use('/auth', authRoutes);
 apiRouter.use('/accounts', accountsRoutes);
 apiRouter.use('/trades', tradesRoutes);
 apiRouter.use('/strategies', strategiesRoutes);
+apiRouter.use('/tags', tagsRoutes);
 apiRouter.use('/backtest-sessions', backtestSessionsRoutes);
 apiRouter.use('/users', usersRoutes);
 apiRouter.use('/calendar', calendarRoutes);

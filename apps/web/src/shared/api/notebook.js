@@ -5,7 +5,7 @@ import { useSSEFallback } from '@/shared/api/sse';
 export const notebookKeys = {
   all: ['notebook'],
   month: (month) => ['notebook', 'month', month],
-  entry: (date) => ['notebook', 'entry', date],
+  entry: (date, scope = 'live_demo') => ['notebook', 'entry', date, scope],
   checklist: () => ['notebook', 'checklist'],
 };
 
@@ -13,8 +13,10 @@ export async function getNotebookMonth(month) {
   return apiJson(`/api/notebook/month?month=${encodeURIComponent(month)}`);
 }
 
-export async function getNotebookEntry(date) {
-  return apiJson(`/api/notebook/entry?date=${encodeURIComponent(date)}`);
+export async function getNotebookEntry(date, scope = 'live_demo') {
+  return apiJson(
+    `/api/notebook/entry?date=${encodeURIComponent(date)}&scope=${encodeURIComponent(scope || 'live_demo')}`
+  );
 }
 
 export async function upsertNotebookEntry(date, payload) {
@@ -79,13 +81,15 @@ export function useNotebookMonth(month, { enabled = true } = {}) {
   });
 }
 
-export function useNotebookEntry(date) {
+export function useNotebookEntry(date, scope = 'live_demo') {
   const sseFallback = useSSEFallback();
+  const normalizedScope = scope || 'live_demo';
   return useQuery({
-    queryKey: notebookKeys.entry(date),
-    queryFn: () => getNotebookEntry(date),
+    queryKey: notebookKeys.entry(date, normalizedScope),
+    queryFn: () => getNotebookEntry(date, normalizedScope),
     enabled: /^\d{4}-\d{2}-\d{2}$/.test(date || ''),
     staleTime: 15_000,
+    placeholderData: keepPreviousData,
     refetchInterval: sseFallback ? 45_000 : false,
   });
 }
@@ -95,8 +99,10 @@ export function useUpsertNotebookEntry() {
   return useMutation({
     mutationFn: ({ date, data }) => upsertNotebookEntry(date, data),
     onSuccess: (entry, { date }) => {
-      qc.setQueryData(notebookKeys.entry(date), (prev) => ({
+      qc.setQueriesData({ queryKey: ['notebook', 'entry', date] }, (prev) => ({
         dayTrades: prev?.dayTrades ?? [],
+        avgTradeScore: prev?.avgTradeScore ?? null,
+        scope: prev?.scope ?? 'live_demo',
         entry,
       }));
       const month = date.slice(0, 7);

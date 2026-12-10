@@ -79,6 +79,7 @@ model User {
   startedImportJobs MarketImportJob[]       @relation("ImportJobStarter")
   notebookEntries   DailyNotebookEntry[]
   checklistItems    PreTradeChecklistItem[]
+  userTags          UserTag[]
 
   @@index([role])
   @@index([plan])
@@ -130,7 +131,9 @@ model Trade {
   commission     Float?
   notes          String   @default("")
   behaviorTags   String[] @default([])
+  customTagIds   String[] @default([])
   executionScore Int?
+  playbookChecks Json     @default("{}")
   dynamic        Json     @default("{}")
   createdAt      DateTime @default(now())
   updatedAt      DateTime @updatedAt
@@ -724,4 +727,21 @@ model PreTradeChecklistItem {
 
   @@index([userId, sortOrder])
   @@map("pre_trade_checklist_items")
+}
+
+model UserTag {
+  id        String   @id @default(cuid())
+  userId    String
+  name      String
+  category  String   @default("setup") // setup | mistake | condition
+  tone      String   @default("neutral") // positive | neutral | mistake
+  color     String   @default("#F59E0B")
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, name])
+  @@index([userId, category])
+  @@map("user_tags")
 }

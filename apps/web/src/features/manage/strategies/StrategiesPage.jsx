@@ -12,10 +12,11 @@ import {
 } from '@/shared/api/strategies';
 import Alert from '@/shared/components/Alert';
 import EmptyState from '@/shared/components/EmptyState';
+import Portal from '@/shared/components/Portal';
 import { PageSkeleton } from '@/shared/ui/page-skeleton';
 import { usePageHeader } from '@/app/layout/PageHeaderProvider';
 
-import StrategyFormModal from './StrategyFormModal';
+import StrategyFormModal from '@/shared/strategies/StrategyFormModal';
 import { Sparkline } from './components/charts';
 import { Stat, Segmented, ScopeBar, StatusPill, Menu } from './components/ui';
 import { STRATEGY_TEMPLATES } from './lib/templates';
@@ -54,6 +55,7 @@ export default function StrategiesPage() {
   const [sort, setSort] = useState('net');
   const [view, setView] = useState(() => (typeof localStorage !== 'undefined' && localStorage.getItem('sx-view')) || 'cards');
   const [editor, setEditor] = useState({ open: false, strategy: null, seed: null });
+  const [templateOpen, setTemplateOpen] = useState(false);
   const [deleteTarget, setDeleteTarget] = useState(null);
 
   const filters = useMemo(
@@ -69,8 +71,8 @@ export default function StrategiesPage() {
   const deleteM = useDeleteStrategy();
 
   usePageHeader({
-    title: 'Strategies',
-    subtitle: 'Define playbooks, track performance',
+    title: 'Playbooks & Strategies',
+    subtitle: 'Define rules, measure adherence, and isolate your edge',
   });
 
   const statsById = useMemo(() => overview?.stats || {}, [overview?.stats]);
@@ -161,8 +163,8 @@ export default function StrategiesPage() {
               <Stat label="Max drawdown" value={totals?.n ? money(-totals.maxDrawdown) : '—'} tone={totals?.maxDrawdown ? 'neg' : ''} />
             </div>
             {untagged?.n > 0 && (
-              <button type="button" className="sx-nudge" onClick={() => navigate('/journal')}>
-                <b>{untagged.n}</b> trade{untagged.n === 1 ? '' : 's'} ({money(untagged.net, { sign: true })}) have no strategy. Tag them to see the full picture.
+              <button type="button" className="sx-nudge" onClick={() => navigate('/journal/logs')}>
+                <b>{untagged.n}</b> trade{untagged.n === 1 ? '' : 's'} ({money(untagged.net, { sign: true })}) have no strategy. Open Trade Logs to tag them.
               </button>
             )}
           </section>
@@ -182,6 +184,7 @@ export default function StrategiesPage() {
               <button type="button" className={view === 'cards' ? 'is-active' : ''} onClick={() => setViewMode('cards')} aria-label="Card view"><FaThLarge size={12} /></button>
               <button type="button" className={view === 'table' ? 'is-active' : ''} onClick={() => setViewMode('table')} aria-label="Table view"><FaList size={12} /></button>
             </div>
+            <button type="button" className="sx-btn" onClick={() => setTemplateOpen(true)}><FaMagic size={11} /> From template</button>
             <button type="button" className="sx-btn-primary" onClick={() => openNew()}><FaPlus size={11} /> New strategy</button>
           </div>
         </>
@@ -213,8 +216,8 @@ export default function StrategiesPage() {
             const st = statsById[s.id];
             return (
               <article key={s.id} className={`sx-card is-${s.status}`} style={{ '--sx-c': s.color }} tabIndex={0} role="link"
-                onClick={() => navigate(`/manage/strategies/${s.id}`)}
-                onKeyDown={(e) => { if (e.key === 'Enter') navigate(`/manage/strategies/${s.id}`); }}>
+                onClick={() => navigate(`/journal/strategies/${s.id}`)}
+                onKeyDown={(e) => { if (e.key === 'Enter') navigate(`/journal/strategies/${s.id}`); }}>
                 <header className="sx-card-head">
                   <span className="sx-card-dot" />
                   <h3>{s.name}</h3>
@@ -265,7 +268,7 @@ export default function StrategiesPage() {
               {rows.map((s) => {
                 const st = statsById[s.id];
                 return (
-                  <tr key={s.id} style={{ '--sx-c': s.color }} onClick={() => navigate(`/manage/strategies/${s.id}`)}>
+                  <tr key={s.id} style={{ '--sx-c': s.color }} onClick={() => navigate(`/journal/strategies/${s.id}`)}>
                     <td><span className="sx-name-cell"><i />{s.pinned && <FaStar size={10} className="sx-pin-ico" />}{s.name}</span></td>
                     <td><StatusPill status={s.status} /></td>
                     <td className="r">{st?.n ?? 0}</td>
@@ -282,6 +285,42 @@ export default function StrategiesPage() {
             </tbody>
           </table>
         </div>
+      )}
+
+      {templateOpen && (
+        <Portal>
+          <div className="sx-overlay" onClick={(e) => { if (e.target === e.currentTarget) setTemplateOpen(false); }}>
+            <div className="sx-modal" role="dialog" aria-modal="true" aria-label="Start from a playbook template">
+              <div className="sx-modal-head">
+                <div className="sx-modal-titles">
+                  <h2>Start from a playbook template</h2>
+                  <p>Pick a battle-tested playbook structure and customize the rules for your edge.</p>
+                </div>
+                <button type="button" className="sx-btn" onClick={() => setTemplateOpen(false)}>Close</button>
+              </div>
+              <div className="sx-modal-body">
+                <div className="sx-template-grid">
+                  {STRATEGY_TEMPLATES.map((t) => (
+                    <button
+                      key={t.key}
+                      type="button"
+                      className="sx-template"
+                      style={{ '--sx-c': t.color }}
+                      onClick={() => {
+                        setTemplateOpen(false);
+                        openNew(t);
+                      }}
+                    >
+                      <b>{t.name}</b>
+                      <span>{t.description}</span>
+                      <em>{t.timeframe} · {t.targetRR}R · {t.sessions.join(', ')}</em>
+                    </button>
+                  ))}
+                </div>
+              </div>
+            </div>
+          </div>
+        </Portal>
       )}
 
       <StrategyFormModal isOpen={editor.open} onClose={closeEditor} strategy={editor.strategy} seed={editor.seed}

@@ -3,6 +3,8 @@ import { useSearchParams } from 'react-router-dom';
 import { ChevronLeft, ChevronRight, Save, Check, RefreshCw } from 'lucide-react';
 import { usePageHeader } from '@/app/layout/PageHeaderProvider';
 import { useSettings } from '@/app/layout/Settings/SettingsProvider';
+import { useAccounts } from '@/shared/api/accounts';
+import { useTags } from '@/shared/api/tags';
 import {
   useChecklistItems,
   useCreateChecklistItem,
@@ -16,6 +18,8 @@ import {
 } from '@/shared/api/notebook';
 import { fmtMoney, fmtPct, longDate, toneColor } from '@/features/dashboard/components/viz/format';
 import { dayKey } from '@/shared/format/datetime';
+import TradeReviewDrawer from '@/shared/trade-logs/TradeReviewDrawer';
+import AddTradeModal from '@/shared/trade-logs/AddTradeModal';
 import NotebookCalendarCard from './components/NotebookCalendarCard';
 import DayNewsCard from './components/DayNewsCard';
 import MorningPlanCard from './components/MorningPlanCard';
@@ -24,6 +28,7 @@ import DayReviewCard from './components/DayReviewCard';
 import './notebookStyles.css';
 
 const ISO_DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
+const AUTOSAVE_DELAY_MS = 800;
 
 function shiftIsoDate(dateStr, deltaDays) {
   const [y, m, d] = dateStr.split('-').map(Number);
@@ -77,6 +82,9 @@ export default function NotebookPage() {
   const selectedDate = ISO_DATE_RE.test(rawDate || '') ? rawDate : today;
 
   const [calendarMonth, setCalendarMonth] = useState(() => selectedDate.slice(0, 7));
+  const [scope, setScope] = useState('live_demo');
+  const [reviewingTrade, setReviewingTrade] = useState(null);
+  const [editingTrade, setEditingTrade] = useState(null);
 
   useEffect(() => {
     setCalendarMonth(selectedDate.slice(0, 7));
@@ -87,7 +95,9 @@ export default function NotebookPage() {
     subtitle: 'Account-independent morning plan, high-impact news, and pre-trade checklist',
   });
 
-  const entryQuery = useNotebookEntry(selectedDate);
+  const accountsQuery = useAccounts();
+  const tagsQuery = useTags();
+  const entryQuery = useNotebookEntry(selectedDate, scope);
   const monthQuery = useNotebookMonth(calendarMonth);
   const checklistQuery = useChecklistItems();
 
@@ -100,13 +110,19 @@ export default function NotebookPage() {
 
   const [draft, setDraft] = useState(emptyDraft);
   const [dirty, setDirty] = useState(false);
+  const [draftVersion, setDraftVersion] = useState(0);
   const [saveError, setSaveError] = useState('');
   const [justSaved, setJustSaved] = useState(false);
 
   const hydratedDateRef = useRef(null);
+  const selectedDateRef = useRef(selectedDate);
   const draftRef = useRef(draft);
   const saveSeqRef = useRef(0);
   const activeSaveCountRef = useRef(0);
+
+  useEffect(() => {
+    selectedDateRef.current = selectedDate;
+  }, [selectedDate]);
 
   useEffect(() => {
     draftRef.current = draft;
@@ -149,12 +165,43 @@ export default function NotebookPage() {
     setDirty(false);
   }, [entryQuery.data, selectedDate, dirty]);
 
+  const handleSave = useCallback(
+    async (overrideDraft, explicitDate) => {
+      const source = overrideDraft || draftRef.current;
+      const targetDate = explicitDate || selectedDateRef.current;
+      const seq = ++saveSeqRef.current;
+      activeSaveCountRef.current += 1;
+      setSaveError('');
+      try {
+        const payload = normalizePayload(source);
+        await upsertMutation.mutateAsync({ date: targetDate, data: payload });
+        if (seq === saveSeqRef.current && targetDate === selectedDateRef.current) {
+          setDirty(false);
+          setJustSaved(true);
+        }
+      } catch (err) {
+        if (seq === saveSeqRef.current && targetDate === selectedDateRef.current) {
+          setSaveError(err?.message || 'Save failed');
+        }
+      } finally {
+        activeSaveCountRef.current = Math.max(0, activeSaveCountRef.current - 1);
+      }
+    },
+    [upsertMutation]
+  );
+
   const selectDate = useCallback(
     (nextDate) => {
       if (!ISO_DATE_RE.test(nextDate)) return;
+      if (dirty && !saveError && hydratedDateRef.current === selectedDate) {
+        upsertMutation.mutate({
+          date: selectedDate,
+          data: normalizePayload(draftRef.current),
+        });
+      }
       setSearchParams({ date: nextDate }, { replace: false });
     },
-    [setSearchParams]
+    [dirty, saveError, selectedDate, setSearchParams, upsertMutation]
   );
 
   const patchDraft = useCallback((patch) => {
@@ -164,34 +211,34 @@ export default function NotebookPage() {
       return next;
     });
     setDirty(true);
+    setDraftVersion((v) => v + 1);
     setJustSaved(false);
     setSaveError('');
   }, []);
 
-  const handleSave = useCallback(
-    async (overrideDraft) => {
-      const source = overrideDraft || draftRef.current;
-      const targetDate = selectedDate;
-      const seq = ++saveSeqRef.current;
-      activeSaveCountRef.current += 1;
-      setSaveError('');
-      try {
-        const payload = normalizePayload(source);
-        await upsertMutation.mutateAsync({ date: targetDate, data: payload });
-        if (seq === saveSeqRef.current) {
-          setDirty(false);
-          setJustSaved(true);
-        }
-      } catch (err) {
-        if (seq === saveSeqRef.current) {
-          setSaveError(err?.message || 'Save failed');
-        }
-      } finally {
-        activeSaveCountRef.current = Math.max(0, activeSaveCountRef.current - 1);
+  // Debounced auto-save after edits pause
+  useEffect(() => {
+    if (!dirty || entryQuery.isLoading || saveError) return undefined;
+    const timer = setTimeout(() => {
+      if (activeSaveCountRef.current === 0) {
+        handleSave();
+      } else {
+        setDraftVersion((v) => v + 1);
       }
-    },
-    [selectedDate, upsertMutation]
-  );
+    }, AUTOSAVE_DELAY_MS);
+    return () => clearTimeout(timer);
+  }, [dirty, draftVersion, entryQuery.isLoading, saveError, handleSave]);
+
+  // Warn before closing tab only if unsaved or mid-save
+  useEffect(() => {
+    if (!dirty && !upsertMutation.isPending) return undefined;
+    const onBeforeUnload = (e) => {
+      e.preventDefault();
+      e.returnValue = '';
+    };
+    window.addEventListener('beforeunload', onBeforeUnload);
+    return () => window.removeEventListener('beforeunload', onBeforeUnload);
+  }, [dirty, upsertMutation.isPending]);
 
   useEffect(() => {
     const onKeyDown = (e) => {
@@ -214,6 +261,7 @@ export default function NotebookPage() {
       const nextDraft = { ...cur, checklistChecks: nextChecks };
       draftRef.current = nextDraft;
       setDraft(nextDraft);
+      setDirty(true);
       setSaveError('');
       handleSave(nextDraft);
     },
@@ -223,6 +271,11 @@ export default function NotebookPage() {
   const dayTrades = useMemo(
     () => entryQuery.data?.dayTrades || [],
     [entryQuery.data?.dayTrades]
+  );
+
+  const userTagMap = useMemo(
+    () => new Map((tagsQuery.data || []).map((t) => [t.id, t])),
+    [tagsQuery.data]
   );
 
   const daySummary = useMemo(() => {
@@ -239,6 +292,21 @@ export default function NotebookPage() {
     deleteRule.isPending ||
     reorderRules.isPending ||
     resetRules.isPending;
+
+  const editingAccount = useMemo(
+    () => (accountsQuery.data || []).find((a) => a.id === editingTrade?.accountId) || null,
+    [accountsQuery.data, editingTrade]
+  );
+
+  const normalizedEditTrade = useMemo(() => {
+    if (!editingTrade) return null;
+    return {
+      ...editingTrade,
+      dir: editingTrade.direction || editingTrade.dir || 'Long',
+      entry: editingTrade.entryTime || editingTrade.entry || '',
+      exit: editingTrade.exitTime || editingTrade.exit || '',
+    };
+  }, [editingTrade]);
 
   return (
     <div className="nb-root">
@@ -313,9 +381,9 @@ export default function NotebookPage() {
             {saveError ? (
               <span className="nb-save-state is-error">{saveError}</span>
             ) : upsertMutation.isPending ? (
-              <span className="nb-save-state">Saving...</span>
+              <span className="nb-save-state">Auto-saving...</span>
             ) : dirty ? (
-              <span className="nb-save-state is-dirty">Unsaved changes</span>
+              <span className="nb-save-state is-dirty">Unsaved · auto-saving</span>
             ) : justSaved ? (
               <span
                 className="nb-save-state"
@@ -330,7 +398,7 @@ export default function NotebookPage() {
                 <span>Saved</span>
               </span>
             ) : (
-              <span className="nb-save-state">Ctrl+S to save</span>
+              <span className="nb-save-state">Auto-save on · Ctrl+S</span>
             )}
 
             <button
@@ -340,7 +408,7 @@ export default function NotebookPage() {
               disabled={upsertMutation.isPending || (!dirty && !saveError)}
             >
               <Save size={13} />
-              <span>Save Entry</span>
+              <span>{saveError ? 'Retry Save' : 'Save Entry'}</span>
             </button>
           </div>
         </div>
@@ -412,6 +480,12 @@ export default function NotebookPage() {
               <DayReviewCard
                 date={selectedDate}
                 dayTrades={dayTrades}
+                scope={scope}
+                onScopeChange={setScope}
+                accounts={accountsQuery.data || []}
+                avgTradeScore={entryQuery.data?.avgTradeScore ?? null}
+                userTagMap={userTagMap}
+                onSelectTrade={setReviewingTrade}
                 eodReview={draft.eodReview}
                 lessons={draft.lessons}
                 disciplineRating={draft.disciplineRating}
@@ -421,6 +495,22 @@ export default function NotebookPage() {
           )}
         </div>
       </div>
+
+      <TradeReviewDrawer
+        isOpen={!!reviewingTrade}
+        trade={reviewingTrade}
+        onClose={() => setReviewingTrade(null)}
+        onOpenFullEdit={(t) => setEditingTrade(t)}
+      />
+
+      {editingTrade && editingAccount && (
+        <AddTradeModal
+          isOpen={!!editingTrade}
+          account={editingAccount}
+          trade={normalizedEditTrade}
+          onClose={() => setEditingTrade(null)}
+        />
+      )}
     </div>
   );
 }

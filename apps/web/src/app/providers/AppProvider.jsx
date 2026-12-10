@@ -6,6 +6,8 @@ const initialState = {
   filterSelections: {},
   dynamicFilterKeys: [],
   strategyIds: [],
+  tagIds: [],
+  executionScores: [],
   stMode: 'session',
   selectedSessions: [],
   selectedTimeBlocks: [],
@@ -47,6 +49,8 @@ const ACTION_TYPES = {
   SET_FILTER_SELECTIONS: 'SET_FILTER_SELECTIONS',
   SET_DYNAMIC_FILTER_KEYS: 'SET_DYNAMIC_FILTER_KEYS',
   SET_STRATEGY_IDS: 'SET_STRATEGY_IDS',
+  SET_TAG_IDS: 'SET_TAG_IDS',
+  SET_EXECUTION_SCORES: 'SET_EXECUTION_SCORES',
   SET_ST_MODE: 'SET_ST_MODE',
   SET_SELECTED_SESSIONS: 'SET_SELECTED_SESSIONS',
   SET_SELECTED_TIME_BLOCKS: 'SET_SELECTED_TIME_BLOCKS',
@@ -75,6 +79,10 @@ function appReducer(state, action) {
       return { ...state, dynamicFilterKeys: action.payload };
     case ACTION_TYPES.SET_STRATEGY_IDS:
       return { ...state, strategyIds: action.payload };
+    case ACTION_TYPES.SET_TAG_IDS:
+      return { ...state, tagIds: action.payload };
+    case ACTION_TYPES.SET_EXECUTION_SCORES:
+      return { ...state, executionScores: action.payload };
     case ACTION_TYPES.SET_ST_MODE:
       return { ...state, stMode: action.payload };
     case ACTION_TYPES.SET_SELECTED_SESSIONS:
@@ -92,6 +100,8 @@ function appReducer(state, action) {
         ...state,
         filterSelections: {},
         strategyIds: [],
+        tagIds: [],
+        executionScores: [],
         stMode: 'session',
         selectedSessions: [],
         selectedTimeBlocks: [],

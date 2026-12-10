@@ -44,6 +44,13 @@ export async function updateTrade(tradeId, tradeData) {
   return data.trade;
 }
 
+export async function bulkUpdateTrades(payload) {
+  return apiJson('/api/trades/bulk', {
+    method: 'PATCH',
+    body: JSON.stringify(payload),
+  });
+}
+
 export async function deleteTrade(tradeId) {
   return apiJson(`/api/trades/${tradeId}`, { method: 'DELETE' });
 }
@@ -122,6 +129,8 @@ export function useBulkCreateTrades() {
     mutationFn: ({ accountId, trades }) => createTrades(accountId, trades),
     onSuccess: (_result, { accountId }) => {
       qc.invalidateQueries({ queryKey: tradesKeys.byAccount(accountId) });
+      qc.invalidateQueries({ queryKey: ['strategies'] });
+      qc.invalidateQueries({ queryKey: ['notebook'] });
     },
   });
 }
@@ -132,6 +141,8 @@ export function useCreateTrade() {
     mutationFn: ({ accountId, data }) => createTrade(accountId, data),
     onSuccess: (_result, { accountId }) => {
       qc.invalidateQueries({ queryKey: tradesKeys.byAccount(accountId) });
+      qc.invalidateQueries({ queryKey: ['strategies'] });
+      qc.invalidateQueries({ queryKey: ['notebook'] });
     },
   });
 }
@@ -142,6 +153,20 @@ export function useUpdateTrade() {
     mutationFn: ({ tradeId, data }) => updateTrade(tradeId, data),
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: tradesKeys.all });
+      qc.invalidateQueries({ queryKey: ['strategies'] });
+      qc.invalidateQueries({ queryKey: ['notebook'] });
+    },
+  });
+}
+
+export function useBulkUpdateTrades() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: bulkUpdateTrades,
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: tradesKeys.all });
+      qc.invalidateQueries({ queryKey: ['strategies'] });
+      qc.invalidateQueries({ queryKey: ['notebook'] });
     },
   });
 }
@@ -152,6 +177,8 @@ export function useDeleteTrade() {
     mutationFn: (tradeId) => deleteTrade(tradeId),
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: tradesKeys.all });
+      qc.invalidateQueries({ queryKey: ['strategies'] });
+      qc.invalidateQueries({ queryKey: ['notebook'] });
     },
   });
 }
@@ -163,6 +190,8 @@ export function useDeleteTradesByAccount() {
     onSuccess: (_result, accountId) => {
       qc.invalidateQueries({ queryKey: tradesKeys.byAccount(accountId) });
       qc.invalidateQueries({ queryKey: accountsKeys.all });
+      qc.invalidateQueries({ queryKey: ['strategies'] });
+      qc.invalidateQueries({ queryKey: ['notebook'] });
     },
   });
 }

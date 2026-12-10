@@ -6,6 +6,7 @@ import {
   liteStats,
   buildInsights,
   computePlanCompliance,
+  computeStrategyDisciplineSummary,
 } from '@mavrix/shared';
 
 const notify = (userId) =>
@@ -237,6 +238,10 @@ export async function getPerformance(userId, id, filters = {}) {
       mae: true,
       mfe: true,
       notes: true,
+      behaviorTags: true,
+      customTagIds: true,
+      executionScore: true,
+      playbookChecks: true,
       account: { select: { id: true, name: true, type: true } },
     },
     orderBy: [{ date: 'asc' }, { entryTime: 'asc' }],
@@ -268,6 +273,10 @@ export async function getPerformance(userId, id, filters = {}) {
       mae: t.mae,
       mfe: t.mfe,
       notes: t.notes,
+      behaviorTags: Array.isArray(t.behaviorTags) ? t.behaviorTags : [],
+      customTagIds: Array.isArray(t.customTagIds) ? t.customTagIds : [],
+      executionScore: t.executionScore ?? null,
+      playbookChecks: t.playbookChecks && typeof t.playbookChecks === 'object' ? t.playbookChecks : {},
       accountId: t.accountId,
       accountName: t.account?.name ?? '',
       accountType: t.account?.type ?? '',
@@ -279,6 +288,7 @@ export async function getPerformance(userId, id, filters = {}) {
     stats,
     insights: buildInsights(stats),
     compliance: computePlanCompliance(strategy, rows),
+    discipline: computeStrategyDisciplineSummary(strategy, rows),
     accounts: [...accounts.values()],
     trades,
     truncated: rows.length > TRADE_ROW_CAP,

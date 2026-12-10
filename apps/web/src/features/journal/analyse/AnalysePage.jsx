@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react';
+import { useQueries } from '@tanstack/react-query';
 import { FaChartBar, FaSearch } from 'react-icons/fa';
 
 import { useAuth } from '@/app/providers/AuthProvider';
@@ -10,6 +11,8 @@ import { useStats } from '@/features/dashboard/hooks/useStats';
 import { useFilterUrlSync } from '@/features/dashboard/hooks/useFilterUrlSync';
 import { makeFmt } from '@/features/dashboard/components/viz/format';
 import { useStrategies } from '@/shared/api/strategies';
+import { useTags } from '@/shared/api/tags';
+import { getNotebookMonth, notebookKeys } from '@/shared/api/notebook';
 import { PageSkeleton } from '@/shared/ui/page-skeleton';
 import EmptyState from '@/shared/components/EmptyState';
 
@@ -43,16 +46,61 @@ export default function AnalysePage() {
   useFilterUrlSync();
   const { stats, account } = useStats();
   const { data: strategies = [] } = useStrategies();
+  const { data: userTags = [] } = useTags();
 
   const [tab, setTab] = useState('overview');
+
+  const months = useMemo(() => {
+    const set = new Set();
+    for (const t of enriched.enrichedTrades) {
+      if (typeof t.date === 'string' && /^\d{4}-\d{2}/.test(t.date)) {
+        set.add(t.date.slice(0, 7));
+      }
+    }
+    return [...set].sort().slice(-24);
+  }, [enriched.enrichedTrades]);
+
+  const monthQueries = useQueries({
+    queries: months.map((m) => ({
+      queryKey: notebookKeys.month(m),
+      queryFn: () => getNotebookMonth(m),
+      staleTime: 60_000,
+    })),
+  });
+
+  const checklistByDate = useMemo(() => {
+    const map = new Map();
+    for (const q of monthQueries) {
+      const entries = q.data?.entries;
+      if (!entries) continue;
+      for (const [date, info] of Object.entries(entries)) {
+        if (info.totalActive > 0 && info.checkedCount >= info.totalActive) {
+          map.set(date, '100% Complete');
+        } else if (info.checkedCount > 0) {
+          map.set(date, 'Partial');
+        } else {
+          map.set(date, 'No Checklist');
+        }
+      }
+    }
+    return map;
+  }, [monthQueries]);
 
   const outcomes = stats.outcomes;
   const isMoney = stats.metric === '$';
   const fmt = useMemo(() => makeFmt(isMoney), [isMoney]);
 
+  const strategyById = useMemo(
+    () => new Map(strategies.map((s) => [s.id, s])),
+    [strategies]
+  );
   const strategyNameById = useMemo(
     () => new Map(strategies.map((s) => [s.id, s.name])),
     [strategies]
+  );
+  const customTagById = useMemo(
+    () => new Map(userTags.map((t) => [t.id, t])),
+    [userTags]
   );
   const strategyName = useMemo(
     () => (o) =>
@@ -63,14 +111,24 @@ export default function AnalysePage() {
   );
 
   const dims = useMemo(
-    () => buildDimensions({ dynamicKeys: enriched.dynamicKeys, strategyNameById }),
-    [enriched.dynamicKeys, strategyNameById]
+    () =>
+      buildDimensions({
+        dynamicKeys: enriched.dynamicKeys,
+        strategyNameById,
+        strategyById,
+        customTagById,
+        checklistByDate,
+      }),
+    [enriched.dynamicKeys, strategyNameById, strategyById, customTagById, checklistByDate]
   );
   const insights = useMemo(
     () => buildInsights({ outcomes, stats, dims, fmt }),
     [outcomes, stats, dims, fmt]
   );
-  const behavior = useMemo(() => buildBehavior(outcomes), [outcomes]);
+  const behavior = useMemo(
+    () => buildBehavior(outcomes, { customTagById, checklistByDate }),
+    [outcomes, customTagById, checklistByDate]
+  );
 
   const totalCount = enriched.enrichedTrades.length;
   const filteredCount = stats?.n ?? 0;
@@ -163,7 +221,15 @@ export default function AnalysePage() {
             {tab === 'time' && <TimeTab outcomes={outcomes} isMoney={isMoney} fmt={fmt} />}
             {tab === 'explorer' && <ExplorerTab outcomes={outcomes} dims={dims} fmt={fmt} />}
             {tab === 'risk' && <RiskTab stats={stats} behavior={behavior} fmt={fmt} />}
-            {tab === 'trades' && <TradesTab outcomes={outcomes} fmt={fmt} strategyName={strategyName} />}
+            {tab === 'trades' && (
+              <TradesTab
+                outcomes={outcomes}
+                fmt={fmt}
+                strategyName={strategyName}
+                strategyById={strategyById}
+                customTagById={customTagById}
+              />
+            )}
           </div>
         </>
       )}
