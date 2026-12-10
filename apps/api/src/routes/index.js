@@ -14,6 +14,7 @@ import { chatRoutes } from './chat.routes.js';
 import { friendsRoutes } from './friends.routes.js';
 import { bugReportRoutes } from './bugReport.routes.js';
 import { notificationsRoutes } from './notifications.routes.js';
+import { notebookRoutes } from './notebook.routes.js';
 import { getMetrics } from '../lib/metrics.js';
 
 export const apiRouter = Router();
@@ -47,4 +48,5 @@ apiRouter.use('/chat', chatRoutes);
 apiRouter.use('/friends', friendsRoutes);
 apiRouter.use('/bug-reports', bugReportRoutes);
 apiRouter.use('/notifications', notificationsRoutes);
-apiRouter.use('/admin', adminRoutes); 
+apiRouter.use('/notebook', notebookRoutes);
+apiRouter.use('/admin', adminRoutes);

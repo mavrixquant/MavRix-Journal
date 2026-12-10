@@ -74,9 +74,11 @@ model User {
   blocksInitiated    UserBlock[]     @relation("UserBlockBlocker")
   blocksReceived     UserBlock[]     @relation("UserBlockBlocked")
 
-  bugReports    BugReport[]
-  notifications Notification[]
-  startedImportJobs MarketImportJob[] @relation("ImportJobStarter")
+  bugReports        BugReport[]
+  notifications     Notification[]
+  startedImportJobs MarketImportJob[]       @relation("ImportJobStarter")
+  notebookEntries   DailyNotebookEntry[]
+  checklistItems    PreTradeChecklistItem[]
 
   @@index([role])
   @@index([plan])
@@ -682,4 +684,42 @@ model BacktestTrade {
   @@index([sessionId, entryTime])
   @@index([strategyId])
   @@map("backtest_trades")
+}
+
+model DailyNotebookEntry {
+  id               String   @id @default(cuid())
+  userId           String
+  date             String
+  bias             String   @default("")
+  watchlist        Json     @default("[]")
+  keyLevels        Json     @default("[]")
+  morningPlan      String   @default("")
+  eodReview        String   @default("")
+  lessons          String   @default("")
+  disciplineRating Int?
+  checklistChecks  Json     @default("{}")
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, date])
+  @@index([userId, date])
+  @@map("daily_notebook_entries")
+}
+
+model PreTradeChecklistItem {
+  id        String   @id @default(cuid())
+  userId    String
+  text      String
+  category  String   @default("Pre-Market")
+  sortOrder Int      @default(0)
+  isActive  Boolean  @default(true)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, sortOrder])
+  @@map("pre_trade_checklist_items")
 }

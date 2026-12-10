@@ -12,8 +12,10 @@ export function useDashboardAccount() {
 
   // Chart page reuses the journal account selector so Live/Demo trades
   // from a specific account can be isolated on the chart.
+  // Daily Notebook is account-independent, so it hides the account selector.
+  const isNotebook = pathname.startsWith('/journal/notebook');
   const isJournal =
-    pathname.startsWith('/journal') ||
+    (pathname.startsWith('/journal') && !isNotebook) ||
     pathname.startsWith('/utilities/chart');
   const isBacktester = pathname.startsWith('/backtester');
 

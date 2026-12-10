@@ -15,6 +15,7 @@ import {
   FaTools,
   FaLayerGroup,
   FaCalculator,
+  FaClipboardList,
 } from 'react-icons/fa';
 
 export const SIDEBAR_GROUPS = [
@@ -26,6 +27,7 @@ export const SIDEBAR_GROUPS = [
       { to: '/journal',          label: 'Dashboard',         icon: FaThLarge,     end: true },
       { to: '/journal/analyse',  label: 'Analyse',           icon: FaChartPie },
       { to: '/journal/logs',     label: 'Trade logs',        icon: FaBook },
+      { to: '/journal/notebook', label: 'Notebook',          icon: FaClipboardList },
     ],
   },
   {

@@ -1,6 +1,8 @@
 import { useEffect, useMemo, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { useStats } from '@/features/dashboard/hooks/useStats';
+import { useNotebookMonth } from '@/shared/api/notebook';
 import { makeFmt, toneColor } from '@/features/dashboard/components/viz/format';
 import { fmtCompact } from '@/features/dashboard/components/viz/format';
 import PanelChrome, { PanelEmpty } from './PanelChrome';
@@ -19,10 +21,14 @@ const todayStr = () => {
 };
 
 export default function Calendar() {
+  const navigate = useNavigate();
   const { stats, metric } = useStats();
   const isMoney = metric === '$';
   const fmt = makeFmt(isMoney);
   const [month, setMonth] = useState(null);
+
+  const notebookMonthQuery = useNotebookMonth(month, { enabled: !!month });
+  const notebookEntries = notebookMonthQuery.data?.entries || {};
 
   const months = useMemo(() => {
     if (!stats?.outcomes?.length) return [];
@@ -117,7 +123,17 @@ export default function Calendar() {
           <div className="cx-dow is-week">Wk</div>
 
           {model.weeks.map((w, wi) => (
-            <Row key={wi} w={w} wi={wi} model={model} fmt={fmt} isMoney={isMoney} today={today} />
+            <Row
+              key={wi}
+              w={w}
+              wi={wi}
+              model={model}
+              fmt={fmt}
+              isMoney={isMoney}
+              today={today}
+              notebookEntries={notebookEntries}
+              onOpenDay={(date) => navigate(`/journal/notebook?date=${date}`)}
+            />
           ))}
         </div>
       </div>
@@ -125,23 +141,37 @@ export default function Calendar() {
   );
 }
 
-function Row({ w, wi, model, fmt, isMoney, today }) {
+function Row({ w, wi, model, fmt, isMoney, today, notebookEntries, onOpenDay }) {
   const weekTint = w.n ? mix(BASE, w.v > 0 ? WIN : w.v < 0 ? LOSS : BE, 0.14) : BASE;
   return (
     <>
       {w.row.map((c, i) => {
         if (!c) return <div key={i} className="cx-cell is-empty" />;
         const bg = c.n ? rgb(mix(BASE, c.v > 0 ? WIN : c.v < 0 ? LOSS : BE, 0.1 + Math.min(1, Math.abs(c.v) / model.maxAbs) * 0.32)) : undefined;
+        const hasNote = !!notebookEntries[c.date];
+        const tip = c.n
+          ? `${c.date} · ${fmt(c.v)} · ${c.n} trades${hasNote ? ' · Notebook saved' : ''} · Open notebook`
+          : `${c.date}${hasNote ? ' · Notebook saved' : ''} · Open notebook`;
         return (
-          <div key={i} className={`cx-cell${c.date === today ? ' is-today' : ''}`} style={{ background: bg }} title={c.n ? `${c.date} · ${fmt(c.v)} · ${c.n} trades` : c.date}>
-            <span className="cx-date">{c.d}</span>
+          <button
+            key={i}
+            type="button"
+            className={`cx-cell is-clickable${c.date === today ? ' is-today' : ''}`}
+            style={{ background: bg }}
+            title={tip}
+            onClick={() => onOpenDay(c.date)}
+          >
+            <span className="cx-head-row">
+              <span className="cx-date">{c.d}</span>
+              {hasNote && <span className="cx-note-mark" aria-label="Has notebook entry" />}
+            </span>
             {c.n > 0 && (
               <span className="cx-val" style={{ color: toneColor(c.v) }}>
                 <span className="cx-full">{fmt(c.v)}</span>
                 <span className="cx-short">{fmtCompact(c.v, isMoney)}</span>
               </span>
             )}
-          </div>
+          </button>
         );
       })}
       <div className="cx-cell is-week" style={{ background: rgb(weekTint) }}>

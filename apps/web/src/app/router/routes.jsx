@@ -44,6 +44,7 @@ const TwoFactorVerifyPage = lazy(() => import('@/features/auth/pages/TwoFactorVe
 const DashboardPage = lazy(() => import('@/features/journal/dashboard/DashboardPage'));
 const AnalysePage = lazy(() => import('@/features/journal/analyse/AnalysePage'));
 const TradeLogsPage = lazy(() => import('@/features/journal/trade-logs/TradeLogsPage'));
+const NotebookPage = lazy(() => import('@/features/journal/notebook/NotebookPage'));
 const EconomicCalendarPage = lazy(() =>
   import('@/features/journal/economic-calendar/EconomicCalendarPage')
 );
@@ -202,6 +203,7 @@ export function AppRoutes() {
         <Route path="/journal" element={<DashboardPage />} />
         <Route path="/journal/analyse" element={<AnalysePage />} />
         <Route path="/journal/logs" element={<TradeLogsPage />} />
+        <Route path="/journal/notebook" element={<NotebookPage />} />
         <Route path="/utilities/calendar" element={<EconomicCalendarPage />} />
         <Route path="/utilities/sessions" element={<SessionsPage />} />
 

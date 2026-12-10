@@ -307,3 +307,56 @@ export const updateProfileSchema = z
   .refine((d) => Object.keys(d).length > 0, {
     message: 'At least one field is required',
   });
+
+// ---------------------------------------------------------------------------
+// Daily Trading Notebook & Customizable Pre-Trade Checklist
+// ---------------------------------------------------------------------------
+export const NOTEBOOK_BIASES = ['bullish', 'bearish', 'neutral', 'range'];
+export const CHECKLIST_CATEGORIES = ['Pre-Market', 'Risk', 'Execution', 'Psychology'];
+
+export const notebookDateParamSchema = z
+  .string()
+  .regex(/^\d{4}-\d{2}-\d{2}$/, 'Date must be YYYY-MM-DD');
+
+export const notebookMonthQuerySchema = z
+  .string()
+  .regex(/^\d{4}-\d{2}$/, 'Month must be YYYY-MM');
+
+export const notebookKeyLevelSchema = z.object({
+  id: z.string().trim().min(1).max(64),
+  symbol: z.string().trim().max(20).optional().default(''),
+  label: z.string().trim().min(1).max(80),
+  price: z.string().trim().min(1).max(32),
+  note: z.string().trim().max(240).optional().default(''),
+});
+
+export const notebookEntryUpsertSchema = z.object({
+  bias: z.enum(['', ...NOTEBOOK_BIASES]).optional().default(''),
+  watchlist: z.array(z.string().trim().min(1).max(20)).max(20).optional().default([]),
+  keyLevels: z.array(notebookKeyLevelSchema).max(40).optional().default([]),
+  morningPlan: z.string().max(10000).optional().default(''),
+  eodReview: z.string().max(10000).optional().default(''),
+  lessons: z.string().max(5000).optional().default(''),
+  disciplineRating: z.number().int().min(1).max(5).nullable().optional(),
+  checklistChecks: z.record(z.string(), z.boolean()).optional().default({}),
+});
+
+export const checklistItemCreateSchema = z.object({
+  text: z.string().trim().min(1, 'Checklist item text is required').max(200),
+  category: z.enum(CHECKLIST_CATEGORIES).optional().default('Pre-Market'),
+  isActive: z.boolean().optional().default(true),
+});
+
+export const checklistItemUpdateSchema = z
+  .object({
+    text: z.string().trim().min(1).max(200).optional(),
+    category: z.enum(CHECKLIST_CATEGORIES).optional(),
+    isActive: z.boolean().optional(),
+  })
+  .refine((d) => Object.keys(d).length > 0, {
+    message: 'At least one field is required',
+  });
+
+export const checklistReorderSchema = z.object({
+  orderedIds: z.array(z.string().min(1).max(64)).min(1).max(100),
+});

@@ -163,12 +163,17 @@
 .cx-sum { display: flex; gap: 6px; flex-wrap: wrap; flex: 0 0 auto; }
 .cx-grid { flex: 1 1 auto; min-height: 0; display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)) minmax(0, 1.15fr); gap: 4px; }
 .cx-dow { font: 600 9.5px var(--d-mono); letter-spacing: .1em; color: var(--d-ink-3); text-align: center; text-transform: uppercase; padding-bottom: 2px; }
-.cx-cell { position: relative; border-radius: 8px; padding: 5px 6px; display: flex; flex-direction: column; justify-content: space-between; min-width: 0; min-height: 0; overflow: hidden; background: rgba(255,255,255,.02); border: 1px solid transparent; transition: border-color .15s; }
+.cx-cell { position: relative; border-radius: 8px; padding: 5px 6px; display: flex; flex-direction: column; justify-content: space-between; min-width: 0; min-height: 0; overflow: hidden; background: rgba(255,255,255,.02); border: 1px solid transparent; transition: border-color .15s; text-align: left; color: inherit; font: inherit; }
+.cx-cell.is-clickable { cursor: pointer; }
+.cx-cell.is-clickable:hover { border-color: rgba(255,255,255,.26); }
+.cx-cell.is-clickable:focus-visible { outline: none; border-color: var(--accent); }
 .cx-cell.is-empty { background: transparent; }
 .cx-cell.is-today { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent-soft2) inset; }
 .cx-cell.is-week { border: 1px dashed var(--d-line-2); }
+.cx-head-row { display: flex; align-items: center; justify-content: space-between; gap: 3px; width: 100%; }
+.cx-note-mark { width: 9px; height: 2px; border-radius: 2px; background: var(--accent); flex-shrink: 0; }
 .cx-date { font: 500 10px var(--d-mono); color: var(--d-ink-2); line-height: 1; font-variant-numeric: tabular-nums; }
-.cx-val { font: 600 11px var(--d-mono); font-variant-numeric: tabular-nums; text-align: right; line-height: 1.1; white-space: nowrap; }
+.cx-val { font: 600 11px var(--d-mono); font-variant-numeric: tabular-nums; text-align: right; line-height: 1.1; white-space: nowrap; width: 100%; }
 .cx-short { display: none; }
 @container panel (max-width: 520px) {
   .cx-full { display: none; } .cx-short { display: inline; } .cx-hide-sm { display: none; }
