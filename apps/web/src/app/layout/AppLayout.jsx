@@ -3,7 +3,7 @@ import { Outlet, useLocation } from 'react-router-dom';
 
 import { useAuth } from '@/app/providers/AuthProvider';
 import Sidebar, { SidebarContent } from './Sidebar/Sidebar';
-import HeaderBar from './HeaderBar/HeaderBar';
+import HeaderBar, { HEADER_HEIGHT } from './HeaderBar/HeaderBar';
 import TopStrip from './TopStrip';
 import SettingsModal from './Settings/SettingsModal';
 import { SettingsModalProvider } from './Settings/SettingsModalContext';
@@ -144,7 +144,10 @@ export default function AppLayout() {
             </SheetContent>
           </Sheet>
 
-          <div className="app-shell-main min-h-screen">
+          <div
+            className="app-shell-main min-h-screen"
+            style={{ '--hb-sticky-bottom': `${HEADER_HEIGHT + (hasActiveBanner ? 39 : 0)}px` }}
+          >
             <HeaderBar
               collapsed={collapsed}
               hasActiveBanner={hasActiveBanner}
