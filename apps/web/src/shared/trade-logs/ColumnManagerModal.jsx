@@ -35,7 +35,8 @@ const RESERVED = new Set([
   'strategyId', 'strategy',
   'mae', 'mfe', 'slPoints',
   'entryPrice', 'exitPrice', 'takeProfit', 'stopLoss',
-  'pnl', 'quantity', 'notes',
+  'pnl', 'quantity', 'commission', 'notes',
+  'behaviorTags', 'executionScore',
 ]);
 
 

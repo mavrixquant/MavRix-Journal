@@ -1,3 +1,4 @@
+import { normalizeBehaviorTags, normalizeExecutionScore } from '@mavrix/shared';
 import { getSession, get30MinBucket, DOW_NAMES } from './time.js';
 
 function parseTimeToMinutes(timeStr) {
@@ -37,8 +38,9 @@ const STANDARD_KEYS = new Set([
   'quantity',
   'commission',
   'notes',
+  'behaviorTags',
+  'executionScore',
 
-  'commission',
   'netPnl',
   'durationMinutes',
   'createdAt',
@@ -121,6 +123,8 @@ export function enrichTradesFromDB(rawTrades) {
       early: trade.early || '—',
       delta: trade.delta || 0,
       notes: trade.notes || '',
+      behaviorTags: normalizeBehaviorTags(trade.behaviorTags),
+      executionScore: normalizeExecutionScore(trade.executionScore),
       symbol: trade.symbol || '—',
       pnl: trade.pnl !== undefined ? Number(trade.pnl) : 0,
 

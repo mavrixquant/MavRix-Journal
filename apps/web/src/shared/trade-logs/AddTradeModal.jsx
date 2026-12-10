@@ -4,7 +4,14 @@ import { FaTimes, FaPlus, FaCheck } from 'react-icons/fa';
 import Portal from '@/shared/components/Portal';
 import { useCreateTrade, useUpdateTrade } from '@/shared/api/trades';
 import { useStrategies } from '@/shared/api/strategies';
-import { normalizeColumnConfigs } from '@mavrix/shared';
+import {
+  EXECUTION_SCORES,
+  EXECUTION_SCORE_LABELS,
+  TRADE_BEHAVIOR_TAGS,
+  normalizeBehaviorTags,
+  normalizeColumnConfigs,
+  normalizeExecutionScore,
+} from '@mavrix/shared';
 import { SymbolSelect } from '@/shared/symbols';
 
 
@@ -106,6 +113,8 @@ const EMPTY = {
   quantity: '',
   commission: '',
   notes: '',
+  behaviorTags: [],
+  executionScore: null,
 };
 
 const CSS = `
@@ -223,6 +232,65 @@ const CSS = `
     font-size: 10px; font-weight: 700; letter-spacing: .14em;
     text-transform: uppercase; color: var(--accent);
   }
+  .at-section-head {
+    display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap;
+  }
+  .at-score-summary {
+    font-family: 'JetBrains Mono', ui-monospace, monospace;
+    font-size: 11px; color: var(--ink-2); font-variant-numeric: tabular-nums;
+  }
+  .at-score-row {
+    display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 6px;
+  }
+  .at-score-btn {
+    min-height: 38px; padding: 6px 8px; border-radius: 9px;
+    border: 1px solid rgba(255,255,255,.1);
+    background: rgba(6,7,9,.7); color: var(--ink-2);
+    font-family: 'JetBrains Mono', ui-monospace, monospace;
+    font-size: 12px; font-weight: 700; font-variant-numeric: tabular-nums;
+    cursor: pointer; transition: border-color .15s, background-color .15s, color .15s;
+    display: flex; align-items: center; justify-content: center; gap: 5px;
+    white-space: nowrap;
+  }
+  .at-score-btn:hover:not(:disabled):not(.is-active) {
+    color: var(--ink-1); border-color: rgba(255,255,255,.22); background: rgba(255,255,255,.04);
+  }
+  .at-score-btn.is-active {
+    background: color-mix(in srgb, var(--accent) 16%, transparent);
+    border-color: var(--accent); color: var(--accent);
+  }
+  .at-score-btn.is-active.is-low {
+    background: rgba(244,88,102,.14); border-color: rgba(244,88,102,.65); color: #FB7185;
+  }
+  .at-score-btn.is-active.is-high {
+    background: rgba(24,212,158,.14); border-color: rgba(24,212,158,.65); color: #18D49E;
+  }
+  .at-score-btn:disabled { opacity: .45; cursor: not-allowed; }
+  .at-tag-groups { display: flex; flex-direction: column; gap: 10px; }
+  .at-tag-sub {
+    display: block; margin-bottom: 6px;
+    font-family: 'JetBrains Mono', ui-monospace, monospace;
+    font-size: 10px; font-weight: 600; color: var(--ink-3);
+  }
+  .at-tag-grid { display: flex; flex-wrap: wrap; gap: 6px; }
+  .at-tag-btn {
+    height: 30px; padding: 0 11px; border-radius: 8px;
+    border: 1px solid rgba(255,255,255,.1);
+    background: rgba(6,7,9,.65); color: var(--ink-2);
+    font-family: 'JetBrains Mono', ui-monospace, monospace;
+    font-size: 11px; font-weight: 600; white-space: nowrap; shrink: 0;
+    cursor: pointer; transition: border-color .15s, background-color .15s, color .15s;
+  }
+  .at-tag-btn:hover:not(:disabled):not(.is-active) {
+    color: var(--ink-1); border-color: rgba(255,255,255,.22); background: rgba(255,255,255,.04);
+  }
+  .at-tag-btn.is-active.is-positive {
+    background: rgba(24,212,158,.14); border-color: rgba(24,212,158,.55); color: #18D49E;
+  }
+  .at-tag-btn.is-active.is-mistake {
+    background: rgba(244,88,102,.14); border-color: rgba(244,88,102,.55); color: #FB7185;
+  }
+  .at-tag-btn:disabled { opacity: .45; cursor: not-allowed; }
   .at-pnl-hint {
     margin-top: 6px;
     padding: 8px 11px;
@@ -541,6 +609,8 @@ export default function AddTradeModal({ isOpen, onClose, account, trade = null, 
         quantity: trade.quantity != null ? String(trade.quantity) : '',
         commission: trade.commission != null ? String(trade.commission) : '',
         notes: trade.notes || '',
+        behaviorTags: normalizeBehaviorTags(trade.behaviorTags),
+        executionScore: normalizeExecutionScore(trade.executionScore),
       });
 
       const initialCustom = {};
@@ -629,6 +699,8 @@ export default function AddTradeModal({ isOpen, onClose, account, trade = null, 
       pnl: form.pnl === '' ? 0 : Number(form.pnl) || 0,
       quantity: Number(form.quantity),
       notes: form.notes.trim(),
+      behaviorTags: normalizeBehaviorTags(form.behaviorTags),
+      executionScore: normalizeExecutionScore(form.executionScore),
     };
     const parsedCommission = form.commission === '' ? null : Number(form.commission);
     const commissionValue = Number.isFinite(parsedCommission) && parsedCommission >= 0 ? parsedCommission : null;
@@ -653,9 +725,10 @@ export default function AddTradeModal({ isOpen, onClose, account, trade = null, 
         };
 
     const RESERVED_KEYS = new Set([
-      'date', 'entryTime', 'exitTime', 'direction', 'symbol', 'strategyId', 
-      'mae', 'mfe', 'slPoints', 'entryPrice', 'exitPrice', 'takeProfit', 
-      'stopLoss', 'pnl', 'quantity', 'commission', 'notes'
+      'date', 'entryTime', 'exitTime', 'direction', 'symbol', 'strategyId',
+      'mae', 'mfe', 'slPoints', 'entryPrice', 'exitPrice', 'takeProfit',
+      'stopLoss', 'pnl', 'quantity', 'commission', 'notes',
+      'behaviorTags', 'executionScore',
     ]);
     Object.entries(custom).forEach(([k, v]) => {
       if (RESERVED_KEYS.has(k)) return;
@@ -995,6 +1068,79 @@ export default function AddTradeModal({ isOpen, onClose, account, trade = null, 
                     </div>
                   </>
                 )}
+              </div>
+
+              <div className="at-section">
+                <div className="at-section-head">
+                  <span className="at-section-title">Discipline &amp; Psychology</span>
+                  <span className="at-score-summary">
+                    {form.executionScore
+                      ? `${form.executionScore} / 5 · ${EXECUTION_SCORE_LABELS[form.executionScore]}`
+                      : 'Score unrated'}
+                  </span>
+                </div>
+
+                <div>
+                  <label className="at-label">
+                    Execution Discipline Score
+                    <span className="opt">1 (impulsive) – 5 (A+ discipline)</span>
+                  </label>
+                  <div className="at-score-row" role="group" aria-label="Execution discipline score">
+                    {EXECUTION_SCORES.map((score) => {
+                      const active = form.executionScore === score;
+                      const tone = score <= 2 ? 'is-low' : score >= 4 ? 'is-high' : '';
+                      return (
+                        <button
+                          key={score}
+                          type="button"
+                          aria-pressed={active}
+                          className={`at-score-btn${active ? ` is-active ${tone}` : ''}`}
+                          onClick={() => set('executionScore', active ? null : score)}
+                          disabled={saving}
+                          title={`${score} — ${EXECUTION_SCORE_LABELS[score]}`}
+                        >
+                          {score}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+
+                <div className="at-tag-groups">
+                  {[
+                    { key: 'positive', heading: 'Positive Habits' },
+                    { key: 'mistake', heading: 'Mistakes & Psychology' },
+                  ].map((group) => {
+                    const tags = TRADE_BEHAVIOR_TAGS.filter((t) => t.tone === group.key);
+                    return (
+                      <div key={group.key}>
+                        <span className="at-tag-sub">{group.heading}</span>
+                        <div className="at-tag-grid" role="group" aria-label={group.heading}>
+                          {tags.map((tag) => {
+                            const active = form.behaviorTags.includes(tag.id);
+                            return (
+                              <button
+                                key={tag.id}
+                                type="button"
+                                aria-pressed={active}
+                                className={`at-tag-btn is-${tag.tone}${active ? ' is-active' : ''}`}
+                                disabled={saving}
+                                onClick={() => {
+                                  const next = active
+                                    ? form.behaviorTags.filter((id) => id !== tag.id)
+                                    : [...form.behaviorTags, tag.id];
+                                  set('behaviorTags', next);
+                                }}
+                              >
+                                {tag.label}
+                              </button>
+                            );
+                          })}
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
               </div>
 
               <div>

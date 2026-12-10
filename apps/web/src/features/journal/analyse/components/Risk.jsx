@@ -119,3 +119,93 @@ export function BehaviorPanel({ behavior, stats, fmt }) {
     </div>
   );
 }
+
+export function ExecutionScorePanel({ behavior, fmt }) {
+  const { scoreRows = [], avgScore, scoredCount } = behavior;
+  if (!scoreRows.length) {
+    return (
+      <Empty title="No execution scores yet">
+        Rate trades 1–5 when logging or editing trades to compare discipline vs performance.
+      </Empty>
+    );
+  }
+  const maxAbs = Math.max(1e-9, ...scoreRows.map((r) => Math.abs(r.total)));
+
+  return (
+    <div className="ax-behavior">
+      <div className="ax-pair" style={{ marginBottom: 14 }}>
+        <div className="ax-sample-box">
+          <span className="ax-sample-label">Average discipline score</span>
+          <b>{avgScore != null ? `${avgScore.toFixed(2)} / 5` : '—'}</b>
+          <em>{scoredCount} rated {scoredCount === 1 ? 'trade' : 'trades'}</em>
+        </div>
+        <div className="ax-sample-box">
+          <span className="ax-sample-label">Best score tier</span>
+          {(() => {
+            const best = [...scoreRows].sort((a, b) => b.total - a.total)[0];
+            return best ? (
+              <>
+                <b>{best.key} · {best.label}</b>
+                <em>{fmt(best.total)} net ({fmtPct(best.winRate, 0)} win)</em>
+              </>
+            ) : (
+              <em>—</em>
+            );
+          })()}
+        </div>
+      </div>
+
+      <div className="ax-bars">
+        {scoreRows.map((r) => (
+          <div key={r.key} className="ax-bar-row is-wide">
+            <span className="ax-bar-name">{r.key} · {r.label}</span>
+            <i className="ax-bar-track">
+              <b
+                className={r.total >= 0 ? 'pos' : 'neg'}
+                style={{ width: `${Math.max(2, (Math.abs(r.total) / maxAbs) * 100)}%` }}
+              />
+            </i>
+            <span className={`ax-bar-val ${r.total >= 0 ? 'pos' : 'neg'}`}>{fmt(r.total)}</span>
+            <span className="ax-bar-pct">{fmtPct(r.winRate, 0)}</span>
+            <span className="ax-bar-n">{r.n}</span>
+          </div>
+        ))}
+        <p className="ax-foot">Net result, win rate, and trade count per 1–5 execution score.</p>
+      </div>
+    </div>
+  );
+}
+
+export function BehaviorTagsPanel({ behavior, fmt }) {
+  const { tagRows = [] } = behavior;
+  if (!tagRows.length) {
+    return (
+      <Empty title="No behavior tags yet">
+        Tag positive habits or mistakes like FOMO, Early Exit, or Revenge Trade to quantify their cost.
+      </Empty>
+    );
+  }
+  const maxAbs = Math.max(1e-9, ...tagRows.map((r) => Math.abs(r.total)));
+
+  return (
+    <div className="ax-bars">
+      {tagRows.map((r) => (
+        <div key={r.id} className="ax-bar-row is-wide">
+          <span className={`ax-bar-name is-${r.tone}`}>{r.label}</span>
+          <i className="ax-bar-track">
+            <b
+              className={r.total >= 0 ? 'pos' : 'neg'}
+              style={{ width: `${Math.max(2, (Math.abs(r.total) / maxAbs) * 100)}%` }}
+            />
+          </i>
+          <span className={`ax-bar-val ${r.total >= 0 ? 'pos' : 'neg'}`}>{fmt(r.total)}</span>
+          <span className="ax-bar-pct">{fmtPct(r.winRate, 0)}</span>
+          <span className="ax-bar-n">{r.n}</span>
+        </div>
+      ))}
+      <p className="ax-foot">
+        Sorted from largest cost to strongest gain across tagged habits and mistakes.
+      </p>
+    </div>
+  );
+}

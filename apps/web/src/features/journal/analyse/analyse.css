@@ -357,13 +357,21 @@
 
 .ax-bars { display: flex; flex-direction: column; gap: 9px; }
 .ax-bar-row { display: grid; grid-template-columns: 78px minmax(0, 1fr) 84px 36px; gap: 12px; align-items: center; font: 500 12px var(--d-mono); color: var(--d-ink-2); }
-.ax-bar-name { color: var(--d-ink); font-weight: 600; }
+.ax-bar-row.is-wide { grid-template-columns: minmax(112px, 152px) minmax(0, 1fr) 82px 42px 32px; gap: 10px; }
+.ax-bar-name { color: var(--d-ink); font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ax-bar-name.is-positive { color: var(--d-win); }
+.ax-bar-name.is-mistake { color: var(--d-loss); }
 .ax-bar-track { height: 8px; border-radius: 4px; background: rgba(255,255,255,.05); overflow: hidden; display: block; }
 .ax-bar-track b { display: block; height: 100%; border-radius: 4px; }
 .ax-bar-track b.pos { background: var(--d-win); }
 .ax-bar-track b.neg { background: var(--d-loss); }
 .ax-bar-val { text-align: right; font-weight: 600; font-variant-numeric: tabular-nums; }
+.ax-bar-pct { text-align: right; color: var(--d-ink-2); font-variant-numeric: tabular-nums; font-size: 11px; }
 .ax-bar-n { text-align: right; color: var(--d-ink-3); font-variant-numeric: tabular-nums; }
+@media (max-width: 560px) {
+  .ax-bar-row.is-wide { grid-template-columns: minmax(90px, 120px) minmax(0, 1fr) 72px 30px; }
+  .ax-bar-pct { display: none; }
+}
 
 /* ---------- trades table ---------- */
 .ax-trades { display: flex; flex-direction: column; }

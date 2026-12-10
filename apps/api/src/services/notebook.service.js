@@ -115,6 +115,8 @@ function serializeDayTrade(t) {
     netPnl,
     result,
     notes: t.notes || '',
+    behaviorTags: Array.isArray(t.behaviorTags) ? t.behaviorTags : [],
+    executionScore: t.executionScore ?? null,
   };
 }
 

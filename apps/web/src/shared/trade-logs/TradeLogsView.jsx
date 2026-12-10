@@ -26,12 +26,13 @@ import DataTable from '@/shared/ui/data-table';
 import { PageSkeleton } from '@/shared/ui/page-skeleton';
 import Alert from '@/shared/components/Alert';
 import EmptyState from '@/shared/components/EmptyState';
+import { formatExecutionScoreLabel, getBehaviorTagMeta } from '@mavrix/shared';
 import './tradeLogsModals.css';
 
 const RESERVED_TRADE_FIELDS = new Set([
   'id','accountId','tradeId','strategyId','date','entryTime','exitTime','direction','symbol',
   'mae','mfe','slPoints','entryPrice','exitPrice','takeProfit','stopLoss',
-  'pnl','quantity','commission','notes','dynamic','strategy','createdAt','updatedAt',
+  'pnl','quantity','commission','notes','behaviorTags','executionScore','dynamic','strategy','createdAt','updatedAt',
 ]);
 
 /* ────────────────────────────────────────────────────────────────
@@ -292,6 +293,21 @@ const CSS = `
   }
   .jm-strat-chip-dot { width: 7px; height: 7px; border-radius: 50%; flex-shrink: 0; }
   .jm-strat-chip-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .jm-score {
+    font-family: 'JetBrains Mono', ui-monospace, monospace;
+    font-size: 11.5px; font-weight: 700; font-variant-numeric: tabular-nums;
+  }
+  .jm-score.is-high { color: var(--win); }
+  .jm-score.is-mid { color: var(--ink-1); }
+  .jm-score.is-low { color: var(--loss); }
+  .jm-beh-list {
+    display: inline-flex; align-items: center; gap: 5px;
+    max-width: 100%; overflow: hidden; white-space: nowrap; text-overflow: ellipsis;
+    font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 11px;
+  }
+  .jm-beh-sep { color: var(--ink-3); }
+  .jm-beh-item.is-positive { color: var(--win); font-weight: 600; }
+  .jm-beh-item.is-mistake { color: var(--loss); font-weight: 600; }
 
   @keyframes jmShine {
     0%,100% { transform: translateX(-130%) skewX(-18deg); }
@@ -384,6 +400,34 @@ function StrategyCell({ strategy }) {
         style={{ background: color, boxShadow: `0 0 6px ${color}aa` }}
       />
       <span className="jm-strat-chip-name">{strategy.name}</span>
+    </span>
+  );
+}
+
+function ScoreCell({ value }) {
+  if (value == null) return <span style={{ color: 'var(--ink-3)' }}>—</span>;
+  const cls = value >= 4 ? 'is-high' : value <= 2 ? 'is-low' : 'is-mid';
+  const label = formatExecutionScoreLabel(value);
+  return (
+    <span className={`jm-score ${cls}`} title={label ? `${value}/5 · ${label}` : `${value}/5`}>
+      {value}/5
+    </span>
+  );
+}
+
+function BehaviorTagsCell({ tags }) {
+  const list = Array.isArray(tags) ? tags : [];
+  if (list.length === 0) return <span style={{ color: 'var(--ink-3)' }}>—</span>;
+  const metas = list.map((id) => getBehaviorTagMeta(id) || { id, label: id, tone: 'positive' });
+  const title = metas.map((m) => m.label).join(', ');
+  return (
+    <span className="jm-beh-list" title={title}>
+      {metas.map((m, i) => (
+        <span key={m.id}>
+          {i > 0 && <span className="jm-beh-sep" aria-hidden="true"> · </span>}
+          <span className={`jm-beh-item is-${m.tone}`}>{m.label}</span>
+        </span>
+      ))}
     </span>
   );
 }
@@ -534,6 +578,25 @@ function buildColumns(dynamicKeys, currency, isBacktest, { onEdit, onDelete, onV
         return v == null ? '—' : String(v);
       },
     },
+    {
+      id: 'executionScore',
+      accessorKey: 'executionScore',
+      header: 'Score',
+      meta: { label: 'Execution Score' },
+      size: 86,
+      cell: (ctx) => <ScoreCell value={ctx.getValue()} />,
+    },
+    {
+      id: 'behaviorTags',
+      accessorFn: (row) =>
+        (row.behaviorTags || [])
+          .map((id) => getBehaviorTagMeta(id)?.label || id)
+          .join(', '),
+      header: 'Behavior',
+      meta: { label: 'Behavior Tags' },
+      size: 210,
+      cell: (ctx) => <BehaviorTagsCell tags={ctx.row.original.behaviorTags} />,
+    },
     { id: 'notes', accessorKey: 'notes', header: 'Notes', meta: { label: 'Notes' }, size: 220, cell: (ctx) => ctx.getValue() || '—' },
   ];
 
@@ -602,6 +665,7 @@ export default function TradeLogsView({
   const [deletingTrade, setDeletingTrade] = useState(null);
   const [resultFilter, setResultFilter] = useState('all');
   const [dirFilter, setDirFilter] = useState('all');
+  const [behaviorFilter, setBehaviorFilter] = useState('all');
 
   const deleteTrade = useDeleteTrade();
 
@@ -725,15 +789,31 @@ export default function TradeLogsView({
         if (resultFilter === 'wins' && !(pnl > 0)) return false;
         if (resultFilter === 'losses' && !(pnl < 0)) return false;
         if (dirFilter !== 'all' && t.dir !== dirFilter) return false;
+        if (behaviorFilter !== 'all') {
+          const tags = Array.isArray(t.behaviorTags) ? t.behaviorTags : [];
+          const hasMistake = tags.some((id) => getBehaviorTagMeta(id)?.tone === 'mistake');
+          const hasPositive = tags.some((id) => getBehaviorTagMeta(id)?.tone === 'positive');
+          if (behaviorFilter === 'mistakes' && !hasMistake && !(t.executionScore != null && t.executionScore <= 2)) {
+            return false;
+          }
+          if (behaviorFilter === 'clean' && (hasMistake || (!hasPositive && !(t.executionScore != null && t.executionScore >= 4)))) {
+            return false;
+          }
+        }
         return true;
       }),
-    [enrichedTrades, resultFilter, dirFilter]
+    [enrichedTrades, resultFilter, dirFilter, behaviorFilter]
   );
 
   const loading = accountsLoading || (accountId && tradesLoading);
 
   const searchableIds = useMemo(
-    () => ['date', 'entry', 'exit', 'dir', 'symbol', 'strategy', 'notes', 'entryPrice', 'exitPrice', 'takeProfit', 'stopLoss', ...dynamicKeys.filter(k => !RESERVED_TRADE_FIELDS.has(k))],
+    () => [
+      'date', 'entry', 'exit', 'dir', 'symbol', 'strategy',
+      'executionScore', 'behaviorTags', 'notes',
+      'entryPrice', 'exitPrice', 'takeProfit', 'stopLoss',
+      ...dynamicKeys.filter((k) => !RESERVED_TRADE_FIELDS.has(k)),
+    ],
     [dynamicKeys]
   );
 
@@ -862,6 +942,13 @@ export default function TradeLogsView({
               <div className="jm-seg" role="group" aria-label="Direction filter">
                 {[['all', 'Both'], ['Long', 'Long'], ['Short', 'Short']].map(([k, label]) => (
                   <button key={k} type="button" className={dirFilter === k ? 'on' : ''} aria-pressed={dirFilter === k} onClick={() => setDirFilter(k)}>
+                    {label}
+                  </button>
+                ))}
+              </div>
+              <div className="jm-seg" role="group" aria-label="Behavior filter">
+                {[['all', 'All Tags'], ['clean', 'Clean'], ['mistakes', 'Mistakes']].map(([k, label]) => (
+                  <button key={k} type="button" className={behaviorFilter === k ? 'on' : ''} aria-pressed={behaviorFilter === k} onClick={() => setBehaviorFilter(k)}>
                     {label}
                   </button>
                 ))}

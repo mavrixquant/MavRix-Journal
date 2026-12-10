@@ -127,4 +127,80 @@ export function getColumnType(raw) {
 }
 
 
+export const EXECUTION_SCORES = [1, 2, 3, 4, 5];
+
+export const EXECUTION_SCORE_LABELS = {
+  1: 'Impulsive',
+  2: 'Loose',
+  3: 'Mixed',
+  4: 'Solid',
+  5: 'A+ Discipline',
+};
+
+export const TRADE_BEHAVIOR_TAGS = [
+  { id: 'followed_plan', label: 'Followed Plan', tone: 'positive' },
+  { id: 'patient_entry', label: 'Patient Entry', tone: 'positive' },
+  { id: 'good_risk_sizing', label: 'Good Risk Sizing', tone: 'positive' },
+  { id: 'let_winner_run', label: 'Let Winner Run', tone: 'positive' },
+  { id: 'fomo', label: 'FOMO', tone: 'mistake' },
+  { id: 'revenge_trade', label: 'Revenge Trade', tone: 'mistake' },
+  { id: 'overtraded', label: 'Overtraded', tone: 'mistake' },
+  { id: 'early_exit', label: 'Early Exit', tone: 'mistake' },
+  { id: 'moved_stop', label: 'Moved Stop', tone: 'mistake' },
+  { id: 'oversized', label: 'Oversized', tone: 'mistake' },
+  { id: 'hesitated', label: 'Hesitated', tone: 'mistake' },
+  { id: 'chased_price', label: 'Chased Price', tone: 'mistake' },
+  { id: 'ignored_news', label: 'Ignored News', tone: 'mistake' },
+  { id: 'counter_trend', label: 'Fought Trend', tone: 'mistake' },
+];
+
+export const TRADE_BEHAVIOR_TAG_IDS = TRADE_BEHAVIOR_TAGS.map((t) => t.id);
+
+const BEHAVIOR_BY_ID = new Map(TRADE_BEHAVIOR_TAGS.map((t) => [t.id, t]));
+const BEHAVIOR_BY_LABEL = new Map(
+  TRADE_BEHAVIOR_TAGS.map((t) => [t.label.toLowerCase(), t])
+);
+
+export function getBehaviorTagMeta(idOrLabel) {
+  if (!idOrLabel) return null;
+  const raw = String(idOrLabel).trim();
+  if (!raw) return null;
+  return (
+    BEHAVIOR_BY_ID.get(raw) ||
+    BEHAVIOR_BY_ID.get(raw.toLowerCase()) ||
+    BEHAVIOR_BY_LABEL.get(raw.toLowerCase()) ||
+    null
+  );
+}
+
+export function normalizeBehaviorTags(raw) {
+  if (raw == null || raw === '') return [];
+  const list = Array.isArray(raw)
+    ? raw
+    : String(raw).split(/[,;|]/);
+  const seen = new Set();
+  const out = [];
+  for (const item of list) {
+    const meta = getBehaviorTagMeta(item);
+    if (meta && !seen.has(meta.id)) {
+      seen.add(meta.id);
+      out.push(meta.id);
+    }
+  }
+  return out;
+}
+
+export function normalizeExecutionScore(raw) {
+  if (raw === '' || raw === null || raw === undefined || raw === 'null') return null;
+  const n = Number(raw);
+  if (!Number.isInteger(n) || n < 1 || n > 5) return null;
+  return n;
+}
+
+export function formatExecutionScoreLabel(score) {
+  const n = normalizeExecutionScore(score);
+  return n ? EXECUTION_SCORE_LABELS[n] || '' : '';
+}
+
+
 export * from './calendar.js';

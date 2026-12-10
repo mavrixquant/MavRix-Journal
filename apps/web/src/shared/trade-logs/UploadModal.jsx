@@ -14,7 +14,11 @@ import Portal from '@/shared/components/Portal';
 import { createTrades, generateTradeId } from '@/shared/api/trades';
 import { updateAccountColumnConfigs } from '@/shared/api/accounts';
 import { queryClient } from '@/shared/api/queryClient';
-import { normalizeColumnConfigs } from '@mavrix/shared';
+import {
+  normalizeBehaviorTags,
+  normalizeColumnConfigs,
+  normalizeExecutionScore,
+} from '@mavrix/shared';
 
 const MAX_DROPDOWN_UNIQUES = 10;
 
@@ -23,7 +27,8 @@ const RESERVED_NAMES = new Set([
   'strategyId', 'strategy',
   'mae', 'mfe', 'slPoints',
   'entryPrice', 'exitPrice', 'takeProfit', 'stopLoss',
-  'pnl', 'quantity', 'notes',
+  'pnl', 'quantity', 'commission', 'notes',
+  'behaviorTags', 'executionScore',
 ]);
 
 const RESERVED_MAP_BACKTEST = {
@@ -43,6 +48,13 @@ const RESERVED_MAP_BACKTEST = {
   'Quantity': 'quantity',
   'Commission': 'commission',
   'Commission (optional)': 'commission',
+  'Execution Score': 'executionScore',
+  'Execution Score (1-5)': 'executionScore',
+  'Discipline Score': 'executionScore',
+  'Behavior Tags': 'behaviorTags',
+  'Behavior Tags (optional)': 'behaviorTags',
+  'Psychology Tags': 'behaviorTags',
+  'Mistakes': 'behaviorTags',
   'Notes': 'notes',
 };
 
@@ -61,6 +73,13 @@ const RESERVED_MAP_JOURNAL = {
   'Quantity': 'quantity',
   'Commission': 'commission',
   'Commission (optional)': 'commission',
+  'Execution Score': 'executionScore',
+  'Execution Score (1-5)': 'executionScore',
+  'Discipline Score': 'executionScore',
+  'Behavior Tags': 'behaviorTags',
+  'Behavior Tags (optional)': 'behaviorTags',
+  'Psychology Tags': 'behaviorTags',
+  'Mistakes': 'behaviorTags',
   'Notes': 'notes',
 };
 
@@ -274,6 +293,8 @@ function parseFile(workbook, account, existingTrades, strategies) {
     }
 
     trade.notes = trade.notes ? String(trade.notes).trim() : '';
+    trade.behaviorTags = normalizeBehaviorTags(trade.behaviorTags);
+    trade.executionScore = normalizeExecutionScore(trade.executionScore);
 
     customHeaderNames.forEach((col) => {
       const raw = rawCustomValues[col];

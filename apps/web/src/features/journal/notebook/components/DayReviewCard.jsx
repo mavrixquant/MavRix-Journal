@@ -1,5 +1,6 @@
 import { Link } from 'react-router-dom';
 import { ArrowUpRight } from 'lucide-react';
+import { getBehaviorTagMeta } from '@mavrix/shared';
 import { fmtMoney, toneColor } from '@/features/dashboard/components/viz/format';
 
 export default function DayReviewCard({
@@ -53,6 +54,8 @@ export default function DayReviewCard({
                   <th>Symbol</th>
                   <th>Side</th>
                   <th>Strategy</th>
+                  <th>Score</th>
+                  <th>Behavior</th>
                   <th>Notes</th>
                   <th className="is-right">Net P&amp;L</th>
                 </tr>
@@ -61,6 +64,9 @@ export default function DayReviewCard({
                 {dayTrades.map((t) => {
                   const dir = String(t.direction || '').toLowerCase();
                   const isLong = dir === 'long' || dir === 'buy';
+                  const tags = Array.isArray(t.behaviorTags) ? t.behaviorTags : [];
+                  const metas = tags.map((id) => getBehaviorTagMeta(id) || { id, label: id, tone: 'positive' });
+                  const score = t.executionScore;
                   return (
                     <tr key={t.id}>
                       <td style={{ fontFamily: 'var(--nb-mono)', color: 'var(--nb-ink-2)' }}>
@@ -84,6 +90,50 @@ export default function DayReviewCard({
                         {t.direction || '—'}
                       </td>
                       <td style={{ color: 'var(--nb-ink-2)' }}>{t.strategyName || '—'}</td>
+                      <td
+                        style={{
+                          fontFamily: 'var(--nb-mono)',
+                          fontWeight: 700,
+                          color:
+                            score == null
+                              ? 'var(--nb-ink-3)'
+                              : score >= 4
+                                ? 'var(--nb-win)'
+                                : score <= 2
+                                  ? 'var(--nb-loss)'
+                                  : 'var(--nb-ink-1)',
+                        }}
+                      >
+                        {score != null ? `${score}/5` : '—'}
+                      </td>
+                      <td
+                        style={{
+                          maxWidth: 210,
+                          overflow: 'hidden',
+                          textOverflow: 'ellipsis',
+                          fontFamily: 'var(--nb-mono)',
+                          fontSize: 11,
+                        }}
+                        title={metas.map((m) => m.label).join(', ')}
+                      >
+                        {metas.length === 0 ? (
+                          <span style={{ color: 'var(--nb-ink-3)' }}>—</span>
+                        ) : (
+                          metas.map((m, i) => (
+                            <span key={m.id}>
+                              {i > 0 && <span style={{ color: 'var(--nb-ink-3)' }}> · </span>}
+                              <span
+                                style={{
+                                  color: m.tone === 'mistake' ? 'var(--nb-loss)' : 'var(--nb-win)',
+                                  fontWeight: 600,
+                                }}
+                              >
+                                {m.label}
+                              </span>
+                            </span>
+                          ))
+                        )}
+                      </td>
                       <td
                         style={{
                           maxWidth: 240,

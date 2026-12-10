@@ -1,5 +1,10 @@
 // Pure analysis helpers for the Analyse page. No React, no side effects.
 // Everything works on `stats.outcomes` (enriched trades + { result, score }).
+import {
+  EXECUTION_SCORES,
+  EXECUTION_SCORE_LABELS,
+  getBehaviorTagMeta,
+} from '@mavrix/shared';
 
 export const SESSION_ORDER = [
   'Asia', 'London', 'NY Pre-Market', 'NY AM', 'NY Lunch', 'NY PM', 'After Hours',
@@ -49,16 +54,23 @@ export function summarizeGroup(arr) {
   };
 }
 
-/** Group outcomes by a key and summarise each group. */
-export function groupRows(outcomes, getKey, { order, natural, keepBlank } = {}) {
+/** Group outcomes by a key (or array of keys when multi=true) and summarise each group. */
+export function groupRows(outcomes, getKey, { order, natural, keepBlank, multi } = {}) {
   const map = new Map();
   for (const o of outcomes || []) {
-    const k = getKey(o);
-    if (k == null) continue;
-    const key = String(k);
-    if (!keepBlank && isBlank(key)) continue;
-    if (!map.has(key)) map.set(key, []);
-    map.get(key).push(o);
+    const raw = getKey(o);
+    if (raw == null) continue;
+    const keys = multi && Array.isArray(raw) ? raw : [raw];
+    const seenForRow = new Set();
+    for (const k of keys) {
+      if (k == null) continue;
+      const key = String(k);
+      if (!keepBlank && isBlank(key)) continue;
+      if (seenForRow.has(key)) continue;
+      seenForRow.add(key);
+      if (!map.has(key)) map.set(key, []);
+      map.get(key).push(o);
+    }
   }
   const rows = [...map].map(([key, arr]) => ({ key, ...summarizeGroup(arr) }));
   if (order) {
@@ -91,6 +103,19 @@ export function buildDimensions({ dynamicKeys = [], strategyNameById }) {
     { id: 'symbol', label: 'Symbol', get: (o) => o.symbol },
     { id: 'dir', label: 'Direction', get: (o) => o.dir },
     { id: 'strategy', label: 'Strategy', get: strategyName },
+    {
+      id: 'executionScore',
+      label: 'Execution score',
+      get: (o) => (o.executionScore ? `${o.executionScore}/5` : null),
+      order: ['5/5', '4/5', '3/5', '2/5', '1/5'],
+    },
+    {
+      id: 'behaviorTag',
+      label: 'Behavior tag',
+      get: (o) =>
+        (o.behaviorTags || []).map((id) => getBehaviorTagMeta(id)?.label || id),
+      multi: true,
+    },
   ];
   const dyn = dynamicKeys.map((k) => ({
     id: `dyn:${k}`,
@@ -196,12 +221,55 @@ export function buildBehavior(outcomes) {
     else break;
   }
 
+  const scoreBuckets = new Map(EXECUTION_SCORES.map((s) => [s, []]));
+  let scoreSum = 0;
+  let scoredCount = 0;
+  for (const o of out) {
+    if (o.executionScore >= 1 && o.executionScore <= 5) {
+      scoreBuckets.get(o.executionScore).push(o);
+      scoreSum += o.executionScore;
+      scoredCount += 1;
+    }
+  }
+  const scoreRows = [...EXECUTION_SCORES]
+    .reverse()
+    .map((score) => {
+      const arr = scoreBuckets.get(score) || [];
+      return {
+        score,
+        key: `${score}/5`,
+        label: EXECUTION_SCORE_LABELS[score] || '',
+        ...summarizeGroup(arr),
+      };
+    })
+    .filter((r) => r.n > 0);
+
+  const tagRows = groupRows(
+    out,
+    (o) => (o.behaviorTags || []).map((id) => getBehaviorTagMeta(id)?.id || id),
+    { multi: true }
+  )
+    .map((r) => {
+      const meta = getBehaviorTagMeta(r.key);
+      return {
+        ...r,
+        id: r.key,
+        label: meta?.label || r.key,
+        tone: meta?.tone || 'positive',
+      };
+    })
+    .sort((a, b) => a.total - b.total || b.n - a.n);
+
   return {
     afterWin: summarizeGroup(after.win),
     afterLoss: summarizeGroup(after.loss),
     dayRows,
     currentStreak: cur,
     tradingDays: perDay.size,
+    scoredCount,
+    avgScore: scoredCount > 0 ? +(scoreSum / scoredCount).toFixed(2) : null,
+    scoreRows,
+    tagRows,
   };
 }
 
@@ -219,7 +287,11 @@ export function buildInsights({ outcomes, stats, dims, fmt }) {
 
   const candidates = [];
   dims.forEach((dim) => {
-    const rows = groupRows(outcomes, dim.get, { order: dim.order, natural: dim.natural });
+    const rows = groupRows(outcomes, dim.get, {
+      order: dim.order,
+      natural: dim.natural,
+      multi: dim.multi,
+    });
     if (rows.length < 2) return;
     rows.filter((r) => r.n >= minN).forEach((row) => candidates.push({ dim, row }));
   });

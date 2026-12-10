@@ -8,7 +8,8 @@ function backtestHeaders() {
   return [
     'Date', 'Entry Time', 'Exit Time', 'Direction', 'Symbol', 'Strategy',
     'SL (points)', 'MAE', 'MFE',
-    'Quantity', 'P&L (optional)', 'Commission (optional)', 'Notes',
+    'Quantity', 'P&L (optional)', 'Commission (optional)',
+    'Execution Score (1-5)', 'Behavior Tags', 'Notes',
     'Custom Columns',
   ];
 }
@@ -16,7 +17,8 @@ function backtestSample() {
   return [
     SAMPLE_DATE, SAMPLE_ENTRY, SAMPLE_EXIT, 'Long', 'NQ', '',
     12.5, 8.2, 15.4,
-    2, 125.5, 2.5, 'Breakout above VWAP',
+    2, 125.5, 2.5,
+    4, 'Followed Plan, Patient Entry', 'Breakout above VWAP',
     '',
   ];
 }
@@ -25,7 +27,8 @@ function journalHeaders() {
   return [
     'Date', 'Entry Time', 'Exit Time', 'Direction', 'Symbol', 'Strategy',
     'Entry Price', 'Stop Loss', 'Take Profit', 'Exit Price',
-    'Quantity', 'P&L', 'Commission (optional)', 'Notes',
+    'Quantity', 'P&L', 'Commission (optional)',
+    'Execution Score (1-5)', 'Behavior Tags', 'Notes',
     'Custom Columns',
   ];
 }
@@ -33,7 +36,8 @@ function journalSample() {
   return [
     SAMPLE_DATE, SAMPLE_ENTRY, SAMPLE_EXIT, 'Long', 'NQ', '',
     20150.25, 20120.0, 20200.0, 20200.0,
-    2, 125.5, 2.5, 'Breakout above VWAP',
+    2, 125.5, 2.5,
+    4, 'Followed Plan, Patient Entry', 'Breakout above VWAP',
     '',
   ];
 }

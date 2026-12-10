@@ -19,7 +19,7 @@ export function EdgeExplorer({ outcomes, dims, fmt }) {
   const minN = Math.max(5, Math.ceil(outcomes.length * 0.05));
 
   const rows = useMemo(
-    () => groupRows(outcomes, dim.get, { order: dim.order, natural: dim.natural }),
+    () => groupRows(outcomes, dim.get, { order: dim.order, natural: dim.natural, multi: dim.multi }),
     [outcomes, dim]
   );
 

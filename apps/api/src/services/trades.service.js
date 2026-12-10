@@ -1,6 +1,11 @@
 import { prisma } from '../lib/prisma.js';
 import { HttpError } from '../middleware/error.js';
-import { generateTradeId, normalizeColumnConfigs } from '@mavrix/shared';
+import {
+  generateTradeId,
+  normalizeBehaviorTags,
+  normalizeColumnConfigs,
+  normalizeExecutionScore,
+} from '@mavrix/shared';
 import { broadcastToUser } from '../lib/broadcaster.js';
 
 const RESERVED = new Set([
@@ -25,6 +30,8 @@ const RESERVED = new Set([
   'quantity',
   'commission',
   'notes',
+  'behaviorTags',
+  'executionScore',
 ]);
 
 // Fields removed from the Trade model but still sent by older clients.
@@ -55,7 +62,19 @@ function splitTradePayload(rawPayload) {
 
   Object.entries(payload).forEach(([k, v]) => {
     if (RESERVED.has(k)) {
-      if (NUMERIC_FIELDS.has(k)) {
+      if (k === 'behaviorTags') {
+        reserved.behaviorTags = normalizeBehaviorTags(v);
+      } else if (k === 'executionScore') {
+        if (v === 'null' || v === null || v === undefined || v === '') {
+          reserved.executionScore = null;
+        } else {
+          const score = normalizeExecutionScore(v);
+          if (score === null) {
+            throw new HttpError(400, 'executionScore must be an integer between 1 and 5');
+          }
+          reserved.executionScore = score;
+        }
+      } else if (NUMERIC_FIELDS.has(k)) {
         if (v === 'null' || v === null || v === undefined || v === '') {
           reserved[k] = null;
         } else {
@@ -115,6 +134,8 @@ function serialize(t) {
     quantity: t.quantity,
     commission: t.commission,
     notes: t.notes,
+    behaviorTags: Array.isArray(t.behaviorTags) ? t.behaviorTags : [],
+    executionScore: t.executionScore ?? null,
     ...dyn,
     createdAt: t.createdAt,
     updatedAt: t.updatedAt,

@@ -15,7 +15,13 @@ import {
 } from '../lib/analysis';
 import { Card, Seg } from './Card';
 import { EdgeExplorer, Histogram, HourHeatmap } from './Explore';
-import { BehaviorPanel, RiskMetrics, WinnersLosers } from './Risk';
+import {
+  BehaviorPanel,
+  BehaviorTagsPanel,
+  ExecutionScorePanel,
+  RiskMetrics,
+  WinnersLosers,
+} from './Risk';
 import TradesTable from './TradesTable';
 
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
@@ -164,6 +170,14 @@ export function RiskTab({ stats, behavior, fmt }) {
       <Card title="Behavior" note="How one trade affects the next">
         <BehaviorPanel behavior={behavior} stats={stats} fmt={fmt} />
       </Card>
+      <div className="ax-grid c2">
+        <Card title="Execution discipline" note="1–5 score breakdown">
+          <ExecutionScorePanel behavior={behavior} fmt={fmt} />
+        </Card>
+        <Card title="Mistakes & habits" note="Impact by behavioral tag">
+          <BehaviorTagsPanel behavior={behavior} fmt={fmt} />
+        </Card>
+      </div>
     </div>
   );
 }

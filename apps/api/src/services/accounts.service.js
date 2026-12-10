@@ -8,6 +8,7 @@ const RESERVED_TRADE_FIELDS = new Set([
   'mae', 'mfe', 'slPoints',
   'entryPrice', 'exitPrice', 'takeProfit', 'stopLoss',
   'pnl', 'quantity', 'commission', 'notes',
+  'behaviorTags', 'executionScore',
   'dynamic', 'strategy', 'createdAt', 'updatedAt',
 ]);
 

@@ -1,10 +1,11 @@
 import { z } from 'zod';
 import {
-  ACCOUNT_TYPES, CURRENCIES,DIRECTIONS,
+  ACCOUNT_TYPES, CURRENCIES, DIRECTIONS,
   STRATEGY_STATUSES, STRATEGY_DIRECTIONS, STRATEGY_COLORS,
   GROUP_VISIBILITIES, GROUP_ROLES, GROUP_COLORS,
   GROUP_NAME_MAX, GROUP_DESCRIPTION_MAX, GROUP_ICON_EMOJI_MAX,
   GROUP_DISCOVER_DEFAULT_LIMIT, GROUP_DISCOVER_MAX_LIMIT, STRATEGY_SESSIONS, PLAYBOOK_MAX_ITEMS,
+  TRADE_BEHAVIOR_TAG_IDS, normalizeBehaviorTags,
 } from './constants.js';
 import { IMPACT_LEVELS, MAX_CALENDAR_EVENTS_PER_REQUEST } from './calendar.js';
 import { GEX_SYMBOLS } from './gex.js';
@@ -165,6 +166,14 @@ export const tradeSchema = z.object({
   quantity: z.number().finite().positive().nullable().optional(),
   commission: z.number().finite().nonnegative().nullable().optional(),
   notes: z.string().max(2000).optional().default(''),
+  behaviorTags: z.preprocess(
+    (v) => (v === undefined ? [] : normalizeBehaviorTags(v)),
+    z.array(z.enum(TRADE_BEHAVIOR_TAG_IDS)).max(TRADE_BEHAVIOR_TAG_IDS.length)
+  ).optional().default([]),
+  executionScore: z.preprocess(
+    (v) => (v === '' || v === null || v === undefined || v === 'null' ? null : Number(v)),
+    z.number().int().min(1).max(5).nullable()
+  ).optional().default(null),
 }).passthrough();
 
 export const tradeBatchSchema = z.object({

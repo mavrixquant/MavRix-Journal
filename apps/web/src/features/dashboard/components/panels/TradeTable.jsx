@@ -1,4 +1,5 @@
 import { useMemo } from 'react';
+import { formatExecutionScoreLabel, getBehaviorTagMeta } from '@mavrix/shared';
 import { useAppContext } from '@/app/providers/AppProvider';
 import { useStats } from '@/features/dashboard/hooks/useStats';
 import DataTable from '@/shared/ui/data-table';
@@ -129,6 +130,53 @@ function buildColumns(dynamicKeys, isMoney) {
     cell: (ctx) => <ResultTag value={ctx.getValue()} />,
   });
 
+  base.push({
+    id: 'executionScore',
+    accessorKey: 'executionScore',
+    header: 'Score',
+    meta: { label: 'Score' },
+    size: 76,
+    cell: (ctx) => {
+      const v = ctx.getValue();
+      if (v == null) return <span style={{ color: 'var(--ink-3, #667085)' }}>—</span>;
+      const color = v >= 4 ? '#18D49E' : v <= 2 ? '#F45866' : '#EEF0F5';
+      const label = formatExecutionScoreLabel(v);
+      return (
+        <span style={{ color, fontWeight: 700, fontVariantNumeric: 'tabular-nums' }} title={label || `${v}/5`}>
+          {v}/5
+        </span>
+      );
+    },
+  });
+
+  base.push({
+    id: 'behaviorTags',
+    accessorFn: (row) =>
+      (row.behaviorTags || [])
+        .map((id) => getBehaviorTagMeta(id)?.label || id)
+        .join(', '),
+    header: 'Behavior',
+    meta: { label: 'Behavior' },
+    size: 180,
+    cell: (ctx) => {
+      const tags = ctx.row.original.behaviorTags || [];
+      if (!tags.length) return <span style={{ color: 'var(--ink-3, #667085)' }}>—</span>;
+      const metas = tags.map((id) => getBehaviorTagMeta(id) || { id, label: id, tone: 'positive' });
+      return (
+        <span style={{ whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', display: 'inline-block', maxWidth: '100%' }} title={metas.map((m) => m.label).join(', ')}>
+          {metas.map((m, i) => (
+            <span key={m.id}>
+              {i > 0 && <span style={{ color: '#5B6474' }}> · </span>}
+              <span style={{ color: m.tone === 'mistake' ? '#F45866' : '#18D49E', fontWeight: 600 }}>
+                {m.label}
+              </span>
+            </span>
+          ))}
+        </span>
+      );
+    },
+  });
+
   const dynamicCols = dynamicKeys.map((key) => ({
     id: key,
     accessorFn: (row) => row.dynamic?.[key] ?? '—',
@@ -155,7 +203,7 @@ export default function TradeTable() {
   );
 
   const searchableIds = useMemo(() => {
-    const base = ['date', 'entry', 'exit', 'dir', 'mae', 'mfe', 'result'];
+    const base = ['date', 'entry', 'exit', 'dir', 'mae', 'mfe', 'result', 'executionScore', 'behaviorTags'];
     if (isMoney) base.push('score');
     else base.push('rAchieved');
     return [...base, ...dynamicKeys];
