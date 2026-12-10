@@ -121,6 +121,7 @@ export default function MarketChartPage() {
   const { settings } = useSettings();
   const { accountId } = useDashboardAccount();
   const chartRef = useRef(null);
+  const rootRef = useRef(null);
 
   const symbol = (searchParams.get('symbol') || DEFAULT_SYMBOL).toUpperCase();
   const interval = searchParams.get('interval') || DEFAULT_INTERVAL;
@@ -417,13 +418,19 @@ export default function MarketChartPage() {
     queryClient.invalidateQueries({ queryKey: ['market-data', 'quotes'] });
   }, []);
 
-  // Fullscreen the whole document so portaled popovers stay visible.
+  // Fullscreen only the chart root container (.mk-root), not the whole document.
   const toggleFull = useCallback(() => {
     const next = !fullRef.current;
     setFull(next);
     try {
-      if (next) document.documentElement.requestFullscreen?.()?.catch?.(() => {});
-      else if (document.fullscreenElement) document.exitFullscreen?.()?.catch?.(() => {});
+      if (next) {
+        const target = rootRef.current;
+        if (target?.requestFullscreen && !document.fullscreenElement) {
+          target.requestFullscreen()?.catch?.(() => {});
+        }
+      } else if (document.fullscreenElement) {
+        document.exitFullscreen?.()?.catch?.(() => {});
+      }
     } catch { /* overlay mode still works */ }
   }, []);
   useEffect(() => {
@@ -499,7 +506,7 @@ export default function MarketChartPage() {
   return (
     <>
       <style>{CSS}</style>
-      <div className={`mk-root${full ? ' is-full' : ' page-fade-in'}${panelOpen ? '' : ' is-panel-closed'}${drawer ? ' is-drawer' : ''}`}>
+      <div ref={rootRef} className={`mk-root${full ? ' is-full' : ' page-fade-in'}${panelOpen ? '' : ' is-panel-closed'}${drawer ? ' is-drawer' : ''}`}>
         <div className="mk-shell">
           <QuoteHeader symbol={symbol} symInfo={symInfo} precision={precision} onOpenSymbols={() => setPalette(true)} onOpenDrawer={() => openPanel()} />
 

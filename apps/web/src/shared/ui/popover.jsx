@@ -20,10 +20,21 @@ function PopoverContent({
   className,
   align = "center",
   sideOffset = 4,
+  container,
   ...props
 }) {
+  const [fsContainer, setFsContainer] = React.useState(() =>
+    typeof document !== "undefined" ? document.fullscreenElement : null
+  )
+
+  React.useEffect(() => {
+    const onFsChange = () => setFsContainer(document.fullscreenElement)
+    document.addEventListener("fullscreenchange", onFsChange)
+    return () => document.removeEventListener("fullscreenchange", onFsChange)
+  }, [])
+
   return (
-    <PopoverPrimitive.Portal>
+    <PopoverPrimitive.Portal container={container ?? fsContainer ?? undefined}>
       <PopoverPrimitive.Content
         data-slot="popover-content"
         align={align}

@@ -3,6 +3,8 @@
 export const CSS = `
   .mk-root { --mk-line: rgba(255,255,255,.08); --mk-line-2: rgba(255,255,255,.05); --mk-ink-1: #EEF0F5; --mk-ink-2: #949CAB; --mk-ink-3: #5B6474; --mk-glass: rgba(16,18,23,.86); --mk-panel-w: 316px; width: 100%; height: max(600px, calc(100dvh - 150px)); color: var(--mk-ink-1); font-family: var(--font-sans, 'Plus Jakarta Sans', system-ui, sans-serif); }
   .mk-root.is-full { position: fixed; inset: 0; z-index: 2000; height: 100dvh; padding: 12px; background: #060709; }
+  .mk-root:fullscreen { position: fixed; inset: 0; width: 100%; height: 100%; max-width: none; max-height: none; padding: 12px; background: #060709; box-sizing: border-box; }
+  .mk-root::backdrop { background: #060709; }
   .mk-shell { height: 100%; display: grid; grid-template-rows: auto auto minmax(0,1fr) auto; border-radius: 14px; border: 1px solid var(--mk-line); background: linear-gradient(180deg, rgba(21,24,32,.88), rgba(11,13,18,.84)); box-shadow: inset 0 1px 0 rgba(255,255,255,.05), 0 30px 70px -40px rgba(0,0,0,.92); overflow: hidden; }
   .is-up { color: #18D49E; } .is-down { color: #F45866; } .is-empty { color: var(--mk-ink-3); }
   .mk-grow { flex: 1; min-width: 0; }
