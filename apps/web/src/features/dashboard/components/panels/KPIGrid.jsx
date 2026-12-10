@@ -21,7 +21,14 @@ function Columns({ scores }) {
   return (
     <div className="rb-cols" aria-label="Recent trades">
       {scores.map((s, i) => (
-        <i key={i} className={s >= 0 ? 'w' : 'l'} style={{ height: `${Math.max(12, (Math.abs(s) / max) * 100)}%` }} />
+        <i
+          key={i}
+          className={s > 0 ? 'w' : s < 0 ? 'l' : 'b'}
+          style={{
+            height: `${Math.max(12, (Math.abs(s) / max) * 100)}%`,
+            ...(s === 0 ? { background: 'var(--d-ink-3)' } : null),
+          }}
+        />
       ))}
     </div>
   );
@@ -49,7 +56,7 @@ function Tile({ label, value, sub, tone = 'flat', children }) {
 }
 
 export default function KPIGrid() {
-  const { stats, metric, currentR } = useStats();
+  const { stats, metric } = useStats();
   const isMoney = metric === '$';
   const fmt = makeFmt(isMoney);
   const s = useMemo(() => (stats?.n ? summarize(stats) : null), [stats]);
@@ -66,8 +73,8 @@ export default function KPIGrid() {
   const pf = Number.isFinite(stats.profitFactor) ? nf(stats.profitFactor) : '∞';
   const wins = stats.wins?.length ?? 0;
   const losses = stats.losses?.length ?? 0;
-  const avgWin = isMoney ? s.avgWin : s.avgWin || currentR;
-  const avgLoss = isMoney ? s.avgLoss : s.avgLoss || 1;
+  const avgWinText = wins ? fmt(s.avgWin, { sign: false }) : '—';
+  const avgLossText = losses ? fmt(-s.avgLoss, { sign: false }) : '—';
   const streakLabel = s.streak.type ? `${s.streak.type === 'win' ? 'W' : 'L'}${s.streak.n}` : '—';
 
   return (
@@ -97,7 +104,7 @@ export default function KPIGrid() {
       <Tile
         label="Expectancy"
         value={fmt(stats.expectancy)}
-        sub={`avg ${fmt(avgWin, { sign: false })} / ${fmt(-avgLoss, { sign: false })}`}
+        sub={`avg ${avgWinText} / ${avgLossText}`}
         tone={stats.expectancy >= 0 ? 'pos' : 'neg'}
       >
         <Columns scores={s.recentScores} />
@@ -107,7 +114,7 @@ export default function KPIGrid() {
         label="Max drawdown"
         value={s.maxDD ? fmt(-s.maxDD, { sign: false }) : '—'}
         sub={s.curDD > 0 ? `now ${fmt(-s.curDD, { sign: false })}` : 'at equity high'}
-        tone="neg"
+        tone={s.maxDD ? 'neg' : 'flat'}
       >
         <div className="rb-meter">
           <i style={{ width: `${s.maxDD ? Math.min(100, (s.curDD / s.maxDD) * 100) : 0}%` }} />

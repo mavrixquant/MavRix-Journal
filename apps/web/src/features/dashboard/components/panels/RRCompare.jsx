@@ -54,7 +54,9 @@ export default function RRCompare() {
               <div className="rr-val">{fmtR(r.total)}</div>
               <div className="rr-plot">
                 {maxPos > 0 && maxNeg > 0 && <i className="rr-axis" style={{ bottom: `${axis}%` }} />}
-                <i className={`rr-bar ${r.total >= 0 ? 'w' : 'l'}`} style={{ bottom: `${bottom}%`, height: `${Math.max(h, 2)}%` }} />
+                {r.total !== 0 && (
+                  <i className={`rr-bar ${r.total > 0 ? 'w' : 'l'}`} style={{ bottom: `${bottom}%`, height: `${Math.max(h, 2)}%` }} />
+                )}
               </div>
               <div className="rr-label">1:{r.r}</div>
               <div className="rr-meta">{fmtPct(r.winRate, 0)} win · {fmtR(r.exp, { d: 2 })}</div>

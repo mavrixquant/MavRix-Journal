@@ -45,7 +45,7 @@ export default function StrategyPanel() {
               <span className="st-name"><i style={{ background: r.color }} />{r.name}</span>
               <span className="st-n">{r.n}</span>
               <span className="st-w">{fmtPct((r.wins / r.n) * 100, 0)}</span>
-              <span className="st-pf">{r.gl > 0 ? nf(r.gw / r.gl) : '∞'}</span>
+              <span className="st-pf">{r.gl > 0 ? nf(r.gw / r.gl) : (r.gw > 0 ? '∞' : '—')}</span>
               <span className="st-net">
                 <i className="st-bar"><b className={r.total >= 0 ? 'w' : 'l'} style={{ width: `${(Math.abs(r.total) / maxAbs) * 100}%` }} /></i>
                 <em style={{ color: toneColor(r.total) }}>{fmt(r.total)}</em>

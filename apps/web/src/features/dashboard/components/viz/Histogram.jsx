@@ -40,13 +40,19 @@ export default function Histogram({ values, isMoney }) {
   const geo = useMemo(() => {
     if (!bins.length || width < 80 || height < 60) return null;
     const maxC = Math.max(...bins.map((b) => b.count), 1);
+    const step = Math.max(1, Math.ceil((maxC <= 3 ? 4 : maxC * 1.12) / 3));
+    const yMax = Math.max(step * 2, Math.ceil(maxC / step) * step);
+    const yTicks = [];
+    for (let v = 0; v <= yMax; v += step) yTicks.push(v);
+
     const innerW = width - M.l - M.r;
     const innerH = height - M.t - M.b;
-    const slot = innerW / bins.length;
-    const barW = clamp(slot * 0.78, 3, 40);
-    const y = (c) => M.t + innerH - (c / maxC) * innerH;
-    const labelEvery = Math.ceil(bins.length / Math.max(2, Math.floor(innerW / 54)));
-    return { maxC, innerW, innerH, slot, barW, y, labelEvery };
+    const slot = Math.min(innerW / bins.length, 48);
+    const startX = M.l + (innerW - slot * bins.length) / 2;
+    const barW = clamp(slot * 0.56, 4, 24);
+    const y = (c) => M.t + innerH - (c / yMax) * innerH;
+    const labelEvery = Math.ceil(bins.length / Math.max(2, Math.floor((slot * bins.length) / 52)));
+    return { yMax, yTicks, innerW, innerH, slot, startX, barW, y, labelEvery };
   }, [bins, width, height]);
 
   const total = values?.length || 0;
@@ -57,17 +63,14 @@ export default function Histogram({ values, isMoney }) {
       {geo && (
         <>
           <svg className="vz-svg" width={width} height={height} onPointerLeave={() => setHover(null)}>
-            {[0, 0.5, 1].map((f) => {
-              const c = Math.round(geo.maxC * f);
-              return (
-                <g key={f}>
-                  <line className="vz-grid" x1={M.l} x2={M.l + geo.innerW} y1={geo.y(c)} y2={geo.y(c)} />
-                  <text className="vz-tick" x={M.l - 8} y={geo.y(c)} textAnchor="end" dominantBaseline="middle">{c}</text>
-                </g>
-              );
-            })}
+            {geo.yTicks.map((c) => (
+              <g key={c}>
+                <line className="vz-grid" x1={M.l} x2={M.l + geo.innerW} y1={geo.y(c)} y2={geo.y(c)} />
+                <text className="vz-tick" x={M.l - 8} y={geo.y(c)} textAnchor="end" dominantBaseline="middle">{c}</text>
+              </g>
+            ))}
             {bins.map((b, i) => {
-              const cx = M.l + geo.slot * (i + 0.5);
+              const cx = geo.startX + geo.slot * (i + 0.5);
               const h = Math.max(b.count ? 2 : 0, M.t + geo.innerH - geo.y(b.count));
               const tone = b.mid > 0 ? 'var(--d-win)' : b.mid < 0 ? 'var(--d-loss)' : 'var(--be, #6C7686)';
               return (
@@ -95,7 +98,7 @@ export default function Histogram({ values, isMoney }) {
           {hb && (
             <div
               className="vz-tt"
-              style={{ left: clamp(M.l + geo.slot * (hover + 0.5) + 12, 8, Math.max(8, width - 168)), top: 6 }}
+              style={{ left: clamp(geo.startX + geo.slot * (hover + 0.5) + 12, 8, Math.max(8, width - 168)), top: 6 }}
             >
               <div className="vz-tt-title">{hb.exact ? fmt(hb.mid) : `${fmt(hb.lo)} → ${fmt(hb.hi)}`}</div>
               <div className="vz-tt-row"><span>Trades</span><b>{hb.count}</b></div>

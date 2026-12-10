@@ -10,27 +10,27 @@ export const MAX_LAYOUTS = 3;
 const P = (i, x, y, w, h, minW, minH) => ({ i, x, y, w, h, minW, minH, visible: true });
 
 // 48-column desktop layout — two-column data desk.
-// Left: 0..27  |  Right: 27..48
+// Left: 0..27 (y=12..30, 18 rows)  |  Right: 27..48 (y=12..30, 18 rows)
 export const DEFAULT_LAYOUT = [
   P('kpiGrid',             0,  0, 48,  3, 16, 3),   // pulse ribbon
   P('hero',                0,  3, 20,  9, 20, 8),   // equity — primary anchor
   P('calendar',           20,  3, 28,  9, 12, 9),   // calendar — paired with hero
   P('timeChart',           0, 12, 27,  7, 14, 6),   // left: timing
-  P('rollingExpectancy',   0, 19, 14,  5, 10, 1),
-  P('distribution',       14, 19, 13,  5, 10, 1),
-  P('monthly',             0, 24, 27,  6, 10, 1),
-  P('durationWidget',     27, 12, 21,  4, 10, 1),   // right: scanner (minH: 1 for resizing)
-  P('categoryCharts',     27, 16, 21,  4, 10, 1),
-  P('rrCompare',          27, 20, 21,  4, 10, 1),
-  P('advancedKpiGrid',    27, 24, 21,  4, 10, 1),
-  P('strategyBreakdown',   0, 30, 48,  6, 16, 1),   // full-width shelf
+  P('rollingExpectancy',   0, 19, 14,  5, 10, 4),
+  P('distribution',       14, 19, 13,  5, 10, 4),
+  P('monthly',             0, 24, 27,  6, 10, 4),
+  P('durationWidget',     27, 12, 21,  5, 10, 4),   // right: habits & payoff
+  P('categoryCharts',     27, 17, 21,  5, 10, 4),
+  P('rrCompare',          27, 22, 21,  4, 10, 4),
+  P('advancedKpiGrid',    27, 26, 21,  4, 10, 4),
+  P('strategyBreakdown',   0, 30, 48,  6, 16, 4),   // full-width shelf
 ];
 
 // Heights (in grid rows) used when the grid collapses to 1 column on phones.
 const MOBILE_H = {
   kpiGrid: 9, hero: 9, calendar: 10, monthly: 6, rollingExpectancy: 6,
-  distribution: 6, timeChart: 7, categoryCharts: 8, rrCompare: 6,
-  advancedKpiGrid: 6, durationWidget: 7, strategyBreakdown: 7,
+  distribution: 6, timeChart: 7, categoryCharts: 7, rrCompare: 6,
+  advancedKpiGrid: 7, durationWidget: 7, strategyBreakdown: 7,
 };
 
 // Panels that always take the full row on small tablets (16 cols).
@@ -126,12 +126,23 @@ export function buildDefaultLayouts() {
   return [{ id: makeLayoutId(), name: makeLayoutName(0), layout: buildFreshLayout() }];
 }
 
-// ---- Simplified Migration (Panel set check only) ----
+// ---- Simplified Migration (Panel set check + untouched v5 gap fix) ----
 const DEFAULT_KEY = DEFAULT_LAYOUT.map((i) => i.i).sort().join('|');
+const MIN_H_BY_ID = Object.fromEntries(DEFAULT_LAYOUT.map((it) => [it.i, it.minH]));
+
+function isOldDefaultWithRightGap(items) {
+  const byId = Object.fromEntries(items.map((it) => [it.i, it]));
+  return (
+    byId.durationWidget?.x === 27 && byId.durationWidget?.y === 12 && byId.durationWidget?.h === 4 &&
+    byId.categoryCharts?.x === 27 && byId.categoryCharts?.y === 16 && byId.categoryCharts?.h === 4 &&
+    byId.rrCompare?.x === 27 && byId.rrCompare?.y === 20 && byId.rrCompare?.h === 4 &&
+    byId.advancedKpiGrid?.x === 27 && byId.advancedKpiGrid?.y === 24 && byId.advancedKpiGrid?.h === 4 &&
+    byId.strategyBreakdown?.y === 30
+  );
+}
 
 export function isCurrentLayout(items) {
   if (!Array.isArray(items)) return false;
-  // If the panel set matches, we assume it's valid. Since DB is wiped, it will build fresh.
   return items.map((i) => i.i).sort().join('|') === DEFAULT_KEY;
 }
 
@@ -139,9 +150,35 @@ export function reconcileLayouts(layouts) {
   if (!Array.isArray(layouts)) return [];
   let changed = false;
   const next = layouts.map((l) => {
-    if (isCurrentLayout(l.layout)) return l;
-    changed = true;
-    return { ...l, layout: buildFreshLayout() };
+    if (!isCurrentLayout(l.layout)) {
+      changed = true;
+      return { ...l, layout: buildFreshLayout() };
+    }
+    if (isOldDefaultWithRightGap(l.layout)) {
+      changed = true;
+      const freshById = Object.fromEntries(DEFAULT_LAYOUT.map((it) => [it.i, it]));
+      return {
+        ...l,
+        layout: l.layout.map((it) => {
+          const target = freshById[it.i];
+          return target ? { ...target, visible: it.visible !== false } : it;
+        }),
+      };
+    }
+    let itemChanged = false;
+    const upgraded = l.layout.map((it) => {
+      const targetMinH = MIN_H_BY_ID[it.i];
+      if (targetMinH && (it.minH == null || it.minH < targetMinH) && it.h >= targetMinH) {
+        itemChanged = true;
+        return { ...it, minH: targetMinH };
+      }
+      return it;
+    });
+    if (itemChanged) {
+      changed = true;
+      return { ...l, layout: upgraded };
+    }
+    return l;
   });
   return changed ? next : layouts;
 }

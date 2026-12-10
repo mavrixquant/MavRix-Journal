@@ -34,6 +34,7 @@ export default function LineChart({ values, labels, isMoney }) {
 
   const onMove = (e) => {
     if (!geo) return;
+    if (geo.N <= 1) { setHover(0); return; }
     const rect = e.currentTarget.getBoundingClientRect();
     setHover(clamp(Math.round(((e.clientX - rect.left - M.l) / geo.innerW) * (geo.N - 1)), 0, geo.N - 1));
   };
@@ -69,8 +70,14 @@ export default function LineChart({ values, labels, isMoney }) {
                 <circle cx={geo.x(hover)} cy={geo.y(values[hover])} r="4.5" fill="var(--accent)" stroke="#060709" strokeWidth="2" />
               </g>
             )}
-            <text className="vz-tick" x={M.l} y={height - 6} textAnchor="start">{labels?.[0]}</text>
-            <text className="vz-tick" x={M.l + geo.innerW} y={height - 6} textAnchor="end">{labels?.[labels.length - 1]}</text>
+            {geo.N === 1 ? (
+              <text className="vz-tick" x={geo.x(0)} y={height - 6} textAnchor="middle">{labels?.[0]}</text>
+            ) : (
+              <>
+                <text className="vz-tick" x={M.l} y={height - 6} textAnchor="start">{labels?.[0]}</text>
+                <text className="vz-tick" x={M.l + geo.innerW} y={height - 6} textAnchor="end">{labels?.[labels.length - 1]}</text>
+              </>
+            )}
           </svg>
           {hover != null && (
             <div className="vz-tt" style={{ left: clamp(geo.x(hover) + 14, 8, Math.max(8, width - 150)), top: 8 }}>

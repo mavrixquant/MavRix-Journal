@@ -6,11 +6,13 @@ import Segmented from '@/features/dashboard/components/viz/Segmented';
 import { makeFmt, fmtPct } from '@/features/dashboard/components/viz/format';
 import PanelChrome, { PanelEmpty } from './PanelChrome';
 
-const DOW_ORDER = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+const WORKWEEK = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri'];
+const WEEKEND = ['Sat', 'Sun'];
 const BASE = [15, 19, 28];
 const WIN = [53, 196, 161];
 const LOSS = [255, 92, 92];
 const ACC = [245, 158, 11];
+const MIN_HEATMAP_COLS = 12;
 const mix = (a, b, t) => a.map((c, i) => Math.round(c + (b[i] - c) * t));
 const rgb = (c) => `rgb(${c[0]},${c[1]},${c[2]})`;
 const pad = (n) => String(n).padStart(2, '0');
@@ -49,9 +51,22 @@ export default function TimeHeatmap() {
     if (parsable) {
       const mins = [...new Set(out.map(keyOf))].sort((a, b) => a - b);
       let step = 30;
-      if (mins.length > 1) step = Math.max(5, Math.min(...mins.slice(1).map((m, i) => m - mins[i])));
+      if (mins.length > 1) {
+        const minGap = Math.min(...mins.slice(1).map((m, i) => m - mins[i]));
+        if (minGap > 0 && minGap < 30 && (mins[mins.length - 1] - mins[0]) / minGap < 64) {
+          step = Math.max(5, minGap);
+        }
+      }
+
+      let start = mins[0];
+      let end = mins[mins.length - 1];
+      while ((end - start) / step + 1 < MIN_HEATMAP_COLS && (start > 0 || end + step < 1440)) {
+        if (end + step < 1440) end += step;
+        if ((end - start) / step + 1 < MIN_HEATMAP_COLS && start - step >= 0) start -= step;
+      }
+
       cols = [];
-      for (let m = mins[0]; m <= mins[mins.length - 1] && cols.length < 72; m += step) {
+      for (let m = start; m <= end && cols.length < 72; m += step) {
         cols.push({ key: m, label: `${pad(Math.floor(m / 60) % 24)}:${pad(m % 60)}` });
       }
     } else {
@@ -59,7 +74,7 @@ export default function TimeHeatmap() {
     }
 
     const present = new Set(out.map((o) => o.dowName));
-    const rows = DOW_ORDER.filter((d) => present.has(d));
+    const rows = [...WORKWEEK, ...WEEKEND.filter((d) => present.has(d))];
 
     let maxAbs = 1e-9;
     let maxN = 1;
@@ -67,7 +82,7 @@ export default function TimeHeatmap() {
       maxAbs = Math.max(maxAbs, Math.abs(c.total));
       maxN = Math.max(maxN, c.n);
     });
-    return { cells, cols, rows, maxAbs, maxN };
+    return { cells, cols, rows, maxAbs, maxN, parsable };
   }, [stats]);
 
   if (!model) {
@@ -78,10 +93,12 @@ export default function TimeHeatmap() {
     );
   }
 
-  const { cells, cols, rows, maxAbs, maxN } = model;
+  const { cells, cols, rows, maxAbs, maxN, parsable } = model;
   const labelWidth = 46;
-  const maxLabels = Math.max(2, Math.floor((width - labelWidth) / 46));
+  const availW = Math.max(120, width - labelWidth);
+  const maxLabels = Math.max(2, Math.floor(availW / 46));
   const every = Math.ceil(cols.length / maxLabels);
+  const colTrack = !parsable && cols.length < 8 ? 'minmax(0, 52px)' : 'minmax(0, 1fr)';
 
   const color = (c) => {
     if (!c) return 'rgba(255,255,255,.025)';
@@ -119,15 +136,17 @@ export default function TimeHeatmap() {
           ref={ref}
           className="hm-grid"
           style={{
-            gridTemplateColumns: `${labelWidth}px repeat(${cols.length}, minmax(0, 1fr))`,
-            gridTemplateRows: `auto repeat(${rows.length}, minmax(0, 1fr))`,
+            gridTemplateColumns: `${labelWidth}px repeat(${cols.length}, ${colTrack})`,
+            gridTemplateRows: `auto repeat(${rows.length}, minmax(16px, 38px))`,
           }}
           onPointerLeave={() => setHover(null)}
         >
           <div />
-          {cols.map((col, i) => (
-            <div key={col.key} className="hm-col">{i % every === 0 ? col.label : ''}</div>
-          ))}
+          {cols.map((col, i) => {
+            const roomLeft = ((cols.length - i) / cols.length) * availW;
+            const show = i % every === 0 && (i === 0 || roomLeft >= 38);
+            return <div key={col.key} className="hm-col">{show ? col.label : ''}</div>;
+          })}
           {rows.map((d) => (
             <Fragment2 key={d}>
               <div className="hm-row">{d}</div>

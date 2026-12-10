@@ -57,10 +57,12 @@ export default function Breakdown() {
                 <div className="bk-name">{r.key}</div>
                 <div className="bk-track">
                   {maxPos > 0 && maxNeg > 0 && <i className="bk-axis" style={{ left: `${axis}%` }} />}
-                  <i
-                    className={`bk-fill ${r.total >= 0 ? 'w' : 'l'}`}
-                    style={{ left: `${left}%`, width: `${Math.max(w, 1.2)}%` }}
-                  />
+                  {r.total !== 0 && (
+                    <i
+                      className={`bk-fill ${r.total > 0 ? 'w' : 'l'}`}
+                      style={{ left: `${left}%`, width: `${Math.max(w, 1.2)}%` }}
+                    />
+                  )}
                 </div>
                 <div className="bk-val" style={{ color: toneColor(r.total) }}>{fmt(r.total)}</div>
                 <div className="bk-meta">{r.n} · {fmtPct(r.winRate, 0)}</div>

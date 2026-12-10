@@ -33,7 +33,7 @@ function Pair({ label, a, b, aText, bText, aLabel, bLabel }) {
 }
 
 export default function DurationWidget() {
-  const { stats, metric, currentR } = useStats();
+  const { stats, metric } = useStats();
   const isMoney = metric === '$';
   const fmt = makeFmt(isMoney);
   const s = useMemo(() => (stats?.n ? summarize(stats) : null), [stats]);
@@ -46,16 +46,20 @@ export default function DurationWidget() {
     );
   }
 
+  const wins = stats.wins?.length ?? 0;
+  const losses = stats.losses?.length ?? 0;
   const w = stats.avgWinDuration || 0;
   const l = stats.avgLossDuration || 0;
   const delta = stats.durationDelta || 0;
-  const verdict =
-    delta > 10 ? { t: 'Winners held longer — healthy', c: 'var(--d-win)' }
+  const hasBothDurs = w > 0 && l > 0;
+  const verdict = !hasBothDurs
+    ? { t: 'Log wins and losses with hold times to compare', c: 'var(--d-ink-2)' }
+    : delta > 10 ? { t: 'Winners held longer — healthy', c: 'var(--d-win)' }
     : delta < -10 ? { t: 'Losers held longer — tighten exits', c: 'var(--d-loss)' }
     : { t: 'Similar hold time on wins and losses', c: 'var(--accent)' };
 
-  const avgWin = s.avgWin || (isMoney ? 0 : currentR);
-  const avgLoss = s.avgLoss || (isMoney ? 0 : 1);
+  const avgWin = s.avgWin;
+  const avgLoss = s.avgLoss;
 
   return (
     <PanelChrome title="Habits & payoff" scrollable>
@@ -67,8 +71,8 @@ export default function DurationWidget() {
           b={avgLoss}
           aLabel="Avg win"
           bLabel="Avg loss"
-          aText={fmt(avgWin, { sign: false })}
-          bText={fmt(-avgLoss, { sign: false })}
+          aText={wins ? fmt(avgWin, { sign: false }) : '—'}
+          bText={losses ? fmt(-avgLoss, { sign: false }) : '—'}
         />
         <div className="hb-verdict" style={{ color: verdict.c }}><i style={{ background: verdict.c }} />{verdict.t}</div>
         <div className="hb-extremes">

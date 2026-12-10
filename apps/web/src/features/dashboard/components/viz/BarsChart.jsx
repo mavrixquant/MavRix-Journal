@@ -3,7 +3,7 @@ import { useElementSize } from './useElementSize';
 import { makeFmt, fmtCompact } from './format';
 import { clamp, niceTicks } from './utils';
 
-const M = { l: 50, r: 10, t: 14, b: 24 };
+const M = { l: 50, r: 10, t: 16, b: 26 };
 
 /** Vertical bars around a zero line. items: [{ label, value, sub, title }] */
 export default function BarsChart({ items, isMoney }) {
@@ -16,16 +16,17 @@ export default function BarsChart({ items, isMoney }) {
     let lo = Math.min(...items.map((d) => d.value), 0);
     let hi = Math.max(...items.map((d) => d.value), 0);
     const span = hi - lo || 1;
-    if (lo < 0) lo -= span * 0.1;
-    if (hi > 0) hi += span * 0.1;
+    if (lo < 0) lo -= span * 0.16;
+    if (hi > 0) hi += span * 0.16;
     const innerW = width - M.l - M.r;
     const innerH = height - M.t - M.b;
-    const slot = innerW / items.length;
-    const barW = clamp(slot * 0.62, 4, 46);
+    const slot = Math.min(innerW / items.length, 76);
+    const startX = M.l + (innerW - slot * items.length) / 2;
+    const barW = clamp(slot * 0.52, 4, 28);
     const y = (v) => M.t + innerH - ((v - lo) / (hi - lo)) * innerH;
     const ticks = niceTicks(lo, hi, innerH > 150 ? 4 : 3).filter((t) => t >= lo && t <= hi);
-    const labelEvery = Math.ceil(items.length / Math.max(2, Math.floor(innerW / 46)));
-    return { slot, barW, y, ticks, innerW, innerH, labelEvery, zero: y(0) };
+    const labelEvery = Math.ceil(items.length / Math.max(2, Math.floor((slot * items.length) / 46)));
+    return { slot, startX, barW, y, ticks, innerW, innerH, labelEvery, zero: y(0) };
   }, [items, width, height]);
 
   const hi = hover != null ? items[hover] : null;
@@ -45,11 +46,13 @@ export default function BarsChart({ items, isMoney }) {
             ))}
             <line className="vz-zero" x1={M.l} x2={M.l + geo.innerW} y1={geo.zero} y2={geo.zero} />
             {items.map((d, i) => {
-              const cx = M.l + geo.slot * (i + 0.5);
+              const cx = geo.startX + geo.slot * (i + 0.5);
               const top = geo.y(Math.max(d.value, 0));
               const bottom = geo.y(Math.min(d.value, 0));
-              const h = Math.max(2, bottom - top);
-              const showVal = geo.barW >= 26 && geo.innerH > 110;
+              const h = Math.max(d.value === 0 ? 1 : 2, bottom - top);
+              const valY = d.value >= 0 ? top - 5 : bottom + 11;
+              const showVal = geo.barW >= 22 && geo.innerH > 105 && valY >= M.t - 2 && valY <= height - 18;
+              const tone = d.value > 0 ? 'var(--d-win)' : d.value < 0 ? 'var(--d-loss)' : 'var(--d-ink-3)';
               return (
                 <g key={d.label + i} onPointerEnter={() => setHover(i)}>
                   <rect x={cx - geo.slot / 2} y={M.t} width={geo.slot} height={geo.innerH} fill="transparent" />
@@ -59,7 +62,7 @@ export default function BarsChart({ items, isMoney }) {
                     width={geo.barW}
                     height={h}
                     rx={Math.min(5, geo.barW / 3)}
-                    fill={d.value >= 0 ? 'var(--d-win)' : 'var(--d-loss)'}
+                    fill={tone}
                     opacity={hover == null || hover === i ? 1 : 0.4}
                     className="vz-bar"
                   />
@@ -67,7 +70,7 @@ export default function BarsChart({ items, isMoney }) {
                     <text
                       className="vz-val"
                       x={cx}
-                      y={d.value >= 0 ? top - 5 : bottom + 12}
+                      y={valY}
                       textAnchor="middle"
                     >
                       {fmtCompact(d.value, isMoney)}
@@ -83,10 +86,10 @@ export default function BarsChart({ items, isMoney }) {
           {hi && (
             <div
               className="vz-tt"
-              style={{ left: clamp(M.l + geo.slot * (hover + 0.5) + 12, 8, Math.max(8, width - 170)), top: 6 }}
+              style={{ left: clamp(geo.startX + geo.slot * (hover + 0.5) + 12, 8, Math.max(8, width - 170)), top: 6 }}
             >
               <div className="vz-tt-title">{hi.title || hi.label}</div>
-              <div className="vz-tt-row"><span>Net</span><b className={hi.value >= 0 ? 'pos' : 'neg'}>{fmt(hi.value)}</b></div>
+              <div className="vz-tt-row"><span>Net</span><b className={hi.value > 0 ? 'pos' : hi.value < 0 ? 'neg' : ''}>{fmt(hi.value)}</b></div>
               {hi.sub && <div className="vz-tt-sub">{hi.sub}</div>}
             </div>
           )}
