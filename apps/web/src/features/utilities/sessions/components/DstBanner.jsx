@@ -56,13 +56,24 @@ export default function DstBanner({ now, tz }) {
 
     // The US and UK change on different weekends, which temporarily moves London x NY.
     let note = null;
-    const us = per[0].next;
-    const uk = per[1].next;
-    if (us && uk && Math.abs(us.at - uk.at) < 45 * DAY) {
-      const mid = Math.floor((us.at + uk.at) / 2);
+    const usCandidates = [per[0].recent, per[0].next].filter(Boolean);
+    const ukCandidates = [per[1].recent, per[1].next].filter(Boolean);
+    const pairs = [];
+    for (const u of usCandidates) {
+      for (const k of ukCandidates) {
+        if (Math.abs(u.at - k.at) < 45 * DAY) {
+          const [a, b] = u.at < k.at ? [u, k] : [k, u];
+          if (b.at > now) pairs.push([a, b]);
+        }
+      }
+    }
+    pairs.sort((p1, p2) => p1[0].at - p2[0].at);
+    const activeOrNext = pairs.find(([a, b]) => a.at <= now && now < b.at) || pairs[0];
+    if (activeOrNext) {
+      const [a, b] = activeOrNext;
+      const mid = Math.floor((a.at + b.at) / 2);
       const lead = (tzOffset(mid, LONDON) - tzOffset(mid, NY)) / HOUR;
       if (lead !== 5) {
-        const [a, b] = us.at < uk.at ? [us, uk] : [uk, us];
         note = `From ${fmtDay(a.at, NY)} to ${fmtDay(b.at, NY)} London leads New York by ${lead}h instead of 5h, so the London × NY overlap runs ${9 - lead}h instead of 4h.`;
       }
     }

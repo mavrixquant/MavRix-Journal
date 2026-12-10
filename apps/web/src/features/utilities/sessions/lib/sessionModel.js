@@ -32,12 +32,15 @@ export const SESSIONS = SESSION_RANGES.map((r) => ({
   end: r.end,
 }));
 
-export function computeSessions(now) {
+export function computeSessions(now, { marketClosed = false } = {}) {
   const t = zonedParts(now, NY);
   const inst = [];
-  for (let off = -1; off <= 2; off++) {
+  for (let off = -1; off <= 5; off++) {
     const day = addDays(t.y, t.mo, t.d, off);
     for (const s of SESSIONS) {
+      // Asia starts Sun–Thu at 18:00 ET; all other sessions run Mon–Fri.
+      const validDow = s.id === 'asia' ? day.dow >= 0 && day.dow <= 4 : day.dow >= 1 && day.dow <= 5;
+      if (!validDow) continue;
       const end = s.end > s.start ? s.end : s.end + 1440;
       inst.push({
         id: s.id,
@@ -49,7 +52,7 @@ export function computeSessions(now) {
 
   const rows = SESSIONS.map((s) => {
     const list = inst.filter((i) => i.id === s.id).sort((a, b) => a.start - b.start);
-    const live = list.find((i) => i.start <= now && now < i.end);
+    const live = marketClosed ? null : list.find((i) => i.start <= now && now < i.end);
     const up = list.find((i) => i.start > now);
     const cur = live || up;
     return {
@@ -73,28 +76,35 @@ export function computeSessions(now) {
 /* ------------------------------------------------------------------ */
 /* Interval builder (weekly windows in a zone -> merged UTC intervals) */
 /* ------------------------------------------------------------------ */
+function mergeIntervals(list) {
+  const sorted = [...list].sort((a, b) => a.start - b.start);
+  const merged = [];
+  for (const i of sorted) {
+    const l = merged[merged.length - 1];
+    if (l && i.start <= l.end) l.end = Math.max(l.end, i.end);
+    else merged.push({ ...i });
+  }
+  return merged;
+}
+
 export function buildIntervals(tz, windows, now, { back = 2, fwd = 9, skip } = {}) {
   const p = zonedParts(now, tz);
   const out = [];
   for (let off = -back; off <= fwd; off++) {
     const day = addDays(p.y, p.mo, p.d, off);
-    if (skip && skip(day)) continue;
+    const nextDay = skip ? addDays(day.y, day.mo, day.d, 1) : null;
     for (const w of windows) {
       if (!w.days.includes(day.dow)) continue;
+      if (skip) {
+        if (w.overnightNextDay ? skip(nextDay) : skip(day)) continue;
+      }
       out.push({
         start: zonedToUtc(day.y, day.mo, day.d, w.start, tz),
         end: zonedToUtc(day.y, day.mo, day.d, w.end, tz),
       });
     }
   }
-  out.sort((a, b) => a.start - b.start);
-  const merged = [];
-  for (const i of out) {
-    const l = merged[merged.length - 1];
-    if (l && i.start <= l.end) l.end = Math.max(l.end, i.end);
-    else merged.push({ ...i });
-  }
-  return merged;
+  return mergeIntervals(out);
 }
 
 /* ------------------------------------------------------------------ */
@@ -143,7 +153,7 @@ export function computeCenters(now) {
 }
 
 /* ------------------------------------------------------------------ */
-/* NYSE full-day holidays (early closes are not modelled)              */
+/* Exchange full-day holidays (early closes are not modelled)          */
 /* ------------------------------------------------------------------ */
 const pad = (n) => String(n).padStart(2, '0');
 const key = (y, mo, d) => `${y}-${pad(mo)}-${pad(d)}`;
@@ -198,6 +208,22 @@ function holidaysFor(y) {
 }
 export const nyseHoliday = (y, mo, d) => holidaysFor(y).get(key(y, mo, d));
 
+const cmeHolidayCache = new Map();
+function cmeHolidaysFor(y) {
+  if (cmeHolidayCache.has(y)) return cmeHolidayCache.get(y);
+  const m = new Map();
+  const add = (o, name) => m.set(key(o.y ?? y, o.mo, o.d), name);
+  const w1 = dowOf(y, 1, 1);
+  if (w1 === 0) add({ mo: 1, d: 2 }, "New Year's Day");
+  else if (w1 !== 6) add({ mo: 1, d: 1 }, "New Year's Day");
+  const e = easter(y);
+  add(addDays(y, e.mo, e.d, -2), 'Good Friday');
+  add(observed(y, 12, 25), 'Christmas');
+  cmeHolidayCache.set(y, m);
+  return m;
+}
+export const cmeHoliday = (y, mo, d) => cmeHolidaysFor(y).get(key(y, mo, d));
+
 /* ------------------------------------------------------------------ */
 /* Instruments                                                         */
 /* ------------------------------------------------------------------ */
@@ -217,27 +243,32 @@ export const INSTRUMENTS = [
   {
     id: 'cme',
     name: 'CME Futures',
-    sub: 'Globex: ES, NQ, YM, RTY',
-    hours: 'Sun 6:00 PM to Fri 5:00 PM ET, daily break 5 to 6 PM',
+    sub: 'Globex (23/5): ES, NQ, YM, RTY',
+    hours: 'Sun 6:00 PM to Fri 5:00 PM ET, daily break 5:00 to 6:00 PM ET',
     tz: NY,
+    holidayFn: cmeHoliday,
     windows: [
-      { days: [0], start: 1080, end: 1440 },
+      { days: [0], start: 1080, end: 1440, overnightNextDay: true },
       { days: [1, 2, 3, 4], start: 0, end: 1020 },
-      { days: [1, 2, 3, 4], start: 1080, end: 1440 },
+      { days: [1, 2, 3, 4], start: 1080, end: 1440, overnightNextDay: true },
       { days: [5], start: 0, end: 1020 },
     ],
   },
   {
     id: 'equities',
     name: 'NYSE / NASDAQ',
-    sub: 'Cash equities',
-    hours: 'Mon to Fri 9:30 AM to 4:00 PM ET, extended 4:00 AM to 8:00 PM',
+    sub: 'Cash equities, 23/5',
+    hours: 'Core 9:30 AM to 4:00 PM ET · 23/5 Sun 9:00 PM to Fri 8:00 PM (break 8:00 to 9:00 PM)',
     tz: NY,
-    holidays: true,
+    holidayFn: nyseHoliday,
     windows: [{ days: [1, 2, 3, 4, 5], start: 570, end: 960 }],
     extended: [
-      { days: [1, 2, 3, 4, 5], start: 240, end: 570 },
-      { days: [1, 2, 3, 4, 5], start: 960, end: 1200 },
+      { days: [0], start: 1260, end: 1440, overnightNextDay: true },
+      { days: [1, 2, 3, 4], start: 0, end: 570 },
+      { days: [1, 2, 3, 4], start: 960, end: 1200 },
+      { days: [1, 2, 3, 4], start: 1260, end: 1440, overnightNextDay: true },
+      { days: [5], start: 0, end: 570 },
+      { days: [5], start: 960, end: 1200 },
     ],
   },
   {
@@ -278,12 +309,16 @@ export function computeInstrument(spec, now) {
     };
   }
 
-  const skip = spec.holidays ? (d) => !!nyseHoliday(d.y, d.mo, d.d) : undefined;
+  const holidayFn = spec.holidayFn;
+  const skip = holidayFn ? (d) => !!holidayFn(d.y, d.mo, d.d) : undefined;
   const reg = buildIntervals(spec.tz, spec.windows, now, { skip });
   const ext = spec.extended ? buildIntervals(spec.tz, spec.extended, now, { skip }) : [];
+  const all = mergeIntervals([...reg, ...ext]);
+
   const cur = reg.find((i) => i.start <= now && now < i.end);
   const next = reg.find((i) => i.start > now);
-  const prev = [...reg].reverse().find((i) => i.end <= now);
+  const allNext = all.find((i) => i.start > now);
+  const allPrev = [...all].reverse().find((i) => i.end <= now);
 
   let state;
   let stateLabel;
@@ -298,29 +333,31 @@ export function computeInstrument(spec, now) {
     const e = ext.find((i) => i.start <= now && now < i.end);
     if (e) {
       const pre = next && Math.abs(e.end - next.start) < 1000;
+      const nyMin = zonedParts(now, spec.tz).minutes;
+      const isOvernight = pre && (nyMin < 240 || nyMin >= 1260);
       state = 'extended';
-      stateLabel = pre ? 'Pre-market' : 'After-hours';
+      stateLabel = isOvernight ? 'Overnight' : pre ? 'Pre-market' : 'After-hours';
       until = pre ? next.start : e.end;
       untilLabel = pre ? 'Opens in' : 'Extended hours end in';
-    } else if (prev && next && next.start - prev.end <= 61 * MIN) {
+    } else if (allPrev && allNext && allNext.start - allPrev.end <= 61 * MIN) {
       state = 'break';
       stateLabel = 'Daily break';
-      until = next.start;
+      until = allNext.start;
       untilLabel = 'Reopens in';
     } else {
       state = 'closed';
       stateLabel = 'Closed';
-      until = next?.start;
+      until = allNext?.start ?? next?.start;
       untilLabel = 'Opens in';
     }
   }
 
   let note = null;
-  if (spec.holidays) {
+  if (holidayFn) {
     const p = zonedParts(now, spec.tz);
     for (let i = 0; i <= 21; i++) {
       const d = addDays(p.y, p.mo, p.d, i);
-      const name = nyseHoliday(d.y, d.mo, d.d);
+      const name = holidayFn(d.y, d.mo, d.d);
       if (name) {
         const when = new Date(Date.UTC(d.y, d.mo - 1, d.d)).toLocaleDateString('en-US', {
           weekday: 'short',

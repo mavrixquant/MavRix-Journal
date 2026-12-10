@@ -25,8 +25,6 @@ export default function SessionsPage() {
   const now = useNow(1000);
   const o = { h12 };
 
-  const sess = useMemo(() => computeSessions(now), [now]);
-  const cd = useMemo(() => computeCenters(now), [now]);
   const insts = useMemo(() => INSTRUMENTS.map((s) => computeInstrument(s, now)), [now]);
 
   const forex = insts.find((i) => i.id === 'forex');
@@ -34,9 +32,10 @@ export default function SessionsPage() {
   const closed = forex.state === 'closed' && cme.state === 'closed';
   const reopenAt = closed ? Math.min(forex.until ?? Infinity, cme.until ?? Infinity) : null;
 
-  const rows = closed
-    ? sess.rows.map((r) => ({ ...r, live: false, status: 'later', progress: 0 }))
-    : sess.rows;
+  const sess = useMemo(() => computeSessions(now, { marketClosed: closed }), [now, closed]);
+  const cd = useMemo(() => computeCenters(now), [now]);
+
+  const rows = sess.rows;
   const current = closed ? null : sess.current;
   const next = closed ? null : sess.next;
 
@@ -55,13 +54,21 @@ export default function SessionsPage() {
         sub: 'until futures and FX reopen',
         color: 'var(--ink-2)',
       }
-    : {
-        label: 'Live now',
-        name: current?.name ?? '',
-        clock: fmtClock(current.endAt - now),
-        sub: `then ${next?.name ?? ''}`,
-        color: current?.color,
-      };
+    : current
+      ? {
+          label: 'Live now',
+          name: current.name,
+          clock: fmtClock(current.endAt - now),
+          sub: `then ${next?.name ?? ''}`,
+          color: current.color,
+        }
+      : {
+          label: 'Pre-open',
+          name: 'Between sessions',
+          clock: fmtClock((next?.startAt ?? now) - now),
+          sub: `until ${next?.name ?? 'open'}`,
+          color: 'var(--ink-2)',
+        };
 
   const ov = cd.overlap;
   const nxo = cd.nextOverlap;
@@ -94,10 +101,10 @@ export default function SessionsPage() {
             <div className="ssp-tile">
               <span className="ssp-tile-top"><Radio size={12} /> {closed ? 'Reopens' : 'Next session'}</span>
               <span className="ssp-tile-val">
-                {closed ? fmtDur(reopenAt - now) : fmtDur(next.startAt - now)}
+                {closed ? fmtDur(reopenAt - now) : fmtDur((next?.startAt ?? now) - now)}
               </span>
               <span className="ssp-tile-sub">
-                {closed ? relDay(reopenAt, now, tz) : next.name}
+                {closed ? relDay(reopenAt, now, tz) : (next?.name ?? '')}
               </span>
             </div>
           </div>
