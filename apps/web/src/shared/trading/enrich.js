@@ -31,6 +31,7 @@ const STANDARD_KEYS = new Set([
   'slPoints',
 
   'entryPrice',
+  'exitPrice',
   'takeProfit',
   'stopLoss',
 
@@ -89,13 +90,16 @@ export function enrichTradesFromDB(rawTrades) {
       ? Number(trade.commission)
       : null;
 
-    const entryPrice = trade.entryPrice !== undefined && trade.entryPrice !== null
+    const entryPrice = trade.entryPrice !== undefined && trade.entryPrice !== null && trade.entryPrice !== ''
       ? Number(trade.entryPrice)
       : null;
-    const takeProfit = trade.takeProfit !== undefined && trade.takeProfit !== null
+    const exitPrice = trade.exitPrice !== undefined && trade.exitPrice !== null && trade.exitPrice !== ''
+      ? Number(trade.exitPrice)
+      : null;
+    const takeProfit = trade.takeProfit !== undefined && trade.takeProfit !== null && trade.takeProfit !== ''
       ? Number(trade.takeProfit)
       : null;
-    const stopLoss = trade.stopLoss !== undefined && trade.stopLoss !== null
+    const stopLoss = trade.stopLoss !== undefined && trade.stopLoss !== null && trade.stopLoss !== ''
       ? Number(trade.stopLoss)
       : null;
 
@@ -133,6 +137,7 @@ export function enrichTradesFromDB(rawTrades) {
       slPoints,
 
       entryPrice,
+      exitPrice,
       takeProfit,
       stopLoss,
 

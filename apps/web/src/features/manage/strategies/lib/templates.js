@@ -1,12 +1,16 @@
+import { STRATEGY_COLORS } from '@mavrix/shared';
+
 // Starter playbooks shown on the empty state. Pure content, no logic.
 const item = (text, i) => ({ id: `t${i}-${text.length}`, text });
 const list = (arr) => arr.map(item);
+const colorHex = (label, fallback) =>
+  STRATEGY_COLORS.find((c) => c.label === label)?.hex ?? fallback;
 
 export const STRATEGY_TEMPLATES = [
   {
     key: 'orb',
     name: 'Opening Range Breakout',
-    color: '#E4B45A',
+    color: colorHex('Amber', '#F59E0B'),
     direction: null,
     timeframe: '5m',
     sessions: ['NY AM'],
@@ -23,7 +27,7 @@ export const STRATEGY_TEMPLATES = [
   {
     key: 'vwap',
     name: 'VWAP Reversion',
-    color: '#4DA6FF',
+    color: colorHex('Blue', '#4C8BF5'),
     direction: null,
     timeframe: '5m',
     sessions: ['NY AM', 'NY PM'],
@@ -40,7 +44,7 @@ export const STRATEGY_TEMPLATES = [
   {
     key: 'trend',
     name: 'Trend Pullback',
-    color: '#18D49E',
+    color: colorHex('Green', '#35C4A1'),
     direction: null,
     timeframe: '15m',
     sessions: ['London', 'NY AM'],
@@ -57,7 +61,7 @@ export const STRATEGY_TEMPLATES = [
   {
     key: 'sweep',
     name: 'Liquidity Sweep Reversal',
-    color: '#B388FF',
+    color: colorHex('Violet', '#A78BFA'),
     direction: null,
     timeframe: '1m',
     sessions: ['London', 'NY Pre-Market', 'NY AM'],

@@ -117,6 +117,13 @@ const EMPTY = {
   executionScore: null,
 };
 
+const RESERVED_TRADE_KEYS = new Set([
+  'id', 'accountId', 'tradeId', 'date', 'entryTime', 'exitTime', 'direction', 'symbol', 'strategyId',
+  'strategy', 'mae', 'mfe', 'slPoints', 'entryPrice', 'exitPrice', 'takeProfit',
+  'stopLoss', 'pnl', 'quantity', 'commission', 'notes',
+  'behaviorTags', 'executionScore', 'dynamic', 'createdAt', 'updatedAt',
+]);
+
 const CSS = `
   .at-overlay {
     position: fixed; inset: 0;
@@ -583,7 +590,7 @@ export default function AddTradeModal({ isOpen, onClose, account, trade = null, 
   const customKeys = useMemo(() => {
     const cfgKeys = Object.keys(columnConfigs);
     const tradeKeys = isEdit ? Object.keys(trade?.dynamic || {}) : [];
-    const union = new Set([...cfgKeys, ...tradeKeys]);
+    const union = new Set([...cfgKeys, ...tradeKeys].filter((k) => !RESERVED_TRADE_KEYS.has(k)));
     return [...union].sort();
   }, [columnConfigs, isEdit, trade]);
 
@@ -724,14 +731,8 @@ export default function AddTradeModal({ isOpen, onClose, account, trade = null, 
           commission: commissionValue,
         };
 
-    const RESERVED_KEYS = new Set([
-      'date', 'entryTime', 'exitTime', 'direction', 'symbol', 'strategyId',
-      'mae', 'mfe', 'slPoints', 'entryPrice', 'exitPrice', 'takeProfit',
-      'stopLoss', 'pnl', 'quantity', 'commission', 'notes',
-      'behaviorTags', 'executionScore',
-    ]);
     Object.entries(custom).forEach(([k, v]) => {
-      if (RESERVED_KEYS.has(k)) return;
+      if (RESERVED_TRADE_KEYS.has(k)) return;
       payload[k] = v == null ? '' : String(v);
     });
 

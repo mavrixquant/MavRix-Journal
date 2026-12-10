@@ -25,11 +25,14 @@ const TABS = [
   { id: 'playbook', label: 'Playbook' },
 ];
 
+const VALID_STRATEGY_COLORS = new Set(STRATEGY_COLORS.map((c) => c.hex));
+const normalizeColor = (c) => (VALID_STRATEGY_COLORS.has(c) ? c : STRATEGY_DEFAULT_COLOR);
+
 function toForm(s) {
   if (!s) return { ...EMPTY, playbook: { ...EMPTY_PLAYBOOK } };
   return {
     name: s.name || '', description: s.description || '', rules: s.rules || '',
-    status: s.status || 'active', color: s.color || STRATEGY_DEFAULT_COLOR,
+    status: s.status || 'active', color: normalizeColor(s.color),
     direction: s.direction || '', timeframe: s.timeframe || '',
     tags: [...(s.tags || [])], sessions: [...(s.sessions || [])], symbols: [...(s.symbols || [])],
     targetRR: s.targetRR ?? '', riskPerTrade: s.riskPerTrade ?? '', maxTradesPerDay: s.maxTradesPerDay ?? '',
@@ -90,7 +93,9 @@ export default function StrategyFormModal({ isOpen, onClose, strategy = null, se
     const playbook = Object.fromEntries(
       PLAYBOOK_SECTIONS.map((s) => [
         s.key,
-        (form.playbook[s.key] || []).map((r) => ({ id: r.id, text: r.text.trim() })).filter((r) => r.text),
+        (form.playbook[s.key] || [])
+          .map((r, idx) => ({ id: (r.id && String(r.id).trim()) || `${s.key}-${idx}`, text: r.text.trim() }))
+          .filter((r) => r.text),
       ]),
     );
 
@@ -99,7 +104,7 @@ export default function StrategyFormModal({ isOpen, onClose, strategy = null, se
       description: form.description.trim(),
       rules: form.rules,
       status: form.status,
-      color: form.color,
+      color: normalizeColor(form.color),
       direction: form.direction || null,
       timeframe: form.timeframe.trim() || null,
       tags: form.tags,
@@ -118,7 +123,11 @@ export default function StrategyFormModal({ isOpen, onClose, strategy = null, se
       onSaved?.(saved);
       onClose();
     } catch (err) {
-      setError(err?.message || `Could not ${isEdit ? 'update' : 'save'} strategy.`);
+      const details = err?.body?.details;
+      const detailMsg = Array.isArray(details) && details.length
+        ? details.map((d) => (d.path ? `${d.path}: ${d.message}` : d.message)).join(' · ')
+        : '';
+      setError(detailMsg || err?.message || `Could not ${isEdit ? 'update' : 'save'} strategy.`);
     }
   };
 

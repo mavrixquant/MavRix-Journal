@@ -511,7 +511,12 @@ function buildColumns(dynamicKeys, currency, isBacktest, { onEdit, onDelete, onV
     const v = ctx.getValue();
     if (v == null || v === '') return '—';
     const n = Number(v);
-    return Number.isFinite(n) ? n.toLocaleString('en-US', { minimumFractionDigits: 0, maximumFractionDigits: 2 }) : '—';
+    if (!Number.isFinite(n)) return '—';
+    return (
+      <span style={{ fontVariantNumeric: 'tabular-nums' }} title={String(n)}>
+        {n.toLocaleString('en-US', { minimumFractionDigits: 0, maximumFractionDigits: 8 })}
+      </span>
+    );
   };
 
   const common = [
