@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
   Share2,
@@ -10,6 +10,7 @@ import {
   Link2,
   Eye,
   X,
+  ListChecks,
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { buildReportCardPayload } from '@mavrix/shared';
@@ -20,7 +21,9 @@ import {
   useCreateShareLink,
   useRevokeShareLink,
 } from '@/shared/api/reports';
+import { useTrades } from '@/shared/api/trades';
 import PeriodRangePicker, { formatRangeButtonLabel } from './PeriodRangePicker';
+import TradePickerPanel from './TradePickerPanel';
 import ReportCardView from './ReportCardView';
 import './ReportCardView.css';
 
@@ -38,13 +41,18 @@ const PERIOD_BADGE_LABELS = {
   ytd: 'YTD',
 };
 
-function defaultTitleFor(mode, singleTrade, selectedTrades) {
-  if (mode === 'trade' && singleTrade) {
-    const dir = singleTrade.direction || singleTrade.dir;
-    return `${singleTrade.symbol || 'Trade'}${dir ? ` · ${dir}` : ''} Breakdown`;
+function defaultTitleFor(shareType, pickedTrades) {
+  if (shareType === 'trade') {
+    const t = pickedTrades?.[0];
+    if (t) {
+      const dir = t.direction || t.dir;
+      return `${t.symbol || 'Trade'}${dir ? ` · ${dir}` : ''} Breakdown`;
+    }
+    return 'Shared Trade Breakdown';
   }
-  if (mode === 'trades') {
-    const count = selectedTrades?.length || 0;
+  if (shareType === 'trades') {
+    const count = pickedTrades?.length || 0;
+    if (count === 0) return 'Selected Trades Report';
     return `${count} Selected ${count === 1 ? 'Trade' : 'Trades'} Report`;
   }
   return 'Trading Report Card';
@@ -64,18 +72,38 @@ export default function ShareModal({
   user = null,
   userTagMap = null,
 }) {
-  const resolvedInitialMode =
-    initialMode === 'trades' && selectedTrades?.length === 1
-      ? 'trade'
-      : initialMode;
+  const liveAccounts = useMemo(
+    () => (accounts || []).filter((a) => a && a.type !== 'Backtest'),
+    [accounts]
+  );
 
-  const resolvedSingle =
-    resolvedInitialMode === 'trade'
-      ? singleTrade || (selectedTrades?.length === 1 ? selectedTrades[0] : null)
-      : null;
+  const initialPickIds = useMemo(() => {
+    if (initialMode === 'trade') {
+      const target = singleTrade || (selectedTrades?.length === 1 ? selectedTrades[0] : null);
+      return target?.id ? [target.id] : [];
+    }
+    if (initialMode === 'trades') {
+      return (selectedTrades || []).map((t) => t.id).filter(Boolean);
+    }
+    return [];
+  }, [initialMode, singleTrade, selectedTrades]);
+
+  const initialIsPick =
+    initialMode === 'trade' || initialMode === 'trades' || initialPickIds.length > 0;
+
+  const defaultPickerAccountId =
+    account?.id ||
+    singleTrade?.accountId ||
+    selectedTrades?.[0]?.accountId ||
+    liveAccounts[0]?.id ||
+    '';
 
   const [tab, setTab] = useState('create'); // 'create' | 'links'
-  const [mode, setMode] = useState(resolvedInitialMode);
+  const [modeChoice, setModeChoice] = useState(initialIsPick ? 'pick' : 'performance'); // 'performance' | 'pick'
+  const [selectedTradeIds, setSelectedTradeIds] = useState(initialPickIds);
+  const [pickerAccountId, setPickerAccountId] = useState(defaultPickerAccountId);
+  const [pickerOpen, setPickerOpen] = useState(initialIsPick && initialPickIds.length === 0);
+
   const [scope, setScope] = useState(account ? 'selected' : 'all');
   const [period, setPeriod] = useState('all');
   const [dateFrom, setDateFrom] = useState('');
@@ -84,37 +112,72 @@ export default function ShareModal({
   const [showAccountName, setShowAccountName] = useState(true);
   const [includeTrades, setIncludeTrades] = useState(false);
   const [includeNotes, setIncludeNotes] = useState(false);
-  const [snapshotOnly, setSnapshotOnly] = useState(resolvedInitialMode !== 'performance');
+  const [snapshotOnly, setSnapshotOnly] = useState(initialIsPick);
   const [title, setTitle] = useState(() =>
-    defaultTitleFor(resolvedInitialMode, resolvedSingle, selectedTrades)
+    defaultTitleFor(
+      initialIsPick
+        ? initialPickIds.length === 1
+          ? 'trade'
+          : 'trades'
+        : 'performance',
+      singleTrade ? [singleTrade] : selectedTrades
+    )
   );
   const [copiedId, setCopiedId] = useState(null);
+  const [extraTradesById, setExtraTradesById] = useState({});
+
+  const titleEditedRef = useRef(false);
+  const linkModeEditedRef = useRef(false);
 
   useEffect(() => {
     if (!isOpen) return;
-    const nextMode =
-      initialMode === 'trades' && selectedTrades?.length === 1
+
+    let nextIds = [];
+    if (initialMode === 'trade') {
+      const target = singleTrade || (selectedTrades?.length === 1 ? selectedTrades[0] : null);
+      if (target?.id) nextIds = [target.id];
+    } else if (initialMode === 'trades') {
+      nextIds = (selectedTrades || []).map((t) => t.id).filter(Boolean);
+    }
+
+    const isPick = initialMode === 'trade' || initialMode === 'trades' || nextIds.length > 0;
+    const nextShareType = isPick
+      ? nextIds.length === 1
         ? 'trade'
-        : initialMode;
-    const nextSingle =
-      nextMode === 'trade'
-        ? singleTrade || (selectedTrades?.length === 1 ? selectedTrades[0] : null)
-        : null;
+        : 'trades'
+      : 'performance';
+
+    const nextPickedObjs =
+      initialMode === 'trade' && singleTrade
+        ? [singleTrade]
+        : (selectedTrades || []).filter((t) => t?.id && nextIds.includes(t.id));
+
+    titleEditedRef.current = false;
+    linkModeEditedRef.current = false;
 
     setTab('create');
-    setMode(nextMode);
+    setModeChoice(isPick ? 'pick' : 'performance');
+    setSelectedTradeIds(nextIds);
+    setPickerAccountId(
+      account?.id ||
+        singleTrade?.accountId ||
+        selectedTrades?.[0]?.accountId ||
+        liveAccounts[0]?.id ||
+        ''
+    );
+    setPickerOpen(isPick && nextIds.length === 0);
     setScope(account ? 'selected' : 'all');
     setPeriod('all');
     setDateFrom('');
     setDateTo('');
     setHideAmounts(false);
     setShowAccountName(true);
-    setIncludeTrades(nextMode === 'trades');
+    setIncludeTrades(nextShareType === 'trades');
     setIncludeNotes(false);
-    setSnapshotOnly(nextMode !== 'performance');
-    setTitle(defaultTitleFor(nextMode, nextSingle, selectedTrades));
+    setSnapshotOnly(isPick);
+    setTitle(defaultTitleFor(nextShareType, nextPickedObjs));
     setCopiedId(null);
-  }, [isOpen, initialMode, account, singleTrade, selectedTrades]);
+  }, [isOpen, initialMode, account, singleTrade, selectedTrades, liveAccounts]);
 
   useEffect(() => {
     if (!isOpen) return undefined;
@@ -125,37 +188,137 @@ export default function ShareModal({
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [isOpen, onClose]);
 
-  const activeTradeIds = useMemo(() => {
-    if (mode === 'trade') {
-      return resolvedSingle?.id ? [resolvedSingle.id] : [];
+  const pickerQueryAccountId = isOpen && modeChoice === 'pick' ? pickerAccountId || null : null;
+  const { data: queriedAccountTrades = EMPTY_LIST, isLoading: pickerTradesLoading } =
+    useTrades(pickerQueryAccountId);
+
+  useEffect(() => {
+    if (!isOpen) return;
+    const batch = [
+      ...(trades || []),
+      ...(selectedTrades || []),
+      ...(singleTrade ? [singleTrade] : []),
+      ...(queriedAccountTrades || []),
+    ].filter((t) => t && t.id);
+
+    if (batch.length === 0) return;
+
+    setExtraTradesById((prev) => {
+      let changed = false;
+      const next = { ...prev };
+      for (const t of batch) {
+        const existing = next[t.id];
+        if (!existing || (t.netPnl != null && existing.netPnl == null)) {
+          next[t.id] = existing ? { ...t, ...existing, ...t } : t;
+          changed = true;
+        }
+      }
+      return changed ? next : prev;
+    });
+  }, [isOpen, trades, selectedTrades, singleTrade, queriedAccountTrades]);
+
+  const pickerTrades = useMemo(() => {
+    const enrichedPassed = new Map();
+    for (const t of trades || []) {
+      if (t?.id) enrichedPassed.set(t.id, t);
     }
-    if (mode === 'trades') {
-      return (selectedTrades || []).map((t) => t.id).filter(Boolean);
+    for (const t of selectedTrades || []) {
+      if (t?.id && !enrichedPassed.has(t.id)) enrichedPassed.set(t.id, t);
     }
-    return [];
-  }, [mode, resolvedSingle, selectedTrades]);
+    if (singleTrade?.id && !enrichedPassed.has(singleTrade.id)) {
+      enrichedPassed.set(singleTrade.id, singleTrade);
+    }
+
+    if (queriedAccountTrades.length > 0) {
+      return queriedAccountTrades.map((t) => enrichedPassed.get(t.id) || t);
+    }
+
+    if (!pickerAccountId || pickerAccountId === account?.id) {
+      if (trades.length > 0) return trades;
+      const fallback = [...enrichedPassed.values()];
+      return fallback;
+    }
+
+    return EMPTY_LIST;
+  }, [queriedAccountTrades, pickerAccountId, account?.id, trades, selectedTrades, singleTrade]);
+
+  const selectedTradeObjects = useMemo(() => {
+    if (selectedTradeIds.length === 0) return EMPTY_LIST;
+    const localLookup = new Map();
+    for (const t of [
+      ...Object.values(extraTradesById),
+      ...(queriedAccountTrades || []),
+      ...(trades || []),
+      ...(selectedTrades || []),
+      ...(singleTrade ? [singleTrade] : []),
+    ]) {
+      if (t?.id) {
+        const prev = localLookup.get(t.id);
+        localLookup.set(t.id, prev ? { ...prev, ...t } : t);
+      }
+    }
+    return selectedTradeIds.map((id) => localLookup.get(id)).filter(Boolean);
+  }, [selectedTradeIds, extraTradesById, queriedAccountTrades, trades, selectedTrades, singleTrade]);
+
+  const effectiveShareType =
+    modeChoice === 'performance'
+      ? 'performance'
+      : selectedTradeIds.length === 1
+        ? 'trade'
+        : 'trades';
+
+  useEffect(() => {
+    if (!isOpen || titleEditedRef.current) return;
+    setTitle(defaultTitleFor(effectiveShareType, selectedTradeObjects));
+  }, [isOpen, effectiveShareType, selectedTradeObjects]);
+
+  const handleModeChoiceChange = (nextChoice) => {
+    if (nextChoice === modeChoice) return;
+    setModeChoice(nextChoice);
+    if (nextChoice === 'pick') {
+      if (selectedTradeIds.length === 0) {
+        setPickerOpen(true);
+      }
+      if (!linkModeEditedRef.current) {
+        setSnapshotOnly(true);
+      }
+    } else if (!linkModeEditedRef.current) {
+      setSnapshotOnly(false);
+    }
+  };
+
+  const activeTradeIds = modeChoice === 'pick' ? selectedTradeIds : EMPTY_LIST;
 
   const effectiveAccountId =
-    mode === 'performance' && scope === 'selected' ? account?.id || null : null;
+    effectiveShareType === 'performance' && scope === 'selected' ? account?.id || null : null;
 
   const previewParams = useMemo(
     () => ({
       accountId: effectiveAccountId || undefined,
-      shareType: mode,
+      shareType: effectiveShareType,
       period,
-      dateFrom: mode === 'performance' && period === 'custom' && dateFrom ? dateFrom : undefined,
-      dateTo: mode === 'performance' && period === 'custom' && dateTo ? dateTo : undefined,
+      dateFrom:
+        effectiveShareType === 'performance' && period === 'custom' && dateFrom
+          ? dateFrom
+          : undefined,
+      dateTo:
+        effectiveShareType === 'performance' && period === 'custom' && dateTo ? dateTo : undefined,
       tradeIds: activeTradeIds,
       hideAmounts,
       showAccountName,
-      includeTrades: mode === 'trades' ? true : mode === 'trade' ? false : includeTrades,
+      includeTrades:
+        effectiveShareType === 'trades'
+          ? true
+          : effectiveShareType === 'trade'
+            ? false
+            : includeTrades,
       includeNotes,
       snapshotOnly,
       title,
     }),
     [
       effectiveAccountId,
-      mode,
+      effectiveShareType,
       period,
       dateFrom,
       dateTo,
@@ -169,7 +332,8 @@ export default function ShareModal({
     ]
   );
 
-  const canQueryPreview = isOpen && (mode === 'performance' || activeTradeIds.length > 0);
+  const canQueryPreview =
+    isOpen && (effectiveShareType === 'performance' || activeTradeIds.length > 0);
   const { data: serverReport, isLoading: previewLoading } = useReportPreview(previewParams, {
     enabled: canQueryPreview,
   });
@@ -179,44 +343,64 @@ export default function ShareModal({
   const createShare = useCreateShareLink();
   const revokeShare = useRevokeShareLink();
 
-  const localTradesSource = useMemo(() => {
-    if (mode === 'trade' && resolvedSingle) return [resolvedSingle];
-    if (mode === 'trades' && selectedTrades?.length) return selectedTrades;
-    return trades || [];
-  }, [mode, resolvedSingle, selectedTrades, trades]);
-
   const localReport = useMemo(() => {
     if (!isOpen) return null;
-    const liveAccounts = (accounts || []).filter((a) => a.type !== 'Backtest');
-    const selectedAcc =
-      mode === 'performance' && scope === 'selected' ? account : null;
+    if (modeChoice === 'pick' && selectedTradeObjects.length === 0) return null;
+
+    let selectedAcc = null;
+    let scopeAccs = liveAccounts;
+
+    if (modeChoice === 'performance') {
+      selectedAcc = scope === 'selected' ? account : null;
+    } else {
+      const pickedAccIds = [
+        ...new Set(selectedTradeObjects.map((t) => t.accountId).filter(Boolean)),
+      ];
+      if (pickedAccIds.length === 1) {
+        selectedAcc =
+          liveAccounts.find((a) => a.id === pickedAccIds[0]) ||
+          (account?.id === pickedAccIds[0] ? account : null);
+      } else if (pickedAccIds.length === 0 && account) {
+        selectedAcc = account;
+      } else if (pickedAccIds.length > 1) {
+        scopeAccs = liveAccounts.filter((a) => pickedAccIds.includes(a.id));
+      }
+    }
+
     return buildReportCardPayload({
       user,
       account: selectedAcc,
-      accounts: liveAccounts,
-      trades: localTradesSource,
+      accounts: scopeAccs,
+      trades: modeChoice === 'pick' ? selectedTradeObjects : trades || [],
       userTagMap,
-      shareType: mode,
+      shareType: effectiveShareType,
       period,
       dateFrom,
       dateTo,
       tradeIds: activeTradeIds,
       hideAmounts,
       showAccountName,
-      includeTrades: mode === 'trades' ? true : mode === 'trade' ? false : includeTrades,
+      includeTrades:
+        effectiveShareType === 'trades'
+          ? true
+          : effectiveShareType === 'trade'
+            ? false
+            : includeTrades,
       includeNotes,
       snapshotOnly,
       title,
     });
   }, [
     isOpen,
-    accounts,
-    account,
-    mode,
+    modeChoice,
+    selectedTradeObjects,
+    liveAccounts,
     scope,
+    account,
     user,
-    localTradesSource,
+    trades,
     userTagMap,
+    effectiveShareType,
     period,
     dateFrom,
     dateTo,
@@ -229,10 +413,19 @@ export default function ShareModal({
     title,
   ]);
 
+  const latestPickerTrade = useMemo(() => {
+    if (!pickerTrades.length) return null;
+    return [...pickerTrades]
+      .filter((t) => t?.id)
+      .sort((a, b) => String(b.date || '').localeCompare(String(a.date || '')))[0];
+  }, [pickerTrades]);
+
   if (!isOpen) return null;
 
   const activeReport = serverReport || localReport;
   const shareOrigin = typeof window !== 'undefined' ? window.location.origin : '';
+  const activePickerAccount =
+    liveAccounts.find((a) => a.id === pickerAccountId) || account || liveAccounts[0] || null;
 
   const copyShareUrl = async (token, id = 'latest') => {
     const url = `${shareOrigin}/share/${token}`;
@@ -247,21 +440,30 @@ export default function ShareModal({
   };
 
   const handleCreateAndCopy = async () => {
-    if ((mode === 'trade' || mode === 'trades') && activeTradeIds.length === 0) {
-      toast.error('No persisted trades selected to share');
+    if (modeChoice === 'pick' && activeTradeIds.length === 0) {
+      toast.error('Select at least 1 trade to create a share link');
       return;
     }
     try {
       const res = await createShare.mutateAsync({
         accountId: effectiveAccountId,
-        shareType: mode,
+        shareType: effectiveShareType,
         period,
-        dateFrom: mode === 'performance' && period === 'custom' && dateFrom ? dateFrom : null,
-        dateTo: mode === 'performance' && period === 'custom' && dateTo ? dateTo : null,
+        dateFrom:
+          effectiveShareType === 'performance' && period === 'custom' && dateFrom
+            ? dateFrom
+            : null,
+        dateTo:
+          effectiveShareType === 'performance' && period === 'custom' && dateTo ? dateTo : null,
         tradeIds: activeTradeIds,
         hideAmounts,
         showAccountName,
-        includeTrades: mode === 'trades' ? true : mode === 'trade' ? false : includeTrades,
+        includeTrades:
+          effectiveShareType === 'trades'
+            ? true
+            : effectiveShareType === 'trade'
+              ? false
+              : includeTrades,
         includeNotes,
         snapshotOnly,
         title: title.trim(),
@@ -284,14 +486,16 @@ export default function ShareModal({
   };
 
   const modalTitle =
-    mode === 'trade'
+    effectiveShareType === 'trade'
       ? 'Share Trade Breakdown'
-      : mode === 'trades'
-        ? `Share ${activeTradeIds.length} Selected Trades`
+      : effectiveShareType === 'trades'
+        ? activeTradeIds.length > 0
+          ? `Share ${activeTradeIds.length} Selected Trades`
+          : 'Share Selected Trades'
         : 'Share Performance Report';
 
   const cardOptions =
-    mode === 'performance'
+    effectiveShareType === 'performance'
       ? [
           {
             id: 'includeTrades',
@@ -338,6 +542,8 @@ export default function ShareModal({
             onChange: setIncludeNotes,
           },
         ];
+
+  const isPickEmpty = modeChoice === 'pick' && activeTradeIds.length === 0;
 
   return (
     <Portal>
@@ -397,7 +603,31 @@ export default function ShareModal({
                 <section className="rc-studio-bar no-print" aria-label="Share Configuration">
                   <div className="rc-controls-row">
                     <div className="rc-controls-inputs">
-                      {mode === 'performance' && (
+                      <div className="rc-control-group">
+                        <span className="rc-control-label">Share Mode</span>
+                        <div className="rc-seg" role="group" aria-label="Share Mode">
+                          <button
+                            type="button"
+                            className={`rc-seg-btn${modeChoice === 'performance' ? ' is-active' : ''}`}
+                            aria-pressed={modeChoice === 'performance'}
+                            onClick={() => handleModeChoiceChange('performance')}
+                          >
+                            Performance Report
+                          </button>
+                          <button
+                            type="button"
+                            className={`rc-seg-btn${modeChoice === 'pick' ? ' is-active' : ''}`}
+                            aria-pressed={modeChoice === 'pick'}
+                            onClick={() => handleModeChoiceChange('pick')}
+                          >
+                            {selectedTradeIds.length > 0
+                              ? `Pick Trades (${selectedTradeIds.length})`
+                              : 'Pick Trades'}
+                          </button>
+                        </div>
+                      </div>
+
+                      {modeChoice === 'performance' && (
                         <>
                           <div className="rc-control-group">
                             <span className="rc-control-label">Account Scope</span>
@@ -462,7 +692,10 @@ export default function ShareModal({
                             type="button"
                             className={`rc-seg-btn${snapshotOnly ? ' is-active' : ''}`}
                             aria-pressed={snapshotOnly}
-                            onClick={() => setSnapshotOnly(true)}
+                            onClick={() => {
+                              linkModeEditedRef.current = true;
+                              setSnapshotOnly(true);
+                            }}
                             title="Lock numbers as of today so future edits do not alter this link"
                           >
                             Frozen Snapshot
@@ -471,7 +704,10 @@ export default function ShareModal({
                             type="button"
                             className={`rc-seg-btn${!snapshotOnly ? ' is-active' : ''}`}
                             aria-pressed={!snapshotOnly}
-                            onClick={() => setSnapshotOnly(false)}
+                            onClick={() => {
+                              linkModeEditedRef.current = true;
+                              setSnapshotOnly(false);
+                            }}
                             title="Reflect future trade updates automatically"
                           >
                             Live Sync
@@ -488,7 +724,11 @@ export default function ShareModal({
                           type="text"
                           maxLength={80}
                           value={title}
-                          onChange={(e) => setTitle(e.target.value)}
+                          onChange={(e) => {
+                            const val = e.target.value;
+                            titleEditedRef.current = val.trim().length > 0;
+                            setTitle(val);
+                          }}
                           placeholder="Trading Report Card"
                           className="rc-text-input"
                         />
@@ -499,6 +739,7 @@ export default function ShareModal({
                       <button
                         type="button"
                         className="rc-action-btn"
+                        disabled={isPickEmpty}
                         onClick={() => window.print()}
                       >
                         <Printer size={15} />
@@ -507,7 +748,7 @@ export default function ShareModal({
                       <button
                         type="button"
                         className="rc-action-btn is-primary"
-                        disabled={createShare.isPending}
+                        disabled={createShare.isPending || isPickEmpty}
                         onClick={handleCreateAndCopy}
                       >
                         <Share2 size={15} />
@@ -515,6 +756,21 @@ export default function ShareModal({
                       </button>
                     </div>
                   </div>
+
+                  {modeChoice === 'pick' && (
+                    <TradePickerPanel
+                      isOpenList={pickerOpen}
+                      onToggleList={() => setPickerOpen((v) => !v)}
+                      selectedIds={selectedTradeIds}
+                      onChangeSelectedIds={setSelectedTradeIds}
+                      accounts={liveAccounts}
+                      activeAccountId={pickerAccountId}
+                      onChangeAccountId={setPickerAccountId}
+                      trades={pickerTrades}
+                      tradesLoading={pickerTradesLoading}
+                      currency={activePickerAccount?.currency || 'USD'}
+                    />
+                  )}
 
                   <div className="rc-options-divider" />
 
@@ -542,7 +798,27 @@ export default function ShareModal({
                   </div>
                 </section>
 
-                {previewLoading && !activeReport ? (
+                {isPickEmpty ? (
+                  <div className="rc-empty-preview">
+                    <ListChecks size={26} color="var(--accent, #E4B45A)" aria-hidden="true" />
+                    <h3 className="text-base font-semibold text-[#F2F4F8]">
+                      Select trades to preview your card
+                    </h3>
+                    <p className="max-w-md text-xs text-[#9098A9]">
+                      Select 1 trade for a breakdown card, or select 2 or more trades for a
+                      multi-trade performance report.
+                    </p>
+                    {latestPickerTrade && (
+                      <button
+                        type="button"
+                        className="rc-mini-btn mt-1"
+                        onClick={() => setSelectedTradeIds([latestPickerTrade.id])}
+                      >
+                        Select latest trade ({String(latestPickerTrade.symbol || 'Trade').toUpperCase()})
+                      </button>
+                    )}
+                  </div>
+                ) : previewLoading && !activeReport ? (
                   <div className="rc-card" aria-busy="true">
                     <div className="h-24 w-full animate-pulse rounded-xl bg-white/[0.05]" />
                     <div className="h-28 w-full animate-pulse rounded-xl bg-white/[0.04]" />

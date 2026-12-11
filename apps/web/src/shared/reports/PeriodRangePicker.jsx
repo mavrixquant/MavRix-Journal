@@ -254,7 +254,7 @@ export default function PeriodRangePicker({
         </button>
       </PopoverTrigger>
 
-      <PopoverContent align="start" sideOffset={8} className="rcp-popover">
+      <PopoverContent align="start" sideOffset={8} collisionPadding={12} className="rcp-popover">
         <div className="rcp-inputs-row">
           <label className="rcp-date-field">
             <span className="rcp-date-field-label">From</span>
