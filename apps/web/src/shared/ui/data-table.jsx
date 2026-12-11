@@ -26,6 +26,12 @@ import {
 } from 'lucide-react';
 
 import Portal from '@/shared/components/Portal';
+import {
+  getEffectiveRowHeight,
+  useDensity,
+  useFontSize,
+  useReducedMotion,
+} from '@/shared/appearance/appearance';
 
 const CSS = `
   .dt-root {
@@ -62,7 +68,7 @@ const CSS = `
     border-radius: 8px;
     color: var(--dt-ink-1);
     font-family: 'JetBrains Mono', ui-monospace, monospace;
-    font-size: 12px;
+    font-size: calc(12px * var(--font-scale, 1));
     padding: 8px 12px 8px 34px;
     outline: none;
     box-sizing: border-box;
@@ -96,7 +102,7 @@ const CSS = `
     background: rgba(255,255,255,.03);
     color: var(--dt-ink-2);
     font-family: 'JetBrains Mono', ui-monospace, monospace;
-    font-size: 11.5px;
+    font-size: calc(11.5px * var(--font-scale, 1));
     font-weight: 600;
     letter-spacing: .02em;
     cursor: pointer;
@@ -146,7 +152,7 @@ const CSS = `
 
   .dt-cols-header {
     font-family: 'JetBrains Mono', ui-monospace, monospace;
-    font-size: 9.5px;
+    font-size: calc(9.5px * var(--font-scale, 1));
     font-weight: 700;
     letter-spacing: .14em;
     text-transform: uppercase;
@@ -160,7 +166,7 @@ const CSS = `
     gap: 8px;
   }
   .dt-cols-hint {
-    font-size: 9px;
+    font-size: calc(9px * var(--font-scale, 1));
     color: var(--dt-ink-3);
     font-weight: 500;
     letter-spacing: .04em;
@@ -175,7 +181,7 @@ const CSS = `
     padding: 7px 10px;
     border-radius: 6px;
     cursor: pointer;
-    font-size: 12px;
+    font-size: calc(12px * var(--font-scale, 1));
     color: var(--dt-ink-2);
     font-family: 'JetBrains Mono', ui-monospace, monospace;
     user-select: none;
@@ -245,7 +251,7 @@ const CSS = `
     border-collapse: separate;
     border-spacing: 0;
     font-family: 'JetBrains Mono', ui-monospace, monospace;
-    font-size: 12px;
+    font-size: calc(12px * var(--font-scale, 1));
     table-layout: fixed;
   }
   .dt-thead {
@@ -259,7 +265,7 @@ const CSS = `
     text-align: left;
     font-weight: 700;
     color: var(--dt-ink-2);
-    font-size: 10.5px;
+    font-size: calc(10.5px * var(--font-scale, 1));
     letter-spacing: .06em;
     text-transform: uppercase;
     white-space: nowrap;
@@ -329,7 +335,7 @@ const CSS = `
     display: inline-block;
     padding: 2px 7px;
     border-radius: 5px;
-    font-size: 10px;
+    font-size: calc(10px * var(--font-scale, 1));
     font-weight: 700;
     letter-spacing: .04em;
     text-transform: uppercase;
@@ -343,7 +349,7 @@ const CSS = `
     text-align: center;
     color: var(--dt-ink-3);
     font-family: 'JetBrains Mono', ui-monospace, monospace;
-    font-size: 12px;
+    font-size: calc(12px * var(--font-scale, 1));
   }
   .dt-empty-cell {
     padding: 0 !important;
@@ -354,9 +360,47 @@ const CSS = `
   .dt-count {
     margin-left: auto;
     font-family: 'JetBrains Mono', ui-monospace, monospace;
-    font-size: 11px;
+    font-size: calc(11px * var(--font-scale, 1));
     color: var(--dt-ink-3);
     letter-spacing: .02em;
+  }
+
+  :root[data-density="compact"] .dt-toolbar {
+    gap: 8px;
+    margin-bottom: 8px;
+    margin-top: 6px;
+  }
+  :root[data-density="compact"] .dt-search-input {
+    padding: 6px 10px 6px 30px;
+  }
+  :root[data-density="compact"] .dt-search-icon {
+    left: 10px;
+  }
+  :root[data-density="compact"] .dt-cols-btn {
+    padding: 6px 10px;
+  }
+  :root[data-density="compact"] .dt-cols-panel {
+    padding: 4px;
+  }
+  :root[data-density="compact"] .dt-cols-row {
+    padding: 5px 8px;
+  }
+  :root[data-density="compact"] .dt-th {
+    padding: 6px 10px;
+  }
+  :root[data-density="compact"] .dt-td {
+    padding: 4px 10px;
+  }
+
+  :root[data-motion="reduced"] .dt-cols-panel {
+    animation: none !important;
+  }
+  :root[data-motion="reduced"] .dt-search-input,
+  :root[data-motion="reduced"] .dt-cols-btn,
+  :root[data-motion="reduced"] .dt-cols-row,
+  :root[data-motion="reduced"] .dt-cols-handle,
+  :root[data-motion="reduced"] .dt-row {
+    transition: none !important;
   }
 `;
 
@@ -365,6 +409,7 @@ const FLIP_MS = 200;
 const FLIP_EASE = 'cubic-bezier(0.2, 0.8, 0.25, 1)';
 
 function ColumnPicker({ table, columnOrder, onReorder }) {
+  const reducedMotion = useReducedMotion();
   const [open, setOpen] = useState(false);
   const [panelStyle, setPanelStyle] = useState(null);
   const [draggingId, setDraggingId] = useState(null);
@@ -509,7 +554,7 @@ function ColumnPicker({ table, columnOrder, onReorder }) {
 
 
   useLayoutEffect(() => {
-    if (!previewOrder || !draggingId) return;
+    if (!previewOrder || !draggingId || reducedMotion) return;
 
     const prev = prevOrderRef.current;
     const itemH = itemHeightRef.current;
@@ -532,7 +577,7 @@ function ColumnPicker({ table, columnOrder, onReorder }) {
         el.style.transform = '';
       });
     });
-  }, [previewOrder, draggingId]);
+  }, [previewOrder, draggingId, reducedMotion]);
 
 
   return (
@@ -637,6 +682,13 @@ export default function DataTable({
   stickyLastColumn = false,
   showToolbar = true,
 }) {
+  const density = useDensity();
+  const fontSize = useFontSize();
+  const effectiveRowHeight = useMemo(
+    () => getEffectiveRowHeight(estimateRowHeight, density, fontSize),
+    [estimateRowHeight, density, fontSize]
+  );
+
   const [searchInput, setSearchInput] = useState('');
   const search = useDeferredValue(searchInput);
 
@@ -686,9 +738,13 @@ export default function DataTable({
   const virtualizer = useVirtualizer({
     count: rows.length,
     getScrollElement: () => scrollRef.current,
-    estimateSize: () => estimateRowHeight,
+    estimateSize: () => effectiveRowHeight,
     overscan,
   });
+
+  useEffect(() => {
+    virtualizer.measure();
+  }, [virtualizer, effectiveRowHeight]);
 
   const items = virtualizer.getVirtualItems();
   const totalSize = virtualizer.getTotalSize();
@@ -860,7 +916,7 @@ export default function DataTable({
                     <tr
                       key={row.id}
                       className="dt-row"
-                      style={{ height: estimateRowHeight }}
+                      style={{ height: effectiveRowHeight }}
                     >
                       {row.getVisibleCells().map((cell, idx) => {
                         const isStickyLeft =

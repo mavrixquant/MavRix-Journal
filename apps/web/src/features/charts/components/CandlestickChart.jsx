@@ -23,7 +23,8 @@ const LEGEND_CSS = `
   .mk-ind:hover button, .mk-ind button:focus-visible { opacity: 1; }
   .mk-ind button:hover { color: #EEF0F5; }
   @media (hover: none) { .mk-ind button { opacity: .85; } }
-  @media (prefers-reduced-motion: reduce) { .mk-ind button { transition: none; } }
+  :root[data-motion="reduced"] .mk-ind button { transition: none; }
+  @media (prefers-reduced-motion: reduce) { :root:not([data-reduce-motion="off"]) .mk-ind button { transition: none; } }
 `;
 
 const num = (v) => Number(v);

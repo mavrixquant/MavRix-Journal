@@ -48,11 +48,11 @@ const CSS = `
     display: flex; align-items: center; gap: 10px;
     flex-shrink: 0;
   }
-  .ncm-title { margin: 0; font-size: 15px; font-weight: 700; letter-spacing: -.01em; }
+  .ncm-title { margin: 0; font-size: calc(15px * var(--font-scale, 1)); font-weight: 700; letter-spacing: -.01em; }
   .ncm-sub {
     margin: 3px 0 0;
     font-family: 'JetBrains Mono', ui-monospace, monospace;
-    font-size: 10.5px; color: var(--ink-3); letter-spacing: .02em;
+    font-size: calc(10.5px * var(--font-scale, 1)); color: var(--ink-3); letter-spacing: .02em;
   }
   .ncm-close {
     margin-left: auto;
@@ -82,7 +82,7 @@ const CSS = `
     background: rgba(6,7,9,.72);
     color: var(--ink-1);
     font-family: 'JetBrains Mono', ui-monospace, monospace;
-    font-size: 13px; outline: none; box-sizing: border-box;
+    font-size: calc(13px * var(--font-scale, 1)); outline: none; box-sizing: border-box;
     transition: border-color .2s, box-shadow .2s;
   }
   .ncm-search input::placeholder { color: var(--ink-3); }
@@ -122,19 +122,19 @@ const CSS = `
     border: 1px solid var(--accent-soft2);
     color: var(--accent);
     font-family: 'JetBrains Mono', ui-monospace, monospace;
-    font-size: 13px; font-weight: 700;
+    font-size: calc(13px * var(--font-scale, 1)); font-weight: 700;
     display: inline-flex; align-items: center; justify-content: center;
     overflow: hidden; letter-spacing: .02em;
   }
   .ncm-user-avatar img { width: 100%; height: 100%; object-fit: cover; }
   .ncm-user-body { flex: 1; min-width: 0; }
   .ncm-user-name {
-    font-size: 13px; font-weight: 600; color: var(--ink-1);
+    font-size: calc(13px * var(--font-scale, 1)); font-weight: 600; color: var(--ink-1);
     overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
   }
   .ncm-user-email {
     font-family: 'JetBrains Mono', ui-monospace, monospace;
-    font-size: 11px; color: var(--ink-3);
+    font-size: calc(11px * var(--font-scale, 1)); color: var(--ink-3);
     overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
     margin-top: 2px;
   }
@@ -146,9 +146,9 @@ const CSS = `
     padding: 48px 20px; text-align: center;
     color: var(--ink-3);
     font-family: 'JetBrains Mono', ui-monospace, monospace;
-    font-size: 12px; line-height: 1.7;
+    font-size: calc(12px * var(--font-scale, 1)); line-height: 1.7;
   }
-  .ncm-hint strong { color: var(--ink-2); font-weight: 600; font-size: 13px; }
+  .ncm-hint strong { color: var(--ink-2); font-weight: 600; font-size: calc(13px * var(--font-scale, 1)); }
   .ncm-hint p { margin: 0; max-width: 260px; }
 
   @keyframes ncmFade { from { opacity: 0; } to { opacity: 1; } }
@@ -162,9 +162,25 @@ const CSS = `
   }
   @keyframes ncmSpin { to { transform: rotate(360deg); } }
 
+  :root[data-density="compact"] .ncm-head { padding: 13px 16px 10px; gap: 8px; }
+  :root[data-density="compact"] .ncm-search { padding: 10px 16px; }
+  :root[data-density="compact"] .ncm-search-icon { left: 28px; }
+  :root[data-density="compact"] .ncm-search input { padding: 8px 12px 8px 30px; }
+  :root[data-density="compact"] .ncm-user { padding: 7px 10px; gap: 10px; }
+  :root[data-density="compact"] .ncm-user-avatar { width: 34px; height: 34px; }
+  :root[data-motion="reduced"] .ncm-overlay,
+  :root[data-motion="reduced"] .ncm-modal,
+  :root[data-motion="reduced"] .ncm-modal::before { animation: none !important; }
+  :root[data-motion="reduced"] .ncm-user,
+  :root[data-motion="reduced"] .ncm-close,
+  :root[data-motion="reduced"] .ncm-search input { transition: none !important; }
   @media (prefers-reduced-motion: reduce) {
-    .ncm-modal, .ncm-modal::before { animation: none !important; }
-    .ncm-user, .ncm-close { transition: none !important; }
+    :root:not([data-reduce-motion="off"]) .ncm-overlay,
+    :root:not([data-reduce-motion="off"]) .ncm-modal,
+    :root:not([data-reduce-motion="off"]) .ncm-modal::before { animation: none !important; }
+    :root:not([data-reduce-motion="off"]) .ncm-user,
+    :root:not([data-reduce-motion="off"]) .ncm-close,
+    :root:not([data-reduce-motion="off"]) .ncm-search input { transition: none !important; }
   }
 `;
 

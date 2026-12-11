@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState, useCallback } from 'react';
 import { toast } from 'sonner';
 import { useAuth } from '@/app/providers/AuthProvider';
 import { useSettings } from '@/app/layout/Settings/SettingsProvider';
+import { getScrollBehavior } from '@/shared/appearance/appearance';
 import {
   useChatMessages,
   useChatConversation,
@@ -194,7 +195,7 @@ export default function MessageThread({
     const el = scrollRef.current;
     if (!el || typingCount === 0 || !atBottomRef.current) return;
     requestAnimationFrame(() => {
-      el.scrollTo({ top: el.scrollHeight, behavior: 'smooth' });
+      el.scrollTo({ top: el.scrollHeight, behavior: getScrollBehavior() });
     });
   }, [typingCount]);
 
@@ -382,7 +383,7 @@ export default function MessageThread({
 
   const handleScrollToBottom = useCallback(() => {
     const el = scrollRef.current;
-    if (el) el.scrollTo({ top: el.scrollHeight, behavior: 'smooth' });
+    if (el) el.scrollTo({ top: el.scrollHeight, behavior: getScrollBehavior() });
   }, []);
 
   const canEditMessage = useCallback(

@@ -51,7 +51,7 @@ const S = {
     color: '#9098A9',
     textDecoration: 'none',
     fontFamily: "var(--font-mono, 'JetBrains Mono', ui-monospace, monospace)",
-    fontSize: 11.5,
+    fontSize: 'calc(11.5px * var(--font-scale, 1))',
     fontWeight: 600,
     letterSpacing: '.02em',
     transition: 'all .18s cubic-bezier(0.16, 1, 0.3, 1)',
@@ -103,7 +103,7 @@ const S = {
   logo: { height: 42, width: 'auto', display: 'block' },
   eyebrow: {
     fontFamily: "var(--font-mono, 'JetBrains Mono', ui-monospace, monospace)",
-    fontSize: 10,
+    fontSize: 'calc(10px * var(--font-scale, 1))',
     fontWeight: 700,
     letterSpacing: '.18em',
     textTransform: 'uppercase',
@@ -125,7 +125,7 @@ const S = {
   },
   sub: {
     color: '#9098A9',
-    fontSize: 13,
+    fontSize: 'calc(13px * var(--font-scale, 1))',
     margin: 0,
     lineHeight: 1.55,
     fontFamily: "var(--font-sans, 'Plus Jakarta Sans', ui-sans-serif, sans-serif)",
@@ -133,7 +133,7 @@ const S = {
   footer: {
     textAlign: 'center',
     marginTop: 22,
-    fontSize: 12.5,
+    fontSize: 'calc(12.5px * var(--font-scale, 1))',
     color: '#9098A9',
     fontFamily: "var(--font-sans, 'Plus Jakarta Sans', ui-sans-serif, sans-serif)",
   },
@@ -170,7 +170,7 @@ const CSS = `
     border-radius: 10px;
     padding: 13px 16px;
     color: #F2F4F8;
-    font-size: 13.5px;
+    font-size: calc(13.5px * var(--font-scale, 1));
     font-family: var(--font-mono, 'JetBrains Mono', ui-monospace, monospace);
     line-height: 20px;
     outline: none;
@@ -199,6 +199,37 @@ const CSS = `
     caret-color: #F2F4F8;
     transition: background-color 9999s ease-out 0s;
   }
+
+  :root[data-density="compact"] .auth-card {
+    padding: 28px 24px 22px !important;
+  }
+  :root[data-density="compact"] .auth-back-link {
+    padding: 6px 11px !important;
+  }
+  :root[data-density="compact"] .auth-form-input {
+    padding: 10px 13px;
+  }
+  :root[data-density="compact"] .auth-form-input.has-icon { padding-left: 38px; }
+  :root[data-density="compact"] .auth-form-input.has-trail { padding-right: 38px; }
+
+  :root[data-motion="reduced"] .auth-card,
+  :root[data-motion="reduced"] .auth-card-stripe {
+    animation: none !important;
+  }
+  :root[data-motion="reduced"] .auth-back-link,
+  :root[data-motion="reduced"] .auth-form-input {
+    transition: none !important;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    :root:not([data-reduce-motion="off"]) .auth-card,
+    :root:not([data-reduce-motion="off"]) .auth-card-stripe {
+      animation: none !important;
+    }
+    :root:not([data-reduce-motion="off"]) .auth-back-link,
+    :root:not([data-reduce-motion="off"]) .auth-form-input {
+      transition: none !important;
+    }
+  }
 `;
 
 export default function AuthLayout({
@@ -223,6 +254,7 @@ export default function AuthLayout({
       {showBackLink && (
         <Link
           to={backTo}
+          className="auth-back-link"
           style={S.backLink}
           onMouseEnter={(e) => {
             e.currentTarget.style.color = 'var(--accent)';
@@ -240,8 +272,8 @@ export default function AuthLayout({
         </Link>
       )}
 
-      <div style={{ ...S.card, maxWidth: cardMaxWidth }}>
-        <div style={S.cardStripe} aria-hidden />
+      <div className="auth-card" style={{ ...S.card, maxWidth: cardMaxWidth }}>
+        <div className="auth-card-stripe" style={S.cardStripe} aria-hidden />
 
         <div style={S.head}>
           <Link to="/" style={S.logoLink}>

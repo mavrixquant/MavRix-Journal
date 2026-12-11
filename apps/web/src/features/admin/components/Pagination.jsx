@@ -46,7 +46,7 @@ const CSS = `
     padding: 14px 4px 0;
     font-family: 'JetBrains Mono', ui-monospace, monospace;
     font-variant-numeric: tabular-nums;
-    font-size: 11.5px;
+    font-size: calc(11.5px * var(--font-scale, 1));
     color: #949CAB;
   }
   .pg-info strong { color: #EEF0F5; font-weight: 700; }
@@ -62,7 +62,7 @@ const CSS = `
     background: rgba(255,255,255,.03);
     color: #949CAB;
     font-family: inherit;
-    font-size: 11.5px;
+    font-size: calc(11.5px * var(--font-scale, 1));
     font-weight: 600;
     cursor: pointer;
     transition: all .18s;
@@ -73,4 +73,10 @@ const CSS = `
     background: color-mix(in srgb, var(--accent) 6%, transparent);
   }
   .pg-btn:disabled { opacity: .35; cursor: not-allowed; }
+  :root[data-density="compact"] .pg-root { padding: 10px 4px 0; gap: 8px; }
+  :root[data-density="compact"] .pg-btn { padding: 4px 10px; }
+  :root[data-motion="reduced"] .pg-btn { transition: none !important; }
+  @media (prefers-reduced-motion: reduce) {
+    :root:not([data-reduce-motion="off"]) .pg-btn { transition: none !important; }
+  }
 `;

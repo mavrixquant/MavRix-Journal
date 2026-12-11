@@ -32,7 +32,7 @@ const CSS = `
   }
   .cg-month {
     font-family: var(--font-mono, 'JetBrains Mono', ui-monospace, monospace);
-    font-size: 13px;
+    font-size: calc(13px * var(--font-scale, 1));
     font-weight: 700;
     letter-spacing: .06em;
     text-transform: uppercase;
@@ -84,7 +84,7 @@ const CSS = `
   .cg-dow {
     text-align: center;
     font-family: var(--font-mono, 'JetBrains Mono', ui-monospace, monospace);
-    font-size: 9.5px;
+    font-size: calc(9.5px * var(--font-scale, 1));
     font-weight: 700;
     letter-spacing: .1em;
     text-transform: uppercase;
@@ -131,7 +131,7 @@ const CSS = `
   }
   .cg-day-num {
     font-family: var(--font-mono, 'JetBrains Mono', ui-monospace, monospace);
-    font-size: 11.5px;
+    font-size: calc(11.5px * var(--font-scale, 1));
     font-weight: 700;
     color: var(--ink-1);
     line-height: 1;
@@ -154,7 +154,7 @@ const CSS = `
   .cg-dot.low    { background: #5B6474; }
   .cg-more {
     font-family: var(--font-mono, 'JetBrains Mono', ui-monospace, monospace);
-    font-size: 9px;
+    font-size: calc(9px * var(--font-scale, 1));
     color: var(--ink-2);
     line-height: 1;
     margin-left: 2px;
@@ -164,13 +164,21 @@ const CSS = `
     top: 5px;
     right: 6px;
     font-family: var(--font-mono, 'JetBrains Mono', ui-monospace, monospace);
-    font-size: 9px;
+    font-size: calc(9px * var(--font-scale, 1));
     font-weight: 600;
     color: var(--ink-3);
   }
 
+  :root[data-density="compact"] .cg-head { padding: 10px 14px 8px; }
+  :root[data-density="compact"] .cg-scroll { padding: 9px 14px 14px; }
+  :root[data-density="compact"] .cg-grid,
+  :root[data-density="compact"] .cg-dow-row { gap: 4px; }
+  :root[data-density="compact"] .cg-cell { min-height: 54px; padding: 5px 6px; }
+  :root[data-motion="reduced"] .cg-cell,
+  :root[data-motion="reduced"] .cg-nav-btn { transition: none !important; }
   @media (prefers-reduced-motion: reduce) {
-    .cg-cell { transition: none !important; }
+    :root:not([data-reduce-motion="off"]) .cg-cell,
+    :root:not([data-reduce-motion="off"]) .cg-nav-btn { transition: none !important; }
   }
 `;
 

@@ -68,12 +68,14 @@ const CSS = `
   .gxl-root{--gxl-grid:rgba(255,255,255,.07);--gxl-axis:rgba(255,255,255,.22);
     --gxl-text:#EEF0F5;--gxl-text2:#949CAB;--gxl-muted:#5B6474;
     display:flex;flex-direction:column;gap:12px}
-  .gxl-legend{display:flex;flex-wrap:wrap;gap:6px 16px;font-size:12px;color:var(--gxl-text2)}
+  .gxl-legend{display:flex;flex-wrap:wrap;gap:6px 16px;font-size:calc(12px * var(--font-scale, 1));color:var(--gxl-text2)}
   .gxl-legend-item{display:inline-flex;align-items:center;gap:5px}
   .gxl-chip{width:10px;height:10px;border-radius:2px;display:inline-block}
   .gxl-svg{display:block;width:100%;height:auto;font-family:var(--font-mono);font-variant-numeric:tabular-nums}
   .gxl-svg text{user-select:none;font-family:inherit}
-  .gxl-empty{padding:48px 20px;text-align:center;color:var(--gxl-muted);font-size:12px}
+  .gxl-empty{padding:48px 20px;text-align:center;color:var(--gxl-muted);font-size:calc(12px * var(--font-scale, 1))}
+  :root[data-density="compact"] .gxl-root{gap:8px}
+  :root[data-density="compact"] .gxl-legend{gap:4px 12px}
 `;
 
 export default function GexLevelChart({ levels = [] }) {

@@ -49,7 +49,7 @@ const CSS = `
   }
 
   .hcp-title {
-    font-size: 13.5px;
+    font-size: calc(13.5px * var(--font-scale, 1));
     font-weight: 700;
     color: #EEF0F5;
     letter-spacing: -.005em;
@@ -58,7 +58,7 @@ const CSS = `
     flex: 1;
     min-width: 0;
     font-family: 'JetBrains Mono', ui-monospace, monospace;
-    font-size: 11px;
+    font-size: calc(11px * var(--font-scale, 1));
     color: #949CAB;
     overflow: hidden;
     text-overflow: ellipsis;
@@ -81,7 +81,7 @@ const CSS = `
     border-radius: 5px;
     font-family: 'JetBrains Mono', ui-monospace, monospace;
     font-variant-numeric: tabular-nums;
-    font-size: 10.5px;
+    font-size: calc(10.5px * var(--font-scale, 1));
     font-weight: 700;
     letter-spacing: .02em;
     border: 1px solid;
@@ -110,7 +110,7 @@ const CSS = `
   .hcp-total {
     flex-shrink: 0;
     font-family: 'JetBrains Mono', ui-monospace, monospace;
-    font-size: 10.5px;
+    font-size: calc(10.5px * var(--font-scale, 1));
     color: #5B6474;
     letter-spacing: .02em;
     padding-left: 8px;
@@ -129,9 +129,18 @@ const CSS = `
     to   { opacity: 1; transform: none; }
   }
 
+  :root[data-density="compact"] .hcp-head { padding: 10px 14px; gap: 10px; }
+
+  :root[data-motion="reduced"] .hcp-panel,
+  :root[data-motion="reduced"] .hcp-chevron,
+  :root[data-motion="reduced"] .hcp-head { transition: none !important; }
+  :root[data-motion="reduced"] .hcp-body { animation: none !important; }
+
   @media (prefers-reduced-motion: reduce) {
-    .hcp-chevron, .hcp-head { transition: none !important; }
-    .hcp-body { animation: none !important; }
+    :root:not([data-reduce-motion="off"]) .hcp-panel,
+    :root:not([data-reduce-motion="off"]) .hcp-chevron,
+    :root:not([data-reduce-motion="off"]) .hcp-head { transition: none !important; }
+    :root:not([data-reduce-motion="off"]) .hcp-body { animation: none !important; }
   }
 
   @media (max-width: 700px) {

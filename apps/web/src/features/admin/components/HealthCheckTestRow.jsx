@@ -19,7 +19,7 @@ const CSS = `
     cursor: pointer;
     text-align: left;
     font-family: 'JetBrains Mono', ui-monospace, monospace;
-    font-size: 12px;
+    font-size: calc(12px * var(--font-scale, 1));
     color: #EEF0F5;
     outline: none;
     transition: background-color .15s ease;
@@ -92,7 +92,7 @@ const CSS = `
 
   .hct-dur {
     flex-shrink: 0;
-    font-size: 10.5px;
+    font-size: calc(10.5px * var(--font-scale, 1));
     color: #5B6474;
     letter-spacing: .02em;
     font-variant-numeric: tabular-nums;
@@ -103,7 +103,7 @@ const CSS = `
   .hct-details {
     padding: 8px 14px 12px 42px;
     font-family: 'JetBrains Mono', ui-monospace, monospace;
-    font-size: 11px;
+    font-size: calc(11px * var(--font-scale, 1));
     line-height: 1.6;
     color: #949CAB;
   }
@@ -134,15 +134,24 @@ const CSS = `
     gap: 10px;
     margin-top: 6px;
     color: #5B6474;
-    font-size: 10px;
+    font-size: calc(10px * var(--font-scale, 1));
     letter-spacing: .04em;
     text-transform: uppercase;
   }
 
+  :root[data-density="compact"] .hct-toggle { padding: 6px 12px; gap: 8px; }
+  :root[data-density="compact"] .hct-details { padding: 6px 12px 9px 36px; }
+
+  :root[data-motion="reduced"] .hct-chevron,
+  :root[data-motion="reduced"] .hct-toggle,
+  :root[data-motion="reduced"] .hct-dot { transition: none !important; }
+  :root[data-motion="reduced"] .hct-spinner { animation: none !important; }
+
   @media (prefers-reduced-motion: reduce) {
-    .hct-chevron,
-    .hct-toggle { transition: none !important; }
-    .hct-spinner { animation: none !important; }
+    :root:not([data-reduce-motion="off"]) .hct-chevron,
+    :root:not([data-reduce-motion="off"]) .hct-toggle,
+    :root:not([data-reduce-motion="off"]) .hct-dot { transition: none !important; }
+    :root:not([data-reduce-motion="off"]) .hct-spinner { animation: none !important; }
   }
 `;
 

@@ -19,7 +19,7 @@ const CSS = `
     border: 1px solid rgba(255,255,255,.1);
     border-radius: 10px; color: #EEF0F5;
     font-family: 'JetBrains Mono', ui-monospace, monospace;
-    font-size: 12.5px; outline: none; box-sizing: border-box;
+    font-size: calc(12.5px * var(--font-scale, 1)); outline: none; box-sizing: border-box;
   }
   .aad-search input:focus { border-color: var(--accent); box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 15%, transparent); }
   .aad-search-icon {
@@ -33,7 +33,7 @@ const CSS = `
     border-radius: 10px;
     color: #EEF0F5;
     font-family: 'JetBrains Mono', ui-monospace, monospace;
-    font-size: 12px;
+    font-size: calc(12px * var(--font-scale, 1));
     outline: none;
     color-scheme: dark;
     cursor: pointer;
@@ -51,11 +51,11 @@ const CSS = `
     width: 100%; border-collapse: collapse;
     font-family: 'JetBrains Mono', ui-monospace, monospace;
     font-variant-numeric: tabular-nums;
-    font-size: 11.5px;
+    font-size: calc(11.5px * var(--font-scale, 1));
   }
   .aad-th {
     padding: 10px 12px; text-align: left;
-    font-size: 9.5px; font-weight: 700;
+    font-size: calc(9.5px * var(--font-scale, 1)); font-weight: 700;
     letter-spacing: .08em; text-transform: uppercase;
     color: #949CAB; background: rgba(0,0,0,.22);
     border-bottom: 1px solid rgba(255,255,255,.08);
@@ -80,12 +80,12 @@ const CSS = `
   .aad-target-type {
     padding: 1px 6px; border-radius: 4px;
     background: rgba(255,255,255,.05);
-    font-size: 9.5px; font-weight: 700;
+    font-size: calc(9.5px * var(--font-scale, 1)); font-weight: 700;
     letter-spacing: .06em; text-transform: uppercase;
     color: #949CAB;
   }
   .aad-target-id {
-    color: #5B6474; font-size: 10.5px;
+    color: #5B6474; font-size: calc(10.5px * var(--font-scale, 1));
     max-width: 160px; overflow: hidden;
     text-overflow: ellipsis; white-space: nowrap;
   }
@@ -99,7 +99,7 @@ const CSS = `
     padding: 14px 18px !important;
     background: rgba(0,0,0,.28);
     color: #949CAB;
-    font-size: 11px;
+    font-size: calc(11px * var(--font-scale, 1));
     white-space: pre-wrap;
     word-break: break-all;
     max-height: 260px;
@@ -114,7 +114,14 @@ const CSS = `
   .aad-loading {
     padding: 60px 24px; text-align: center;
     color: #949CAB; font-family: 'JetBrains Mono', ui-monospace, monospace;
-    font-size: 12.5px;
+    font-size: calc(12.5px * var(--font-scale, 1));
+  }
+  :root[data-density="compact"] .aad-root { gap: 12px; }
+  :root[data-density="compact"] .aad-th { padding: 7px 10px; }
+  :root[data-density="compact"] .aad-td { padding: 7px 10px; }
+  :root[data-motion="reduced"] .aad-tr { transition: none !important; }
+  @media (prefers-reduced-motion: reduce) {
+    :root:not([data-reduce-motion="off"]) .aad-tr { transition: none !important; }
   }
 `;
 

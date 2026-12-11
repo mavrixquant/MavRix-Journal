@@ -45,7 +45,7 @@ const CSS = `
     background: transparent;
     color: #949CAB;
     font-family: 'JetBrains Mono', ui-monospace, monospace;
-    font-size: 11.5px;
+    font-size: calc(11.5px * var(--font-scale, 1));
     font-weight: 600;
     letter-spacing: .02em;
     cursor: pointer;
@@ -77,7 +77,7 @@ const CSS = `
     background: rgba(255,255,255,.03);
     color: #949CAB;
     font-family: 'JetBrains Mono', monospace;
-    font-size: 11.5px;
+    font-size: calc(11.5px * var(--font-scale, 1));
     font-weight: 600;
     letter-spacing: .02em;
     cursor: pointer;
@@ -135,7 +135,7 @@ const CSS = `
     border-radius: 10px;
     color: #EEF0F5;
     font-family: 'JetBrains Mono', monospace;
-    font-size: 12.5px;
+    font-size: calc(12.5px * var(--font-scale, 1));
     outline: none;
     box-sizing: border-box;
   }
@@ -152,7 +152,7 @@ const CSS = `
     border-radius: 10px;
     color: #EEF0F5;
     font-family: 'JetBrains Mono', monospace;
-    font-size: 12px;
+    font-size: calc(12px * var(--font-scale, 1));
     outline: none;
     box-sizing: border-box;
     color-scheme: dark;
@@ -180,20 +180,20 @@ const CSS = `
   }
   .acal-kpi-label {
     font-family: 'JetBrains Mono', monospace;
-    font-size: 9.5px; font-weight: 700;
+    font-size: calc(9.5px * var(--font-scale, 1)); font-weight: 700;
     letter-spacing: .14em; text-transform: uppercase;
     color: #5B6474;
   }
   .acal-kpi-value {
     font-family: 'JetBrains Mono', monospace;
     font-variant-numeric: tabular-nums;
-    font-size: 20px; font-weight: 700;
+    font-size: calc(20px * var(--font-scale, 1)); font-weight: 700;
     color: #EEF0F5;
     letter-spacing: -.01em;
     line-height: 1.15;
   }
   .acal-kpi-value.amber { color: var(--accent); }
-  .acal-kpi-value.mono { font-size: 13px; }
+  .acal-kpi-value.mono { font-size: calc(13px * var(--font-scale, 1)); }
 
   .acal-card {
     border-radius: 14px;
@@ -207,11 +207,11 @@ const CSS = `
     padding: 14px 18px 12px;
     border-bottom: 1px solid rgba(255,255,255,.05);
   }
-  .acal-card-title { font-size: 13px; font-weight: 700; color: #EEF0F5; }
+  .acal-card-title { font-size: calc(13px * var(--font-scale, 1)); font-weight: 700; color: #EEF0F5; }
   .acal-card-note {
     margin-left: auto;
     font-family: 'JetBrains Mono', monospace;
-    font-size: 10px; letter-spacing: .06em;
+    font-size: calc(10px * var(--font-scale, 1)); letter-spacing: .06em;
     text-transform: uppercase;
     color: var(--accent); opacity: .85;
   }
@@ -223,12 +223,12 @@ const CSS = `
     border-collapse: collapse;
     font-family: 'JetBrains Mono', monospace;
     font-variant-numeric: tabular-nums;
-    font-size: 11.5px;
+    font-size: calc(11.5px * var(--font-scale, 1));
   }
   .acal-th {
     padding: 10px 12px;
     text-align: left;
-    font-size: 9.5px; font-weight: 700;
+    font-size: calc(9.5px * var(--font-scale, 1)); font-weight: 700;
     letter-spacing: .08em; text-transform: uppercase;
     color: #949CAB; background: rgba(0,0,0,.22);
     border-bottom: 1px solid rgba(255,255,255,.08);
@@ -251,14 +251,14 @@ const CSS = `
     padding: 2px 8px; border-radius: 4px;
     background: rgba(255,255,255,.04);
     border: 1px solid rgba(255,255,255,.08);
-    font-weight: 700; font-size: 10.5px;
+    font-weight: 700; font-size: calc(10.5px * var(--font-scale, 1));
     letter-spacing: .04em;
   }
 
   .acal-pill {
     display: inline-flex;
     padding: 2px 8px; border-radius: 5px;
-    font-size: 10px; font-weight: 700;
+    font-size: calc(10px * var(--font-scale, 1)); font-weight: 700;
     letter-spacing: .06em; text-transform: uppercase;
     border: 1px solid;
   }
@@ -273,14 +273,14 @@ const CSS = `
   .acal-pager-info {
     font-family: 'JetBrains Mono', monospace;
     font-variant-numeric: tabular-nums;
-    font-size: 11px;
+    font-size: calc(11px * var(--font-scale, 1));
     color: #949CAB;
   }
 
   .acal-hint {
     margin: 0 0 12px;
     font-family: 'JetBrains Mono', monospace;
-    font-size: 11.5px;
+    font-size: calc(11.5px * var(--font-scale, 1));
     color: #949CAB;
     line-height: 1.6;
   }
@@ -289,7 +289,7 @@ const CSS = `
     background: rgba(255,255,255,.04);
     padding: 1px 6px;
     border-radius: 4px;
-    font-size: 11px;
+    font-size: calc(11px * var(--font-scale, 1));
   }
 
   .acal-row {
@@ -307,7 +307,7 @@ const CSS = `
   }
   .acal-label {
     font-family: 'JetBrains Mono', monospace;
-    font-size: 9.5px;
+    font-size: calc(9.5px * var(--font-scale, 1));
     font-weight: 700;
     letter-spacing: .14em;
     text-transform: uppercase;
@@ -323,7 +323,7 @@ const CSS = `
     border-radius: 10px;
     color: #EEF0F5;
     font-family: 'JetBrains Mono', monospace;
-    font-size: 11.5px;
+    font-size: calc(11.5px * var(--font-scale, 1));
     line-height: 1.55;
     outline: none;
     box-sizing: border-box;
@@ -339,15 +339,37 @@ const CSS = `
     text-align: center;
     color: #5B6474;
     font-family: 'JetBrains Mono', monospace;
-    font-size: 12px;
+    font-size: calc(12px * var(--font-scale, 1));
   }
 
   .acal-spin { animation: acalSpin .8s linear infinite; }
   @keyframes acalSpin { to { transform: rotate(360deg); } }
 
+  :root[data-density="compact"] .acal-root { gap: 12px; }
+  :root[data-density="compact"] .acal-tab { padding: 6px 12px; }
+  :root[data-density="compact"] .acal-btn { padding: 7px 11px; }
+  :root[data-density="compact"] .acal-search input { padding: 7px 10px 7px 32px; }
+  :root[data-density="compact"] .acal-input-sm,
+  :root[data-density="compact"] .acal-select,
+  :root[data-density="compact"] .acal-input { padding: 7px 10px; }
+  :root[data-density="compact"] .acal-kpis { gap: 8px; }
+  :root[data-density="compact"] .acal-kpi { padding: 10px 12px; }
+  :root[data-density="compact"] .acal-card-head { padding: 10px 14px; }
+  :root[data-density="compact"] .acal-card-body { padding: 12px 14px; }
+  :root[data-density="compact"] .acal-card-body.no-pad { padding: 0; }
+  :root[data-density="compact"] .acal-th { padding: 7px 10px; }
+  :root[data-density="compact"] .acal-td { padding: 6px 10px; }
+  :root[data-density="compact"] .acal-textarea { padding: 9px 11px; }
+
+  :root[data-motion="reduced"] .acal-tab,
+  :root[data-motion="reduced"] .acal-btn,
+  :root[data-motion="reduced"] .acal-btn-icon { transition: none !important; transform: none !important; }
+  :root[data-motion="reduced"] .acal-spin { animation: none !important; }
   @media (prefers-reduced-motion: reduce) {
-    .acal-tab, .acal-btn, .acal-btn-icon { transition: none; }
-    .acal-spin { animation-duration: 1.6s; }
+    :root:not([data-reduce-motion="off"]) .acal-tab,
+    :root:not([data-reduce-motion="off"]) .acal-btn,
+    :root:not([data-reduce-motion="off"]) .acal-btn-icon { transition: none !important; transform: none !important; }
+    :root:not([data-reduce-motion="off"]) .acal-spin { animation: none !important; }
   }
 `;
 

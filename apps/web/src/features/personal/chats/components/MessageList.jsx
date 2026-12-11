@@ -2,6 +2,7 @@ import { useMemo, useRef, useEffect, useCallback } from 'react';
 import { MessageSquare, Users } from 'lucide-react';
 
 import { formatDayLabel, dayKey } from '@/shared/format/datetime';
+import { getScrollBehavior } from '@/shared/appearance/appearance';
 import MessageBubble from './MessageBubble';
 import TypingIndicator from './TypingIndicator';
 import ThreadSkeleton from './ThreadSkeleton';
@@ -77,7 +78,7 @@ export default function MessageList({
       const target = container.querySelector(`[data-msg-id="${CSS.escape(String(messageId))}"]`);
       if (!target) return;
 
-      target.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      target.scrollIntoView({ behavior: getScrollBehavior(), block: 'center' });
 
       container.querySelectorAll('.is-jump-highlight').forEach((el) => el.classList.remove('is-jump-highlight'));
       const highlightEl = target.closest('.chat-msg-group') || target;

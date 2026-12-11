@@ -43,12 +43,12 @@ const CSS = `
   }
   .trd-title {
     margin: 0; font-family: var(--font-display, 'Outfit', system-ui, sans-serif);
-    font-size: 17px; font-weight: 700; letter-spacing: -.015em;
+    font-size: calc(17px * var(--font-scale, 1)); font-weight: 700; letter-spacing: -.015em;
     display: flex; align-items: center; gap: 8px; flex-wrap: wrap;
   }
   .trd-sub {
     margin: 4px 0 0; font-family: 'JetBrains Mono', ui-monospace, monospace;
-    font-size: 11.5px; color: var(--ink-2); font-variant-numeric: tabular-nums;
+    font-size: calc(11.5px * var(--font-scale, 1)); color: var(--ink-2); font-variant-numeric: tabular-nums;
   }
   .trd-head-actions { display: inline-flex; align-items: center; gap: 6px; flex-shrink: 0; }
   .trd-icon-btn {
@@ -56,7 +56,7 @@ const CSS = `
     border: 1px solid rgba(255,255,255,.1);
     background: rgba(255,255,255,.03); color: var(--ink-2);
     font-family: 'JetBrains Mono', ui-monospace, monospace;
-    font-size: 11px; font-weight: 600; cursor: pointer;
+    font-size: calc(11px * var(--font-scale, 1)); font-weight: 600; cursor: pointer;
     display: inline-flex; align-items: center; gap: 6px;
     transition: border-color .15s, color .15s, background-color .15s;
   }
@@ -76,12 +76,12 @@ const CSS = `
   .trd-metric { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
   .trd-metric-k {
     font-family: 'JetBrains Mono', ui-monospace, monospace;
-    font-size: 9.5px; font-weight: 700; letter-spacing: .12em; text-transform: uppercase;
+    font-size: calc(9.5px * var(--font-scale, 1)); font-weight: 700; letter-spacing: .12em; text-transform: uppercase;
     color: var(--ink-3);
   }
   .trd-metric-v {
     font-family: 'JetBrains Mono', ui-monospace, monospace;
-    font-size: 12.5px; font-weight: 700; font-variant-numeric: tabular-nums;
+    font-size: calc(12.5px * var(--font-scale, 1)); font-weight: 700; font-variant-numeric: tabular-nums;
     color: var(--ink-1);
   }
   .trd-field { display: flex; flex-direction: column; gap: 6px; }
@@ -90,13 +90,13 @@ const CSS = `
   }
   .trd-label {
     font-family: 'JetBrains Mono', ui-monospace, monospace;
-    font-size: 10px; font-weight: 700; letter-spacing: .12em; text-transform: uppercase;
+    font-size: calc(10px * var(--font-scale, 1)); font-weight: 700; letter-spacing: .12em; text-transform: uppercase;
     color: var(--ink-3);
   }
   .trd-select, .trd-textarea {
     width: 100%; padding: 9px 12px; border-radius: 10px;
     background: rgba(6,7,9,.72); border: 1px solid rgba(255,255,255,.1);
-    color: var(--ink-1); font-size: 13px; outline: none; box-sizing: border-box;
+    color: var(--ink-1); font-size: calc(13px * var(--font-scale, 1)); outline: none; box-sizing: border-box;
     transition: border-color .15s;
   }
   .trd-select {
@@ -116,7 +116,7 @@ const CSS = `
     border: 1px solid rgba(255,255,255,.1);
     background: rgba(6,7,9,.7); color: var(--ink-2);
     font-family: 'JetBrains Mono', ui-monospace, monospace;
-    font-size: 12px; font-weight: 700; cursor: pointer;
+    font-size: calc(12px * var(--font-scale, 1)); font-weight: 700; cursor: pointer;
     transition: border-color .15s, background-color .15s, color .15s;
   }
   .trd-score-btn:hover:not(:disabled):not(.is-active) {
@@ -140,7 +140,7 @@ const CSS = `
   .trd-btn {
     height: 40px; padding: 0 16px; border-radius: 10px;
     font-family: 'JetBrains Mono', ui-monospace, monospace;
-    font-size: 12px; font-weight: 700; cursor: pointer;
+    font-size: calc(12px * var(--font-scale, 1)); font-weight: 700; cursor: pointer;
     display: inline-flex; align-items: center; gap: 7px;
     transition: border-color .15s, background-color .15s, transform .15s;
   }
@@ -157,6 +157,22 @@ const CSS = `
   .trd-btn:disabled { opacity: .45; cursor: not-allowed; transform: none; }
   @keyframes trdFade { from { opacity: 0; } to { opacity: 1; } }
   @keyframes trdSlide { from { transform: translateX(24px); opacity: .6; } to { transform: none; opacity: 1; } }
+  :root[data-density="compact"] .trd-head { padding: 13px 16px 10px; }
+  :root[data-density="compact"] .trd-body { padding: 13px 16px; gap: 12px; }
+  :root[data-density="compact"] .trd-metrics { padding: 9px 10px; gap: 6px; }
+  :root[data-density="compact"] .trd-select,
+  :root[data-density="compact"] .trd-textarea { padding: 7px 10px; }
+  :root[data-density="compact"] .trd-score-btn { min-height: 32px; }
+  :root[data-density="compact"] .trd-foot { padding: 10px 16px; }
+  :root[data-density="compact"] .trd-btn { height: 34px; padding: 0 13px; }
+  :root[data-motion="reduced"] .trd-overlay,
+  :root[data-motion="reduced"] .trd-drawer { animation: none !important; }
+  :root[data-motion="reduced"] .trd-drawer * { transition: none !important; }
+  @media (prefers-reduced-motion: reduce) {
+    :root:not([data-reduce-motion="off"]) .trd-overlay,
+    :root:not([data-reduce-motion="off"]) .trd-drawer { animation: none !important; }
+    :root:not([data-reduce-motion="off"]) .trd-drawer * { transition: none !important; }
+  }
 `;
 
 function fmtMoney(v) {

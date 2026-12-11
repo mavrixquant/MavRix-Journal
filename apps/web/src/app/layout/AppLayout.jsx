@@ -17,6 +17,7 @@ import BugReportModal from '@/features/bug-report/BugReportModal';
 import NotificationsSidebar from '@/app/layout/Notifications/NotificationsSidebar';
 import ChangelogModal from '@/features/changelog/ChangelogModal';
 import { useSystemStatus } from '@/shared/api/systemStatus';
+import { useDensity, HEADER_HEIGHT_MAP } from '@/shared/appearance/appearance';
 
 const STORAGE_KEY = 'mavrix:sidebar:collapsed';
 const LAST_PATH_KEY = 'mavrix:lastPath';
@@ -34,6 +35,8 @@ export default function AppLayout() {
   const location = useLocation();
   const { data: status } = useSystemStatus();
   const banner = status?.announcementBanner;
+  const density = useDensity();
+  const effectiveHeaderHeight = HEADER_HEIGHT_MAP[density] ?? HEADER_HEIGHT;
 
   const [collapsed, setCollapsed] = useState(() => {
     if (typeof window === 'undefined') return false;
@@ -146,7 +149,7 @@ export default function AppLayout() {
 
           <div
             className="app-shell-main min-h-screen"
-            style={{ '--hb-sticky-bottom': `${HEADER_HEIGHT + (hasActiveBanner ? 39 : 0)}px` }}
+            style={{ '--hb-sticky-bottom': `${effectiveHeaderHeight + (hasActiveBanner ? 39 : 0)}px` }}
           >
             <HeaderBar
               collapsed={collapsed}
@@ -159,7 +162,7 @@ export default function AppLayout() {
               onLogout={handleLogout}
             />
 
-            <main className="box-border w-full px-4 py-5 lg:px-7 lg:py-6">
+            <main className="app-shell-content box-border w-full px-4 py-5 lg:px-7 lg:py-6">
               <Suspense key={location.pathname} fallback={<PageSkeleton />}><div className="page-fade-in"><Outlet /></div></Suspense>
             </main>
           </div>

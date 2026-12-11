@@ -3,6 +3,7 @@ import {
 } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import navLogo from '@/assets/navLOGO.png';
+import { getScrollBehavior } from '@/shared/appearance/appearance';
 
 /* ============================================================================
    MavRix Journal — Landing Page (rebuilt)
@@ -126,7 +127,7 @@ function groupBy(trades, key) {
 /* ---------- CSS ---------- */
 const LD = `
   .ld-root, .ld-root * { box-sizing: border-box; }
-  html { scroll-behavior: smooth; }
+  html:not([data-motion="reduced"]) { scroll-behavior: smooth; }
   .ld-root h1, .ld-root h2, .ld-root h3, .ld-root p { margin: 0; }
   .ld-root button { font-family: inherit; }
   .ld-root {
@@ -392,10 +393,13 @@ const LD = `
   @keyframes ldMarquee { to { transform: translateX(-50%) } }
   @keyframes ldMer { 0%,100% { transform: scaleX(1) } 50% { transform: scaleX(.04) } }
 
+  :root[data-motion="reduced"] .ld-reveal { opacity: 1 !important; transform: none !important; }
+  :root[data-motion="reduced"] .ld-root *, :root[data-motion="reduced"] .ld-root *::after, :root[data-motion="reduced"] .ld-root *::before { animation-duration: .001ms !important; animation-iteration-count: 1 !important; transition: none !important; }
+  :root[data-motion="reduced"] .ld-draw { stroke-dashoffset: 0; }
   @media (prefers-reduced-motion: reduce) {
-    .ld-reveal { opacity: 1 !important; transform: none !important; }
-    .ld-root *, .ld-root *::after, .ld-root *::before { animation-duration: .001ms !important; animation-iteration-count: 1 !important; transition: none !important; }
-    .ld-draw { stroke-dashoffset: 0; }
+    :root:not([data-reduce-motion="off"]) .ld-reveal { opacity: 1 !important; transform: none !important; }
+    :root:not([data-reduce-motion="off"]) .ld-root *, :root:not([data-reduce-motion="off"]) .ld-root *::after, :root:not([data-reduce-motion="off"]) .ld-root *::before { animation-duration: .001ms !important; animation-iteration-count: 1 !important; transition: none !important; }
+    :root:not([data-reduce-motion="off"]) .ld-draw { stroke-dashoffset: 0; }
   }
 `;
 
@@ -1430,7 +1434,7 @@ export default function Landing() {
     return () => window.removeEventListener('keydown', onKey);
   }, []);
 
-  const scrollTo = useCallback((sel) => { document.querySelector(sel)?.scrollIntoView({ behavior: 'smooth', block: 'start' }); }, []);
+  const scrollTo = useCallback((sel) => { document.querySelector(sel)?.scrollIntoView({ behavior: getScrollBehavior(), block: 'start' }); }, []);
 
   const cmdItems = useMemo(() => [
     { label: 'Import → edge demo', hint: 'G I', icon: 'top', run: () => scrollTo('#import') },
@@ -1444,7 +1448,7 @@ export default function Landing() {
     { label: 'FAQ', hint: 'G Q', icon: 'book', run: () => scrollTo('#faq') },
     { label: 'Start free', hint: '⏎', icon: 'arrow', run: () => navigate('/signup') },
     { label: 'Login', hint: '⏎', icon: 'arrow', run: () => navigate('/login') },
-    { label: 'Back to top', hint: 'G T', icon: 'top', run: () => window.scrollTo({ top: 0, behavior: 'smooth' }) },
+    { label: 'Back to top', hint: 'G T', icon: 'top', run: () => window.scrollTo({ top: 0, behavior: getScrollBehavior() }) },
   ], [scrollTo, navigate]);
 
   const S = SAMPLE_STATS;
@@ -1460,7 +1464,7 @@ export default function Landing() {
       {/* NAV */}
       <header className={`ld-nav ${scrolled ? 'ld-scrolled' : ''}`}>
         <div className="ld-nav-in">
-          <button onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })} style={{ background: 'none', border: 'none', display: 'flex', padding: 0 }} aria-label="MavRix Journal — top">
+          <button onClick={() => window.scrollTo({ top: 0, behavior: getScrollBehavior() })} style={{ background: 'none', border: 'none', display: 'flex', padding: 0 }} aria-label="MavRix Journal — top">
             <img src={navLogo} alt="MavRix Journal" style={{ height: 34 }} />
           </button>
           <nav className="ld-navlinks">

@@ -67,7 +67,7 @@ const CSS = `
   .boot-label {
     position: relative;
     font-family: var(--font-mono);
-    font-size: 10px;
+    font-size: calc(10px * var(--font-scale, 1));
     font-weight: 700;
     letter-spacing: .22em;
     text-transform: uppercase;
@@ -83,9 +83,12 @@ const CSS = `
     100% { background-position: 200% 50%; }
   }
 
+  :root[data-motion="reduced"] .boot-logo { animation: none; }
+  :root[data-motion="reduced"] .boot-bar::after { animation-duration: 3s; }
+
   @media (prefers-reduced-motion: reduce) {
-    .boot-logo { animation: none; }
-    .boot-bar::after { animation-duration: 3s; }
+    :root:not([data-reduce-motion="off"]) .boot-logo { animation: none; }
+    :root:not([data-reduce-motion="off"]) .boot-bar::after { animation-duration: 3s; }
   }
 `;
 

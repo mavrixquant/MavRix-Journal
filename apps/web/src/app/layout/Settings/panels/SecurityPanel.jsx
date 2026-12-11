@@ -55,11 +55,11 @@ const PASSWORD_CSS = `
     color: var(--accent); flex-shrink: 0;
   }
   .pw-modal-head-meta { flex: 1; min-width: 0; }
-  .pw-modal-title { margin: 0; font-size: 15px; font-weight: 700; }
+  .pw-modal-title { margin: 0; font-size: calc(15px * var(--font-scale, 1)); font-weight: 700; }
   .pw-modal-sub {
     margin: 3px 0 0;
     font-family: 'JetBrains Mono', monospace;
-    font-size: 10.5px; color: var(--ink-3); line-height: 1.5;
+    font-size: calc(10.5px * var(--font-scale, 1)); color: var(--ink-3); line-height: 1.5;
   }
   .pw-modal-close {
     width: 30px; height: 30px; padding: 0;
@@ -77,7 +77,7 @@ const PASSWORD_CSS = `
   .pw-field { display: flex; flex-direction: column; gap: 6px; }
   .pw-label {
     font-family: 'JetBrains Mono', monospace;
-    font-size: 10px; font-weight: 700; letter-spacing: .14em;
+    font-size: calc(10px * var(--font-scale, 1)); font-weight: 700; letter-spacing: .14em;
     text-transform: uppercase; color: var(--ink-3);
   }
   .pw-input {
@@ -85,7 +85,7 @@ const PASSWORD_CSS = `
     background: rgba(6,7,9,.7);
     border: 1px solid rgba(255,255,255,.11);
     border-radius: 10px; color: var(--ink-1);
-    font-size: 13px; font-family: 'JetBrains Mono', monospace;
+    font-size: calc(13px * var(--font-scale, 1)); font-family: 'JetBrains Mono', monospace;
     outline: none; box-sizing: border-box;
   }
   .pw-input:focus {
@@ -98,7 +98,7 @@ const PASSWORD_CSS = `
     background: rgba(244,88,102,.08);
     border: 1px solid rgba(244,88,102,.28);
     color: #FF8A95;
-    font-family: 'JetBrains Mono', monospace; font-size: 11.5px; line-height: 1.55;
+    font-family: 'JetBrains Mono', monospace; font-size: calc(11.5px * var(--font-scale, 1)); line-height: 1.55;
   }
   .pw-forgot-row {
     display: flex; justify-content: space-between; align-items: center;
@@ -107,7 +107,7 @@ const PASSWORD_CSS = `
   .pw-forgot-btn {
     display: inline-flex; align-items: center; gap: 5px;
     background: none; border: none; color: var(--ink-2);
-    font-family: 'JetBrains Mono', monospace; font-size: 11px;
+    font-family: 'JetBrains Mono', monospace; font-size: calc(11px * var(--font-scale, 1));
     cursor: pointer; padding: 2px 4px; border-radius: 5px;
   }
   .pw-forgot-btn:hover:not(:disabled) { color: var(--accent); }
@@ -123,7 +123,7 @@ const PASSWORD_CSS = `
     border: 1px solid rgba(255,255,255,.1);
     background: rgba(255,255,255,.03); color: var(--ink-2);
     font-family: 'JetBrains Mono', monospace;
-    font-size: 11.5px; font-weight: 600; cursor: pointer;
+    font-size: calc(11.5px * var(--font-scale, 1)); font-weight: 600; cursor: pointer;
   }
   .pw-btn:hover:not(:disabled) {
     color: var(--ink-1); background: rgba(255,255,255,.06);
@@ -138,9 +138,18 @@ const PASSWORD_CSS = `
   .pw-btn-primary:hover:not(:disabled) { transform: translateY(-1px); }
   @keyframes pwFade { from { opacity: 0; } to { opacity: 1; } }
   @keyframes pwPop { from { opacity: 0; transform: translateY(-10px) scale(.97); } to { opacity: 1; transform: none; } }
+  :root[data-density="compact"] .pw-modal-head { padding: 13px 16px 10px; gap: 10px; }
+  :root[data-density="compact"] .pw-modal-body { padding: 14px 16px; gap: 10px; }
+  :root[data-density="compact"] .pw-input { padding: 8px 10px; }
+  :root[data-density="compact"] .pw-modal-foot { padding: 10px 16px; gap: 8px; }
+  :root[data-density="compact"] .pw-btn { padding: 7px 14px; }
+  :root[data-motion="reduced"] .pw-modal-overlay,
+  :root[data-motion="reduced"] .pw-modal { animation: none !important; }
+  :root[data-motion="reduced"] .pw-btn-primary:hover:not(:disabled) { transform: none; }
   @media (prefers-reduced-motion: reduce) {
-    .pw-modal-overlay, .pw-modal { animation: none !important; }
-    .pw-btn-primary:hover:not(:disabled) { transform: none; }
+    :root:not([data-reduce-motion="off"]) .pw-modal-overlay,
+    :root:not([data-reduce-motion="off"]) .pw-modal { animation: none !important; }
+    :root:not([data-reduce-motion="off"]) .pw-btn-primary:hover:not(:disabled) { transform: none; }
   }
 `;
 

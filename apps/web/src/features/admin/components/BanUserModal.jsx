@@ -85,13 +85,13 @@ const CSS = `
   .bum-body { padding: 24px 24px 16px; }
   .bum-title {
     margin: 0 0 8px;
-    font-size: 17px; font-weight: 700;
+    font-size: calc(17px * var(--font-scale, 1)); font-weight: 700;
     color: #EEF0F5;
     letter-spacing: -.01em;
   }
   .bum-desc {
     margin: 0 0 18px;
-    font-size: 13px; line-height: 1.6;
+    font-size: calc(13px * var(--font-scale, 1)); line-height: 1.6;
     color: #949CAB;
     font-family: 'JetBrains Mono', ui-monospace, monospace;
   }
@@ -99,7 +99,7 @@ const CSS = `
   .bum-label {
     display: block; margin-bottom: 6px;
     font-family: 'JetBrains Mono', ui-monospace, monospace;
-    font-size: 10px; font-weight: 700;
+    font-size: calc(10px * var(--font-scale, 1)); font-weight: 700;
     letter-spacing: .14em; text-transform: uppercase;
     color: #5B6474;
   }
@@ -110,7 +110,7 @@ const CSS = `
     border-radius: 10px;
     color: #EEF0F5;
     font-family: 'JetBrains Mono', ui-monospace, monospace;
-    font-size: 13px;
+    font-size: calc(13px * var(--font-scale, 1));
     outline: none;
     box-sizing: border-box;
     resize: vertical;
@@ -131,7 +131,7 @@ const CSS = `
     padding: 9px 18px;
     border-radius: 10px;
     font-family: 'JetBrains Mono', ui-monospace, monospace;
-    font-size: 11.5px; font-weight: 700;
+    font-size: calc(11.5px * var(--font-scale, 1)); font-weight: 700;
     cursor: pointer;
     border: 1px solid transparent;
     transition: all .18s;
@@ -150,6 +150,11 @@ const CSS = `
   .bum-confirm:hover:not(:disabled) { transform: translateY(-1px); }
   .bum-btn:disabled { opacity: .4; cursor: not-allowed; }
 
+  :root[data-density="compact"] .bum-body { padding: 16px 18px 12px; }
+  :root[data-density="compact"] .bum-textarea { padding: 7px 10px; border-radius: 8px; }
+  :root[data-density="compact"] .bum-foot { padding: 10px 18px; gap: 8px; }
+  :root[data-density="compact"] .bum-btn { padding: 7px 14px; border-radius: 8px; }
+
   @keyframes bumFade { from { opacity: 0; } to { opacity: 1; } }
   @keyframes bumIn {
     from { opacity: 0; transform: translateY(-10px) scale(.97); }
@@ -159,8 +164,17 @@ const CSS = `
     0%   { background-position: 0% 50%; }
     100% { background-position: 200% 50%; }
   }
+  :root[data-motion="reduced"] .bum-overlay,
+  :root[data-motion="reduced"] .bum-modal,
+  :root[data-motion="reduced"] .bum-modal::before { animation: none !important; }
+  :root[data-motion="reduced"] .bum-btn,
+  :root[data-motion="reduced"] .bum-textarea { transition: none !important; }
+
   @media (prefers-reduced-motion: reduce) {
-    .bum-overlay, .bum-modal, .bum-modal::before { animation: none !important; }
-    .bum-btn, .bum-textarea { transition: none !important; }
+    :root:not([data-reduce-motion="off"]) .bum-overlay,
+    :root:not([data-reduce-motion="off"]) .bum-modal,
+    :root:not([data-reduce-motion="off"]) .bum-modal::before { animation: none !important; }
+    :root:not([data-reduce-motion="off"]) .bum-btn,
+    :root:not([data-reduce-motion="off"]) .bum-textarea { transition: none !important; }
   }
 `;

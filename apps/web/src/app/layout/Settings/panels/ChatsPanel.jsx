@@ -72,7 +72,7 @@ function BlockedUsersSection() {
           <span
             style={{
               fontFamily: "'JetBrains Mono', ui-monospace, monospace",
-              fontSize: 12.5,
+              fontSize: 'calc(12.5px * var(--font-scale, 1))',
               color: 'var(--ink-2)',
               letterSpacing: '.01em',
             }}
@@ -107,7 +107,7 @@ function BlockedUsersSection() {
                   border: '1px solid rgba(255,255,255,.1)',
                   color: 'var(--ink-2)',
                   fontFamily: "'JetBrains Mono', ui-monospace, monospace",
-                  fontSize: 12,
+                  fontSize: 'calc(12px * var(--font-scale, 1))',
                   fontWeight: 700,
                   display: 'inline-flex',
                   alignItems: 'center',
@@ -133,7 +133,7 @@ function BlockedUsersSection() {
               <div style={{ flex: 1, minWidth: 0 }}>
                 <div
                   style={{
-                    fontSize: 13,
+                    fontSize: 'calc(13px * var(--font-scale, 1))',
                     fontWeight: 600,
                     color: 'var(--ink-1)',
                     overflow: 'hidden',
@@ -146,7 +146,7 @@ function BlockedUsersSection() {
                 <div
                   style={{
                     fontFamily: "'JetBrains Mono', ui-monospace, monospace",
-                    fontSize: 11,
+                    fontSize: 'calc(11px * var(--font-scale, 1))',
                     color: 'var(--ink-3)',
                     overflow: 'hidden',
                     textOverflow: 'ellipsis',

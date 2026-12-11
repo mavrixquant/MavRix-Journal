@@ -67,14 +67,14 @@ const CSS = `
   .lim-title {
     margin: 0;
     font-family: var(--font-display, 'Outfit', system-ui, sans-serif);
-    font-size: 18px;
+    font-size: calc(18px * var(--font-scale, 1));
     font-weight: 700;
     letter-spacing: -.02em;
     color: #EEF0F5;
   }
   .lim-sub {
     margin: 5px 0 0;
-    font-size: 12px;
+    font-size: calc(12px * var(--font-scale, 1));
     color: var(--ink-2);
     line-height: 1.5;
   }
@@ -133,7 +133,7 @@ const CSS = `
     margin: 0;
   }
   .lim-card-title {
-    font-size: 13px;
+    font-size: calc(13px * var(--font-scale, 1));
     font-weight: 600;
     color: #C5C9D3;
     cursor: pointer;
@@ -143,7 +143,7 @@ const CSS = `
   }
   .lim-desc {
     margin: 6px 0 0 25px;
-    font-size: 11px;
+    font-size: calc(11px * var(--font-scale, 1));
     color: var(--ink-2);
     line-height: 1.55;
   }
@@ -158,7 +158,7 @@ const CSS = `
     border: 1px solid rgba(255,255,255,.1);
     border-radius: 6px;
     font-family: 'JetBrains Mono', ui-monospace, monospace;
-    font-size: 12px;
+    font-size: calc(12px * var(--font-scale, 1));
     text-align: center;
     padding: 5px 6px;
     outline: none;
@@ -178,11 +178,11 @@ const CSS = `
   .lim-num.negative:enabled { color: var(--loss); }
   .lim-unit {
     font-family: 'JetBrains Mono', ui-monospace, monospace;
-    font-size: 11px;
+    font-size: calc(11px * var(--font-scale, 1));
     color: var(--ink-2);
   }
   .lim-sign {
-    font-size: 11px;
+    font-size: calc(11px * var(--font-scale, 1));
     font-weight: 700;
   }
   .lim-sign.plus { color: var(--win); }
@@ -200,7 +200,7 @@ const CSS = `
     padding: 9px 18px;
     border-radius: 9px;
     font-family: 'JetBrains Mono', ui-monospace, monospace;
-    font-size: 11.5px;
+    font-size: calc(11.5px * var(--font-scale, 1));
     font-weight: 700;
     letter-spacing: .02em;
     cursor: pointer;
@@ -242,6 +242,21 @@ const CSS = `
   @keyframes limGrad {
     0%   { background-position: 0% 50%; }
     100% { background-position: 200% 50%; }
+  }
+  :root[data-density="compact"] .lim-head { padding: 14px 18px 12px; }
+  :root[data-density="compact"] .lim-body { padding: 14px 18px; gap: 8px; }
+  :root[data-density="compact"] .lim-card { padding: 9px 12px; }
+  :root[data-density="compact"] .lim-foot { padding: 11px 18px; }
+  :root[data-density="compact"] .lim-btn { padding: 7px 14px; }
+  :root[data-motion="reduced"] .lim-overlay,
+  :root[data-motion="reduced"] .lim-modal,
+  :root[data-motion="reduced"] .lim-modal::before { animation: none !important; }
+  :root[data-motion="reduced"] .lim-modal * { transition: none !important; }
+  @media (prefers-reduced-motion: reduce) {
+    :root:not([data-reduce-motion="off"]) .lim-overlay,
+    :root:not([data-reduce-motion="off"]) .lim-modal,
+    :root:not([data-reduce-motion="off"]) .lim-modal::before { animation: none !important; }
+    :root:not([data-reduce-motion="off"]) .lim-modal * { transition: none !important; }
   }
 `;
 

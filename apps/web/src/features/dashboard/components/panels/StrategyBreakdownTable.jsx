@@ -249,7 +249,7 @@ export default function StrategyBreakdownTable() {
           minHeight: 200,
           color: '#5B6474',
           fontFamily: "'JetBrains Mono', monospace",
-          fontSize: 12,
+          fontSize: 'calc(12px * var(--font-scale, 1))',
           border: '1px dashed rgba(255,255,255,.08)',
           borderRadius: 10,
           background: 'rgba(16,18,23,.55)',

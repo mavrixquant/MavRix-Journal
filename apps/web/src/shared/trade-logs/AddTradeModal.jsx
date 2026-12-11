@@ -172,14 +172,14 @@ const CSS = `
     background-size: 200% 100%;
     animation: atGrad 4s linear infinite;
   }
-  .at-title { font-family: var(--font-display, 'Outfit', system-ui, sans-serif); font-size: 16px; font-weight: 700; margin: 0; letter-spacing: -.015em; }
+  .at-title { font-family: var(--font-display, 'Outfit', system-ui, sans-serif); font-size: calc(16px * var(--font-scale, 1)); font-weight: 700; margin: 0; letter-spacing: -.015em; }
   .at-sub {
-    margin: 4px 0 0; font-size: 11.5px; color: var(--ink-2);
+    margin: 4px 0 0; font-size: calc(11.5px * var(--font-scale, 1)); color: var(--ink-2);
     font-family: 'JetBrains Mono', ui-monospace, monospace;
   }
   .at-close {
     background: none; border: none; color: var(--ink-2);
-    font-size: 15px; cursor: pointer; padding: 6px; border-radius: 8px;
+    font-size: calc(15px * var(--font-scale, 1)); cursor: pointer; padding: 6px; border-radius: 8px;
     transition: all .2s;
   }
   .at-close:hover:not(:disabled) { color: var(--accent); background: color-mix(in srgb, var(--accent) 8%, transparent); }
@@ -195,7 +195,7 @@ const CSS = `
   .at-label {
     display: block; margin-bottom: 6px;
     font-family: 'JetBrains Mono', ui-monospace, monospace;
-    font-size: 10px; font-weight: 700; letter-spacing: .14em;
+    font-size: calc(10px * var(--font-scale, 1)); font-weight: 700; letter-spacing: .14em;
     text-transform: uppercase; color: var(--ink-3);
   }
   .at-label .req { color: var(--accent); margin-left: 3px; }
@@ -209,7 +209,7 @@ const CSS = `
     background: rgba(6,7,9,.7);
     border: 1px solid rgba(255,255,255,.1);
     border-radius: 10px; color: var(--ink-1);
-    font-size: 13px; font-family: 'JetBrains Mono', ui-monospace, monospace;
+    font-size: calc(13px * var(--font-scale, 1)); font-family: 'JetBrains Mono', ui-monospace, monospace;
     outline: none; box-sizing: border-box; transition: all .2s;
   }
   .at-input::placeholder, .at-textarea::placeholder { color: var(--ink-3); }
@@ -243,7 +243,7 @@ const CSS = `
   }
   .at-section-title {
     font-family: 'JetBrains Mono', ui-monospace, monospace;
-    font-size: 10px; font-weight: 700; letter-spacing: .14em;
+    font-size: calc(10px * var(--font-scale, 1)); font-weight: 700; letter-spacing: .14em;
     text-transform: uppercase; color: var(--accent);
   }
   .at-section-head {
@@ -251,7 +251,7 @@ const CSS = `
   }
   .at-score-summary {
     font-family: 'JetBrains Mono', ui-monospace, monospace;
-    font-size: 11px; color: var(--ink-2); font-variant-numeric: tabular-nums;
+    font-size: calc(11px * var(--font-scale, 1)); color: var(--ink-2); font-variant-numeric: tabular-nums;
   }
   .at-score-row {
     display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 6px;
@@ -261,7 +261,7 @@ const CSS = `
     border: 1px solid rgba(255,255,255,.1);
     background: rgba(6,7,9,.7); color: var(--ink-2);
     font-family: 'JetBrains Mono', ui-monospace, monospace;
-    font-size: 12px; font-weight: 700; font-variant-numeric: tabular-nums;
+    font-size: calc(12px * var(--font-scale, 1)); font-weight: 700; font-variant-numeric: tabular-nums;
     cursor: pointer; transition: border-color .15s, background-color .15s, color .15s;
     display: flex; align-items: center; justify-content: center; gap: 5px;
     white-space: nowrap;
@@ -284,7 +284,7 @@ const CSS = `
   .at-tag-sub {
     display: block; margin-bottom: 6px;
     font-family: 'JetBrains Mono', ui-monospace, monospace;
-    font-size: 10px; font-weight: 600; color: var(--ink-3);
+    font-size: calc(10px * var(--font-scale, 1)); font-weight: 600; color: var(--ink-3);
   }
   .at-tag-grid { display: flex; flex-wrap: wrap; gap: 6px; }
   .at-tag-btn {
@@ -292,7 +292,7 @@ const CSS = `
     border: 1px solid rgba(255,255,255,.1);
     background: rgba(6,7,9,.65); color: var(--ink-2);
     font-family: 'JetBrains Mono', ui-monospace, monospace;
-    font-size: 11px; font-weight: 600; white-space: nowrap; shrink: 0;
+    font-size: calc(11px * var(--font-scale, 1)); font-weight: 600; white-space: nowrap; shrink: 0;
     cursor: pointer; transition: border-color .15s, background-color .15s, color .15s;
   }
   .at-tag-btn:hover:not(:disabled):not(.is-active) {
@@ -312,7 +312,7 @@ const CSS = `
     background: rgba(255,255,255,.02);
     border: 1px dashed rgba(255,255,255,.12);
     font-family: 'JetBrains Mono', monospace;
-    font-size: 11.5px;
+    font-size: calc(11.5px * var(--font-scale, 1));
     color: var(--ink-2);
     cursor: pointer;
     transition: border-color .15s, background-color .15s;
@@ -324,7 +324,7 @@ const CSS = `
   .at-field-hint {
     margin: 6px 0 0;
     font-family: 'JetBrains Mono', ui-monospace, monospace;
-    font-size: 10.5px;
+    font-size: calc(10.5px * var(--font-scale, 1));
     color: var(--ink-3);
     line-height: 1.55;
     letter-spacing: .01em;
@@ -349,7 +349,7 @@ const CSS = `
   }
   .at-r-head-label {
     font-family: 'JetBrains Mono', ui-monospace, monospace;
-    font-size: 9.5px;
+    font-size: calc(9.5px * var(--font-scale, 1));
     font-weight: 700;
     letter-spacing: .14em;
     text-transform: uppercase;
@@ -370,7 +370,7 @@ const CSS = `
     background: transparent;
     color: var(--ink-2);
     font-family: 'JetBrains Mono', ui-monospace, monospace;
-    font-size: 10.5px;
+    font-size: calc(10.5px * var(--font-scale, 1));
     font-weight: 600;
     cursor: pointer;
     transition: all .15s;
@@ -392,7 +392,7 @@ const CSS = `
     background: rgba(255,255,255,.015);
     border: 1px dashed rgba(255,255,255,.1);
     font-family: 'JetBrains Mono', ui-monospace, monospace;
-    font-size: 11px;
+    font-size: calc(11px * var(--font-scale, 1));
     color: var(--ink-3);
     line-height: 1.55;
     text-align: center;
@@ -402,7 +402,7 @@ const CSS = `
     flex-direction: column;
     gap: 6px;
     font-family: 'JetBrains Mono', ui-monospace, monospace;
-    font-size: 11.5px;
+    font-size: calc(11.5px * var(--font-scale, 1));
   }
   .at-r-row {
     display: flex;
@@ -412,7 +412,7 @@ const CSS = `
   }
   .at-r-label {
     font-family: 'JetBrains Mono', ui-monospace, monospace;
-    font-size: 9.5px;
+    font-size: calc(9.5px * var(--font-scale, 1));
     font-weight: 700;
     letter-spacing: .14em;
     text-transform: uppercase;
@@ -422,7 +422,7 @@ const CSS = `
     padding: 3px 10px;
     border-radius: 5px;
     font-family: 'JetBrains Mono', ui-monospace, monospace;
-    font-size: 10.5px;
+    font-size: calc(10.5px * var(--font-scale, 1));
     font-weight: 700;
     border: 1px solid;
     letter-spacing: .04em;
@@ -433,7 +433,7 @@ const CSS = `
     border: 1px solid rgba(244,88,102,.28);
     color: #FF8A95;
     font-family: 'JetBrains Mono', ui-monospace, monospace;
-    font-size: 11.5px; line-height: 1.55;
+    font-size: calc(11.5px * var(--font-scale, 1)); line-height: 1.55;
   }
   .at-foot {
     padding: 14px 22px; border-top: 1px solid var(--line-soft);
@@ -446,7 +446,7 @@ const CSS = `
     border: 1px solid rgba(255,255,255,.1);
     background: rgba(255,255,255,.03); color: var(--ink-2);
     font-family: 'JetBrains Mono', ui-monospace, monospace;
-    font-size: 11.5px; font-weight: 600; letter-spacing: .02em;
+    font-size: calc(11.5px * var(--font-scale, 1)); font-weight: 600; letter-spacing: .02em;
     cursor: pointer; transition: all .22s var(--ease-out, cubic-bezier(0.16, 1, 0.3, 1));
     white-space: nowrap;
   }
@@ -517,10 +517,48 @@ const CSS = `
   @media (max-width: 560px) {
     .at-grid-2, .at-grid-3 { grid-template-columns: 1fr; }
   }
+  :root[data-density="compact"] .at-head { padding: 13px 16px 10px; }
+  :root[data-density="compact"] .at-body { padding: 14px 16px; gap: 10px; }
+  :root[data-density="compact"] .at-section { padding: 10px 12px; gap: 8px; }
+  :root[data-density="compact"] .at-input,
+  :root[data-density="compact"] .at-select,
+  :root[data-density="compact"] .at-textarea { padding: 7px 10px; border-radius: 8px; }
+  :root[data-density="compact"] .at-score-btn { min-height: 32px; padding: 4px 6px; }
+  :root[data-density="compact"] .at-tag-btn { height: 26px; padding: 0 9px; }
+  :root[data-density="compact"] .at-foot { padding: 10px 16px; gap: 8px; }
+  :root[data-density="compact"] .at-btn { padding: 7px 12px; border-radius: 8px; }
+  :root[data-density="compact"] .at-btn-primary { padding: 7px 14px; }
+
+  :root[data-motion="reduced"] .at-overlay,
+  :root[data-motion="reduced"] .at-modal,
+  :root[data-motion="reduced"] .at-head::before,
+  :root[data-motion="reduced"] .at-btn-primary::after { animation: none !important; }
+  :root[data-motion="reduced"] .at-spinner { animation-duration: 1.6s; }
+  :root[data-motion="reduced"] .at-btn,
+  :root[data-motion="reduced"] .at-btn-primary,
+  :root[data-motion="reduced"] .at-close,
+  :root[data-motion="reduced"] .at-input,
+  :root[data-motion="reduced"] .at-select,
+  :root[data-motion="reduced"] .at-textarea,
+  :root[data-motion="reduced"] .at-score-btn,
+  :root[data-motion="reduced"] .at-tag-btn,
+  :root[data-motion="reduced"] .at-r-target { transition: none !important; }
+
   @media (prefers-reduced-motion: reduce) {
-    .at-head::before, .at-btn-primary::after { animation: none !important; }
-    .at-spinner { animation-duration: 1.6s; }
-    .at-btn, .at-btn-primary { transition: none !important; }
+    :root:not([data-reduce-motion="off"]) .at-overlay,
+    :root:not([data-reduce-motion="off"]) .at-modal,
+    :root:not([data-reduce-motion="off"]) .at-head::before,
+    :root:not([data-reduce-motion="off"]) .at-btn-primary::after { animation: none !important; }
+    :root:not([data-reduce-motion="off"]) .at-spinner { animation-duration: 1.6s; }
+    :root:not([data-reduce-motion="off"]) .at-btn,
+    :root:not([data-reduce-motion="off"]) .at-btn-primary,
+    :root:not([data-reduce-motion="off"]) .at-close,
+    :root:not([data-reduce-motion="off"]) .at-input,
+    :root:not([data-reduce-motion="off"]) .at-select,
+    :root:not([data-reduce-motion="off"]) .at-textarea,
+    :root:not([data-reduce-motion="off"]) .at-score-btn,
+    :root:not([data-reduce-motion="off"]) .at-tag-btn,
+    :root:not([data-reduce-motion="off"]) .at-r-target { transition: none !important; }
   }
 `;
 

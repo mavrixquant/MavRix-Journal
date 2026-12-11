@@ -106,12 +106,12 @@ const CSS = `
   .cdm-body { padding: 24px 24px 12px; }
   .cdm-title {
     margin: 0 0 8px;
-    font-size: 17px; font-weight: 700;
+    font-size: calc(17px * var(--font-scale, 1)); font-weight: 700;
     letter-spacing: -.01em; color: #EEF0F5;
   }
   .cdm-desc {
     margin: 0 0 18px;
-    font-size: 13px; line-height: 1.6;
+    font-size: calc(13px * var(--font-scale, 1)); line-height: 1.6;
     color: #949CAB;
     font-family: 'JetBrains Mono', ui-monospace, monospace;
     letter-spacing: .005em;
@@ -119,7 +119,7 @@ const CSS = `
   .cdm-label {
     display: block; margin-bottom: 6px;
     font-family: 'JetBrains Mono', ui-monospace, monospace;
-    font-size: 10px; font-weight: 700;
+    font-size: calc(10px * var(--font-scale, 1)); font-weight: 700;
     letter-spacing: .14em; text-transform: uppercase;
     color: #5B6474;
   }
@@ -128,7 +128,7 @@ const CSS = `
     padding: 1px 6px; margin-left: 4px;
     background: rgba(255,255,255,.04);
     border-radius: 4px;
-    font-size: 10.5px;
+    font-size: calc(10.5px * var(--font-scale, 1));
     letter-spacing: 0;
     text-transform: none;
   }
@@ -139,7 +139,7 @@ const CSS = `
     border-radius: 10px;
     color: #EEF0F5;
     font-family: 'JetBrains Mono', ui-monospace, monospace;
-    font-size: 13px;
+    font-size: calc(13px * var(--font-scale, 1));
     outline: none;
     box-sizing: border-box;
     transition: all .18s;
@@ -158,7 +158,7 @@ const CSS = `
     padding: 9px 18px;
     border-radius: 10px;
     font-family: 'JetBrains Mono', ui-monospace, monospace;
-    font-size: 11.5px; font-weight: 700;
+    font-size: calc(11.5px * var(--font-scale, 1)); font-weight: 700;
     letter-spacing: .02em;
     cursor: pointer;
     border: 1px solid transparent;
@@ -182,6 +182,11 @@ const CSS = `
   .cdm-confirm:hover:not(:disabled) { transform: translateY(-1px); }
   .cdm-btn:disabled { opacity: .4; cursor: not-allowed; transform: none; }
 
+  :root[data-density="compact"] .cdm-body { padding: 16px 18px 10px; }
+  :root[data-density="compact"] .cdm-input { padding: 7px 10px; border-radius: 8px; }
+  :root[data-density="compact"] .cdm-foot { padding: 11px 18px; gap: 8px; }
+  :root[data-density="compact"] .cdm-btn { padding: 7px 14px; border-radius: 8px; }
+
   @keyframes cdmFade { from { opacity: 0; } to { opacity: 1; } }
   @keyframes cdmIn {
     from { opacity: 0; transform: translateY(-10px) scale(.97); }
@@ -191,8 +196,17 @@ const CSS = `
     0%   { background-position: 0% 50%; }
     100% { background-position: 200% 50%; }
   }
+  :root[data-motion="reduced"] .cdm-overlay,
+  :root[data-motion="reduced"] .cdm-modal,
+  :root[data-motion="reduced"] .cdm-modal::before { animation: none !important; }
+  :root[data-motion="reduced"] .cdm-btn,
+  :root[data-motion="reduced"] .cdm-input { transition: none !important; }
+
   @media (prefers-reduced-motion: reduce) {
-    .cdm-overlay, .cdm-modal, .cdm-modal::before { animation: none !important; }
-    .cdm-btn, .cdm-input { transition: none !important; }
+    :root:not([data-reduce-motion="off"]) .cdm-overlay,
+    :root:not([data-reduce-motion="off"]) .cdm-modal,
+    :root:not([data-reduce-motion="off"]) .cdm-modal::before { animation: none !important; }
+    :root:not([data-reduce-motion="off"]) .cdm-btn,
+    :root:not([data-reduce-motion="off"]) .cdm-input { transition: none !important; }
   }
 `;

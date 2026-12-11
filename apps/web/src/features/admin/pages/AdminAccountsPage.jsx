@@ -25,7 +25,7 @@ const CSS = `
     border: 1px solid rgba(255,255,255,.1);
     border-radius: 10px; color: #EEF0F5;
     font-family: 'JetBrains Mono', ui-monospace, monospace;
-    font-size: 12.5px; outline: none; box-sizing: border-box;
+    font-size: calc(12.5px * var(--font-scale, 1)); outline: none; box-sizing: border-box;
   }
   .aap-search input:focus { border-color: var(--accent); box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 15%, transparent); }
   .aap-search-icon {
@@ -43,7 +43,7 @@ const CSS = `
     padding: 6px 12px; border-radius: 7px; border: none;
     background: transparent; color: #949CAB;
     font-family: 'JetBrains Mono', ui-monospace, monospace;
-    font-size: 11px; font-weight: 600;
+    font-size: calc(11px * var(--font-scale, 1)); font-weight: 600;
     cursor: pointer; transition: all .18s;
   }
   .aap-seg-btn:hover { color: #EEF0F5; background: rgba(255,255,255,.04); }
@@ -63,11 +63,11 @@ const CSS = `
     width: 100%; border-collapse: collapse;
     font-family: 'JetBrains Mono', ui-monospace, monospace;
     font-variant-numeric: tabular-nums;
-    font-size: 12px;
+    font-size: calc(12px * var(--font-scale, 1));
   }
   .aap-th {
     padding: 11px 14px; text-align: left;
-    font-size: 10px; font-weight: 700;
+    font-size: calc(10px * var(--font-scale, 1)); font-weight: 700;
     letter-spacing: .08em; text-transform: uppercase;
     color: #949CAB; background: rgba(0,0,0,.22);
     border-bottom: 1px solid rgba(255,255,255,.08);
@@ -85,17 +85,17 @@ const CSS = `
   .aap-td.right { text-align: right; }
 
   .aap-name { font-weight: 600; color: #EEF0F5; }
-  .aap-sub  { color: #949CAB; font-size: 11px; margin-top: 2px; }
+  .aap-sub  { color: #949CAB; font-size: calc(11px * var(--font-scale, 1)); margin-top: 2px; }
   .aap-link {
     color: var(--accent); text-decoration: none;
     font-weight: 600;
-    font-size: 11.5px;
+    font-size: calc(11.5px * var(--font-scale, 1));
   }
   .aap-link:hover { color: var(--accent-2); text-decoration: underline; }
 
   .aap-badge {
     display: inline-flex; padding: 2px 8px; border-radius: 5px;
-    font-size: 10px; font-weight: 700;
+    font-size: calc(10px * var(--font-scale, 1)); font-weight: 700;
     letter-spacing: .06em; text-transform: uppercase;
     border: 1px solid;
   }
@@ -129,7 +129,15 @@ const CSS = `
   .aap-loading {
     padding: 60px 24px; text-align: center;
     color: #949CAB; font-family: 'JetBrains Mono', ui-monospace, monospace;
-    font-size: 12.5px;
+    font-size: calc(12.5px * var(--font-scale, 1));
+  }
+  :root[data-density="compact"] .aap-root { gap: 12px; }
+  :root[data-density="compact"] .aap-th { padding: 8px 10px; }
+  :root[data-density="compact"] .aap-td { padding: 8px 10px; }
+  :root[data-density="compact"] .aap-seg-btn { padding: 4px 9px; }
+  :root[data-motion="reduced"] .aap-root * { transition: none !important; }
+  @media (prefers-reduced-motion: reduce) {
+    :root:not([data-reduce-motion="off"]) .aap-root * { transition: none !important; }
   }
 `;
 

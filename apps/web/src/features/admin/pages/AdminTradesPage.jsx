@@ -27,7 +27,7 @@ const CSS = `
     border: 1px solid rgba(255,255,255,.1);
     border-radius: 10px; color: #EEF0F5;
     font-family: 'JetBrains Mono', ui-monospace, monospace;
-    font-size: 12.5px; outline: none; box-sizing: border-box;
+    font-size: calc(12.5px * var(--font-scale, 1)); outline: none; box-sizing: border-box;
     transition: border-color .18s cubic-bezier(0.16, 1, 0.3, 1), box-shadow .2s cubic-bezier(0.16, 1, 0.3, 1);
   }
   .atp-search input:focus { border-color: var(--accent); box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 15%, transparent); }
@@ -42,7 +42,7 @@ const CSS = `
     border-radius: 10px;
     color: #EEF0F5;
     font-family: 'JetBrains Mono', ui-monospace, monospace;
-    font-size: 12px;
+    font-size: calc(12px * var(--font-scale, 1));
     outline: none;
     box-sizing: border-box;
     color-scheme: dark;
@@ -59,10 +59,10 @@ const CSS = `
     box-shadow: 0 20px 50px -30px rgba(0,0,0,.9), inset 0 1px 0 rgba(255,255,255,.06);
     overflow: hidden;
   }
-  .atp-table { width: 100%; border-collapse: collapse; font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 11.5px; font-variant-numeric: tabular-nums; }
+  .atp-table { width: 100%; border-collapse: collapse; font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: calc(11.5px * var(--font-scale, 1)); font-variant-numeric: tabular-nums; }
   .atp-th {
     padding: 10px 12px; text-align: left;
-    font-size: 9.5px; font-weight: 700;
+    font-size: calc(9.5px * var(--font-scale, 1)); font-weight: 700;
     letter-spacing: .08em; text-transform: uppercase;
     color: #949CAB; background: #101217;
     border-bottom: 1px solid rgba(255,255,255,.08);
@@ -114,10 +114,22 @@ const CSS = `
   .atp-loading {
     padding: 60px 24px; text-align: center;
     color: #949CAB; font-family: 'JetBrains Mono', ui-monospace, monospace;
-    font-size: 12.5px;
+    font-size: calc(12.5px * var(--font-scale, 1));
   }
+  :root[data-density="compact"] .atp-root { gap: 12px; }
+  :root[data-density="compact"] .atp-search input { padding: 7px 10px 7px 32px; }
+  :root[data-density="compact"] .atp-input { padding: 7px 10px; }
+  :root[data-density="compact"] .atp-th { padding: 7px 10px; }
+  :root[data-density="compact"] .atp-td { padding: 7px 10px; }
+  :root[data-motion="reduced"] .atp-search input,
+  :root[data-motion="reduced"] .atp-input,
+  :root[data-motion="reduced"] .atp-tr,
+  :root[data-motion="reduced"] .atp-btn-icon { transition: none !important; }
   @media (prefers-reduced-motion: reduce) {
-    .atp-search input, .atp-input, .atp-tr, .atp-btn-icon { transition: none !important; }
+    :root:not([data-reduce-motion="off"]) .atp-search input,
+    :root:not([data-reduce-motion="off"]) .atp-input,
+    :root:not([data-reduce-motion="off"]) .atp-tr,
+    :root:not([data-reduce-motion="off"]) .atp-btn-icon { transition: none !important; }
   }
 `;
 
@@ -265,7 +277,7 @@ export default function AdminTradesPage() {
                       <td className={`atp-td ${dirCls}`}>{t.direction}</td>
                       <td className="atp-td">{t.symbol || '—'}</td>
                       <td className="atp-td">
-                        <span className="muted" style={{ fontSize: 11 }}>
+                        <span className="muted" style={{ fontSize: 'calc(11px * var(--font-scale, 1))' }}>
                           {t.account?.name || '—'}
                         </span>
                       </td>

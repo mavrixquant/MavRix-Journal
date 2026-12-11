@@ -54,11 +54,11 @@ const CSS = `
     color: var(--accent); flex-shrink: 0;
   }
   .afm2-head-meta { flex: 1; min-width: 0; }
-  .afm2-title { margin: 0; font-size: 15px; font-weight: 700; letter-spacing: -.01em; }
+  .afm2-title { margin: 0; font-size: calc(15px * var(--font-scale, 1)); font-weight: 700; letter-spacing: -.01em; }
   .afm2-sub {
     margin: 3px 0 0;
     font-family: 'JetBrains Mono', ui-monospace, monospace;
-    font-size: 10.5px; color: var(--ink-3); letter-spacing: .02em;
+    font-size: calc(10.5px * var(--font-scale, 1)); color: var(--ink-3); letter-spacing: .02em;
   }
   .afm2-close {
     display: inline-flex; align-items: center; justify-content: center;
@@ -81,7 +81,7 @@ const CSS = `
   .afm2-label {
     display: flex; align-items: center; justify-content: space-between;
     font-family: 'JetBrains Mono', ui-monospace, monospace;
-    font-size: 10px; font-weight: 700; letter-spacing: .14em;
+    font-size: calc(10px * var(--font-scale, 1)); font-weight: 700; letter-spacing: .14em;
     text-transform: uppercase; color: var(--ink-3);
   }
   .afm2-label-hint {
@@ -94,7 +94,7 @@ const CSS = `
     border: 1px solid rgba(255,255,255,.1);
     border-radius: 10px;
     color: var(--ink-1);
-    font-size: 13px;
+    font-size: calc(13px * var(--font-scale, 1));
     font-family: 'JetBrains Mono', ui-monospace, monospace;
     outline: none; box-sizing: border-box;
     transition: border-color .18s, box-shadow .2s;
@@ -120,7 +120,7 @@ const CSS = `
     border: 1px solid rgba(244,88,102,.3);
     color: #F45866;
     font-family: 'JetBrains Mono', ui-monospace, monospace;
-    font-size: 11.5px; line-height: 1.55;
+    font-size: calc(11.5px * var(--font-scale, 1)); line-height: 1.55;
   }
   .afm2-success {
     padding: 10px 12px; border-radius: 10px;
@@ -128,7 +128,7 @@ const CSS = `
     border: 1px solid rgba(24,212,158,.3);
     color: #18D49E;
     font-family: 'JetBrains Mono', ui-monospace, monospace;
-    font-size: 11.5px; line-height: 1.55;
+    font-size: calc(11.5px * var(--font-scale, 1)); line-height: 1.55;
   }
 
   .afm2-foot {
@@ -144,7 +144,7 @@ const CSS = `
     background: rgba(255,255,255,.03);
     color: var(--ink-2);
     font-family: 'JetBrains Mono', ui-monospace, monospace;
-    font-size: 11.5px; font-weight: 600; letter-spacing: .02em;
+    font-size: calc(11.5px * var(--font-scale, 1)); font-weight: 600; letter-spacing: .02em;
     cursor: pointer; transition: all .2s cubic-bezier(0.16, 1, 0.3, 1); white-space: nowrap;
   }
   .afm2-btn:hover:not(:disabled) {
@@ -177,9 +177,29 @@ const CSS = `
     0%   { background-position: 0% 50%; }
     100% { background-position: 200% 50%; }
   }
+  :root[data-density="compact"] .afm2-head { padding: 13px 16px 10px; gap: 10px; }
+  :root[data-density="compact"] .afm2-body { padding: 14px 16px; gap: 10px; }
+  :root[data-density="compact"] .afm2-input,
+  :root[data-density="compact"] .afm2-textarea { padding: 8px 10px; }
+  :root[data-density="compact"] .afm2-foot { padding: 10px 16px; gap: 8px; }
+  :root[data-density="compact"] .afm2-btn { padding: 7px 14px; }
+  :root[data-motion="reduced"] .afm2-overlay,
+  :root[data-motion="reduced"] .afm2-modal,
+  :root[data-motion="reduced"] .afm2-modal::before { animation: none !important; }
+  :root[data-motion="reduced"] .afm2-btn,
+  :root[data-motion="reduced"] .afm2-btn-primary,
+  :root[data-motion="reduced"] .afm2-close,
+  :root[data-motion="reduced"] .afm2-input,
+  :root[data-motion="reduced"] .afm2-textarea { transition: none !important; }
   @media (prefers-reduced-motion: reduce) {
-    .afm2-modal, .afm2-modal::before { animation: none !important; }
-    .afm2-btn, .afm2-btn-primary, .afm2-close { transition: none !important; }
+    :root:not([data-reduce-motion="off"]) .afm2-overlay,
+    :root:not([data-reduce-motion="off"]) .afm2-modal,
+    :root:not([data-reduce-motion="off"]) .afm2-modal::before { animation: none !important; }
+    :root:not([data-reduce-motion="off"]) .afm2-btn,
+    :root:not([data-reduce-motion="off"]) .afm2-btn-primary,
+    :root:not([data-reduce-motion="off"]) .afm2-close,
+    :root:not([data-reduce-motion="off"]) .afm2-input,
+    :root:not([data-reduce-motion="off"]) .afm2-textarea { transition: none !important; }
   }
 `;
 

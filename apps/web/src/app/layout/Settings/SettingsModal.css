@@ -71,7 +71,7 @@
 .settings-rail-eyebrow {
   display: block;
   font-family: var(--font-mono);
-  font-size: 9.5px;
+  font-size: calc(9.5px * var(--font-scale, 1));
   font-weight: 700;
   letter-spacing: .16em;
   text-transform: uppercase;
@@ -82,7 +82,7 @@
 .settings-rail-title {
   margin: 0;
   font-family: var(--font-display);
-  font-size: 16.5px;
+  font-size: calc(16.5px * var(--font-scale, 1));
   font-weight: 700;
   letter-spacing: -.015em;
   color: var(--ink-1);
@@ -116,7 +116,7 @@
   background: transparent;
   color: var(--ink-2);
   font-family: var(--font-sans);
-  font-size: 12.5px;
+  font-size: calc(12.5px * var(--font-scale, 1));
   font-weight: 500;
   letter-spacing: -.005em;
   cursor: pointer;
@@ -168,7 +168,7 @@
 .settings-pane-eyebrow {
   display: block;
   font-family: var(--font-mono);
-  font-size: 9.5px;
+  font-size: calc(9.5px * var(--font-scale, 1));
   font-weight: 700;
   letter-spacing: .16em;
   text-transform: uppercase;
@@ -179,7 +179,7 @@
 .settings-pane-title {
   margin: 0;
   font-family: var(--font-display);
-  font-size: 20px;
+  font-size: calc(20px * var(--font-scale, 1));
   font-weight: 700;
   letter-spacing: -.02em;
   color: var(--ink-1);
@@ -187,7 +187,7 @@
 }
 .settings-pane-sub {
   margin: 6px 0 0;
-  font-size: 12.5px;
+  font-size: calc(12.5px * var(--font-scale, 1));
   line-height: 1.55;
   color: var(--ink-2);
   font-family: var(--font-sans);
@@ -252,7 +252,7 @@
 .settings-section-title {
   margin: 0;
   font-family: var(--font-mono);
-  font-size: 10px;
+  font-size: calc(10px * var(--font-scale, 1));
   font-weight: 700;
   letter-spacing: .16em;
   text-transform: uppercase;
@@ -263,7 +263,7 @@
 .settings-hint {
   margin: 0;
   font-family: var(--font-mono);
-  font-size: 11.5px;
+  font-size: calc(11.5px * var(--font-scale, 1));
   color: var(--ink-2);
   line-height: 1.65;
   letter-spacing: .01em;
@@ -285,7 +285,7 @@
 
 .settings-field-label {
   font-family: var(--font-mono);
-  font-size: 10px;
+  font-size: calc(10px * var(--font-scale, 1));
   font-weight: 700;
   letter-spacing: .14em;
   text-transform: uppercase;
@@ -294,7 +294,7 @@
 }
 .settings-field-value {
   font-family: var(--font-mono);
-  font-size: 12.5px;
+  font-size: calc(12.5px * var(--font-scale, 1));
   font-weight: 600;
   color: var(--ink-1);
   text-align: right;
@@ -325,7 +325,7 @@
   flex: 1;
 }
 .settings-options-label {
-  font-size: 13px;
+  font-size: calc(13px * var(--font-scale, 1));
   font-weight: 600;
   color: var(--ink-1);
   letter-spacing: -.005em;
@@ -333,7 +333,7 @@
 }
 .settings-options-desc {
   font-family: var(--font-sans);
-  font-size: 12px;
+  font-size: calc(12px * var(--font-scale, 1));
   color: var(--ink-2);
   line-height: 1.5;
 }
@@ -394,7 +394,7 @@
   background: transparent;
   color: var(--ink-2);
   font-family: var(--font-mono);
-  font-size: 11px;
+  font-size: calc(11px * var(--font-scale, 1));
   font-weight: 600;
   letter-spacing: .02em;
   cursor: pointer;
@@ -463,7 +463,7 @@
   background: rgba(255,255,255,.035);
   color: var(--ink-1);
   font-family: var(--font-mono);
-  font-size: 11.5px;
+  font-size: calc(11.5px * var(--font-scale, 1));
   font-weight: 700;
   letter-spacing: .02em;
   cursor: pointer;
@@ -527,7 +527,7 @@
 }
 .settings-kv dt {
   font-family: var(--font-mono);
-  font-size: 11px;
+  font-size: calc(11px * var(--font-scale, 1));
   font-weight: 600;
   letter-spacing: .02em;
   color: var(--ink-3);
@@ -535,7 +535,7 @@
 .settings-kv dd {
   margin: 0;
   font-family: var(--font-mono);
-  font-size: 12px;
+  font-size: calc(12px * var(--font-scale, 1));
   color: var(--ink-1);
   word-break: break-all;
   font-variant-numeric: tabular-nums;
@@ -559,7 +559,7 @@
   border: 1px solid rgba(244,88,102,.28);
   color: #FDA4AF;
   font-family: var(--font-mono);
-  font-size: 11.5px;
+  font-size: calc(11.5px * var(--font-scale, 1));
   line-height: 1.55;
   letter-spacing: .01em;
 }
@@ -593,7 +593,7 @@
   justify-content: center;
   font-family: var(--font-mono);
   font-weight: 700;
-  font-size: 18px;
+  font-size: calc(18px * var(--font-scale, 1));
   color: var(--accent);
   object-fit: cover;
   box-shadow: 0 0 24px -8px var(--accent-soft2);
@@ -608,7 +608,7 @@
 }
 .settings-account-name {
   font-family: var(--font-display);
-  font-size: 16px;
+  font-size: calc(16px * var(--font-scale, 1));
   font-weight: 700;
   color: var(--ink-1);
   letter-spacing: -.015em;
@@ -616,7 +616,7 @@
 }
 .settings-account-email {
   font-family: var(--font-mono);
-  font-size: 11.5px;
+  font-size: calc(11.5px * var(--font-scale, 1));
   color: var(--ink-2);
   letter-spacing: .01em;
   word-break: break-all;
@@ -629,7 +629,7 @@
   padding: 3px 8px;
   border-radius: 5px;
   font-family: var(--font-mono);
-  font-size: 10px;
+  font-size: calc(10px * var(--font-scale, 1));
   font-weight: 700;
   letter-spacing: .06em;
   text-transform: uppercase;
@@ -664,7 +664,7 @@
   gap: 10px;
 }
 .settings-provider-name {
-  font-size: 13.5px;
+  font-size: calc(13.5px * var(--font-scale, 1));
   font-weight: 700;
   color: var(--ink-1);
   letter-spacing: -.005em;
@@ -677,7 +677,7 @@
   padding: 3px 8px;
   border-radius: 5px;
   font-family: var(--font-mono);
-  font-size: 10px;
+  font-size: calc(10px * var(--font-scale, 1));
   font-weight: 700;
   letter-spacing: .06em;
   text-transform: uppercase;
@@ -692,7 +692,7 @@
 .settings-provider-desc {
   margin: 0;
   font-family: var(--font-mono);
-  font-size: 12px;
+  font-size: calc(12px * var(--font-scale, 1));
   color: var(--ink-2);
   line-height: 1.65;
   letter-spacing: .01em;
@@ -721,7 +721,7 @@
   border: 1px solid var(--accent-soft2);
   color: var(--accent);
   font-family: var(--font-mono);
-  font-size: 10px;
+  font-size: calc(10px * var(--font-scale, 1));
   font-weight: 700;
   letter-spacing: .14em;
   text-transform: uppercase;
@@ -730,7 +730,7 @@
 .settings-placeholder-title {
   margin: 0;
   font-family: var(--font-display);
-  font-size: 17px;
+  font-size: calc(17px * var(--font-scale, 1));
   font-weight: 700;
   color: var(--ink-1);
   letter-spacing: -.015em;
@@ -738,7 +738,7 @@
 .settings-placeholder-desc {
   margin: 0;
   max-width: 420px;
-  font-size: 12.5px;
+  font-size: calc(12.5px * var(--font-scale, 1));
   line-height: 1.7;
   color: var(--ink-2);
   font-family: var(--font-mono);
@@ -759,17 +759,31 @@
   100% { background-position: 200% 50%; }
 }
 
+:root[data-motion="reduced"] .settings-modal::before,
+:root[data-motion="reduced"] .settings-overlay,
+:root[data-motion="reduced"] .settings-modal,
+:root[data-motion="reduced"] .settings-spin { animation: none !important; }
+:root[data-motion="reduced"] .settings-tab,
+:root[data-motion="reduced"] .settings-close,
+:root[data-motion="reduced"] .settings-btn,
+:root[data-motion="reduced"] .settings-switch,
+:root[data-motion="reduced"] .settings-switch::after,
+:root[data-motion="reduced"] .settings-color,
+:root[data-motion="reduced"] .settings-segmented-btn { transition: none !important; }
+:root[data-motion="reduced"] .settings-btn:hover,
+:root[data-motion="reduced"] .settings-color:hover { transform: none !important; }
+
 @media (prefers-reduced-motion: reduce) {
-  .settings-modal::before { animation: none !important; }
-  .settings-overlay,
-  .settings-modal { animation: none !important; }
-  .settings-tab,
-  .settings-close,
-  .settings-btn,
-  .settings-switch,
-  .settings-color,
-  .settings-segmented-btn { transition: none !important; }
-  .settings-spin { animation: none !important; }
+  :root:not([data-reduce-motion="off"]) .settings-modal::before { animation: none !important; }
+  :root:not([data-reduce-motion="off"]) .settings-overlay,
+  :root:not([data-reduce-motion="off"]) .settings-modal { animation: none !important; }
+  :root:not([data-reduce-motion="off"]) .settings-tab,
+  :root:not([data-reduce-motion="off"]) .settings-close,
+  :root:not([data-reduce-motion="off"]) .settings-btn,
+  :root:not([data-reduce-motion="off"]) .settings-switch,
+  :root:not([data-reduce-motion="off"]) .settings-color,
+  :root:not([data-reduce-motion="off"]) .settings-segmented-btn { transition: none !important; }
+  :root:not([data-reduce-motion="off"]) .settings-spin { animation: none !important; }
 }
 
 
@@ -803,11 +817,11 @@
   .settings-tab {
     flex-shrink: 0;
     padding: 7px 12px;
-    font-size: 11.5px;
+    font-size: calc(11.5px * var(--font-scale, 1));
   }
 
   .settings-pane-head { padding: 16px 18px 12px; }
-  .settings-pane-title { font-size: 17px; }
+  .settings-pane-title { font-size: calc(17px * var(--font-scale, 1)); }
 
   .settings-pane-body { padding: 16px 18px 22px; }
 
@@ -839,7 +853,7 @@
   background-position: right 10px center;
   color: var(--ink-1);
   font-family: var(--font-mono);
-  font-size: 12px;
+  font-size: calc(12px * var(--font-scale, 1));
   font-weight: 600;
   letter-spacing: .02em;
   outline: none;
@@ -863,13 +877,13 @@
   font-weight: 700;
   letter-spacing: .06em;
   text-transform: uppercase;
-  font-size: 10px;
+  font-size: calc(10px * var(--font-scale, 1));
 }
 .settings-select option {
   background: #0D0F14;
   color: var(--ink-1);
   font-family: var(--font-mono);
-  font-size: 13px;
+  font-size: calc(13px * var(--font-scale, 1));
   text-transform: none;
   letter-spacing: 0;
   padding: 6px 10px;
@@ -895,7 +909,7 @@
   background: #0A0B0E;
   color: var(--ink-1);
   font-family: var(--font-mono);
-  font-size: 12px;
+  font-size: calc(12px * var(--font-scale, 1));
   font-weight: 600;
   letter-spacing: .02em;
   cursor: pointer;
@@ -930,7 +944,7 @@
 }
 .settings-tz-trigger-offset {
   flex-shrink: 0;
-  font-size: 10.5px;
+  font-size: calc(10.5px * var(--font-scale, 1));
   font-weight: 700;
   letter-spacing: .04em;
   color: var(--accent);
@@ -991,7 +1005,7 @@
   outline: none;
   color: var(--ink-1);
   font-family: var(--font-mono);
-  font-size: 12.5px;
+  font-size: calc(12.5px * var(--font-scale, 1));
   min-width: 0;
 }
 .settings-tz-input::placeholder { color: var(--ink-3); }
@@ -1013,7 +1027,7 @@
   text-align: center;
   color: var(--ink-3);
   font-family: var(--font-mono);
-  font-size: 11.5px;
+  font-size: calc(11.5px * var(--font-scale, 1));
 }
 
 
@@ -1027,7 +1041,7 @@
   cursor: pointer;
   color: var(--ink-1);
   font-family: var(--font-mono);
-  font-size: 12.5px;
+  font-size: calc(12.5px * var(--font-scale, 1));
   user-select: none;
   transition: background-color .12s ease, border-color .12s ease;
   scroll-margin-top: 8px;
@@ -1070,7 +1084,7 @@
   color: var(--accent);
 }
 .settings-tz-item-sub {
-  font-size: 10px;
+  font-size: calc(10px * var(--font-scale, 1));
   color: var(--ink-3);
   letter-spacing: .02em;
   overflow: hidden;
@@ -1081,7 +1095,7 @@
 .settings-tz-item-offset {
   flex-shrink: 0;
   font-family: var(--font-mono);
-  font-size: 10.5px;
+  font-size: calc(10.5px * var(--font-scale, 1));
   font-weight: 700;
   letter-spacing: .03em;
   color: var(--ink-2);
@@ -1116,10 +1130,15 @@
   }
 }
 
+:root[data-motion="reduced"] .settings-tz-trigger,
+:root[data-motion="reduced"] .settings-tz-trigger-chevron,
+:root[data-motion="reduced"] .settings-tz-item,
+:root[data-motion="reduced"] .settings-text-input { transition: none !important; }
+
 @media (prefers-reduced-motion: reduce) {
-  .settings-tz-trigger,
-  .settings-tz-trigger-chevron,
-  .settings-tz-item { transition: none !important; }
+  :root:not([data-reduce-motion="off"]) .settings-tz-trigger,
+  :root:not([data-reduce-motion="off"]) .settings-tz-trigger-chevron,
+  :root:not([data-reduce-motion="off"]) .settings-tz-item { transition: none !important; }
 }
 
 
@@ -1134,7 +1153,7 @@
   border-radius: 9px;
   color: var(--ink-1);
   font-family: var(--font-mono);
-  font-size: 13px;
+  font-size: calc(13px * var(--font-scale, 1));
   outline: none;
   box-sizing: border-box;
   transition: border-color .18s ease, box-shadow .18s ease;
@@ -1160,8 +1179,66 @@
 }
 .settings-inline-hint {
   font-family: var(--font-mono);
-  font-size: 10.5px;
+  font-size: calc(10.5px * var(--font-scale, 1));
   color: var(--ink-3);
   letter-spacing: .01em;
   line-height: 1.5;
+}
+
+/* ------------------------------------------------------------------
+   Compact density adjustments inside Settings modal
+   ------------------------------------------------------------------ */
+:root[data-density="compact"] .settings-modal {
+  height: min(560px, calc(100dvh - 32px));
+  grid-template-columns: 204px 1fr;
+}
+:root[data-density="compact"] .settings-rail {
+  padding: 14px 8px 10px;
+  gap: 10px;
+}
+:root[data-density="compact"] .settings-rail-head {
+  padding: 0 8px 8px;
+}
+:root[data-density="compact"] .settings-tab {
+  padding: 7px 10px;
+}
+:root[data-density="compact"] .settings-pane-head {
+  padding: 15px 20px 12px;
+}
+:root[data-density="compact"] .settings-pane-body {
+  padding: 15px 20px 18px;
+}
+:root[data-density="compact"] .settings-section {
+  padding: 11px 14px;
+  gap: 8px;
+  margin-bottom: 10px;
+}
+:root[data-density="compact"] .settings-options-row {
+  padding: 9px 11px;
+  gap: 12px;
+}
+:root[data-density="compact"] .settings-field-row {
+  padding: 7px 10px;
+}
+:root[data-density="compact"] .settings-kv {
+  padding: 10px 12px;
+  gap: 6px 12px;
+}
+:root[data-density="compact"] .settings-btn {
+  padding: 7px 12px;
+}
+:root[data-density="compact"] .settings-segmented-btn {
+  padding: 5px 10px;
+}
+:root[data-density="compact"] .settings-color {
+  width: 30px;
+  height: 30px;
+}
+:root[data-density="compact"] .settings-account-head {
+  padding: 12px 14px;
+  margin-bottom: 12px;
+}
+:root[data-density="compact"] .settings-account-avatar {
+  width: 46px;
+  height: 46px;
 }

@@ -87,12 +87,12 @@ const CSS = `
   .mdp-kpi-text { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
   .mdp-kpi-label {
     font-family: 'JetBrains Mono', ui-monospace, monospace;
-    font-size: 9.5px; font-weight: 700; letter-spacing: .14em;
+    font-size: calc(9.5px * var(--font-scale, 1)); font-weight: 700; letter-spacing: .14em;
     text-transform: uppercase; color: #5B6474;
   }
   .mdp-kpi-value {
     font-family: 'JetBrains Mono', ui-monospace, monospace;
-    font-size: 20px; font-weight: 700; letter-spacing: -.01em; color: #EEF0F5;
+    font-size: calc(20px * var(--font-scale, 1)); font-weight: 700; letter-spacing: -.01em; color: #EEF0F5;
     line-height: 1.15;
     font-variant-numeric: tabular-nums;
   }
@@ -120,7 +120,7 @@ const CSS = `
     display: flex; flex-direction: column; gap: 4px;
   }
   .mdp-job-title {
-    font-size: 13px; font-weight: 700; color: #EEF0F5;
+    font-size: calc(13px * var(--font-scale, 1)); font-weight: 700; color: #EEF0F5;
     line-height: 1.25;
   }
   .mdp-job-title b {
@@ -129,7 +129,7 @@ const CSS = `
   }
   .mdp-job-title.is-err b { color: #F45866; }
   .mdp-job-sub {
-    font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 11px;
+    font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: calc(11px * var(--font-scale, 1));
     color: #949CAB; letter-spacing: .01em;
     font-variant-numeric: tabular-nums;
   }
@@ -148,7 +148,7 @@ const CSS = `
     display: inline-flex; align-items: center; gap: 6px;
     padding: 8px 14px; border-radius: 9px;
     font-family: 'JetBrains Mono', ui-monospace, monospace;
-    font-size: 11.5px; font-weight: 700; letter-spacing: .02em;
+    font-size: calc(11.5px * var(--font-scale, 1)); font-weight: 700; letter-spacing: .02em;
     border: 1px solid; cursor: pointer;
     transition: all .18s cubic-bezier(0.16, 1, 0.3, 1);
     white-space: nowrap;
@@ -169,7 +169,7 @@ const CSS = `
     padding: 8px 14px;
     border-radius: 9px;
     font-family: 'JetBrains Mono', ui-monospace, monospace;
-    font-size: 11.5px; font-weight: 700; letter-spacing: .02em;
+    font-size: calc(11.5px * var(--font-scale, 1)); font-weight: 700; letter-spacing: .02em;
     border: 1px solid rgba(255,255,255,.10);
     background: rgba(255,255,255,.03);
     color: #949CAB;
@@ -209,10 +209,10 @@ const CSS = `
     border-bottom: 1px solid rgba(255,255,255,.05);
     flex-wrap: wrap;
   }
-  .mdp-card-title { font-size: 13px; font-weight: 700; color: #EEF0F5; }
+  .mdp-card-title { font-size: calc(13px * var(--font-scale, 1)); font-weight: 700; color: #EEF0F5; }
   .mdp-card-note {
     margin-left: auto; font-family: 'JetBrains Mono', ui-monospace, monospace;
-    font-size: 10px; letter-spacing: .06em; text-transform: uppercase;
+    font-size: calc(10px * var(--font-scale, 1)); letter-spacing: .06em; text-transform: uppercase;
     color: var(--accent); opacity: .85;
   }
   .mdp-card-body { padding: 16px 18px; }
@@ -231,7 +231,7 @@ const CSS = `
   .mdp-field { display: flex; flex-direction: column; gap: 5px; min-width: 0; }
   .mdp-label {
     font-family: 'JetBrains Mono', ui-monospace, monospace;
-    font-size: 9.5px; font-weight: 700; letter-spacing: .14em;
+    font-size: calc(9.5px * var(--font-scale, 1)); font-weight: 700; letter-spacing: .14em;
     text-transform: uppercase; color: #5B6474;
   }
   .mdp-input, .mdp-select {
@@ -239,7 +239,7 @@ const CSS = `
     background: rgba(6,7,9,.65);
     border: 1px solid rgba(255,255,255,.1);
     border-radius: 10px; color: #EEF0F5;
-    font-size: 12.5px;
+    font-size: calc(12.5px * var(--font-scale, 1));
     font-family: 'JetBrains Mono', ui-monospace, monospace;
     font-variant-numeric: tabular-nums;
     outline: none; box-sizing: border-box; color-scheme: dark;
@@ -262,7 +262,7 @@ const CSS = `
     display: inline-flex; align-items: center; gap: 7px;
     padding: 10px 20px; border-radius: 10px; border: none;
     font-family: 'JetBrains Mono', ui-monospace, monospace;
-    font-size: 11.5px; font-weight: 700; letter-spacing: .02em;
+    font-size: calc(11.5px * var(--font-scale, 1)); font-weight: 700; letter-spacing: .02em;
     cursor: pointer;
     transition: transform .25s cubic-bezier(0.16, 1, 0.3, 1), box-shadow .3s cubic-bezier(0.16, 1, 0.3, 1);
     white-space: nowrap;
@@ -296,12 +296,12 @@ const CSS = `
   /* ---------- Table ---------- */
   .mdp-table {
     width: 100%; border-collapse: collapse;
-    font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 11.5px;
+    font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: calc(11.5px * var(--font-scale, 1));
     font-variant-numeric: tabular-nums;
   }
   .mdp-th {
     padding: 10px 12px; text-align: left;
-    font-size: 9.5px; font-weight: 700; letter-spacing: .08em;
+    font-size: calc(9.5px * var(--font-scale, 1)); font-weight: 700; letter-spacing: .08em;
     text-transform: uppercase; color: #949CAB;
     background: #101217;
     border-bottom: 1px solid rgba(255,255,255,.08);
@@ -357,7 +357,7 @@ const CSS = `
   .mdp-group-chevron { flex-shrink: 0; color: #949CAB; }
   .mdp-group-label {
     font-family: 'JetBrains Mono', ui-monospace, monospace;
-    font-size: 12.5px;
+    font-size: calc(12.5px * var(--font-scale, 1));
     font-weight: 800;
     letter-spacing: 0.06em;
     color: var(--accent);
@@ -365,7 +365,7 @@ const CSS = `
   }
   .mdp-group-meta {
     font-family: 'JetBrains Mono', ui-monospace, monospace;
-    font-size: 11px;
+    font-size: calc(11px * var(--font-scale, 1));
     font-weight: 500;
     color: #949CAB;
     overflow: hidden;
@@ -388,13 +388,13 @@ const CSS = `
     border-radius: 5px;
     background: rgba(255,255,255,.05);
     border: 1px solid rgba(255,255,255,.1);
-    font-size: 10.5px; font-weight: 700; letter-spacing: .06em;
+    font-size: calc(10.5px * var(--font-scale, 1)); font-weight: 700; letter-spacing: .06em;
     text-transform: uppercase;
   }
   .mdp-status-pill {
     display: inline-flex; align-items: center; gap: 5px;
     padding: 2px 8px; border-radius: 5px;
-    font-size: 10px; font-weight: 700; letter-spacing: .06em;
+    font-size: calc(10px * var(--font-scale, 1)); font-weight: 700; letter-spacing: .06em;
     text-transform: uppercase; border: 1px solid;
   }
   .mdp-status-pill.ok {
@@ -455,17 +455,55 @@ const CSS = `
   .mdp-loading {
     padding: 60px 24px; text-align: center;
     color: #949CAB; font-family: 'JetBrains Mono', ui-monospace, monospace;
-    font-size: 12.5px;
+    font-size: calc(12.5px * var(--font-scale, 1));
     display: flex; flex-direction: column; align-items: center; gap: 14px;
   }
   .mdp-spin { animation: mdpSpin .8s linear infinite; }
   @keyframes mdpSpin { to { transform: rotate(360deg); } }
 
+  :root[data-density="compact"] .mdp-root { gap: 12px; }
+  :root[data-density="compact"] .mdp-kpis { gap: 10px; }
+  :root[data-density="compact"] .mdp-kpi { padding: 11px 14px; gap: 10px; }
+  :root[data-density="compact"] .mdp-job { padding: 9px 12px; gap: 10px; }
+  :root[data-density="compact"] .mdp-job-stop,
+  :root[data-density="compact"] .mdp-job-resume,
+  :root[data-density="compact"] .mdp-job-chunks { padding: 6px 11px; }
+  :root[data-density="compact"] .mdp-card-head { padding: 10px 14px; }
+  :root[data-density="compact"] .mdp-card-body { padding: 12px 14px; }
+  :root[data-density="compact"] .mdp-input,
+  :root[data-density="compact"] .mdp-select { padding: 7px 10px; }
+  :root[data-density="compact"] .mdp-select { padding-right: 30px; }
+  :root[data-density="compact"] .mdp-btn-import,
+  :root[data-density="compact"] .mdp-btn-stop { padding: 7px 14px; }
+  :root[data-density="compact"] .mdp-th { padding: 7px 10px; }
+  :root[data-density="compact"] .mdp-td { padding: 7px 10px; }
+  :root[data-density="compact"] .mdp-group-head { padding: 7px 10px; }
+
+  :root[data-motion="reduced"] .mdp-btn-import,
+  :root[data-motion="reduced"] .mdp-btn-stop,
+  :root[data-motion="reduced"] .mdp-icon-btn,
+  :root[data-motion="reduced"] .mdp-tr,
+  :root[data-motion="reduced"] .mdp-group-toggle,
+  :root[data-motion="reduced"] .mdp-job-stop,
+  :root[data-motion="reduced"] .mdp-job-chunks,
+  :root[data-motion="reduced"] .mdp-job-resume,
+  :root[data-motion="reduced"] .mdp-job-bar > div,
+  :root[data-motion="reduced"] .mdp-input,
+  :root[data-motion="reduced"] .mdp-select { transition: none !important; transform: none !important; }
+  :root[data-motion="reduced"] .mdp-spin { animation: none !important; }
   @media (prefers-reduced-motion: reduce) {
-    .mdp-btn-import, .mdp-btn-stop, .mdp-icon-btn, .mdp-tr, .mdp-group-toggle,
-    .mdp-job-stop, .mdp-job-chunks, .mdp-job-resume, .mdp-job-bar > div,
-    .mdp-input, .mdp-select { transition: none !important; }
-    .mdp-spin { animation: none !important; }
+    :root:not([data-reduce-motion="off"]) .mdp-btn-import,
+    :root:not([data-reduce-motion="off"]) .mdp-btn-stop,
+    :root:not([data-reduce-motion="off"]) .mdp-icon-btn,
+    :root:not([data-reduce-motion="off"]) .mdp-tr,
+    :root:not([data-reduce-motion="off"]) .mdp-group-toggle,
+    :root:not([data-reduce-motion="off"]) .mdp-job-stop,
+    :root:not([data-reduce-motion="off"]) .mdp-job-chunks,
+    :root:not([data-reduce-motion="off"]) .mdp-job-resume,
+    :root:not([data-reduce-motion="off"]) .mdp-job-bar > div,
+    :root:not([data-reduce-motion="off"]) .mdp-input,
+    :root:not([data-reduce-motion="off"]) .mdp-select { transition: none !important; transform: none !important; }
+    :root:not([data-reduce-motion="off"]) .mdp-spin { animation: none !important; }
   }
 `;
 
@@ -885,12 +923,12 @@ export default function AdminMarketDataPage() {
                   border: '1px solid color-mix(in srgb, var(--accent) 30%, transparent)',
                   color: '#EEF0F5',
                   fontFamily: "'JetBrains Mono', monospace",
-                  fontSize: 11.5,
+                  fontSize: 'calc(11.5px * var(--font-scale, 1))',
                   lineHeight: 1.6,
                 }}
               >
                 <div style={{ fontWeight: 700, marginBottom: 6 }}>How it works:</div>
-                <ul style={{ margin: 0, paddingLeft: 18, color: '#949CAB', fontSize: 11 }}>
+                <ul style={{ margin: 0, paddingLeft: 18, color: '#949CAB', fontSize: 'calc(11px * var(--font-scale, 1))' }}>
                   <li>Imports <b>all 6 intervals</b> (1m, 5m, 15m, 1h, 4h, 1d) automatically</li>
                   <li>Only fetches <b>missing data</b> (skips what's already in DB)</li>
                   <li>Uses <b>smart provider selection</b> (Yahoo, AV, Biquote)</li>
@@ -910,7 +948,7 @@ export default function AdminMarketDataPage() {
                   border: '1px solid rgba(244,88,102,.24)',
                   color: '#FF8A95',
                   fontFamily: "'JetBrains Mono', monospace",
-                  fontSize: 11.5,
+                  fontSize: 'calc(11.5px * var(--font-scale, 1))',
                   lineHeight: 1.55,
                 }}
               >

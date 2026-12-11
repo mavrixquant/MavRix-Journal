@@ -33,20 +33,20 @@ const CSS = `
   .asp-stat-meta { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
   .asp-stat-label {
     font-family: 'JetBrains Mono', ui-monospace, monospace;
-    font-size: 10px; font-weight: 700;
+    font-size: calc(10px * var(--font-scale, 1)); font-weight: 700;
     letter-spacing: .14em; text-transform: uppercase;
     color: #5B6474;
   }
   .asp-stat-value {
     font-family: 'JetBrains Mono', ui-monospace, monospace;
-    font-size: 26px; font-weight: 700;
+    font-size: calc(26px * var(--font-scale, 1)); font-weight: 700;
     color: #EEF0F5; letter-spacing: -.01em;
     line-height: 1.1;
     font-variant-numeric: tabular-nums;
   }
   .asp-stat-sub {
     font-family: 'JetBrains Mono', ui-monospace, monospace;
-    font-size: 10.5px; color: #5B6474;
+    font-size: calc(10.5px * var(--font-scale, 1)); color: #5B6474;
   }
   .asp-stat-actions {
     margin-left: auto;
@@ -68,13 +68,13 @@ const CSS = `
     display: flex; align-items: center; gap: 10px;
   }
   .asp-card-title {
-    font-size: 13px; font-weight: 700;
+    font-size: calc(13px * var(--font-scale, 1)); font-weight: 700;
     color: #EEF0F5;
   }
   .asp-card-note {
     margin-left: auto;
     font-family: 'JetBrains Mono', ui-monospace, monospace;
-    font-size: 10px; letter-spacing: .06em;
+    font-size: calc(10px * var(--font-scale, 1)); letter-spacing: .06em;
     text-transform: uppercase; color: var(--accent);
     opacity: .85;
   }
@@ -89,7 +89,7 @@ const CSS = `
     border-radius: 10px;
     color: #EEF0F5;
     font-family: 'JetBrains Mono', ui-monospace, monospace;
-    font-size: 12.5px;
+    font-size: calc(12.5px * var(--font-scale, 1));
     outline: none;
     box-sizing: border-box;
     transition: border-color .18s cubic-bezier(0.16, 1, 0.3, 1), box-shadow .2s cubic-bezier(0.16, 1, 0.3, 1);
@@ -104,7 +104,7 @@ const CSS = `
     background: rgba(255,255,255,.03);
     color: #949CAB;
     font-family: 'JetBrains Mono', ui-monospace, monospace;
-    font-size: 11.5px; font-weight: 600;
+    font-size: calc(11.5px * var(--font-scale, 1)); font-weight: 600;
     cursor: pointer;
     transition: all .18s cubic-bezier(0.16, 1, 0.3, 1);
     white-space: nowrap;
@@ -129,13 +129,22 @@ const CSS = `
   .asp-hint {
     margin: 0;
     font-family: 'JetBrains Mono', ui-monospace, monospace;
-    font-size: 11.5px;
+    font-size: calc(11.5px * var(--font-scale, 1));
     line-height: 1.65;
     color: #949CAB;
   }
   .asp-hint strong { color: #EEF0F5; font-weight: 700; }
+  :root[data-density="compact"] .asp-root { gap: 12px; }
+  :root[data-density="compact"] .asp-stat { padding: 14px 16px; gap: 12px; }
+  :root[data-density="compact"] .asp-card-head { padding: 10px 14px; }
+  :root[data-density="compact"] .asp-card-body { padding: 13px 14px; gap: 10px; }
+  :root[data-density="compact"] .asp-input { padding: 7px 10px; }
+  :root[data-density="compact"] .asp-btn { padding: 7px 12px; }
+  :root[data-motion="reduced"] .asp-input,
+  :root[data-motion="reduced"] .asp-btn { transition: none !important; }
   @media (prefers-reduced-motion: reduce) {
-    .asp-input, .asp-btn { transition: none !important; }
+    :root:not([data-reduce-motion="off"]) .asp-input,
+    :root:not([data-reduce-motion="off"]) .asp-btn { transition: none !important; }
   }
 `;
 

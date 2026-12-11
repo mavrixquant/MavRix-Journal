@@ -45,7 +45,7 @@ const CSS = `
     border: 1px solid rgba(255,255,255,.1);
     border-radius: 10px; color: #EEF0F5;
     font-family: 'JetBrains Mono', ui-monospace, monospace;
-    font-size: 12.5px; outline: none; box-sizing: border-box;
+    font-size: calc(12.5px * var(--font-scale, 1)); outline: none; box-sizing: border-box;
   }
   .abr-search input:focus { border-color: var(--accent); box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 15%, transparent); }
   .abr-search-icon {
@@ -59,7 +59,7 @@ const CSS = `
     border-radius: 10px;
     color: #EEF0F5;
     font-family: 'JetBrains Mono', ui-monospace, monospace;
-    font-size: 12px;
+    font-size: calc(12px * var(--font-scale, 1));
     outline: none;
     color-scheme: dark;
     cursor: pointer;
@@ -77,11 +77,11 @@ const CSS = `
     width: 100%; border-collapse: collapse;
     font-family: 'JetBrains Mono', ui-monospace, monospace;
     font-variant-numeric: tabular-nums;
-    font-size: 11.5px;
+    font-size: calc(11.5px * var(--font-scale, 1));
   }
   .abr-th {
     padding: 10px 12px; text-align: left;
-    font-size: 9.5px; font-weight: 700;
+    font-size: calc(9.5px * var(--font-scale, 1)); font-weight: 700;
     letter-spacing: .08em; text-transform: uppercase;
     color: #949CAB; background: rgba(0,0,0,.22);
     border-bottom: 1px solid rgba(255,255,255,.08);
@@ -100,12 +100,12 @@ const CSS = `
 
   .abr-title-cell { display: flex; flex-direction: column; gap: 3px; max-width: 420px; }
   .abr-title { font-weight: 700; color: #EEF0F5; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .abr-desc-preview { color: #949CAB; font-size: 10.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .abr-desc-preview { color: #949CAB; font-size: calc(10.5px * var(--font-scale, 1)); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
   .abr-pill {
     display: inline-flex; align-items: center;
     padding: 2px 8px; border-radius: 5px;
-    font-size: 9.5px; font-weight: 700;
+    font-size: calc(9.5px * var(--font-scale, 1)); font-weight: 700;
     letter-spacing: .06em; text-transform: uppercase;
     border: 1px solid; white-space: nowrap;
   }
@@ -128,7 +128,7 @@ const CSS = `
     padding: 16px 18px !important;
     background: rgba(0,0,0,.28);
     color: #949CAB;
-    font-size: 11px;
+    font-size: calc(11px * var(--font-scale, 1));
     word-break: break-word;
   }
   .abr-details-grid {
@@ -139,13 +139,13 @@ const CSS = `
   }
   .abr-details-block { display: flex; flex-direction: column; gap: 4px; }
   .abr-details-label {
-    font-size: 9.5px; font-weight: 700;
+    font-size: calc(9.5px * var(--font-scale, 1)); font-weight: 700;
     letter-spacing: .14em; text-transform: uppercase;
     color: #5B6474;
   }
   .abr-details-value {
     font-family: 'JetBrains Mono', ui-monospace, monospace;
-    font-size: 11.5px;
+    font-size: calc(11.5px * var(--font-scale, 1));
     color: #EEF0F5;
     line-height: 1.55;
     word-break: break-word;
@@ -161,7 +161,7 @@ const CSS = `
     background: rgba(0,0,0,.25);
     color: #EEF0F5;
     font-family: 'JetBrains Mono', ui-monospace, monospace;
-    font-size: 12px;
+    font-size: calc(12px * var(--font-scale, 1));
     line-height: 1.65;
     white-space: pre-wrap;
     margin-bottom: 14px;
@@ -182,7 +182,7 @@ const CSS = `
     border-radius: 9px;
     color: #EEF0F5;
     font-family: 'JetBrains Mono', ui-monospace, monospace;
-    font-size: 11.5px;
+    font-size: calc(11.5px * var(--font-scale, 1));
     outline: none;
     resize: vertical;
     min-height: 38px;
@@ -200,7 +200,7 @@ const CSS = `
     background: rgba(255,255,255,.03);
     color: #949CAB;
     font-family: 'JetBrains Mono', ui-monospace, monospace;
-    font-size: 11px; font-weight: 600;
+    font-size: calc(11px * var(--font-scale, 1)); font-weight: 600;
     letter-spacing: .02em;
     cursor: pointer;
     transition: all .18s;
@@ -233,7 +233,17 @@ const CSS = `
   .abr-loading {
     padding: 60px 24px; text-align: center;
     color: #949CAB; font-family: 'JetBrains Mono', ui-monospace, monospace;
-    font-size: 12.5px;
+    font-size: calc(12.5px * var(--font-scale, 1));
+  }
+
+  :root[data-density="compact"] .abr-root { gap: 12px; }
+  :root[data-density="compact"] .abr-th { padding: 7px 10px; }
+  :root[data-density="compact"] .abr-td { padding: 7px 10px; }
+  :root[data-density="compact"] .abr-details { padding: 11px 14px !important; }
+  :root[data-density="compact"] .abr-btn { padding: 6px 11px; }
+  :root[data-motion="reduced"] .abr-root * { transition: none !important; }
+  @media (prefers-reduced-motion: reduce) {
+    :root:not([data-reduce-motion="off"]) .abr-root * { transition: none !important; }
   }
 
   @media (max-width: 900px) {

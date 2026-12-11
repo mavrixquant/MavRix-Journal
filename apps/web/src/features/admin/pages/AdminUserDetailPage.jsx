@@ -42,7 +42,7 @@ const CSS = `
     border: 1px solid rgba(244,88,102,.35);
     color: #F45866;
     font-family: 'JetBrains Mono', ui-monospace, monospace;
-    font-size: 10px;
+    font-size: calc(10px * var(--font-scale, 1));
     font-weight: 700;
     letter-spacing: .08em;
     text-transform: uppercase;
@@ -52,7 +52,7 @@ const CSS = `
     display: inline-flex; align-items: center; gap: 6px;
     color: #949CAB; text-decoration: none;
     font-family: 'JetBrains Mono', ui-monospace, monospace;
-    font-size: 11.5px; font-weight: 600;
+    font-size: calc(11.5px * var(--font-scale, 1)); font-weight: 600;
     width: fit-content;
     transition: color .18s cubic-bezier(0.16, 1, 0.3, 1);
   }
@@ -78,13 +78,13 @@ const CSS = `
     border-bottom: 1px solid rgba(255,255,255,.05);
   }
   .aud-card-title {
-    font-size: 13px; font-weight: 700;
+    font-size: calc(13px * var(--font-scale, 1)); font-weight: 700;
     letter-spacing: -.005em; color: #EEF0F5;
   }
   .aud-card-note {
     margin-left: auto;
     font-family: 'JetBrains Mono', ui-monospace, monospace;
-    font-size: 10px; letter-spacing: .06em;
+    font-size: calc(10px * var(--font-scale, 1)); letter-spacing: .06em;
     text-transform: uppercase; color: var(--accent);
     opacity: .85;
   }
@@ -95,7 +95,7 @@ const CSS = `
   }
   .aud-label {
     font-family: 'JetBrains Mono', ui-monospace, monospace;
-    font-size: 9.5px; font-weight: 700;
+    font-size: calc(9.5px * var(--font-scale, 1)); font-weight: 700;
     letter-spacing: .14em; text-transform: uppercase;
     color: #5B6474;
   }
@@ -106,7 +106,7 @@ const CSS = `
     border-radius: 9px;
     color: #EEF0F5;
     font-family: 'JetBrains Mono', ui-monospace, monospace;
-    font-size: 12.5px;
+    font-size: calc(12.5px * var(--font-scale, 1));
     outline: none;
     box-sizing: border-box;
     transition: all .18s cubic-bezier(0.16, 1, 0.3, 1);
@@ -118,7 +118,7 @@ const CSS = `
     display: grid; grid-template-columns: 130px 1fr;
     gap: 8px 14px;
     font-family: 'JetBrains Mono', ui-monospace, monospace;
-    font-size: 12px;
+    font-size: calc(12px * var(--font-scale, 1));
     font-variant-numeric: tabular-nums;
   }
   .aud-kv dt { color: #5B6474; }
@@ -132,7 +132,7 @@ const CSS = `
     background: rgba(255,255,255,.03);
     color: #949CAB;
     font-family: 'JetBrains Mono', ui-monospace, monospace;
-    font-size: 11.5px; font-weight: 600;
+    font-size: calc(11.5px * var(--font-scale, 1)); font-weight: 600;
     cursor: pointer;
     transition: all .18s cubic-bezier(0.16, 1, 0.3, 1);
     white-space: nowrap;
@@ -163,7 +163,7 @@ const CSS = `
     background: linear-gradient(135deg, var(--accent), var(--accent-2));
     color: #060709; font-weight: 700; cursor: pointer;
     font-family: 'JetBrains Mono', ui-monospace, monospace;
-    font-size: 11.5px;
+    font-size: calc(11.5px * var(--font-scale, 1));
     box-shadow: 0 10px 30px -8px color-mix(in srgb, var(--accent) 55%, transparent);
     transition: transform .18s cubic-bezier(0.16, 1, 0.3, 1);
   }
@@ -184,9 +184,24 @@ const CSS = `
   .aud-danger-zone .aud-card-title { color: #F45866; }
 
   .aud-loading { padding: 60px 20px; text-align: center; color: #949CAB;
-    font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 12.5px; }
+    font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: calc(12.5px * var(--font-scale, 1)); }
+  :root[data-density="compact"] .aud-root { gap: 14px; }
+  :root[data-density="compact"] .aud-grid { gap: 14px; }
+  :root[data-density="compact"] .aud-card-head { padding: 10px 14px; }
+  :root[data-density="compact"] .aud-card-body { padding: 12px 14px; gap: 9px; }
+  :root[data-density="compact"] .aud-input { padding: 7px 10px; }
+  :root[data-density="compact"] .aud-kv { gap: 6px 10px; }
+  :root[data-density="compact"] .aud-btn { padding: 7px 11px; }
+  :root[data-density="compact"] .aud-primary { padding: 7px 14px; }
+  :root[data-motion="reduced"] .aud-back,
+  :root[data-motion="reduced"] .aud-input,
+  :root[data-motion="reduced"] .aud-btn,
+  :root[data-motion="reduced"] .aud-primary { transition: none !important; transform: none !important; }
   @media (prefers-reduced-motion: reduce) {
-    .aud-back, .aud-input, .aud-btn, .aud-primary { transition: none !important; }
+    :root:not([data-reduce-motion="off"]) .aud-back,
+    :root:not([data-reduce-motion="off"]) .aud-input,
+    :root:not([data-reduce-motion="off"]) .aud-btn,
+    :root:not([data-reduce-motion="off"]) .aud-primary { transition: none !important; transform: none !important; }
   }
 `;
 
@@ -429,9 +444,9 @@ export default function AdminUserDetailPage() {
                       border: '1px solid rgba(255,255,255,.05)',
                     }}>
                       <div>
-                        <div style={{ fontSize: 12.5, fontWeight: 600, color: '#EEF0F5' }}>{a.name}</div>
+                        <div style={{ fontSize: 'calc(12.5px * var(--font-scale, 1))', fontWeight: 600, color: '#EEF0F5' }}>{a.name}</div>
                         <div style={{
-                          fontFamily: "'JetBrains Mono', monospace", fontSize: 10,
+                          fontFamily: "'JetBrains Mono', monospace", fontSize: 'calc(10px * var(--font-scale, 1))',
                           color: '#5B6474', marginTop: 2,
                         }}>
                           {a.type} · {a.currency} · {a.tradeCount} trades
@@ -441,7 +456,7 @@ export default function AdminUserDetailPage() {
                         to={`/admin/accounts?q=${encodeURIComponent(a.name)}`}
                         style={{
                           fontFamily: "'JetBrains Mono', monospace",
-                          fontSize: 10.5, color: 'var(--accent)',
+                          fontSize: 'calc(10.5px * var(--font-scale, 1))', color: 'var(--accent)',
                           textDecoration: 'none', fontWeight: 600,
                         }}
                       >View →</Link>
@@ -544,7 +559,7 @@ export default function AdminUserDetailPage() {
                 <p style={{
                   margin: 0,
                   fontFamily: "'JetBrains Mono', monospace",
-                  fontSize: 11.5, lineHeight: 1.6, color: '#949CAB',
+                  fontSize: 'calc(11.5px * var(--font-scale, 1))', lineHeight: 1.6, color: '#949CAB',
                 }}>
                   Permanently delete this user, their accounts, and every trade.
                   This action is irreversible.

@@ -8,6 +8,7 @@ import {
   dayKey,
   formatTime,
 } from '@/shared/format/datetime';
+import { getScrollBehavior } from '@/shared/appearance/appearance';
 
 const CLOCK_TICK_MS = 30_000;
 const SCROLL_RETRY_MS = 150;
@@ -39,7 +40,7 @@ const CSS = `
     padding: 12px 18px 10px;
     border-bottom: 1px solid var(--line-soft);
     font-family: var(--font-mono, 'JetBrains Mono', ui-monospace, monospace);
-    font-size: 9px;
+    font-size: calc(9px * var(--font-scale, 1));
     font-weight: 700;
     letter-spacing: .14em;
     text-transform: uppercase;
@@ -84,7 +85,7 @@ const CSS = `
   }
   .el-day-title {
     font-family: var(--font-mono, 'JetBrains Mono', ui-monospace, monospace);
-    font-size: 11px;
+    font-size: calc(11px * var(--font-scale, 1));
     font-weight: 700;
     letter-spacing: .12em;
     text-transform: uppercase;
@@ -93,14 +94,14 @@ const CSS = `
   .el-day-title.is-today { color: var(--accent); }
   .el-day-sub {
     font-family: var(--font-mono, 'JetBrains Mono', ui-monospace, monospace);
-    font-size: 10px;
+    font-size: calc(10px * var(--font-scale, 1));
     color: var(--ink-3);
     letter-spacing: .04em;
   }
   .el-day-count {
     margin-left: auto;
     font-family: var(--font-mono, 'JetBrains Mono', ui-monospace, monospace);
-    font-size: 10px;
+    font-size: calc(10px * var(--font-scale, 1));
     color: var(--ink-3);
   }
 
@@ -167,7 +168,7 @@ const CSS = `
 
   .el-time {
     font-family: var(--font-mono, 'JetBrains Mono', ui-monospace, monospace);
-    font-size: 11.5px;
+    font-size: calc(11.5px * var(--font-scale, 1));
     font-weight: 600;
     color: var(--ink-2);
     display: inline-flex;
@@ -190,7 +191,7 @@ const CSS = `
     align-items: center;
     gap: 5px;
     font-family: var(--font-mono, 'JetBrains Mono', ui-monospace, monospace);
-    font-size: 10px;
+    font-size: calc(10px * var(--font-scale, 1));
     font-weight: 700;
     letter-spacing: .08em;
     color: var(--ink-2);
@@ -206,7 +207,7 @@ const CSS = `
   .el-cur-dot.low    { background: #5B6474; }
 
   .el-name {
-    font-size: 13px;
+    font-size: calc(13px * var(--font-scale, 1));
     font-weight: 500;
     color: var(--ink-1);
     letter-spacing: -.01em;
@@ -217,7 +218,7 @@ const CSS = `
 
   .el-val {
     font-family: var(--font-mono, 'JetBrains Mono', ui-monospace, monospace);
-    font-size: 11.5px;
+    font-size: calc(11.5px * var(--font-scale, 1));
     color: var(--ink-2);
     text-align: right;
     overflow: hidden;
@@ -236,8 +237,14 @@ const CSS = `
     padding: 18px;
   }
 
+  :root[data-density="compact"] .el-col-head { padding: 8px 14px 7px; }
+  :root[data-density="compact"] .el-scroll { padding: 0 14px 14px; }
+  :root[data-density="compact"] .el-day { margin-bottom: 14px; }
+  :root[data-density="compact"] .el-day-head { padding: 6px 10px; margin-bottom: 4px; }
+  :root[data-density="compact"] .el-row { padding: 7px 10px; gap: 10px; }
+  :root[data-motion="reduced"] .el-row { transition: none !important; }
   @media (prefers-reduced-motion: reduce) {
-    .el-row { transition: none !important; }
+    :root:not([data-reduce-motion="off"]) .el-row { transition: none !important; }
   }
 
   @media (max-width: 820px) {
@@ -249,14 +256,14 @@ const CSS = `
     .el-val {
       text-align: left;
       grid-column: 3;
-      font-size: 10.5px;
+      font-size: calc(10.5px * var(--font-scale, 1));
       color: var(--ink-3);
     }
     .el-val::before {
       content: attr(data-label) ' ';
       color: var(--ink-3);
       text-transform: uppercase;
-      font-size: 9px;
+      font-size: calc(9px * var(--font-scale, 1));
       letter-spacing: .08em;
     }
   }
@@ -360,7 +367,7 @@ export default function EventList({ events = [], onEventClick }) {
 
         container.scrollTo({
           top: container.scrollTop + delta,
-          behavior: 'smooth',
+          behavior: getScrollBehavior(),
         });
         return;
       }

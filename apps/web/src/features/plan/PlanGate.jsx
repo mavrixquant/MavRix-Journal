@@ -52,7 +52,7 @@ const CSS = `
   }
   .plan-lock-eyebrow {
     font-family: 'JetBrains Mono', ui-monospace, monospace;
-    font-size: 10px;
+    font-size: calc(10px * var(--font-scale, 1));
     font-weight: 700;
     letter-spacing: .18em;
     text-transform: uppercase;
@@ -63,7 +63,7 @@ const CSS = `
   .plan-lock-title {
     margin: 0 0 10px;
     font-family: var(--font-display, 'Outfit', system-ui, sans-serif);
-    font-size: 22px;
+    font-size: calc(22px * var(--font-scale, 1));
     font-weight: 700;
     letter-spacing: -.02em;
     color: #EEF0F5;
@@ -71,7 +71,7 @@ const CSS = `
   }
   .plan-lock-desc {
     margin: 0 0 6px;
-    font-size: 13.5px;
+    font-size: calc(13.5px * var(--font-scale, 1));
     line-height: 1.7;
     color: rgba(255,255,255,.64);
     font-family: 'JetBrains Mono', ui-monospace, monospace;
@@ -85,7 +85,7 @@ const CSS = `
     border: 1px solid var(--accent-soft2);
     color: var(--accent);
     font-family: 'JetBrains Mono', ui-monospace, monospace;
-    font-size: 12px;
+    font-size: calc(12px * var(--font-scale, 1));
     font-weight: 700;
     letter-spacing: .02em;
   }
@@ -93,8 +93,11 @@ const CSS = `
     0% { background-position: 0% 50%; }
     100% { background-position: 200% 50%; }
   }
+  :root[data-density="compact"] .plan-lock-card { padding: 40px 28px 34px; }
+  :root[data-density="compact"] .plan-lock-cta { margin-top: 16px; padding: 8px 18px; }
+  :root[data-motion="reduced"] .plan-lock-card::before { animation: none !important; }
   @media (prefers-reduced-motion: reduce) {
-    .plan-lock-card::before { animation: none !important; }
+    :root:not([data-reduce-motion="off"]) .plan-lock-card::before { animation: none !important; }
   }
 `;
 

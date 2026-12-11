@@ -55,11 +55,11 @@ const CSS = `
     color: #F45866; flex-shrink: 0;
   }
   .bcm2-head-meta { flex: 1; min-width: 0; }
-  .bcm2-title { margin: 0; font-size: 15px; font-weight: 700; letter-spacing: -.01em; color: #EEF0F5; }
+  .bcm2-title { margin: 0; font-size: calc(15px * var(--font-scale, 1)); font-weight: 700; letter-spacing: -.01em; color: #EEF0F5; }
   .bcm2-sub {
     margin: 3px 0 0;
     font-family: 'JetBrains Mono', ui-monospace, monospace;
-    font-size: 10.5px; color: var(--ink-2);
+    font-size: calc(10.5px * var(--font-scale, 1)); color: var(--ink-2);
     letter-spacing: .02em; line-height: 1.5;
   }
   .bcm2-close {
@@ -81,7 +81,7 @@ const CSS = `
   .bcm2-label {
     display: flex; align-items: center; justify-content: space-between;
     font-family: 'JetBrains Mono', ui-monospace, monospace;
-    font-size: 10px; font-weight: 700; letter-spacing: .14em;
+    font-size: calc(10px * var(--font-scale, 1)); font-weight: 700; letter-spacing: .14em;
     text-transform: uppercase; color: var(--ink-3);
   }
   .bcm2-label-hint {
@@ -93,7 +93,7 @@ const CSS = `
     background: rgba(6,7,9,.68);
     border: 1px solid rgba(255,255,255,.1);
     border-radius: 10px; color: var(--ink-1);
-    font-size: 13px;
+    font-size: calc(13px * var(--font-scale, 1));
     font-family: var(--font-sans);
     line-height: 1.55; min-height: 68px; resize: vertical;
     outline: none; box-sizing: border-box;
@@ -109,7 +109,7 @@ const CSS = `
     border: 1px solid rgba(244,88,102,.24);
     color: #FF8A95;
     font-family: 'JetBrains Mono', ui-monospace, monospace;
-    font-size: 11.5px; line-height: 1.6;
+    font-size: calc(11.5px * var(--font-scale, 1)); line-height: 1.6;
   }
   .bcm2-error {
     padding: 10px 12px; border-radius: 10px;
@@ -117,7 +117,7 @@ const CSS = `
     border: 1px solid rgba(244,88,102,.3);
     color: #F45866;
     font-family: 'JetBrains Mono', ui-monospace, monospace;
-    font-size: 11.5px; line-height: 1.55;
+    font-size: calc(11.5px * var(--font-scale, 1)); line-height: 1.55;
   }
   .bcm2-foot {
     padding: 14px 22px;
@@ -132,7 +132,7 @@ const CSS = `
     background: rgba(255,255,255,.03);
     color: var(--ink-2);
     font-family: 'JetBrains Mono', ui-monospace, monospace;
-    font-size: 11.5px; font-weight: 600; letter-spacing: .02em;
+    font-size: calc(11.5px * var(--font-scale, 1)); font-weight: 600; letter-spacing: .02em;
     cursor: pointer; transition: all .2s cubic-bezier(0.16, 1, 0.3, 1); white-space: nowrap;
   }
   .bcm2-btn:hover:not(:disabled) {
@@ -164,9 +164,27 @@ const CSS = `
     0%   { background-position: 0% 50%; }
     100% { background-position: 200% 50%; }
   }
+  :root[data-density="compact"] .bcm2-head { padding: 13px 16px 10px; gap: 10px; }
+  :root[data-density="compact"] .bcm2-body { padding: 14px 16px; gap: 10px; }
+  :root[data-density="compact"] .bcm2-textarea { padding: 8px 10px; }
+  :root[data-density="compact"] .bcm2-warn { padding: 9px 11px; }
+  :root[data-density="compact"] .bcm2-foot { padding: 10px 16px; gap: 8px; }
+  :root[data-density="compact"] .bcm2-btn { padding: 7px 14px; }
+  :root[data-motion="reduced"] .bcm2-overlay,
+  :root[data-motion="reduced"] .bcm2-modal,
+  :root[data-motion="reduced"] .bcm2-modal::before { animation: none !important; }
+  :root[data-motion="reduced"] .bcm2-btn,
+  :root[data-motion="reduced"] .bcm2-btn-danger,
+  :root[data-motion="reduced"] .bcm2-close,
+  :root[data-motion="reduced"] .bcm2-textarea { transition: none !important; }
   @media (prefers-reduced-motion: reduce) {
-    .bcm2-modal, .bcm2-modal::before { animation: none !important; }
-    .bcm2-btn, .bcm2-btn-danger, .bcm2-close { transition: none !important; }
+    :root:not([data-reduce-motion="off"]) .bcm2-overlay,
+    :root:not([data-reduce-motion="off"]) .bcm2-modal,
+    :root:not([data-reduce-motion="off"]) .bcm2-modal::before { animation: none !important; }
+    :root:not([data-reduce-motion="off"]) .bcm2-btn,
+    :root:not([data-reduce-motion="off"]) .bcm2-btn-danger,
+    :root:not([data-reduce-motion="off"]) .bcm2-close,
+    :root:not([data-reduce-motion="off"]) .bcm2-textarea { transition: none !important; }
   }
 `;
 

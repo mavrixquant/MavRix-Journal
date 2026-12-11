@@ -16,7 +16,7 @@ const CSS = `
   }
   .utp-sub {
     font-family: 'JetBrains Mono', ui-monospace, monospace;
-    font-size: 10px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase;
+    font-size: calc(10px * var(--font-scale, 1)); font-weight: 700; letter-spacing: .08em; text-transform: uppercase;
     color: var(--ink-3, #6C7686);
   }
   .utp-actions { display: inline-flex; align-items: center; gap: 6px; }
@@ -27,7 +27,7 @@ const CSS = `
     background: rgba(255,255,255,.03);
     color: var(--ink-2, #949CAB);
     font-family: 'JetBrains Mono', ui-monospace, monospace;
-    font-size: 10px; font-weight: 600; cursor: pointer;
+    font-size: calc(10px * var(--font-scale, 1)); font-weight: 600; cursor: pointer;
     transition: border-color .15s, color .15s, background-color .15s;
   }
   .utp-link-btn:hover:not(:disabled) {
@@ -48,7 +48,7 @@ const CSS = `
     background: rgba(6,7,9,.65);
     color: var(--ink-2, #949CAB);
     font-family: 'JetBrains Mono', ui-monospace, monospace;
-    font-size: 11px; font-weight: 600; white-space: nowrap;
+    font-size: calc(11px * var(--font-scale, 1)); font-weight: 600; white-space: nowrap;
     cursor: pointer; transition: border-color .15s, background-color .15s, color .15s;
   }
   .utp-tag:hover:not(:disabled):not(.is-active) {
@@ -90,7 +90,7 @@ const CSS = `
   .utp-input, .utp-select {
     height: 32px; padding: 0 10px; border-radius: 8px;
     background: #0D0F14; border: 1px solid rgba(255,255,255,.12);
-    color: var(--ink-1, #EEF0F5); font-size: 12px; outline: none;
+    color: var(--ink-1, #EEF0F5); font-size: calc(12px * var(--font-scale, 1)); outline: none;
     font-family: 'JetBrains Mono', ui-monospace, monospace;
   }
   .utp-input { flex: 1; min-width: 150px; }
@@ -105,12 +105,22 @@ const CSS = `
     height: 32px; padding: 0 12px; border-radius: 8px; border: none;
     background: var(--accent, #E4B45A); color: #090A0D;
     font-family: 'JetBrains Mono', ui-monospace, monospace;
-    font-size: 11px; font-weight: 700; cursor: pointer;
+    font-size: calc(11px * var(--font-scale, 1)); font-weight: 700; cursor: pointer;
   }
   .utp-save-btn:disabled { opacity: .45; cursor: not-allowed; }
   .utp-empty {
-    font-size: 11.5px; color: var(--ink-3, #6C7686);
+    font-size: calc(11.5px * var(--font-scale, 1)); color: var(--ink-3, #6C7686);
     font-family: 'JetBrains Mono', ui-monospace, monospace;
+  }
+  :root[data-density="compact"] .utp-root { gap: 9px; }
+  :root[data-density="compact"] .utp-tag { height: 26px; padding: 0 8px; }
+  :root[data-density="compact"] .utp-creator { padding: 8px 10px; gap: 6px; }
+  :root[data-density="compact"] .utp-input,
+  :root[data-density="compact"] .utp-select,
+  :root[data-density="compact"] .utp-save-btn { height: 28px; }
+  :root[data-motion="reduced"] .utp-root * { transition: none !important; }
+  @media (prefers-reduced-motion: reduce) {
+    :root:not([data-reduce-motion="off"]) .utp-root * { transition: none !important; }
   }
 `;
 

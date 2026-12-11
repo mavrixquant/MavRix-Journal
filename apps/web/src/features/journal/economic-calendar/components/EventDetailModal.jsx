@@ -73,7 +73,7 @@ const CSS = `
     align-items: center;
     justify-content: center;
     font-family: var(--font-mono, 'JetBrains Mono', ui-monospace, monospace);
-    font-size: 12px;
+    font-size: calc(12px * var(--font-scale, 1));
     font-weight: 700;
   }
   .edm-impact.high {
@@ -99,7 +99,7 @@ const CSS = `
   .edm-name {
     margin: 0;
     font-family: var(--font-display, 'Outfit', sans-serif);
-    font-size: 16.5px;
+    font-size: calc(16.5px * var(--font-scale, 1));
     font-weight: 700;
     color: var(--ink-1);
     letter-spacing: -.015em;
@@ -111,7 +111,7 @@ const CSS = `
     align-items: center;
     gap: 8px;
     font-family: var(--font-mono, 'JetBrains Mono', ui-monospace, monospace);
-    font-size: 11px;
+    font-size: calc(11px * var(--font-scale, 1));
     color: var(--ink-2);
     letter-spacing: .02em;
     flex-wrap: wrap;
@@ -123,7 +123,7 @@ const CSS = `
     border-radius: 5px;
     border: 1px solid rgba(255,255,255,.1);
     background: rgba(255,255,255,.03);
-    font-size: 10px;
+    font-size: calc(10px * var(--font-scale, 1));
     font-weight: 700;
     letter-spacing: .06em;
     text-transform: uppercase;
@@ -165,7 +165,7 @@ const CSS = `
   }
   .edm-val-label {
     font-family: var(--font-mono, 'JetBrains Mono', ui-monospace, monospace);
-    font-size: 9.5px;
+    font-size: calc(9.5px * var(--font-scale, 1));
     font-weight: 700;
     letter-spacing: .14em;
     text-transform: uppercase;
@@ -173,7 +173,7 @@ const CSS = `
   }
   .edm-val-value {
     font-family: var(--font-mono, 'JetBrains Mono', ui-monospace, monospace);
-    font-size: 17px;
+    font-size: calc(17px * var(--font-scale, 1));
     font-weight: 700;
     color: var(--ink-1);
     letter-spacing: -.01em;
@@ -188,7 +188,7 @@ const CSS = `
   }
   .edm-section-title {
     font-family: var(--font-mono, 'JetBrains Mono', ui-monospace, monospace);
-    font-size: 10px;
+    font-size: calc(10px * var(--font-scale, 1));
     font-weight: 700;
     letter-spacing: .14em;
     text-transform: uppercase;
@@ -199,7 +199,7 @@ const CSS = `
     grid-template-columns: 120px 1fr;
     gap: 6px 14px;
     font-family: var(--font-mono, 'JetBrains Mono', ui-monospace, monospace);
-    font-size: 12px;
+    font-size: calc(12px * var(--font-scale, 1));
   }
   .edm-kv dt { color: var(--ink-3); }
   .edm-kv dd { color: var(--ink-1); margin: 0; }
@@ -224,7 +224,7 @@ const CSS = `
     background: rgba(255,255,255,.03);
     color: var(--ink-2);
     font-family: var(--font-mono, 'JetBrains Mono', ui-monospace, monospace);
-    font-size: 11.5px;
+    font-size: calc(11.5px * var(--font-scale, 1));
     font-weight: 600;
     text-decoration: none;
     cursor: pointer;
@@ -245,8 +245,22 @@ const CSS = `
     0%   { background-position: 0% 50%; }
     100% { background-position: 200% 50%; }
   }
+  :root[data-density="compact"] .edm-head { padding: 14px 16px 12px; gap: 10px; }
+  :root[data-density="compact"] .edm-body { padding: 14px 16px; gap: 12px; }
+  :root[data-density="compact"] .edm-val-card { padding: 9px 11px; }
+  :root[data-density="compact"] .edm-foot { padding: 10px 16px; gap: 8px; }
+  :root[data-density="compact"] .edm-link { padding: 7px 12px; }
+  :root[data-motion="reduced"] .edm-overlay,
+  :root[data-motion="reduced"] .edm-modal,
+  :root[data-motion="reduced"] .edm-modal::before { animation: none !important; }
+  :root[data-motion="reduced"] .edm-close,
+  :root[data-motion="reduced"] .edm-link { transition: none !important; }
   @media (prefers-reduced-motion: reduce) {
-    .edm-modal::before { animation: none !important; }
+    :root:not([data-reduce-motion="off"]) .edm-overlay,
+    :root:not([data-reduce-motion="off"]) .edm-modal,
+    :root:not([data-reduce-motion="off"]) .edm-modal::before { animation: none !important; }
+    :root:not([data-reduce-motion="off"]) .edm-close,
+    :root:not([data-reduce-motion="off"]) .edm-link { transition: none !important; }
   }
 `;
 

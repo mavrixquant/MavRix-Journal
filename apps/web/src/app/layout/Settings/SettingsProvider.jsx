@@ -3,12 +3,20 @@ import {
   useCallback,
   useContext,
   useEffect,
+  useLayoutEffect,
   useMemo,
   useRef,
   useState,
 } from 'react';
 
 import { apiJson } from '@/shared/api/client';
+import {
+  getSystemPrefersReducedMotion,
+  normalizeDensity,
+  normalizeFontSize,
+  normalizeReduceMotion,
+  resolveReduceMotion,
+} from '@/shared/appearance/appearance';
 
 const STORAGE_PREFIX = 'mavrix:settings';
 const LEGACY_STORAGE_KEY = 'mavrix:settings';
@@ -93,6 +101,16 @@ function mergeWithDefaults(raw) {
       ...(raw[sectionKey] || {}),
     };
   }
+  merged.appearance = {
+    ...merged.appearance,
+    accentColor:
+      typeof merged.appearance.accentColor === 'string' && /^#[0-9a-fA-F]{6}$/.test(merged.appearance.accentColor)
+        ? merged.appearance.accentColor
+        : DEFAULT_SETTINGS.appearance.accentColor,
+    density: normalizeDensity(merged.appearance.density),
+    fontSize: normalizeFontSize(merged.appearance.fontSize),
+    reduceMotion: normalizeReduceMotion(merged.appearance.reduceMotion),
+  };
   return merged;
 }
 
@@ -142,6 +160,7 @@ export function SettingsProvider({ children, userId = null }) {
   // (or the caller is anonymous). ChangelogModal gates on this so a cleared
   // localStorage can't cause the modal to re-show for an already-seen version.
   const [hydrated, setHydrated] = useState(() => !userId);
+  const [osPrefersReduced, setOsPrefersReduced] = useState(() => getSystemPrefersReducedMotion());
 
   const writeTimerRef = useRef(null);
   const pendingWriteRef = useRef(null);
@@ -230,7 +249,16 @@ export function SettingsProvider({ children, userId = null }) {
   const update = useCallback((section, patch) => {
     setSettings((prev) => {
       if (!prev[section]) return prev;
-      const next = { ...prev, [section]: { ...prev[section], ...patch } };
+      let nextSection = { ...prev[section], ...patch };
+      if (section === 'appearance') {
+        nextSection = {
+          ...nextSection,
+          density: normalizeDensity(nextSection.density),
+          fontSize: normalizeFontSize(nextSection.fontSize),
+          reduceMotion: normalizeReduceMotion(nextSection.reduceMotion),
+        };
+      }
+      const next = { ...prev, [section]: nextSection };
       if (!hydratedRef.current) dirtyBeforeHydrationRef.current = true;
       scheduleServerWrite(next);
       return next;
@@ -245,6 +273,31 @@ export function SettingsProvider({ children, userId = null }) {
 
 
   useEffect(() => {
+    if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') {
+      return undefined;
+    }
+    const mq = window.matchMedia('(prefers-reduced-motion: reduce)');
+    const onChange = (event) => setOsPrefersReduced(Boolean(event.matches));
+    setOsPrefersReduced(Boolean(mq.matches));
+    if (typeof mq.addEventListener === 'function') {
+      mq.addEventListener('change', onChange);
+      return () => mq.removeEventListener('change', onChange);
+    }
+    if (typeof mq.addListener === 'function') {
+      mq.addListener(onChange);
+      return () => mq.removeListener(onChange);
+    }
+    return undefined;
+  }, []);
+
+  const resolvedReduceMotion = resolveReduceMotion(
+    settings.appearance.reduceMotion,
+    osPrefersReduced
+  );
+  const isReducedMotion = resolvedReduceMotion === 'reduced';
+
+
+  useLayoutEffect(() => {
     const root = document.documentElement;
     const accent = settings.appearance.accentColor;
 
@@ -255,7 +308,7 @@ export function SettingsProvider({ children, userId = null }) {
   }, [settings.appearance.accentColor]);
 
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     const STYLE_ID = 'mavrix-reduce-motion';
     let styleEl = document.getElementById(STYLE_ID);
     if (!styleEl) {
@@ -264,29 +317,53 @@ export function SettingsProvider({ children, userId = null }) {
       document.head.appendChild(styleEl);
     }
 
-    if (settings.appearance.reduceMotion === 'on') {
+    if (resolvedReduceMotion === 'reduced') {
       styleEl.textContent = `
         *, *::before, *::after {
           animation-duration: .001ms !important;
+          animation-delay: 0ms !important;
           animation-iteration-count: 1 !important;
           transition-duration: .001ms !important;
+          transition-delay: 0ms !important;
           scroll-behavior: auto !important;
         }
       `;
     } else {
       styleEl.textContent = '';
     }
-  }, [settings.appearance.reduceMotion]);
+  }, [resolvedReduceMotion]);
 
 
-  useEffect(() => {
-    document.body.dataset.density = settings.appearance.density;
-    document.body.dataset.fontSize = settings.appearance.fontSize;
-  }, [settings.appearance.density, settings.appearance.fontSize]);
+  useLayoutEffect(() => {
+    const density = normalizeDensity(settings.appearance.density);
+    const fontSize = normalizeFontSize(settings.appearance.fontSize);
+    const reduceMotion = normalizeReduceMotion(settings.appearance.reduceMotion);
+
+    const targets = [document.documentElement, document.body].filter(Boolean);
+    for (const el of targets) {
+      el.dataset.density = density;
+      el.dataset.fontSize = fontSize;
+      el.dataset.reduceMotion = reduceMotion;
+      el.dataset.motion = resolvedReduceMotion;
+    }
+  }, [
+    settings.appearance.density,
+    settings.appearance.fontSize,
+    settings.appearance.reduceMotion,
+    resolvedReduceMotion,
+  ]);
 
   const value = useMemo(
-    () => ({ settings, update, reset, hydrated }),
-    [settings, update, reset, hydrated]
+    () => ({
+      settings,
+      update,
+      reset,
+      hydrated,
+      resolvedReduceMotion,
+      isReducedMotion,
+      osPrefersReduced,
+    }),
+    [settings, update, reset, hydrated, resolvedReduceMotion, isReducedMotion, osPrefersReduced]
   );
 
   return (

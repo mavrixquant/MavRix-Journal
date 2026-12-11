@@ -60,12 +60,12 @@ const CSS = `
   }
   .frm2-head-meta { flex: 1; min-width: 0; }
   .frm2-title {
-    margin: 0; font-size: 15px; font-weight: 700; letter-spacing: -.01em;
+    margin: 0; font-size: calc(15px * var(--font-scale, 1)); font-weight: 700; letter-spacing: -.01em;
   }
   .frm2-sub {
     margin: 3px 0 0;
     font-family: 'JetBrains Mono', ui-monospace, monospace;
-    font-size: 10.5px; color: var(--ink-3); letter-spacing: .02em;
+    font-size: calc(10.5px * var(--font-scale, 1)); color: var(--ink-3); letter-spacing: .02em;
   }
   .frm2-head-actions {
     display: inline-flex; gap: 6px; align-items: center; flex-shrink: 0;
@@ -100,7 +100,7 @@ const CSS = `
   }
   .frm2-count {
     font-family: 'JetBrains Mono', ui-monospace, monospace;
-    font-size: 10.5px; color: var(--ink-3); letter-spacing: .02em;
+    font-size: calc(10.5px * var(--font-scale, 1)); color: var(--ink-3); letter-spacing: .02em;
   }
   .frm2-btn {
     display: inline-flex; align-items: center; gap: 7px;
@@ -108,7 +108,7 @@ const CSS = `
     border: 1px solid rgba(255,255,255,.1);
     background: rgba(255,255,255,.03); color: var(--ink-2);
     font-family: 'JetBrains Mono', ui-monospace, monospace;
-    font-size: 11.5px; font-weight: 600; letter-spacing: .02em;
+    font-size: calc(11.5px * var(--font-scale, 1)); font-weight: 600; letter-spacing: .02em;
     cursor: pointer; transition: all .2s cubic-bezier(0.16, 1, 0.3, 1);
   }
   .frm2-btn:hover {
@@ -126,9 +126,21 @@ const CSS = `
     0%   { background-position: 0% 50%; }
     100% { background-position: 200% 50%; }
   }
+  :root[data-density="compact"] .frm2-head { padding: 13px 16px 10px; gap: 10px; }
+  :root[data-density="compact"] .frm2-body { padding: 6px; }
+  :root[data-density="compact"] .frm2-foot { padding: 10px 16px; gap: 8px; }
+  :root[data-density="compact"] .frm2-btn { padding: 7px 13px; }
+  :root[data-motion="reduced"] .frm2-overlay,
+  :root[data-motion="reduced"] .frm2-modal,
+  :root[data-motion="reduced"] .frm2-modal::before { animation: none !important; }
+  :root[data-motion="reduced"] .frm2-btn,
+  :root[data-motion="reduced"] .frm2-close { transition: none !important; }
   @media (prefers-reduced-motion: reduce) {
-    .frm2-modal, .frm2-modal::before { animation: none !important; }
-    .frm2-btn, .frm2-close { transition: none !important; }
+    :root:not([data-reduce-motion="off"]) .frm2-overlay,
+    :root:not([data-reduce-motion="off"]) .frm2-modal,
+    :root:not([data-reduce-motion="off"]) .frm2-modal::before { animation: none !important; }
+    :root:not([data-reduce-motion="off"]) .frm2-btn,
+    :root:not([data-reduce-motion="off"]) .frm2-close { transition: none !important; }
   }
 `;
 

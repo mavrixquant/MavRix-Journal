@@ -29,7 +29,7 @@ const CSS = `
     border: 1px solid rgba(255,255,255,.085);
     background: #151820;
     color: #949CAB;
-    font-size: 12px;
+    font-size: calc(12px * var(--font-scale, 1));
     font-weight: 500;
     cursor: pointer;
     transition: all .15s var(--ease-out, cubic-bezier(0.16, 1, 0.3, 1));
@@ -59,12 +59,12 @@ const CSS = `
     background: var(--accent);
     color: #060709;
     font-family: 'JetBrains Mono', ui-monospace, monospace;
-    font-size: 10px;
+    font-size: calc(10px * var(--font-scale, 1));
     font-weight: 700;
   }
 
   .dyn-label {
-    font-size: 11px;
+    font-size: calc(11px * var(--font-scale, 1));
     color: #5B6474;
     font-weight: 400;
   }
@@ -101,7 +101,7 @@ const CSS = `
     border: none;
     outline: none;
     color: #EEF0F5;
-    font-size: 12.5px;
+    font-size: calc(12.5px * var(--font-scale, 1));
     font-family: 'JetBrains Mono', ui-monospace, monospace;
   }
   .dyn-cmd-input::placeholder {
@@ -117,7 +117,7 @@ const CSS = `
     padding: 16px 12px;
     text-align: center;
     color: #5B6474;
-    font-size: 11.5px;
+    font-size: calc(11.5px * var(--font-scale, 1));
     font-family: 'JetBrains Mono', ui-monospace, monospace;
   }
 
@@ -130,7 +130,7 @@ const CSS = `
     border-radius: 6px;
     cursor: pointer;
     color: #C5C9D3;
-    font-size: 12px;
+    font-size: calc(12px * var(--font-scale, 1));
     transition: background-color .12s ease;
   }
   .dyn-cmd-item[data-selected="true"] {
@@ -169,7 +169,7 @@ const CSS = `
   .dyn-cmd-foot-btn {
     background: none;
     border: none;
-    font-size: 10.5px;
+    font-size: calc(10.5px * var(--font-scale, 1));
     font-weight: 700;
     letter-spacing: .04em;
     text-transform: uppercase;
@@ -190,6 +190,18 @@ const CSS = `
   .dyn-cmd-foot-btn.clear:hover {
     color: #949CAB;
     background: rgba(255, 255, 255, 0.04);
+  }
+
+  :root[data-density="compact"] .dyn-filter-bar { gap: 6px; }
+  :root[data-density="compact"] .dyn-filter-trigger { height: 28px; padding: 0 9px; gap: 6px; }
+  :root[data-density="compact"] .dyn-cmd-input-wrap { padding: 7px 10px; }
+  :root[data-density="compact"] .dyn-cmd-item { padding: 5px 8px; }
+  :root[data-density="compact"] .dyn-cmd-foot { padding: 6px 10px; }
+  :root[data-motion="reduced"] .dyn-filter-trigger,
+  :root[data-motion="reduced"] .dyn-cmd-item { transition: none !important; }
+  @media (prefers-reduced-motion: reduce) {
+    :root:not([data-reduce-motion="off"]) .dyn-filter-trigger,
+    :root:not([data-reduce-motion="off"]) .dyn-cmd-item { transition: none !important; }
   }
 `;
 

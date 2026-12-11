@@ -33,8 +33,9 @@ const CSS = `
     background: color-mix(in srgb, var(--accent) 8%, transparent);
     outline: none;
   }
+  :root[data-motion="reduced"] .chart-export-btn { transition: none; }
   @media (prefers-reduced-motion: reduce) {
-    .chart-export-btn { transition: none; }
+    :root:not([data-reduce-motion="off"]) .chart-export-btn { transition: none; }
   }
 `;
 

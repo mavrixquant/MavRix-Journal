@@ -567,14 +567,14 @@ const CSS = `
   .egm-sym-pill {
     display: inline-flex; padding: 4px 10px; border-radius: 5px;
     font-family: 'JetBrains Mono', ui-monospace, monospace;
-    font-size: 11px; font-weight: 700; letter-spacing: .06em;
+    font-size: calc(11px * var(--font-scale, 1)); font-weight: 700; letter-spacing: .06em;
     border: 1px solid;
   }
-  .egm-title { margin: 0; font-size: 15px; font-weight: 700; color: #EEF0F5; }
+  .egm-title { margin: 0; font-size: calc(15px * var(--font-scale, 1)); font-weight: 700; color: #EEF0F5; }
   .egm-sub {
     margin: 2px 0 0;
     font-family: 'JetBrains Mono', ui-monospace, monospace;
-    font-size: 10.5px; color: #949CAB;
+    font-size: calc(10.5px * var(--font-scale, 1)); color: #949CAB;
   }
   .egm-close {
     width: 28px; height: 28px;
@@ -599,12 +599,12 @@ const CSS = `
   }
   .egm-kpi-label {
     font-family: 'JetBrains Mono', ui-monospace, monospace;
-    font-size: 9px; font-weight: 700; letter-spacing: .12em;
+    font-size: calc(9px * var(--font-scale, 1)); font-weight: 700; letter-spacing: .12em;
     text-transform: uppercase; color: #5B6474;
   }
   .egm-kpi-val {
     font-family: 'JetBrains Mono', ui-monospace, monospace;
-    font-size: 15px; font-weight: 700; color: #EEF0F5;
+    font-size: calc(15px * var(--font-scale, 1)); font-weight: 700; color: #EEF0F5;
     font-variant-numeric: tabular-nums;
   }
   .egm-kpi-val.is-bl { color: var(--accent); }
@@ -620,7 +620,7 @@ const CSS = `
     padding: 11px 14px; background: transparent; border: none;
     border-bottom: 2px solid transparent; color: #949CAB;
     font-family: 'JetBrains Mono', ui-monospace, monospace;
-    font-size: 11px; font-weight: 600; cursor: pointer;
+    font-size: calc(11px * var(--font-scale, 1)); font-weight: 600; cursor: pointer;
     transition: all .16s;
   }
   .egm-nav-tab:hover { color: #EEF0F5; }
@@ -636,7 +636,7 @@ const CSS = `
     padding: 60px 20px; text-align: center;
     display: flex; flex-direction: column; align-items: center; gap: 12px;
     color: #949CAB; font-family: 'JetBrains Mono', ui-monospace, monospace;
-    font-size: 12px;
+    font-size: calc(12px * var(--font-scale, 1));
   }
   .egm-spin { animation: egmSpin 1s linear infinite; color: var(--accent); }
 
@@ -651,7 +651,7 @@ const CSS = `
     background: rgba(6,7,9,.72);
     border: 1px solid rgba(255,255,255,.09);
     color: #EEF0F5; font-family: 'JetBrains Mono', ui-monospace, monospace;
-    font-size: 11px; outline: none; transition: border-color .16s;
+    font-size: calc(11px * var(--font-scale, 1)); outline: none; transition: border-color .16s;
   }
   .egm-search-input:focus { border-color: var(--accent); }
   .egm-actions-right { display: flex; align-items: center; gap: 8px; }
@@ -677,14 +677,14 @@ const CSS = `
   }
   .egm-level-num {
     font-family: 'JetBrains Mono', ui-monospace, monospace;
-    font-size: 10px; color: #5B6474; font-weight: 600;
+    font-size: calc(10px * var(--font-scale, 1)); color: #5B6474; font-weight: 600;
     font-variant-numeric: tabular-nums;
   }
   .egm-type-select {
     padding: 6px 8px; border-radius: 6px;
     background: rgba(6,7,9,.82); border: 1px solid rgba(255,255,255,.1);
     color: #EEF0F5; font-family: 'JetBrains Mono', ui-monospace, monospace;
-    font-size: 11px; font-weight: 700; outline: none; cursor: pointer;
+    font-size: calc(11px * var(--font-scale, 1)); font-weight: 700; outline: none; cursor: pointer;
   }
   .egm-type-select.is-bl { color: var(--accent); }
   .egm-type-select.is-gex { color: #4DA6FF; }
@@ -694,14 +694,14 @@ const CSS = `
   }
   .egm-price-prefix {
     position: absolute; left: 8px; color: #5B6474;
-    font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 11px;
+    font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: calc(11px * var(--font-scale, 1));
     pointer-events: none;
   }
   .egm-price-input {
     width: 100%; padding: 6px 8px 6px 20px; border-radius: 6px;
     background: rgba(6,7,9,.82); border: 1px solid rgba(255,255,255,.1);
     color: #EEF0F5; font-family: 'JetBrains Mono', ui-monospace, monospace;
-    font-size: 12px; font-weight: 700; outline: none;
+    font-size: calc(12px * var(--font-scale, 1)); font-weight: 700; outline: none;
     font-variant-numeric: tabular-nums;
     transition: border-color .14s; box-sizing: border-box;
   }
@@ -711,7 +711,7 @@ const CSS = `
     width: 100%; padding: 6px 10px; border-radius: 6px;
     background: rgba(6,7,9,.82); border: 1px solid rgba(255,255,255,.1);
     color: #EEF0F5; font-family: 'JetBrains Mono', ui-monospace, monospace;
-    font-size: 11.5px; outline: none; transition: border-color .14s;
+    font-size: calc(11.5px * var(--font-scale, 1)); outline: none; transition: border-color .14s;
     box-sizing: border-box;
   }
   .egm-label-input:focus { border-color: var(--accent); }
@@ -731,7 +731,7 @@ const CSS = `
   .egm-empty {
     padding: 36px 16px; text-align: center;
     font-family: 'JetBrains Mono', ui-monospace, monospace;
-    font-size: 11.5px; color: #5B6474;
+    font-size: calc(11.5px * var(--font-scale, 1)); color: #5B6474;
   }
 
   /* JSON view */
@@ -740,20 +740,20 @@ const CSS = `
     padding: 8px 12px; border-radius: 8px;
     background: rgba(255,255,255,.03); border: 1px solid rgba(255,255,255,.06);
     font-family: 'JetBrains Mono', ui-monospace, monospace;
-    font-size: 10.5px; color: #949CAB; line-height: 1.5;
+    font-size: calc(10.5px * var(--font-scale, 1)); color: #949CAB; line-height: 1.5;
   }
   .egm-json-err {
     padding: 8px 12px; border-radius: 8px;
     background: rgba(244,88,102,.1); border: 1px solid rgba(244,88,102,.3);
     color: #FF8A95; font-family: 'JetBrains Mono', ui-monospace, monospace;
-    font-size: 11px; display: flex; align-items: center; gap: 8px;
+    font-size: calc(11px * var(--font-scale, 1)); display: flex; align-items: center; gap: 8px;
   }
   .egm-json-textarea {
     width: 100%; min-height: 280px; max-height: 380px;
     padding: 12px 14px; border-radius: 8px;
     background: rgba(6,7,9,.72); border: 1px solid rgba(255,255,255,.1);
     color: #EEF0F5; font-family: 'JetBrains Mono', ui-monospace, monospace;
-    font-size: 11.5px; line-height: 1.6; outline: none;
+    font-size: calc(11.5px * var(--font-scale, 1)); line-height: 1.6; outline: none;
     resize: vertical; box-sizing: border-box;
   }
   .egm-json-textarea:focus { border-color: var(--accent); }
@@ -764,18 +764,18 @@ const CSS = `
   .egm-preview-head {
     display: flex; align-items: center; justify-content: space-between;
     font-family: 'JetBrains Mono', ui-monospace, monospace;
-    font-size: 10.5px; color: #949CAB; font-weight: 600;
+    font-size: calc(10.5px * var(--font-scale, 1)); color: #949CAB; font-weight: 600;
   }
   .egm-preview-code {
     margin: 0; padding: 12px 14px; border-radius: 8px;
     background: rgba(6,7,9,.82); border: 1px solid rgba(255,255,255,.08);
     color: #EEF0F5; font-family: 'JetBrains Mono', ui-monospace, monospace;
-    font-size: 11.5px; line-height: 1.7; white-space: pre-wrap; word-break: break-all;
+    font-size: calc(11.5px * var(--font-scale, 1)); line-height: 1.7; white-space: pre-wrap; word-break: break-all;
     max-height: 320px; overflow-y: auto;
   }
   .egm-preview-hint {
     font-family: 'JetBrains Mono', ui-monospace, monospace;
-    font-size: 10.5px; color: #5B6474;
+    font-size: calc(10.5px * var(--font-scale, 1)); color: #5B6474;
   }
 
   /* Shared buttons */
@@ -784,7 +784,7 @@ const CSS = `
     padding: 6px 12px; border-radius: 8px;
     border: 1px solid rgba(255,255,255,.1); background: rgba(255,255,255,.03);
     color: #949CAB; font-family: 'JetBrains Mono', ui-monospace, monospace;
-    font-size: 11px; font-weight: 600; cursor: pointer; transition: all .16s;
+    font-size: calc(11px * var(--font-scale, 1)); font-weight: 600; cursor: pointer; transition: all .16s;
     white-space: nowrap;
   }
   .egm-btn:hover:not(:disabled) {
@@ -817,6 +817,14 @@ const CSS = `
     background: rgba(0,0,0,.15); flex-shrink: 0;
   }
 
+  :root[data-density="compact"] .egm-head { padding: 12px 16px 10px; }
+  :root[data-density="compact"] .egm-kpi-bar { padding: 8px 16px; gap: 8px; }
+  :root[data-density="compact"] .egm-nav-tabs { padding: 0 16px; }
+  :root[data-density="compact"] .egm-nav-tab { padding: 8px 11px; }
+  :root[data-density="compact"] .egm-body { padding: 12px 16px; }
+  :root[data-density="compact"] .egm-level-row { padding: 4px 8px; gap: 6px; }
+  :root[data-density="compact"] .egm-foot { padding: 10px 16px; gap: 8px; }
+
   @keyframes egmFade { from { opacity: 0; } to { opacity: 1; } }
   @keyframes egmIn {
     from { opacity: 0; transform: translateY(-8px) scale(.98); }
@@ -831,9 +839,32 @@ const CSS = `
     to   { transform: rotate(360deg); }
   }
 
+  :root[data-motion="reduced"] .egm-overlay,
+  :root[data-motion="reduced"] .egm-modal,
+  :root[data-motion="reduced"] .egm-modal::before,
+  :root[data-motion="reduced"] .egm-spin { animation: none !important; }
+  :root[data-motion="reduced"] .egm-btn,
+  :root[data-motion="reduced"] .egm-close,
+  :root[data-motion="reduced"] .egm-nav-tab,
+  :root[data-motion="reduced"] .egm-level-row,
+  :root[data-motion="reduced"] .egm-search-input,
+  :root[data-motion="reduced"] .egm-price-input,
+  :root[data-motion="reduced"] .egm-label-input,
+  :root[data-motion="reduced"] .egm-row-del { transition: none !important; }
+
   @media (prefers-reduced-motion: reduce) {
-    .egm-overlay, .egm-modal, .egm-modal::before, .egm-spin { animation: none !important; }
-    .egm-btn, .egm-close, .egm-nav-tab, .egm-level-row { transition: none !important; }
+    :root:not([data-reduce-motion="off"]) .egm-overlay,
+    :root:not([data-reduce-motion="off"]) .egm-modal,
+    :root:not([data-reduce-motion="off"]) .egm-modal::before,
+    :root:not([data-reduce-motion="off"]) .egm-spin { animation: none !important; }
+    :root:not([data-reduce-motion="off"]) .egm-btn,
+    :root:not([data-reduce-motion="off"]) .egm-close,
+    :root:not([data-reduce-motion="off"]) .egm-nav-tab,
+    :root:not([data-reduce-motion="off"]) .egm-level-row,
+    :root:not([data-reduce-motion="off"]) .egm-search-input,
+    :root:not([data-reduce-motion="off"]) .egm-price-input,
+    :root:not([data-reduce-motion="off"]) .egm-label-input,
+    :root:not([data-reduce-motion="off"]) .egm-row-del { transition: none !important; }
   }
 
   @media (max-width: 600px) {

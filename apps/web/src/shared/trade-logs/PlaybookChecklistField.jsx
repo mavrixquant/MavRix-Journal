@@ -19,7 +19,7 @@ const CSS = `
   }
   .pcf-title {
     font-family: 'JetBrains Mono', ui-monospace, monospace;
-    font-size: 10.5px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase;
+    font-size: calc(10.5px * var(--font-scale, 1)); font-weight: 700; letter-spacing: .08em; text-transform: uppercase;
     color: var(--ink-2, #949CAB);
   }
   .pcf-right {
@@ -27,7 +27,7 @@ const CSS = `
   }
   .pcf-pct {
     font-family: 'JetBrains Mono', ui-monospace, monospace;
-    font-size: 11px; font-weight: 700; font-variant-numeric: tabular-nums;
+    font-size: calc(11px * var(--font-scale, 1)); font-weight: 700; font-variant-numeric: tabular-nums;
     color: var(--ink-2, #949CAB);
   }
   .pcf-pct.is-good { color: #18D49E; }
@@ -37,13 +37,13 @@ const CSS = `
     border: none; background: transparent; padding: 0;
     color: var(--accent, #E4B45A); cursor: pointer;
     font-family: 'JetBrains Mono', ui-monospace, monospace;
-    font-size: 10.5px; font-weight: 600;
+    font-size: calc(10.5px * var(--font-scale, 1)); font-weight: 600;
   }
   .pcf-action:disabled { opacity: .45; cursor: not-allowed; }
   .pcf-sec { display: flex; flex-direction: column; gap: 5px; }
   .pcf-sec-label {
     font-family: 'JetBrains Mono', ui-monospace, monospace;
-    font-size: 9.5px; font-weight: 700; letter-spacing: .12em; text-transform: uppercase;
+    font-size: calc(9.5px * var(--font-scale, 1)); font-weight: 700; letter-spacing: .12em; text-transform: uppercase;
     color: var(--ink-3, #6C7686);
   }
   .pcf-item {
@@ -52,7 +52,7 @@ const CSS = `
     border: 1px solid rgba(255,255,255,.06);
     background: rgba(255,255,255,.02);
     color: var(--ink-2, #949CAB);
-    font-size: 12px; line-height: 1.4;
+    font-size: calc(12px * var(--font-scale, 1)); line-height: 1.4;
     transition: border-color .15s, background-color .15s, color .15s;
   }
   .pcf-item:hover:not(:disabled) {
@@ -77,7 +77,13 @@ const CSS = `
   }
   .pcf-empty {
     font-family: 'JetBrains Mono', ui-monospace, monospace;
-    font-size: 11px; color: var(--ink-3, #6C7686);
+    font-size: calc(11px * var(--font-scale, 1)); color: var(--ink-3, #6C7686);
+  }
+  :root[data-density="compact"] .pcf-wrap { padding: 9px 11px; gap: 7px; }
+  :root[data-density="compact"] .pcf-item { padding: 4px 7px; gap: 6px; }
+  :root[data-motion="reduced"] .pcf-item { transition: none !important; }
+  @media (prefers-reduced-motion: reduce) {
+    :root:not([data-reduce-motion="off"]) .pcf-item { transition: none !important; }
   }
 `;
 

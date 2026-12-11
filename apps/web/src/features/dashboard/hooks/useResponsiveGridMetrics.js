@@ -1,20 +1,28 @@
 import { useEffect, useState } from 'react';
+import { useDensity } from '@/shared/appearance/appearance';
 import { getResponsiveGridMetrics } from '../layout/dashboardLayout';
 
 export function useResponsiveGridMetrics() {
+  const density = useDensity();
   const [metrics, setMetrics] = useState(() =>
     typeof window === 'undefined'
-      ? { rowHeight: 40, margin: 16 }
-      : getResponsiveGridMetrics(window.innerWidth)
+      ? getResponsiveGridMetrics(1280, density)
+      : getResponsiveGridMetrics(window.innerWidth, density)
   );
 
   useEffect(() => {
-    const onResize = () =>
-      setMetrics(getResponsiveGridMetrics(window.innerWidth));
+    const update = () =>
+      setMetrics(
+        getResponsiveGridMetrics(
+          typeof window === 'undefined' ? 1280 : window.innerWidth,
+          density
+        )
+      );
 
-    window.addEventListener('resize', onResize);
-    return () => window.removeEventListener('resize', onResize);
-  }, []);
+    update();
+    window.addEventListener('resize', update);
+    return () => window.removeEventListener('resize', update);
+  }, [density]);
 
   return metrics;
 }

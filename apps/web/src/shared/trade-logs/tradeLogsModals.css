@@ -31,7 +31,7 @@
 .upl-title.upl-title,
 .cm-title.cm-title {
   font-family: var(--font-display);
-  font-size: 18px;
+  font-size: calc(18px * var(--font-scale, 1));
   letter-spacing: -.02em;
 }
 
@@ -89,11 +89,35 @@
     radial-gradient(420px 160px at 50% 0%, color-mix(in srgb, var(--accent) 7%, transparent), transparent 70%),
     rgba(255,255,255,.018);
 }
-.upl-drop-icon.upl-drop-icon { width: 60px; height: 60px; border-radius: 14px; font-size: 24px; }
+.upl-drop-icon.upl-drop-icon { width: 60px; height: 60px; border-radius: 14px; font-size: calc(24px * var(--font-scale, 1)); }
 
 /* Cards inside the Upload / Columns modals */
 .upl-col-row.upl-col-row,
 .cm-row.cm-row { border-radius: 11px; padding: 14px 16px; }
+
+:root[data-density="compact"] .at-head.at-head,
+:root[data-density="compact"] .upl-head.upl-head,
+:root[data-density="compact"] .cm-head.cm-head { padding: 14px 18px 12px; }
+:root[data-density="compact"] .at-body.at-body,
+:root[data-density="compact"] .upl-body.upl-body,
+:root[data-density="compact"] .cm-body.cm-body { padding: 14px 18px; }
+:root[data-density="compact"] .at-foot.at-foot,
+:root[data-density="compact"] .upl-foot.upl-foot,
+:root[data-density="compact"] .cm-foot.cm-foot { padding: 11px 18px; }
+:root[data-density="compact"] .at-section.at-section { padding: 12px; }
+:root[data-density="compact"] .at-input.at-input,
+:root[data-density="compact"] .at-select.at-select,
+:root[data-density="compact"] .cm-input.cm-input,
+:root[data-density="compact"] .cm-select.cm-select { min-height: 34px; }
+:root[data-density="compact"] .at-btn.at-btn,
+:root[data-density="compact"] .upl-btn.upl-btn,
+:root[data-density="compact"] .cm-btn.cm-btn,
+:root[data-density="compact"] .at-btn-primary.at-btn-primary,
+:root[data-density="compact"] .upl-btn-primary.upl-btn-primary,
+:root[data-density="compact"] .cm-btn-primary.cm-btn-primary { height: 32px; padding: 0 14px; }
+:root[data-density="compact"] .upl-drop.upl-drop { padding: 36px 18px; }
+:root[data-density="compact"] .upl-col-row.upl-col-row,
+:root[data-density="compact"] .cm-row.cm-row { padding: 10px 12px; }
 
 @media (max-width: 560px) {
   .at-head.at-head, .upl-head.upl-head, .cm-head.cm-head { padding: 18px 18px 14px; }

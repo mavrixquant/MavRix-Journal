@@ -47,8 +47,14 @@ function Segmented({ value, options, onChange }) {
 }
 
 export default function AppearancePanel() {
-  const { settings, update } = useSettings();
+  const { settings, update, isReducedMotion } = useSettings();
   const a = settings.appearance;
+  const motionHint =
+    a.reduceMotion === 'auto'
+      ? `Following system preference (${isReducedMotion ? 'reduced' : 'full motion'}).`
+      : a.reduceMotion === 'on'
+        ? 'Animations, smooth scrolling, and chart transitions are reduced.'
+        : 'Full animations, transitions, and smooth scrolling enabled.';
 
   return (
     <>
@@ -82,13 +88,13 @@ export default function AppearancePanel() {
       <section className="settings-section">
         <h4 className="settings-section-title">Density</h4>
         <p className="settings-hint">
-          Adjust spacing in tables, lists, and cards.
+          Adjust spacing in tables, lists, navigation, and cards.
         </p>
         <div className="settings-options-row">
           <div className="settings-options-text">
             <span className="settings-options-label">Layout density</span>
             <span className="settings-options-desc">
-              Compact fits more rows on screen.
+              Compact reduces padding and row heights to fit more on screen.
             </span>
           </div>
           <Segmented
@@ -108,7 +114,7 @@ export default function AppearancePanel() {
           <div className="settings-options-text">
             <span className="settings-options-label">Base size</span>
             <span className="settings-options-desc">
-              Scales body text and interface labels.
+              Scales body copy, table cells, and interface labels.
             </span>
           </div>
           <Segmented
@@ -122,14 +128,14 @@ export default function AppearancePanel() {
       <section className="settings-section">
         <h4 className="settings-section-title">Motion</h4>
         <p className="settings-hint">
-          Reduce or disable animations. "Auto" respects your operating
+          Reduce or disable animations. &ldquo;Auto&rdquo; respects your operating
           system preference.
         </p>
         <div className="settings-options-row">
           <div className="settings-options-text">
             <span className="settings-options-label">Reduce motion</span>
             <span className="settings-options-desc">
-              Collapses transitions and animations to a single frame.
+              {motionHint}
             </span>
           </div>
           <Segmented

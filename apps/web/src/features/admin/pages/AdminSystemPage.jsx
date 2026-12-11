@@ -36,13 +36,13 @@ const CSS = `
 
   .asy-tile-title {
     font-family: 'JetBrains Mono', ui-monospace, monospace;
-    font-size: 10px; font-weight: 700;
+    font-size: calc(10px * var(--font-scale, 1)); font-weight: 700;
     letter-spacing: .14em; text-transform: uppercase;
     color: #5B6474;
   }
   .asy-tile-value {
     font-family: 'JetBrains Mono', ui-monospace, monospace;
-    font-size: 22px; font-weight: 700;
+    font-size: calc(22px * var(--font-scale, 1)); font-weight: 700;
     color: #EEF0F5; letter-spacing: -.01em;
     line-height: 1.15;
     font-variant-numeric: tabular-nums;
@@ -55,7 +55,7 @@ const CSS = `
     grid-template-columns: 120px 1fr;
     gap: 6px 14px;
     font-family: 'JetBrains Mono', ui-monospace, monospace;
-    font-size: 11.5px;
+    font-size: calc(11.5px * var(--font-scale, 1));
     font-variant-numeric: tabular-nums;
   }
   .asy-kv dt { color: #5B6474; }
@@ -64,12 +64,18 @@ const CSS = `
   .asy-loading {
     padding: 60px 24px; text-align: center;
     color: #949CAB; font-family: 'JetBrains Mono', ui-monospace, monospace;
-    font-size: 12.5px;
+    font-size: calc(12.5px * var(--font-scale, 1));
   }
   .spin { animation: asySpin 1s linear infinite; }
   @keyframes asySpin { to { transform: rotate(360deg); } }
+  :root[data-density="compact"] .asy-root { gap: 12px; }
+  :root[data-density="compact"] .asy-grid { gap: 10px; }
+  :root[data-density="compact"] .asy-tile { padding: 13px 15px; gap: 9px; }
+  :root[data-density="compact"] .asy-tile-icon { width: 30px; height: 30px; border-radius: 8px; }
+  :root[data-density="compact"] .asy-kv { gap: 4px 10px; }
+  :root[data-motion="reduced"] .spin { animation: none !important; }
   @media (prefers-reduced-motion: reduce) {
-    .spin { animation: none !important; }
+    :root:not([data-reduce-motion="off"]) .spin { animation: none !important; }
   }
 `;
 

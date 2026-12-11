@@ -69,14 +69,14 @@ const CSS = `
   .st-title {
     margin: 0;
     font-family: var(--font-display, 'Outfit', system-ui, sans-serif);
-    font-size: 18px;
+    font-size: calc(18px * var(--font-scale, 1));
     font-weight: 700;
     letter-spacing: -.02em;
     color: #EEF0F5;
   }
   .st-sub {
     margin: 5px 0 0;
-    font-size: 12px;
+    font-size: calc(12px * var(--font-scale, 1));
     color: var(--ink-2);
     line-height: 1.5;
   }
@@ -123,7 +123,7 @@ const CSS = `
     border-radius: 7px;
     background: transparent;
     color: var(--ink-2);
-    font-size: 12px;
+    font-size: calc(12px * var(--font-scale, 1));
     font-weight: 600;
     cursor: pointer;
     transition: all .18s;
@@ -145,7 +145,7 @@ const CSS = `
   }
   .st-count {
     font-family: 'JetBrains Mono', ui-monospace, monospace;
-    font-size: 11px;
+    font-size: calc(11px * var(--font-scale, 1));
     color: var(--ink-2);
   }
   .st-count strong {
@@ -160,7 +160,7 @@ const CSS = `
     background: none;
     border: none;
     color: var(--ink-3);
-    font-size: 11px;
+    font-size: calc(11px * var(--font-scale, 1));
     font-weight: 600;
     cursor: pointer;
     padding: 4px 8px;
@@ -205,7 +205,7 @@ const CSS = `
     border-color: var(--accent);
   }
   .st-session-name {
-    font-size: 12px;
+    font-size: calc(12px * var(--font-scale, 1));
     font-weight: 600;
     color: #C5C9D3;
   }
@@ -214,7 +214,7 @@ const CSS = `
   }
   .st-session-detail {
     font-family: 'JetBrains Mono', ui-monospace, monospace;
-    font-size: 10px;
+    font-size: calc(10px * var(--font-scale, 1));
     color: var(--ink-2);
     margin-top: 3px;
   }
@@ -242,7 +242,7 @@ const CSS = `
     border: 1px solid rgba(255,255,255,.075);
     color: var(--ink-2);
     font-family: 'JetBrains Mono', ui-monospace, monospace;
-    font-size: 11px;
+    font-size: calc(11px * var(--font-scale, 1));
     text-align: center;
     cursor: pointer;
     transition: all .15s;
@@ -273,7 +273,7 @@ const CSS = `
     padding: 9px 18px;
     border-radius: 9px;
     font-family: 'JetBrains Mono', ui-monospace, monospace;
-    font-size: 11.5px;
+    font-size: calc(11.5px * var(--font-scale, 1));
     font-weight: 700;
     letter-spacing: .02em;
     cursor: pointer;
@@ -317,6 +317,24 @@ const CSS = `
   @keyframes stGrad {
     0%   { background-position: 0% 50%; }
     100% { background-position: 200% 50%; }
+  }
+  :root[data-density="compact"] .st-head { padding: 14px 18px 12px; }
+  :root[data-density="compact"] .st-body { padding: 14px 18px; }
+  :root[data-density="compact"] .st-switch { margin-bottom: 14px; }
+  :root[data-density="compact"] .st-switch-btn { padding: 7px 10px; }
+  :root[data-density="compact"] .st-session { padding: 8px 10px; }
+  :root[data-density="compact"] .st-block { padding: 5px 7px; }
+  :root[data-density="compact"] .st-foot { padding: 11px 18px; }
+  :root[data-density="compact"] .st-btn { padding: 7px 14px; }
+  :root[data-motion="reduced"] .st-overlay,
+  :root[data-motion="reduced"] .st-modal,
+  :root[data-motion="reduced"] .st-modal::before { animation: none !important; }
+  :root[data-motion="reduced"] .st-modal * { transition: none !important; }
+  @media (prefers-reduced-motion: reduce) {
+    :root:not([data-reduce-motion="off"]) .st-overlay,
+    :root:not([data-reduce-motion="off"]) .st-modal,
+    :root:not([data-reduce-motion="off"]) .st-modal::before { animation: none !important; }
+    :root:not([data-reduce-motion="off"]) .st-modal * { transition: none !important; }
   }
 `;
 

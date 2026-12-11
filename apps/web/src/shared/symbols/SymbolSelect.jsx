@@ -25,7 +25,7 @@ const CSS = `
     border-radius: 10px;
     color: #EEF0F5;
     font-family: 'JetBrains Mono', ui-monospace, monospace;
-    font-size: 13px;
+    font-size: calc(13px * var(--font-scale, 1));
     outline: none;
     box-sizing: border-box;
     cursor: pointer;
@@ -65,7 +65,7 @@ const CSS = `
   .symsel-trigger-label {
     color: #5B6474;
     font-weight: 400;
-    font-size: 12px;
+    font-size: calc(12px * var(--font-scale, 1));
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
@@ -134,7 +134,7 @@ const CSS = `
     border: none;
     outline: none;
     color: #EEF0F5;
-    font-size: 12.5px;
+    font-size: calc(12.5px * var(--font-scale, 1));
     font-family: 'JetBrains Mono', ui-monospace, monospace;
     min-width: 0;
   }
@@ -158,7 +158,7 @@ const CSS = `
     padding: 24px 12px;
     text-align: center;
     color: #5B6474;
-    font-size: 11.5px;
+    font-size: calc(11.5px * var(--font-scale, 1));
     font-family: 'JetBrains Mono', ui-monospace, monospace;
     line-height: 1.6;
   }
@@ -174,7 +174,7 @@ const CSS = `
   .symsel-cmd-group [cmdk-group-heading] {
     padding: 8px 10px 4px;
     font-family: 'JetBrains Mono', ui-monospace, monospace;
-    font-size: 9px;
+    font-size: calc(9px * var(--font-scale, 1));
     font-weight: 700;
     letter-spacing: .14em;
     text-transform: uppercase;
@@ -191,7 +191,7 @@ const CSS = `
     border-radius: 7px;
     cursor: pointer;
     color: #949CAB;
-    font-size: 12.5px;
+    font-size: calc(12.5px * var(--font-scale, 1));
     font-family: 'JetBrains Mono', ui-monospace, monospace;
     user-select: none;
     transition: background-color .12s ease, color .12s ease;
@@ -229,7 +229,7 @@ const CSS = `
   .symsel-cmd-item-label {
     color: #5B6474;
     font-weight: 400;
-    font-size: 11.5px;
+    font-size: calc(11.5px * var(--font-scale, 1));
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
@@ -250,11 +250,21 @@ const CSS = `
     opacity: 1;
   }
 
+  :root[data-density="compact"] .symsel-trigger { padding: 7px 28px 7px 10px; border-radius: 8px; }
+  :root[data-density="compact"] .symsel-cmd-input-wrap { padding: 7px 10px; }
+  :root[data-density="compact"] .symsel-cmd-list { padding: 4px; }
+  :root[data-density="compact"] .symsel-cmd-item { padding: 6px 8px; gap: 8px; }
+
+  :root[data-motion="reduced"] .symsel-trigger,
+  :root[data-motion="reduced"] .symsel-trigger-chevron,
+  :root[data-motion="reduced"] .symsel-cmd-item,
+  :root[data-motion="reduced"] .symsel-cmd-item-check { transition: none !important; }
+
   @media (prefers-reduced-motion: reduce) {
-    .symsel-trigger,
-    .symsel-trigger-chevron,
-    .symsel-cmd-item,
-    .symsel-cmd-item-check { transition: none !important; }
+    :root:not([data-reduce-motion="off"]) .symsel-trigger,
+    :root:not([data-reduce-motion="off"]) .symsel-trigger-chevron,
+    :root:not([data-reduce-motion="off"]) .symsel-cmd-item,
+    :root:not([data-reduce-motion="off"]) .symsel-cmd-item-check { transition: none !important; }
   }
 `;
 

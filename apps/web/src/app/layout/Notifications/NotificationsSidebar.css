@@ -61,7 +61,7 @@
 .notif-header-title {
   margin: 0;
   font-family: var(--font-display);
-  font-size: 16px;
+  font-size: calc(16px * var(--font-scale, 1));
   font-weight: 700;
   letter-spacing: -0.015em;
   line-height: 1.2;
@@ -70,7 +70,7 @@
 .notif-header-sub {
   margin: 2px 0 0;
   font-family: var(--font-mono);
-  font-size: 10.5px;
+  font-size: calc(10.5px * var(--font-scale, 1));
   color: #949CAB;
   letter-spacing: 0.02em;
   line-height: 1.2;
@@ -126,7 +126,7 @@
   background: transparent;
   color: #949CAB;
   font-family: var(--font-mono);
-  font-size: 12px;
+  font-size: calc(12px * var(--font-scale, 1));
   font-weight: 600;
   letter-spacing: 0.02em;
   cursor: pointer;
@@ -153,7 +153,7 @@
   border-radius: 4px;
   background: var(--accent);
   color: #090A0D;
-  font-size: 9.5px;
+  font-size: calc(9.5px * var(--font-scale, 1));
   font-weight: 700;
   line-height: 1;
   font-variant-numeric: tabular-nums;
@@ -179,7 +179,7 @@
   background: rgba(255, 255, 255, 0.03);
   color: #949CAB;
   font-family: var(--font-mono);
-  font-size: 10.5px;
+  font-size: calc(10.5px * var(--font-scale, 1));
   font-weight: 600;
   letter-spacing: 0.04em;
   text-transform: uppercase;
@@ -209,7 +209,7 @@
 .notif-day-header {
   padding: 12px 10px 6px;
   font-family: var(--font-mono);
-  font-size: 9.5px;
+  font-size: calc(9.5px * var(--font-scale, 1));
   font-weight: 700;
   letter-spacing: 0.14em;
   text-transform: uppercase;
@@ -265,7 +265,7 @@
 }
 
 .notif-title {
-  font-size: 13px;
+  font-size: calc(13px * var(--font-scale, 1));
   font-weight: 600;
   color: #EEF0F5;
   letter-spacing: -0.005em;
@@ -280,14 +280,14 @@
 .notif-time {
   flex-shrink: 0;
   font-family: var(--font-mono);
-  font-size: 10px;
+  font-size: calc(10px * var(--font-scale, 1));
   color: #5B6474;
   letter-spacing: 0.02em;
   font-variant-numeric: tabular-nums;
 }
 
 .notif-body-text {
-  font-size: 12px;
+  font-size: calc(12px * var(--font-scale, 1));
   color: #949CAB;
   line-height: 1.5;
   overflow: hidden;
@@ -343,7 +343,7 @@
   text-align: center;
   color: #5B6474;
   font-family: var(--font-mono);
-  font-size: 12px;
+  font-size: calc(12px * var(--font-scale, 1));
   line-height: 1.7;
 }
 
@@ -363,11 +363,23 @@
 
 .notif-empty-title {
   color: #949CAB;
-  font-size: 13px;
+  font-size: calc(13px * var(--font-scale, 1));
   font-weight: 600;
 }
 
 .notif-spinner { animation: notifSpin 0.8s linear infinite; }
+
+/* ---------------- density ---------------- */
+:root[data-density="compact"] .notif-header { padding: 12px 16px; gap: 10px; }
+:root[data-density="compact"] .notif-header-icon { width: 30px; height: 30px; border-radius: 8px; }
+:root[data-density="compact"] .notif-tabs { padding: 0 12px; }
+:root[data-density="compact"] .notif-tab { padding: 8px 10px; }
+:root[data-density="compact"] .notif-actions { padding: 7px 12px; gap: 6px; }
+:root[data-density="compact"] .notif-action-btn { padding: 4px 9px; }
+:root[data-density="compact"] .notif-body { padding: 6px; }
+:root[data-density="compact"] .notif-day-header { padding: 8px 8px 4px; }
+:root[data-density="compact"] .notif-item { padding: 9px 10px; gap: 10px; }
+:root[data-density="compact"] .notif-icon { width: 30px; height: 30px; border-radius: 8px; }
 
 /* ---------------- animations ---------------- */
 @keyframes notifFadeIn { from { opacity: 0; } to { opacity: 1; } }
@@ -377,12 +389,26 @@
 }
 @keyframes notifSpin { to { transform: rotate(360deg); } }
 
+:root[data-motion="reduced"] .notif-sidebar,
+:root[data-motion="reduced"] .notif-overlay { animation: none !important; }
+:root[data-motion="reduced"] .notif-tab,
+:root[data-motion="reduced"] .notif-item,
+:root[data-motion="reduced"] .notif-header-btn,
+:root[data-motion="reduced"] .notif-action-btn,
+:root[data-motion="reduced"] .notif-icon-btn { transition: none !important; }
+:root[data-motion="reduced"] .notif-spinner { animation-duration: 2s; }
+
 @media (prefers-reduced-motion: reduce) {
-  .notif-sidebar, .notif-overlay { animation: none !important; }
-  .notif-tab, .notif-item, .notif-header-btn, .notif-action-btn, .notif-icon-btn {
+  :root:not([data-reduce-motion="off"]) .notif-sidebar,
+  :root:not([data-reduce-motion="off"]) .notif-overlay { animation: none !important; }
+  :root:not([data-reduce-motion="off"]) .notif-tab,
+  :root:not([data-reduce-motion="off"]) .notif-item,
+  :root:not([data-reduce-motion="off"]) .notif-header-btn,
+  :root:not([data-reduce-motion="off"]) .notif-action-btn,
+  :root:not([data-reduce-motion="off"]) .notif-icon-btn {
     transition: none !important;
   }
-  .notif-spinner { animation-duration: 2s; }
+  :root:not([data-reduce-motion="off"]) .notif-spinner { animation-duration: 2s; }
 }
 
 @media (max-width: 900px) {

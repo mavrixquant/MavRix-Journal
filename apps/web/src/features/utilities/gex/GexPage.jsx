@@ -22,6 +22,7 @@ import { useGexDays, useGexDay, useGexPrefetch } from '@/shared/api/gex';
 import { usePageHeader } from '@/app/layout/PageHeaderProvider';
 import { PageSkeleton } from '@/shared/ui/page-skeleton';
 import EmptyState from '@/shared/components/EmptyState';
+import { getScrollBehavior } from '@/shared/appearance/appearance';
 import GexLevelChart from './components/GexLevelChart';
 import {
   GEX_SYMBOLS,
@@ -174,8 +175,8 @@ const CSS = `
     background: var(--sym-color);
     box-shadow: 0 0 10px var(--sym-color);
   }
-  .gxp-sym-code { font-weight: 700; font-size: 14px; letter-spacing: .04em; }
-  .gxp-sym-name { font-size: 11px; font-weight: 500; color: var(--ink-3); }
+  .gxp-sym-code { font-weight: 700; font-size: calc(14px * var(--font-scale, 1)); letter-spacing: .04em; }
+  .gxp-sym-name { font-size: calc(11px * var(--font-scale, 1)); font-weight: 500; color: var(--ink-3); }
   .gxp-sym.is-active .gxp-sym-name { color: rgba(255,255,255,.6); }
 
   .gxp-nav {
@@ -208,7 +209,7 @@ const CSS = `
     min-width: 76px;
     text-align: center;
     font-family: var(--mono);
-    font-size: 10.5px;
+    font-size: calc(10.5px * var(--font-scale, 1));
     font-weight: 600;
     letter-spacing: .06em;
     text-transform: uppercase;
@@ -225,7 +226,7 @@ const CSS = `
     background: rgba(255,255,255,.03);
     color: var(--ink-2);
     font-family: var(--mono);
-    font-size: 11px; font-weight: 600; letter-spacing: .04em; text-transform: uppercase;
+    font-size: calc(11px * var(--font-scale, 1)); font-weight: 600; letter-spacing: .04em; text-transform: uppercase;
     text-decoration: none; white-space: nowrap;
     transition: all .22s var(--ease-out, cubic-bezier(0.16, 1, 0.3, 1));
   }
@@ -283,19 +284,19 @@ const CSS = `
     box-shadow: 0 0 10px color-mix(in srgb, var(--accent) 70%, transparent);
   }
   .gxp-chip-wd {
-    font-family: var(--mono); font-size: 9.5px; font-weight: 700;
+    font-family: var(--mono); font-size: calc(9.5px * var(--font-scale, 1)); font-weight: 700;
     letter-spacing: .1em; text-transform: uppercase; color: var(--ink-3);
   }
   .gxp-chip.is-active .gxp-chip-wd { color: color-mix(in srgb, var(--accent) 70%, transparent); }
   .gxp-chip-date {
-    font-family: var(--mono); font-size: 15px; font-weight: 700; letter-spacing: -.01em; color: var(--ink-1);
+    font-family: var(--mono); font-size: calc(15px * var(--font-scale, 1)); font-weight: 700; letter-spacing: -.01em; color: var(--ink-1);
     font-variant-numeric: tabular-nums;
   }
   .gxp-chip.is-active .gxp-chip-date { color: var(--accent); }
-  .gxp-chip-date small { font-size: 10.5px; font-weight: 600; color: var(--ink-3); margin-left: 4px; }
+  .gxp-chip-date small { font-size: calc(10.5px * var(--font-scale, 1)); font-weight: 600; color: var(--ink-3); margin-left: 4px; }
   .gxp-chip-meta {
     display: flex; align-items: center; gap: 6px;
-    font-family: var(--mono); font-size: 9.5px; font-weight: 600; color: var(--ink-3);
+    font-family: var(--mono); font-size: calc(9.5px * var(--font-scale, 1)); font-weight: 600; color: var(--ink-3);
     font-variant-numeric: tabular-nums;
   }
   .gxp-chip-bl { color: var(--accent); }
@@ -321,16 +322,16 @@ const CSS = `
   }
   .gxp-stat-top {
     display: flex; align-items: center; gap: 8px;
-    font-family: var(--mono); font-size: 10px; font-weight: 700;
+    font-family: var(--mono); font-size: calc(10px * var(--font-scale, 1)); font-weight: 700;
     letter-spacing: .12em; text-transform: uppercase; color: var(--ink-3);
   }
   .gxp-stat-top svg { color: var(--stat-color, var(--accent)); }
   .gxp-stat-val {
-    font-family: var(--mono); font-size: 22px; font-weight: 700;
+    font-family: var(--mono); font-size: calc(22px * var(--font-scale, 1)); font-weight: 700;
     letter-spacing: -.02em; color: var(--ink-1); line-height: 1.1;
     font-variant-numeric: tabular-nums;
   }
-  .gxp-stat-sub { font-family: var(--mono); font-size: 10.5px; color: var(--ink-3); font-weight: 600; }
+  .gxp-stat-sub { font-family: var(--mono); font-size: calc(10.5px * var(--font-scale, 1)); color: var(--ink-3); font-weight: 600; }
   .gxp-mix {
     display: flex; height: 6px; border-radius: 3px; overflow: hidden;
     background: rgba(255,255,255,.05); gap: 2px;
@@ -351,16 +352,16 @@ const CSS = `
     border-bottom: 1px solid var(--line-soft);
     display: flex; align-items: center; gap: 10px; flex-wrap: wrap;
   }
-  .gxp-title { font-size: 13px; font-weight: 700; letter-spacing: -.005em; color: var(--ink-1); }
+  .gxp-title { font-size: calc(13px * var(--font-scale, 1)); font-weight: 700; letter-spacing: -.005em; color: var(--ink-1); }
   .gxp-pill {
     display: inline-flex; align-items: center; gap: 6px;
     padding: 2px 9px; border-radius: 5px; border: 1px solid;
-    font-family: var(--mono); font-size: 10px; font-weight: 700;
+    font-family: var(--mono); font-size: calc(10px * var(--font-scale, 1)); font-weight: 700;
     letter-spacing: .06em; text-transform: uppercase;
   }
   .gxp-head-sub {
     margin-left: auto;
-    font-family: var(--mono); font-size: 10px; font-weight: 600;
+    font-family: var(--mono); font-size: calc(10px * var(--font-scale, 1)); font-weight: 600;
     letter-spacing: .05em; text-transform: uppercase; color: var(--accent); opacity: .9;
   }
   .gxp-body { padding: 12px 14px 16px; }
@@ -386,7 +387,7 @@ const CSS = `
   }
   .gxp-search input {
     flex: 1; min-width: 0; background: transparent; border: 0; outline: 0;
-    color: var(--ink-1); font-family: var(--mono); font-size: 12px;
+    color: var(--ink-1); font-family: var(--mono); font-size: calc(12px * var(--font-scale, 1));
   }
   .gxp-search input::placeholder { color: var(--ink-3); }
   .gxp-seg { display: flex; gap: 6px; flex-wrap: wrap; }
@@ -395,7 +396,7 @@ const CSS = `
     padding: 5px 10px; border-radius: 6px;
     border: 1px solid var(--line); background: transparent;
     color: var(--ink-2); cursor: pointer;
-    font-family: var(--mono); font-size: 10px; font-weight: 700;
+    font-family: var(--mono); font-size: calc(10px * var(--font-scale, 1)); font-weight: 700;
     letter-spacing: .06em; text-transform: uppercase;
     transition: all .16s cubic-bezier(0.16, 1, 0.3, 1);
   }
@@ -423,13 +424,13 @@ const CSS = `
   }
   .gxp-row:hover { background: rgba(255,255,255,.04); border-color: rgba(255,255,255,.06); }
   .gxp-row-dot { width: 8px; height: 8px; border-radius: 2px; background: var(--k); box-shadow: 0 0 8px var(--k); }
-  .gxp-row-price { font-family: var(--mono); font-size: 13px; font-weight: 700; color: var(--ink-1); letter-spacing: -.01em; font-variant-numeric: tabular-nums; }
+  .gxp-row-price { font-family: var(--mono); font-size: calc(13px * var(--font-scale, 1)); font-weight: 700; color: var(--ink-1); letter-spacing: -.01em; font-variant-numeric: tabular-nums; }
   .gxp-row-label {
-    font-family: var(--mono); font-size: 10.5px; font-weight: 600; color: var(--ink-3);
+    font-family: var(--mono); font-size: calc(10.5px * var(--font-scale, 1)); font-weight: 600; color: var(--ink-3);
     max-width: 120px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: right;
   }
   .gxp-row-type {
-    display: block; font-size: 9px; font-weight: 700; letter-spacing: .1em;
+    display: block; font-size: calc(9px * var(--font-scale, 1)); font-weight: 700; letter-spacing: .1em;
     text-transform: uppercase; color: var(--k); margin-top: 1px;
   }
   .gxp-row-copy {
@@ -439,7 +440,7 @@ const CSS = `
   }
   .gxp-row:hover .gxp-row-copy, .gxp-row-copy:focus-visible { opacity: 1; }
   .gxp-row-copy:hover { color: var(--accent); background: color-mix(in srgb, var(--accent) 10%, transparent); border-color: var(--accent-soft2); }
-  .gxp-none { padding: 28px 12px; text-align: center; font-family: var(--mono); font-size: 11.5px; color: var(--ink-3); }
+  .gxp-none { padding: 28px 12px; text-align: center; font-family: var(--mono); font-size: calc(11.5px * var(--font-scale, 1)); color: var(--ink-3); }
 
   /* ---- String card ---- */
   .gxp-str-actions { margin-left: auto; display: flex; gap: 6px; flex-wrap: wrap; }
@@ -448,7 +449,7 @@ const CSS = `
     padding: 5px 10px; border-radius: 8px;
     border: 1px solid rgba(255,255,255,.1); background: rgba(255,255,255,.03);
     color: var(--ink-2); cursor: pointer;
-    font-family: var(--mono); font-size: 10px; font-weight: 600;
+    font-family: var(--mono); font-size: calc(10px * var(--font-scale, 1)); font-weight: 600;
     letter-spacing: .04em; text-transform: uppercase;
     transition: all .18s cubic-bezier(0.16, 1, 0.3, 1);
   }
@@ -466,25 +467,33 @@ const CSS = `
   .gxp-code {
     margin: 0; padding: 12px 14px; max-height: 150px; overflow-y: auto;
     border-radius: 10px; border: 1px solid var(--line-soft); background: rgba(6,7,9,.72);
-    font-family: var(--mono); font-size: 11.5px; line-height: 1.7; color: var(--ink-1);
+    font-family: var(--mono); font-size: calc(11.5px * var(--font-scale, 1)); line-height: 1.7; color: var(--ink-1);
     white-space: pre-wrap; word-break: break-all;
   }
   .gxp-code-hint {
     margin-top: 10px; display: flex; align-items: center; gap: 8px;
-    font-family: var(--mono); font-size: 10.5px; color: var(--ink-3);
+    font-family: var(--mono); font-size: calc(10.5px * var(--font-scale, 1)); color: var(--ink-3);
   }
   .gxp-code-hint code { color: var(--ink-2); background: rgba(255,255,255,.05); padding: 1px 6px; border-radius: 5px; }
 
   .gxp-loading {
     padding: 70px 24px; text-align: center; color: var(--ink-2);
-    font-family: var(--mono); font-size: 12.5px;
+    font-family: var(--mono); font-size: calc(12.5px * var(--font-scale, 1));
   }
   .gxp-kbd {
     display: inline-flex; align-items: center; justify-content: center;
     min-width: 18px; height: 18px; padding: 0 4px; border-radius: 5px;
     border: 1px solid var(--line); background: rgba(255,255,255,.04);
-    font-family: var(--mono); font-size: 10px; color: var(--ink-2);
+    font-family: var(--mono); font-size: calc(10px * var(--font-scale, 1)); color: var(--ink-2);
   }
+
+  :root[data-density="compact"] .gxp-root { gap: 11px; }
+  :root[data-density="compact"] .gxp-sym { padding: 8px 12px; gap: 8px; }
+  :root[data-density="compact"] .gxp-chip { padding: 7px 10px 8px; }
+  :root[data-density="compact"] .gxp-stat { padding: 10px 12px 11px; gap: 5px; }
+  :root[data-density="compact"] .gxp-head { padding: 10px 14px 9px; }
+  :root[data-density="compact"] .gxp-body { padding: 9px 11px 12px; }
+  :root[data-density="compact"] .gxp-row { padding: 5px 7px 5px 8px; }
 
   /* ============ RESPONSIVE ============ */
   @media (max-width: 1180px) {
@@ -500,10 +509,11 @@ const CSS = `
     .gxp-tv-link span { display: none; }
     .gxp-tv-link { padding: 0 14px; min-height: 44px; }
     .gxp-nav { flex: 1; justify-content: space-between; }
-    .gxp-stat-val { font-size: 18px; }
+    .gxp-stat-val { font-size: calc(18px * var(--font-scale, 1)); }
   }
+  :root[data-motion="reduced"] .gxp-root * { transition: none !important; }
   @media (prefers-reduced-motion: reduce) {
-    .gxp-root * { transition: none !important; }
+    :root:not([data-reduce-motion="off"]) .gxp-root * { transition: none !important; }
   }
 `;
 
@@ -557,7 +567,7 @@ export default function GexPage() {
   // Scroll the active date chip into view.
   useEffect(() => {
     activeChipRef.current?.scrollIntoView({
-      behavior: 'smooth',
+      behavior: getScrollBehavior(),
       inline: 'center',
       block: 'nearest',
     });
@@ -966,7 +976,7 @@ export default function GexPage() {
                   </aside>
                 </div>
 
-                <div style={{ textAlign: 'center', color: 'var(--ink-3)', fontFamily: 'var(--mono)', fontSize: 10.5 }}>
+                <div style={{ textAlign: 'center', color: 'var(--ink-3)', fontFamily: 'var(--mono)', fontSize: 'calc(10.5px * var(--font-scale, 1))' }}>
                   <span className="gxp-kbd">←</span> <span className="gxp-kbd">→</span> switch days
                 </div>
               </>

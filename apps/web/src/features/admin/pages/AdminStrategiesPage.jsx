@@ -25,7 +25,7 @@ const CSS = `
     border: 1px solid rgba(255,255,255,.1);
     border-radius: 10px; color: #EEF0F5;
     font-family: 'JetBrains Mono', ui-monospace, monospace;
-    font-size: 12.5px; outline: none; box-sizing: border-box;
+    font-size: calc(12.5px * var(--font-scale, 1)); outline: none; box-sizing: border-box;
     transition: border-color .18s cubic-bezier(0.16, 1, 0.3, 1), box-shadow .2s cubic-bezier(0.16, 1, 0.3, 1);
   }
   .asp-search input:focus { border-color: var(--accent); box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 15%, transparent); }
@@ -44,7 +44,7 @@ const CSS = `
     padding: 6px 12px; border-radius: 7px; border: none;
     background: transparent; color: #949CAB;
     font-family: 'JetBrains Mono', ui-monospace, monospace;
-    font-size: 11px; font-weight: 600;
+    font-size: calc(11px * var(--font-scale, 1)); font-weight: 600;
     cursor: pointer; transition: all .18s cubic-bezier(0.16, 1, 0.3, 1);
     white-space: nowrap;
   }
@@ -61,10 +61,10 @@ const CSS = `
     box-shadow: 0 20px 50px -30px rgba(0,0,0,.9), inset 0 1px 0 rgba(255,255,255,.06);
     overflow: hidden;
   }
-  .asp-table { width: 100%; border-collapse: collapse; font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 12px; font-variant-numeric: tabular-nums; }
+  .asp-table { width: 100%; border-collapse: collapse; font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: calc(12px * var(--font-scale, 1)); font-variant-numeric: tabular-nums; }
   .asp-th {
     padding: 11px 14px; text-align: left;
-    font-size: 10px; font-weight: 700;
+    font-size: calc(10px * var(--font-scale, 1)); font-weight: 700;
     letter-spacing: .08em; text-transform: uppercase;
     color: #949CAB; background: #101217;
     border-bottom: 1px solid rgba(255,255,255,.08);
@@ -90,18 +90,18 @@ const CSS = `
     flex-shrink: 0;
   }
   .asp-name { font-weight: 600; color: #EEF0F5; }
-  .asp-sub  { color: #949CAB; font-size: 11px; margin-top: 2px; max-width: 320px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .asp-sub  { color: #949CAB; font-size: calc(11px * var(--font-scale, 1)); margin-top: 2px; max-width: 320px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
   .asp-link {
     color: var(--accent); text-decoration: none;
     font-weight: 600;
-    font-size: 11.5px;
+    font-size: calc(11.5px * var(--font-scale, 1));
   }
   .asp-link:hover { color: var(--accent-2); text-decoration: underline; }
 
   .asp-badge {
     display: inline-flex; padding: 2px 8px; border-radius: 5px;
-    font-size: 10px; font-weight: 700;
+    font-size: calc(10px * var(--font-scale, 1)); font-weight: 700;
     letter-spacing: .06em; text-transform: uppercase;
     border: 1px solid;
   }
@@ -130,10 +130,22 @@ const CSS = `
   .asp-loading {
     padding: 60px 24px; text-align: center;
     color: #949CAB; font-family: 'JetBrains Mono', ui-monospace, monospace;
-    font-size: 12.5px;
+    font-size: calc(12.5px * var(--font-scale, 1));
   }
+  :root[data-density="compact"] .asp-root { gap: 12px; }
+  :root[data-density="compact"] .asp-search input { padding: 7px 10px 7px 32px; }
+  :root[data-density="compact"] .asp-seg-btn { padding: 5px 9px; }
+  :root[data-density="compact"] .asp-th { padding: 8px 10px; }
+  :root[data-density="compact"] .asp-td { padding: 8px 10px; }
+  :root[data-motion="reduced"] .asp-search input,
+  :root[data-motion="reduced"] .asp-seg-btn,
+  :root[data-motion="reduced"] .asp-tr,
+  :root[data-motion="reduced"] .asp-btn-icon { transition: none !important; }
   @media (prefers-reduced-motion: reduce) {
-    .asp-search input, .asp-seg-btn, .asp-tr, .asp-btn-icon { transition: none !important; }
+    :root:not([data-reduce-motion="off"]) .asp-search input,
+    :root:not([data-reduce-motion="off"]) .asp-seg-btn,
+    :root:not([data-reduce-motion="off"]) .asp-tr,
+    :root:not([data-reduce-motion="off"]) .asp-btn-icon { transition: none !important; }
   }
 `;
 

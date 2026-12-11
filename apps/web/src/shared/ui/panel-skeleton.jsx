@@ -73,8 +73,9 @@ if (typeof document !== 'undefined') {
         0%   { background-position: 200% 0; }
         100% { background-position: -200% 0; }
       }
+      :root[data-motion="reduced"] [style*="panelShimmer"] { animation: none !important; }
       @media (prefers-reduced-motion: reduce) {
-        [style*="panelShimmer"] { animation: none !important; }
+        :root:not([data-reduce-motion="off"]) [style*="panelShimmer"] { animation: none !important; }
       }
     `;
     document.head.appendChild(style);

@@ -74,11 +74,11 @@ const CSS = `
     display: flex; align-items: center; gap: 12px;
     flex-shrink: 0;
   }
-  .icm-title { margin: 0; font-size: 15px; font-weight: 700; letter-spacing: -.01em; }
+  .icm-title { margin: 0; font-size: calc(15px * var(--font-scale, 1)); font-weight: 700; letter-spacing: -.01em; }
   .icm-sub {
     margin: 3px 0 0;
     font-family: 'JetBrains Mono', ui-monospace, monospace;
-    font-size: 10.5px; color: var(--ink-3); letter-spacing: .02em;
+    font-size: calc(10.5px * var(--font-scale, 1)); color: var(--ink-3); letter-spacing: .02em;
     word-break: break-all;
   }
   .icm-close {
@@ -110,14 +110,14 @@ const CSS = `
   }
   .icm-stat-label {
     font-family: 'JetBrains Mono', monospace;
-    font-size: 9px; font-weight: 700;
+    font-size: calc(9px * var(--font-scale, 1)); font-weight: 700;
     letter-spacing: .14em; text-transform: uppercase;
     color: var(--ink-3);
   }
   .icm-stat-value {
     font-family: 'JetBrains Mono', monospace;
     font-variant-numeric: tabular-nums;
-    font-size: 15px; font-weight: 700;
+    font-size: calc(15px * var(--font-scale, 1)); font-weight: 700;
     color: var(--ink-1);
     letter-spacing: -.01em;
     line-height: 1.15;
@@ -141,14 +141,14 @@ const CSS = `
 
   .icm-table {
     width: 100%; border-collapse: collapse;
-    font-family: 'JetBrains Mono', monospace; font-size: 11.5px;
+    font-family: 'JetBrains Mono', monospace; font-size: calc(11.5px * var(--font-scale, 1));
     font-variant-numeric: tabular-nums;
   }
   .icm-table thead th {
     position: sticky; top: 0; z-index: 2;
     padding: 10px 12px;
     text-align: left;
-    font-size: 9.5px; font-weight: 700; letter-spacing: .08em;
+    font-size: calc(9.5px * var(--font-scale, 1)); font-weight: 700; letter-spacing: .08em;
     text-transform: uppercase; color: #949CAB;
     background: #101217;
     border-bottom: 1px solid rgba(255,255,255,.08);
@@ -178,7 +178,7 @@ const CSS = `
     text-overflow: ellipsis;
     white-space: nowrap;
     color: #FF8A95;
-    font-size: 10.5px;
+    font-size: calc(10.5px * var(--font-scale, 1));
   }
   .icm-error-cell.is-empty { color: var(--ink-3); }
 
@@ -187,7 +187,7 @@ const CSS = `
     padding: 2px 9px;
     border-radius: 5px;
     font-family: 'JetBrains Mono', monospace;
-    font-size: 10px; font-weight: 700;
+    font-size: calc(10px * var(--font-scale, 1)); font-weight: 700;
     letter-spacing: .04em; text-transform: uppercase;
     border: 1px solid;
     white-space: nowrap;
@@ -204,12 +204,12 @@ const CSS = `
     display: flex; flex-direction: column; align-items: center; justify-content: center;
     gap: 14px; padding: 60px 20px;
     color: var(--ink-2);
-    font-family: 'JetBrains Mono', monospace; font-size: 12.5px;
+    font-family: 'JetBrains Mono', monospace; font-size: calc(12.5px * var(--font-scale, 1));
   }
   .icm-empty {
     padding: 60px 20px; text-align: center;
     color: var(--ink-3);
-    font-family: 'JetBrains Mono', monospace; font-size: 12px;
+    font-family: 'JetBrains Mono', monospace; font-size: calc(12px * var(--font-scale, 1));
   }
 
   .icm-foot {
@@ -222,7 +222,7 @@ const CSS = `
   .icm-live {
     display: inline-flex; align-items: center; gap: 6px;
     font-family: 'JetBrains Mono', monospace;
-    font-size: 10px; font-weight: 700;
+    font-size: calc(10px * var(--font-scale, 1)); font-weight: 700;
     letter-spacing: .12em; text-transform: uppercase;
     color: var(--accent);
   }
@@ -237,7 +237,7 @@ const CSS = `
     border: 1px solid rgba(255,255,255,.1);
     background: rgba(255,255,255,.03); color: var(--ink-2);
     font-family: 'JetBrains Mono', monospace;
-    font-size: 11.5px; font-weight: 600; letter-spacing: .02em;
+    font-size: calc(11.5px * var(--font-scale, 1)); font-weight: 600; letter-spacing: .02em;
     cursor: pointer; transition: all .18s;
     white-space: nowrap;
   }
@@ -251,12 +251,32 @@ const CSS = `
   @keyframes icmGrad   { 0% { background-position: 0% 50%; } 100% { background-position: 200% 50%; } }
   @keyframes icmSpin   { to { transform: rotate(360deg); } }
 
+  :root[data-density="compact"] .icm-head { padding: 13px 16px 10px; gap: 10px; }
+  :root[data-density="compact"] .icm-summary { padding: 9px 16px; gap: 6px; }
+  :root[data-density="compact"] .icm-stat { padding: 6px 8px; }
+  :root[data-density="compact"] .icm-table thead th { padding: 7px 10px; }
+  :root[data-density="compact"] .icm-table tbody td { padding: 6px 10px; }
+  :root[data-density="compact"] .icm-foot { padding: 9px 16px; gap: 8px; }
+  :root[data-density="compact"] .icm-btn { padding: 6px 12px; }
+
+  :root[data-motion="reduced"] .icm-modal,
+  :root[data-motion="reduced"] .icm-modal::before,
+  :root[data-motion="reduced"] .icm-spin,
+  :root[data-motion="reduced"] .icm-overlay { animation: none !important; }
+  :root[data-motion="reduced"] .icm-btn,
+  :root[data-motion="reduced"] .icm-close,
+  :root[data-motion="reduced"] .icm-table tbody tr { transition: none !important; }
   @media (prefers-reduced-motion: reduce) {
-    .icm-modal, .icm-modal::before, .icm-spin, .icm-overlay { animation: none !important; }
-    .icm-btn, .icm-close { transition: none !important; }
+    :root:not([data-reduce-motion="off"]) .icm-modal,
+    :root:not([data-reduce-motion="off"]) .icm-modal::before,
+    :root:not([data-reduce-motion="off"]) .icm-spin,
+    :root:not([data-reduce-motion="off"]) .icm-overlay { animation: none !important; }
+    :root:not([data-reduce-motion="off"]) .icm-btn,
+    :root:not([data-reduce-motion="off"]) .icm-close,
+    :root:not([data-reduce-motion="off"]) .icm-table tbody tr { transition: none !important; }
   }
   @media (max-width: 700px) {
-    .icm-table { font-size: 10.5px; }
+    .icm-table { font-size: calc(10.5px * var(--font-scale, 1)); }
     .icm-table thead th, .icm-table tbody td { padding: 6px 8px; }
     .icm-summary { grid-template-columns: repeat(2, 1fr); }
   }

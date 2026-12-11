@@ -530,14 +530,14 @@ const UPL_CSS = `
   }
   .upl-title {
     font-family: var(--font-display, 'Outfit', system-ui, sans-serif);
-    font-size: 16px;
+    font-size: calc(16px * var(--font-scale, 1));
     font-weight: 700;
     margin: 0;
     letter-spacing: -.015em;
   }
   .upl-sub {
     margin: 4px 0 0;
-    font-size: 11.5px;
+    font-size: calc(11.5px * var(--font-scale, 1));
     color: var(--ink-2);
     font-family: 'JetBrains Mono', ui-monospace, monospace;
   }
@@ -545,7 +545,7 @@ const UPL_CSS = `
     background: none;
     border: none;
     color: var(--ink-2);
-    font-size: 15px;
+    font-size: calc(15px * var(--font-scale, 1));
     cursor: pointer;
     padding: 6px;
     border-radius: 8px;
@@ -598,12 +598,12 @@ const UPL_CSS = `
     border: 1px solid var(--accent-soft2);
     color: var(--accent);
     box-shadow: 0 0 30px -10px color-mix(in srgb, var(--accent) 60%, transparent);
-    font-size: 22px;
+    font-size: calc(22px * var(--font-scale, 1));
     transition: transform .3s var(--ease-out, cubic-bezier(0.16, 1, 0.3, 1));
   }
   .upl-drop:hover .upl-drop-icon { transform: translateY(-2px) scale(1.05); }
   .upl-drop-title {
-    font-size: 13.5px;
+    font-size: calc(13.5px * var(--font-scale, 1));
     font-weight: 700;
     color: var(--ink-1);
     letter-spacing: -.01em;
@@ -611,7 +611,7 @@ const UPL_CSS = `
   }
   .upl-drop-hint {
     font-family: 'JetBrains Mono', ui-monospace, monospace;
-    font-size: 11px;
+    font-size: calc(11px * var(--font-scale, 1));
     color: var(--ink-2);
     text-align: center;
     line-height: 1.7;
@@ -633,7 +633,7 @@ const UPL_CSS = `
     text-align: center;
     color: var(--ink-2);
     font-family: 'JetBrains Mono', ui-monospace, monospace;
-    font-size: 12.5px;
+    font-size: calc(12.5px * var(--font-scale, 1));
     display: flex;
     flex-direction: column;
     align-items: center;
@@ -656,7 +656,7 @@ const UPL_CSS = `
   }
   .upl-filename {
     font-family: 'JetBrains Mono', ui-monospace, monospace;
-    font-size: 11px;
+    font-size: calc(11px * var(--font-scale, 1));
     color: var(--ink-3);
     margin-bottom: 8px;
     word-break: break-all;
@@ -674,7 +674,7 @@ const UPL_CSS = `
     padding: 4px 10px;
     border-radius: 5px;
     font-family: 'JetBrains Mono', ui-monospace, monospace;
-    font-size: 11px;
+    font-size: calc(11px * var(--font-scale, 1));
     font-weight: 600;
     letter-spacing: .02em;
     border: 1px solid;
@@ -689,7 +689,7 @@ const UPL_CSS = `
     background: rgba(244,88,102,.08);
     border-color: rgba(244,88,102,.28);
   }
-  .upl-chip svg { font-size: 10px; }
+  .upl-chip svg { font-size: calc(10px * var(--font-scale, 1)); }
 
   .upl-error {
     padding: 12px 14px;
@@ -699,7 +699,7 @@ const UPL_CSS = `
   }
   .upl-error-title {
     font-family: 'JetBrains Mono', ui-monospace, monospace;
-    font-size: 10px;
+    font-size: calc(10px * var(--font-scale, 1));
     font-weight: 700;
     color: #F45866;
     letter-spacing: .14em;
@@ -713,14 +713,14 @@ const UPL_CSS = `
     margin: 0;
     padding-left: 18px;
     color: #FF8A95;
-    font-size: 12px;
+    font-size: calc(12px * var(--font-scale, 1));
     line-height: 1.65;
     font-family: 'JetBrains Mono', ui-monospace, monospace;
   }
 
   .upl-section-title {
     font-family: 'JetBrains Mono', ui-monospace, monospace;
-    font-size: 10px;
+    font-size: calc(10px * var(--font-scale, 1));
     font-weight: 700;
     letter-spacing: .14em;
     text-transform: uppercase;
@@ -769,14 +769,14 @@ const UPL_CSS = `
     flex-wrap: wrap;
   }
   .upl-col-name {
-    font-size: 13px;
+    font-size: calc(13px * var(--font-scale, 1));
     font-weight: 600;
     color: var(--ink-1);
     word-break: break-word;
   }
   .upl-col-reason {
     font-family: 'JetBrains Mono', ui-monospace, monospace;
-    font-size: 10.5px;
+    font-size: calc(10.5px * var(--font-scale, 1));
     color: var(--ink-2);
   }
   .upl-col-actions {
@@ -827,7 +827,7 @@ const UPL_CSS = `
     border: 1px solid rgba(255,255,255,.14);
     border-radius: 8px;
     color: var(--ink-1);
-    font-size: 13px;
+    font-size: calc(13px * var(--font-scale, 1));
     font-family: 'JetBrains Mono', ui-monospace, monospace;
     outline: none;
   }
@@ -838,14 +838,14 @@ const UPL_CSS = `
   .upl-rename-error {
     margin-top: 6px;
     font-family: 'JetBrains Mono', ui-monospace, monospace;
-    font-size: 10.5px;
+    font-size: calc(10.5px * var(--font-scale, 1));
     color: #F45866;
     letter-spacing: .01em;
   }
 
   .upl-col-sample {
     font-family: 'JetBrains Mono', ui-monospace, monospace;
-    font-size: 10.5px;
+    font-size: calc(10.5px * var(--font-scale, 1));
     color: var(--ink-3);
     margin-top: 5px;
     line-height: 1.5;
@@ -856,7 +856,7 @@ const UPL_CSS = `
     gap: 16px;
     margin-top: 10px;
     align-items: center;
-    font-size: 12px;
+    font-size: calc(12px * var(--font-scale, 1));
     color: #cbd5e1;
     font-family: 'JetBrains Mono', ui-monospace, monospace;
     flex-wrap: wrap;
@@ -872,7 +872,7 @@ const UPL_CSS = `
   .upl-col-types input[type="radio"] { accent-color: var(--accent); }
   .upl-locked-pill {
     font-family: 'JetBrains Mono', ui-monospace, monospace;
-    font-size: 11px;
+    font-size: calc(11px * var(--font-scale, 1));
     padding: 4px 10px;
     border-radius: 6px;
     background: rgba(255,255,255,.05);
@@ -890,7 +890,7 @@ const UPL_CSS = `
   }
   .upl-options-label {
     font-family: 'JetBrains Mono', ui-monospace, monospace;
-    font-size: 9.5px;
+    font-size: calc(9.5px * var(--font-scale, 1));
     font-weight: 700;
     letter-spacing: .14em;
     text-transform: uppercase;
@@ -914,7 +914,7 @@ const UPL_CSS = `
     border: 1px solid var(--accent-soft2);
     color: var(--accent);
     font-family: 'JetBrains Mono', ui-monospace, monospace;
-    font-size: 11px;
+    font-size: calc(11px * var(--font-scale, 1));
     font-weight: 600;
     letter-spacing: .01em;
     max-width: 240px;
@@ -945,7 +945,7 @@ const UPL_CSS = `
   }
   .upl-options-empty {
     font-family: 'JetBrains Mono', ui-monospace, monospace;
-    font-size: 10.5px;
+    font-size: calc(10.5px * var(--font-scale, 1));
     color: var(--ink-3);
     padding: 6px 0 10px;
     font-style: italic;
@@ -962,7 +962,7 @@ const UPL_CSS = `
     border: 1px solid rgba(255,255,255,.1);
     border-radius: 8px;
     color: var(--ink-1);
-    font-size: 12px;
+    font-size: calc(12px * var(--font-scale, 1));
     font-family: 'JetBrains Mono', ui-monospace, monospace;
     outline: none;
     transition: border-color .15s;
@@ -981,7 +981,7 @@ const UPL_CSS = `
     background: rgba(255,255,255,.03);
     color: var(--ink-2);
     font-family: 'JetBrains Mono', ui-monospace, monospace;
-    font-size: 11px;
+    font-size: calc(11px * var(--font-scale, 1));
     font-weight: 600;
     letter-spacing: .02em;
     cursor: pointer;
@@ -1005,7 +1005,7 @@ const UPL_CSS = `
     border: 1px solid rgba(24,212,158,.24);
     color: #18D49E;
     font-family: 'JetBrains Mono', ui-monospace, monospace;
-    font-size: 12px;
+    font-size: calc(12px * var(--font-scale, 1));
     text-align: center;
     letter-spacing: .02em;
     display: flex;
@@ -1033,7 +1033,7 @@ const UPL_CSS = `
     background: rgba(255,255,255,.03);
     color: var(--ink-2);
     font-family: 'JetBrains Mono', ui-monospace, monospace;
-    font-size: 11.5px;
+    font-size: calc(11.5px * var(--font-scale, 1));
     font-weight: 600;
     letter-spacing: .02em;
     cursor: pointer;
@@ -1071,7 +1071,7 @@ const UPL_CSS = `
     background: linear-gradient(135deg, var(--accent), var(--accent-2));
     color: #060709;
     font-family: 'JetBrains Mono', ui-monospace, monospace;
-    font-size: 11.5px;
+    font-size: calc(11.5px * var(--font-scale, 1));
     font-weight: 700;
     letter-spacing: .02em;
     cursor: pointer;
@@ -1121,12 +1121,44 @@ const UPL_CSS = `
     to   { opacity: 1; transform: none; }
   }
 
+  :root[data-density="compact"] .upl-head { padding: 13px 16px 10px; }
+  :root[data-density="compact"] .upl-body { padding: 14px 16px; gap: 12px; }
+  :root[data-density="compact"] .upl-drop { padding: 30px 16px; gap: 8px; }
+  :root[data-density="compact"] .upl-col-row { padding: 9px 11px; }
+  :root[data-density="compact"] .upl-foot { padding: 10px 16px; gap: 8px; }
+  :root[data-density="compact"] .upl-btn,
+  :root[data-density="compact"] .upl-btn-primary { padding: 7px 14px; border-radius: 8px; }
+
+  :root[data-motion="reduced"] .upl-overlay,
+  :root[data-motion="reduced"] .upl-modal,
+  :root[data-motion="reduced"] .upl-head::before,
+  :root[data-motion="reduced"] .upl-btn-primary::after,
+  :root[data-motion="reduced"] .upl-spinner { animation: none !important; }
+  :root[data-motion="reduced"] .upl-btn,
+  :root[data-motion="reduced"] .upl-btn-primary,
+  :root[data-motion="reduced"] .upl-close,
+  :root[data-motion="reduced"] .upl-drop,
+  :root[data-motion="reduced"] .upl-drop-icon,
+  :root[data-motion="reduced"] .upl-col-action,
+  :root[data-motion="reduced"] .upl-opt-chip-remove,
+  :root[data-motion="reduced"] .upl-options-add button {
+    transition: none !important;
+  }
+
   @media (prefers-reduced-motion: reduce) {
-    .upl-head::before,
-    .upl-btn-primary::after,
-    .upl-spinner { animation: none !important; }
-    .upl-btn, .upl-btn-primary, .upl-drop, .upl-drop-icon,
-    .upl-col-action, .upl-opt-chip-remove, .upl-options-add button {
+    :root:not([data-reduce-motion="off"]) .upl-overlay,
+    :root:not([data-reduce-motion="off"]) .upl-modal,
+    :root:not([data-reduce-motion="off"]) .upl-head::before,
+    :root:not([data-reduce-motion="off"]) .upl-btn-primary::after,
+    :root:not([data-reduce-motion="off"]) .upl-spinner { animation: none !important; }
+    :root:not([data-reduce-motion="off"]) .upl-btn,
+    :root:not([data-reduce-motion="off"]) .upl-btn-primary,
+    :root:not([data-reduce-motion="off"]) .upl-close,
+    :root:not([data-reduce-motion="off"]) .upl-drop,
+    :root:not([data-reduce-motion="off"]) .upl-drop-icon,
+    :root:not([data-reduce-motion="off"]) .upl-col-action,
+    :root:not([data-reduce-motion="off"]) .upl-opt-chip-remove,
+    :root:not([data-reduce-motion="off"]) .upl-options-add button {
       transition: none !important;
     }
   }

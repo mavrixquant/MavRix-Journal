@@ -27,7 +27,7 @@
   top: 0;
   left: 0;
   right: 0;
-  height: 72px;
+  height: var(--sb-head-height, 72px);
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -172,7 +172,7 @@
 
 .sb-nav {
   position: absolute;
-  top: 72px;
+  top: var(--sb-head-height, 72px);
   bottom: 0;
   left: 0;
   right: 0;
@@ -216,7 +216,7 @@
   padding: 8px 10px 6px;
   color: var(--label);
   font-family: var(--font-mono);
-  font-size: 9.5px;
+  font-size: calc(9.5px * var(--font-scale, 1));
   font-weight: 700;
   letter-spacing: .16em;
   text-transform: uppercase;
@@ -255,7 +255,7 @@
   border-radius: 8px;
   color: var(--ink-2);
   font-family: var(--font-sans);
-  font-size: 12.5px;
+  font-size: calc(12.5px * var(--font-scale, 1));
   font-weight: 500;
   letter-spacing: -.005em;
   cursor: pointer;
@@ -361,7 +361,7 @@
 .sb-flyout-label {
   padding: 4px 8px 8px;
   font-family: var(--font-mono);
-  font-size: 9.5px;
+  font-size: calc(9.5px * var(--font-scale, 1));
   font-weight: 700;
   letter-spacing: .16em;
   text-transform: uppercase;
@@ -380,7 +380,7 @@
   border: 1px solid transparent;
   color: var(--ink-2);
   font-family: var(--font-sans);
-  font-size: 12.5px;
+  font-size: calc(12.5px * var(--font-scale, 1));
   font-weight: 500;
   letter-spacing: -.005em;
   text-decoration: none;
@@ -407,9 +407,22 @@
   from { opacity: 0; transform: translateX(-6px) scale(.98); }
   to   { opacity: 1; transform: none; }
 }
+:root[data-motion="reduced"] .sb-item,
+:root[data-motion="reduced"] .sb-toggle,
+:root[data-motion="reduced"] .sb-icon,
+:root[data-motion="reduced"] .sb-flyout-item,
+:root[data-motion="reduced"] .sb-logo,
+:root[data-motion="reduced"] .sb-head::before { transition: none !important; }
+:root[data-motion="reduced"] .sb-flyout { animation: none !important; }
+:root[data-motion="reduced"] .sb-toggle:hover,
+:root[data-motion="reduced"] .sb-toggle:hover svg,
+:root[data-motion="reduced"] .sb-item:hover .sb-icon { transform: none !important; }
+
 @media (prefers-reduced-motion: reduce) {
-  .sb-item, .sb-toggle, .sb-icon { transition: none !important; }
-  .sb-flyout { animation: none !important; }
+  :root:not([data-reduce-motion="off"]) .sb-item,
+  :root:not([data-reduce-motion="off"]) .sb-toggle,
+  :root:not([data-reduce-motion="off"]) .sb-icon { transition: none !important; }
+  :root:not([data-reduce-motion="off"]) .sb-flyout { animation: none !important; }
 }
 /* ------------------------------------------------------------------
    PRO feature lock indicator
@@ -428,4 +441,48 @@
 }
 .sb-flyout-item .sb-pro-lock {
   margin-left: auto;
+}
+
+:root[data-density="compact"] .sb-head {
+  padding: 0 12px 0 14px;
+}
+:root[data-density="compact"] .sb-logo {
+  height: 36px;
+}
+:root[data-density="compact"] .sb-toggle {
+  width: 28px;
+  height: 28px;
+}
+:root[data-density="compact"] .sb-toggle.is-expand {
+  width: 38px;
+  height: 38px;
+}
+:root[data-density="compact"] .sb-nav {
+  padding: 8px 7px;
+}
+:root[data-density="compact"] .sb-root.is-collapsed .sb-nav {
+  padding: 8px 6px;
+  gap: 6px;
+}
+:root[data-density="compact"] .sb-group + .sb-group {
+  margin-top: 5px;
+  padding-top: 5px;
+}
+:root[data-density="compact"] .sb-group-head {
+  padding: 5px 8px 4px;
+}
+:root[data-density="compact"] .sb-item {
+  min-height: 29px;
+  padding: 0 9px;
+  gap: 8px;
+}
+:root[data-density="compact"] .sb-root.is-collapsed .sb-group-tile {
+  width: 42px;
+  min-height: 42px;
+}
+:root[data-density="compact"] .sb-flyout {
+  padding: 6px;
+}
+:root[data-density="compact"] .sb-flyout-item {
+  padding: 5px 8px;
 }

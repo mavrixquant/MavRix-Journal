@@ -35,10 +35,10 @@ const CSS = `
     padding: 14px 18px 11px;
     border-bottom: 1px solid rgba(255,255,255,.05);
   }
-  .admin-dash-panel-title { font-size: 13px; font-weight: 700; color: #EEF0F5; }
+  .admin-dash-panel-title { font-size: calc(13px * var(--font-scale, 1)); font-weight: 700; color: #EEF0F5; }
   .admin-dash-panel-note {
     font-family: 'JetBrains Mono', monospace;
-    font-size: 10px; letter-spacing: .06em;
+    font-size: calc(10px * var(--font-scale, 1)); letter-spacing: .06em;
     text-transform: uppercase; color: var(--accent); opacity: .85;
   }
   .admin-dash-panel-body { padding: 16px 18px; }
@@ -76,7 +76,7 @@ const CSS = `
     position: absolute;
     bottom: -24px;
     font-family: 'JetBrains Mono', monospace;
-    font-size: 9px;
+    font-size: calc(9px * var(--font-scale, 1));
     color: #949CAB;
     transform: rotate(-45deg);
     transform-origin: top left;
@@ -91,7 +91,7 @@ const CSS = `
     border-radius: 6px;
     font-family: 'JetBrains Mono', monospace;
     font-variant-numeric: tabular-nums;
-    font-size: 10px;
+    font-size: calc(10px * var(--font-scale, 1));
     color: #EEF0F5;
     opacity: 0;
     pointer-events: none;
@@ -114,19 +114,19 @@ const CSS = `
   }
   .admin-dash-health-label {
     font-family: 'JetBrains Mono', monospace;
-    font-size: 9.5px; font-weight: 700;
+    font-size: calc(9.5px * var(--font-scale, 1)); font-weight: 700;
     letter-spacing: .14em; text-transform: uppercase; color: #5B6474;
   }
   .admin-dash-health-value {
     font-family: 'JetBrains Mono', monospace;
     font-variant-numeric: tabular-nums;
-    font-size: 15px; font-weight: 700; color: #EEF0F5;
+    font-size: calc(15px * var(--font-scale, 1)); font-weight: 700; color: #EEF0F5;
   }
   .admin-dash-health-value.is-ok { color: #18D49E; }
   .admin-dash-health-value.is-bad { color: #F45866; }
   .admin-dash-loading {
     padding: 60px 20px; text-align: center; color: #949CAB;
-    font-family: 'JetBrains Mono', monospace; font-size: 12.5px;
+    font-family: 'JetBrains Mono', monospace; font-size: calc(12.5px * var(--font-scale, 1));
   }
   .admin-dash-error {
     padding: 24px 20px; text-align: center;
@@ -135,11 +135,22 @@ const CSS = `
     border: 1px solid rgba(244,88,102,.28);
     border-radius: 10px;
     font-family: 'JetBrains Mono', monospace;
-    font-size: 12.5px;
+    font-size: calc(12.5px * var(--font-scale, 1));
     display: flex;
     flex-direction: column;
     align-items: center;
     gap: 10px;
+  }
+  :root[data-density="compact"] .admin-dash-root { gap: 15px; }
+  :root[data-density="compact"] .admin-dash-kpi-grid { gap: 10px; }
+  :root[data-density="compact"] .admin-dash-panel-head { padding: 10px 14px 9px; }
+  :root[data-density="compact"] .admin-dash-panel-body { padding: 12px 14px; }
+  :root[data-density="compact"] .admin-dash-health-item { padding: 9px 11px; }
+  :root[data-motion="reduced"] .admin-dash-chart-bar,
+  :root[data-motion="reduced"] .admin-dash-chart-tooltip { transition: none !important; }
+  @media (prefers-reduced-motion: reduce) {
+    :root:not([data-reduce-motion="off"]) .admin-dash-chart-bar,
+    :root:not([data-reduce-motion="off"]) .admin-dash-chart-tooltip { transition: none !important; }
   }
 `;
 

@@ -4,6 +4,7 @@ import { feature } from 'topojson-client';
 import landTopo from 'world-atlas/land-110m.json';
 import { CURRENCY_GEO } from '../lib/currencyGeo';
 import { DEFAULT_CALENDAR_CURRENCIES } from '@mavrix/shared';
+import { isReducedMotion } from '@/shared/appearance/appearance';
 
 /* ------------------------------------------------------------------ */
 /*  Land dots: sampled once from real coastline data, then cached      */
@@ -167,7 +168,6 @@ export default function MarketGlobe({
     canvas.width = size * dpr;
     canvas.height = size * dpr;
     const ctx = canvas.getContext('2d');
-    const reduce = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
 
     const [ar, ag, ab] = readRgb(stage, '--accent', [228, 180, 90]);
     const acc = (a) => `rgba(${ar},${ag},${ab},${a})`;
@@ -195,6 +195,7 @@ export default function MarketGlobe({
     let last = performance.now();
 
     const draw = (now) => {
+      const reduce = isReducedMotion();
       const dt = Math.min(0.05, (now - last) / 1000);
       last = now;
       const r = rot.current;

@@ -50,11 +50,11 @@ const CSS = `
     border-bottom: 1px solid var(--line-soft);
     display: flex; align-items: center; gap: 10px; flex-shrink: 0;
   }
-  .cgm2-title { margin: 0; font-size: 15px; font-weight: 700; letter-spacing: -.01em; }
+  .cgm2-title { margin: 0; font-size: calc(15px * var(--font-scale, 1)); font-weight: 700; letter-spacing: -.01em; }
   .cgm2-sub {
     margin: 3px 0 0;
     font-family: 'JetBrains Mono', ui-monospace, monospace;
-    font-size: 10.5px; color: var(--ink-3); letter-spacing: .02em;
+    font-size: calc(10.5px * var(--font-scale, 1)); color: var(--ink-3); letter-spacing: .02em;
   }
   .cgm2-close {
     margin-left: auto;
@@ -80,7 +80,7 @@ const CSS = `
   .cgm2-label {
     display: flex; align-items: center; justify-content: space-between;
     font-family: 'JetBrains Mono', ui-monospace, monospace;
-    font-size: 10px; font-weight: 700; letter-spacing: .14em;
+    font-size: calc(10px * var(--font-scale, 1)); font-weight: 700; letter-spacing: .14em;
     text-transform: uppercase; color: var(--ink-3);
   }
   .cgm2-label-hint {
@@ -92,7 +92,7 @@ const CSS = `
     background: rgba(6,7,9,.68);
     border: 1px solid rgba(255,255,255,.1);
     border-radius: 10px; color: var(--ink-1);
-    font-size: 13px;
+    font-size: calc(13px * var(--font-scale, 1));
     font-family: 'JetBrains Mono', ui-monospace, monospace;
     outline: none; box-sizing: border-box;
     transition: border-color .18s, box-shadow .2s;
@@ -138,14 +138,14 @@ const CSS = `
     background: color-mix(in srgb, var(--accent) 14%, transparent);
     border-color: var(--accent-soft2); color: var(--accent);
   }
-  .cgm2-vis-name { font-size: 12.5px; font-weight: 700; color: var(--ink-1); margin-bottom: 2px; }
+  .cgm2-vis-name { font-size: calc(12.5px * var(--font-scale, 1)); font-weight: 700; color: var(--ink-1); margin-bottom: 2px; }
   .cgm2-vis-desc {
     font-family: 'JetBrains Mono', ui-monospace, monospace;
-    font-size: 10.5px; line-height: 1.55; color: var(--ink-2);
+    font-size: calc(10.5px * var(--font-scale, 1)); line-height: 1.55; color: var(--ink-2);
   }
   .cgm2-vis-warn {
     font-family: 'JetBrains Mono', ui-monospace, monospace;
-    font-size: 10px; color: var(--ink-3); margin-top: 3px; letter-spacing: .02em;
+    font-size: calc(10px * var(--font-scale, 1)); color: var(--ink-3); margin-top: 3px; letter-spacing: .02em;
   }
 
   .cgm2-colors { display: flex; flex-wrap: wrap; gap: 8px; }
@@ -170,7 +170,7 @@ const CSS = `
     display: inline-flex; align-items: center; justify-content: center;
     background: rgba(6,7,9,.68);
     border: 1px solid rgba(255,255,255,.1);
-    font-size: 20px; color: var(--ink-3);
+    font-size: calc(20px * var(--font-scale, 1)); color: var(--ink-3);
   }
 
   .cgm2-error {
@@ -179,7 +179,7 @@ const CSS = `
     border: 1px solid rgba(244,88,102,.3);
     color: #F45866;
     font-family: 'JetBrains Mono', ui-monospace, monospace;
-    font-size: 11.5px; line-height: 1.55;
+    font-size: calc(11.5px * var(--font-scale, 1)); line-height: 1.55;
   }
 
   .cgm2-foot {
@@ -194,7 +194,7 @@ const CSS = `
     border: 1px solid rgba(255,255,255,.1);
     background: rgba(255,255,255,.03); color: var(--ink-2);
     font-family: 'JetBrains Mono', ui-monospace, monospace;
-    font-size: 11.5px; font-weight: 600; letter-spacing: .02em;
+    font-size: calc(11.5px * var(--font-scale, 1)); font-weight: 600; letter-spacing: .02em;
     cursor: pointer; transition: all .2s cubic-bezier(0.16, 1, 0.3, 1);
   }
   .cgm2-btn:hover:not(:disabled) {
@@ -226,9 +226,34 @@ const CSS = `
     0%   { background-position: 0% 50%; }
     100% { background-position: 200% 50%; }
   }
+  :root[data-density="compact"] .cgm2-head { padding: 13px 16px 10px; gap: 8px; }
+  :root[data-density="compact"] .cgm2-body { padding: 14px 16px; gap: 10px; }
+  :root[data-density="compact"] .cgm2-input,
+  :root[data-density="compact"] .cgm2-textarea { padding: 8px 10px; }
+  :root[data-density="compact"] .cgm2-vis-tile { padding: 9px 11px; gap: 8px; }
+  :root[data-density="compact"] .cgm2-foot { padding: 10px 16px; gap: 8px; }
+  :root[data-density="compact"] .cgm2-btn { padding: 7px 14px; }
+  :root[data-motion="reduced"] .cgm2-overlay,
+  :root[data-motion="reduced"] .cgm2-modal,
+  :root[data-motion="reduced"] .cgm2-modal::before { animation: none !important; }
+  :root[data-motion="reduced"] .cgm2-btn,
+  :root[data-motion="reduced"] .cgm2-btn-primary,
+  :root[data-motion="reduced"] .cgm2-color,
+  :root[data-motion="reduced"] .cgm2-vis-tile,
+  :root[data-motion="reduced"] .cgm2-close,
+  :root[data-motion="reduced"] .cgm2-input,
+  :root[data-motion="reduced"] .cgm2-textarea { transition: none !important; }
   @media (prefers-reduced-motion: reduce) {
-    .cgm2-modal, .cgm2-modal::before { animation: none !important; }
-    .cgm2-btn, .cgm2-btn-primary, .cgm2-color, .cgm2-vis-tile, .cgm2-close { transition: none !important; }
+    :root:not([data-reduce-motion="off"]) .cgm2-overlay,
+    :root:not([data-reduce-motion="off"]) .cgm2-modal,
+    :root:not([data-reduce-motion="off"]) .cgm2-modal::before { animation: none !important; }
+    :root:not([data-reduce-motion="off"]) .cgm2-btn,
+    :root:not([data-reduce-motion="off"]) .cgm2-btn-primary,
+    :root:not([data-reduce-motion="off"]) .cgm2-color,
+    :root:not([data-reduce-motion="off"]) .cgm2-vis-tile,
+    :root:not([data-reduce-motion="off"]) .cgm2-close,
+    :root:not([data-reduce-motion="off"]) .cgm2-input,
+    :root:not([data-reduce-motion="off"]) .cgm2-textarea { transition: none !important; }
   }
 `;
 

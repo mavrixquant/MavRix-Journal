@@ -65,7 +65,7 @@ const CSS = `
   /* ---------- Eyebrow ---------- */
   .emptystate-eyebrow {
     font-family: 'JetBrains Mono', ui-monospace, monospace;
-    font-size: 10px;
+    font-size: calc(10px * var(--font-scale, 1));
     font-weight: 700;
     letter-spacing: .18em;
     text-transform: uppercase;
@@ -83,9 +83,9 @@ const CSS = `
     letter-spacing: -.01em;
     line-height: 1.25;
   }
-  .emptystate--sm .emptystate-title { font-size: 14px; }
-  .emptystate--md .emptystate-title { font-size: 16px; }
-  .emptystate--lg .emptystate-title { font-size: 18px; }
+  .emptystate--sm .emptystate-title { font-size: calc(14px * var(--font-scale, 1)); }
+  .emptystate--md .emptystate-title { font-size: calc(16px * var(--font-scale, 1)); }
+  .emptystate--lg .emptystate-title { font-size: calc(18px * var(--font-scale, 1)); }
 
   /* ---------- Description ---------- */
   .emptystate-desc {
@@ -96,9 +96,9 @@ const CSS = `
     font-family: 'JetBrains Mono', ui-monospace, monospace;
     letter-spacing: .01em;
   }
-  .emptystate--sm .emptystate-desc { font-size: 11.5px; max-width: 340px; }
-  .emptystate--md .emptystate-desc { font-size: 12.5px; }
-  .emptystate--lg .emptystate-desc { font-size: 13.5px; max-width: 480px; }
+  .emptystate--sm .emptystate-desc { font-size: calc(11.5px * var(--font-scale, 1)); max-width: 340px; }
+  .emptystate--md .emptystate-desc { font-size: calc(12.5px * var(--font-scale, 1)); }
+  .emptystate--lg .emptystate-desc { font-size: calc(13.5px * var(--font-scale, 1)); max-width: 480px; }
 
   /* ---------- Actions ---------- */
   .emptystate-actions {
@@ -124,7 +124,7 @@ const CSS = `
     background: rgba(255,255,255,.03);
     color: var(--ink-2);
     font-family: 'JetBrains Mono', ui-monospace, monospace;
-    font-size: 11.5px;
+    font-size: calc(11.5px * var(--font-scale, 1));
     font-weight: 600;
     letter-spacing: .02em;
     cursor: pointer;
@@ -134,7 +134,7 @@ const CSS = `
   }
   .emptystate--sm .emptystate-btn {
     padding: 7px 14px;
-    font-size: 11px;
+    font-size: calc(11px * var(--font-scale, 1));
   }
 
   .emptystate-btn:hover:not(:disabled) {
@@ -187,8 +187,16 @@ const CSS = `
     border-color: rgba(244,88,102,.55);
   }
 
+  :root[data-density="compact"] .emptystate--sm { padding: 22px 14px; }
+  :root[data-density="compact"] .emptystate--md { padding: 42px 18px; }
+  :root[data-density="compact"] .emptystate--lg { padding: 56px 24px; }
+  :root[data-density="compact"] .emptystate-actions { margin-top: 16px; gap: 8px; }
+  :root[data-density="compact"] .emptystate-btn { padding: 7px 14px; border-radius: 8px; }
+  :root[data-density="compact"] .emptystate--sm .emptystate-btn { padding: 5px 11px; }
+
+  :root[data-motion="reduced"] .emptystate-btn { transition: none !important; }
   @media (prefers-reduced-motion: reduce) {
-    .emptystate-btn { transition: none !important; }
+    :root:not([data-reduce-motion="off"]) .emptystate-btn { transition: none !important; }
   }
 `;
 

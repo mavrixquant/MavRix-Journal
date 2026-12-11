@@ -6,13 +6,13 @@ const CSS = `
   .rc-grid { display: flex; gap: 16px; }
   .rc-month { width: 210px; }
   .rc-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; min-height: 26px; }
-  .rc-title { font-size: 11.5px; font-weight: 700; color: #EEF0F5; font-family: var(--font-mono, 'JetBrains Mono', monospace); }
+  .rc-title { font-size: calc(11.5px * var(--font-scale, 1)); font-weight: 700; color: #EEF0F5; font-family: var(--font-mono, 'JetBrains Mono', monospace); }
   .rc-nav { background: none; border: none; color: #949CAB; cursor: pointer; padding: 4px; border-radius: 6px; }
   .rc-nav:hover { background: rgba(255,255,255,.06); color: var(--accent); }
   .rc-week { display: grid; grid-template-columns: repeat(7, 1fr); gap: 2px; margin-bottom: 4px; }
-  .rc-dow { text-align: center; font-size: 9px; font-weight: 700; color: #5B6474; font-family: var(--font-mono, 'JetBrains Mono', monospace); letter-spacing: .06em; }
+  .rc-dow { text-align: center; font-size: calc(9px * var(--font-scale, 1)); font-weight: 700; color: #5B6474; font-family: var(--font-mono, 'JetBrains Mono', monospace); letter-spacing: .06em; }
   .rc-days { display: grid; grid-template-columns: repeat(7, 1fr); gap: 2px; }
-  .rc-day { aspect-ratio: 1; display: flex; align-items: center; justify-content: center; font-size: 11.5px; font-family: var(--font-mono, 'JetBrains Mono', monospace); font-variant-numeric: tabular-nums; background: transparent; border: 1px solid transparent; border-radius: 6px; color: #EEF0F5; cursor: pointer; transition: background-color .1s; }
+  .rc-day { aspect-ratio: 1; display: flex; align-items: center; justify-content: center; font-size: calc(11.5px * var(--font-scale, 1)); font-family: var(--font-mono, 'JetBrains Mono', monospace); font-variant-numeric: tabular-nums; background: transparent; border: 1px solid transparent; border-radius: 6px; color: #EEF0F5; cursor: pointer; transition: background-color .1s; }
   .rc-day:hover:not(:disabled) { background: rgba(255,255,255,.08); }
   .rc-day.is-today { font-weight: 700; color: var(--accent); border-color: color-mix(in srgb, var(--accent) 40%, transparent); }
   .rc-day.is-range { background: color-mix(in srgb, var(--accent) 12%, transparent); border-radius: 0; }
@@ -20,11 +20,19 @@ const CSS = `
   .rc-day.is-end { background: linear-gradient(90deg, color-mix(in srgb, var(--accent) 12%, transparent) 50%, transparent 50%); border-radius: 0 6px 6px 0; }
   .rc-day.is-selected { background: var(--accent) !important; color: #060709 !important; font-weight: 700; border-radius: 6px; }
   .rc-foot { display: flex; justify-content: space-between; align-items: center; padding-top: 8px; border-top: 1px solid rgba(255,255,255,.06); }
-  .rc-range { font-size: 11px; font-family: var(--font-mono, 'JetBrains Mono', monospace); color: #949CAB; }
-  .rc-btn { background: transparent; border: none; font-size: 11.5px; font-weight: 600; color: #949CAB; cursor: pointer; padding: 6px 12px; border-radius: 6px; font-family: var(--font-mono, 'JetBrains Mono', monospace); }
+  .rc-range { font-size: calc(11px * var(--font-scale, 1)); font-family: var(--font-mono, 'JetBrains Mono', monospace); color: #949CAB; }
+  .rc-btn { background: transparent; border: none; font-size: calc(11.5px * var(--font-scale, 1)); font-weight: 600; color: #949CAB; cursor: pointer; padding: 6px 12px; border-radius: 6px; font-family: var(--font-mono, 'JetBrains Mono', monospace); }
   .rc-btn:hover { color: #EEF0F5; background: rgba(255,255,255,.06); }
   .rc-btn-primary { background: var(--accent); color: #060709; }
   .rc-btn-primary:hover { background: var(--accent-2); color: #060709; }
+
+  :root[data-density="compact"] .rc-wrap { gap: 8px; }
+  :root[data-density="compact"] .rc-grid { gap: 12px; }
+  :root[data-density="compact"] .rc-btn { padding: 4px 10px; }
+  :root[data-motion="reduced"] .rc-day { transition: none !important; }
+  @media (prefers-reduced-motion: reduce) {
+    :root:not([data-reduce-motion="off"]) .rc-day { transition: none !important; }
+  }
 
   @media (max-width: 560px) {
     .rc-grid { flex-direction: column; align-items: center; gap: 20px; }

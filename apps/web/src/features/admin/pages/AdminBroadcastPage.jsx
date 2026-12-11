@@ -25,7 +25,7 @@ const CSS = `
     display: flex; align-items: center; gap: 10px;
   }
   .abp-card-title {
-    font-size: 13px; font-weight: 700; color: #EEF0F5;
+    font-size: calc(13px * var(--font-scale, 1)); font-weight: 700; color: #EEF0F5;
   }
   .abp-card-body { padding: 18px; display: flex; flex-direction: column; gap: 16px; }
 
@@ -40,7 +40,7 @@ const CSS = `
     background: rgba(255,255,255,.025);
     color: #949CAB;
     font-family: 'JetBrains Mono', ui-monospace, monospace;
-    font-size: 11.5px; font-weight: 600;
+    font-size: calc(11.5px * var(--font-scale, 1)); font-weight: 600;
     cursor: pointer;
     transition: all .18s;
   }
@@ -77,7 +77,7 @@ const CSS = `
     border-radius: 10px;
     color: #EEF0F5;
     font-family: var(--font-sans, 'Plus Jakarta Sans', sans-serif);
-    font-size: 13.5px;
+    font-size: calc(13.5px * var(--font-scale, 1));
     line-height: 1.6;
     outline: none;
     box-sizing: border-box;
@@ -93,7 +93,7 @@ const CSS = `
     display: flex; justify-content: flex-end;
     font-family: 'JetBrains Mono', ui-monospace, monospace;
     font-variant-numeric: tabular-nums;
-    font-size: 10.5px;
+    font-size: calc(10.5px * var(--font-scale, 1));
     color: #5B6474;
   }
 
@@ -115,10 +115,10 @@ const CSS = `
     font-family: 'JetBrains Mono', ui-monospace, monospace;
   }
   .abp-email-label {
-    font-size: 11.5px; font-weight: 700; color: #EEF0F5;
+    font-size: calc(11.5px * var(--font-scale, 1)); font-weight: 700; color: #EEF0F5;
   }
   .abp-email-desc {
-    font-size: 10.5px; color: #949CAB; line-height: 1.55;
+    font-size: calc(10.5px * var(--font-scale, 1)); color: #949CAB; line-height: 1.55;
   }
 
   .abp-warn {
@@ -129,7 +129,7 @@ const CSS = `
     border: 1px solid rgba(244,88,102,.28);
     color: #FF8A95;
     font-family: 'JetBrains Mono', ui-monospace, monospace;
-    font-size: 11.5px; line-height: 1.6;
+    font-size: calc(11.5px * var(--font-scale, 1)); line-height: 1.6;
   }
   .abp-warn-icon {
     flex-shrink: 0;
@@ -148,7 +148,7 @@ const CSS = `
     background: rgba(255,255,255,.03);
     color: #949CAB;
     font-family: 'JetBrains Mono', ui-monospace, monospace;
-    font-size: 11.5px; font-weight: 600;
+    font-size: calc(11.5px * var(--font-scale, 1)); font-weight: 600;
     cursor: pointer;
     transition: all .18s;
   }
@@ -170,7 +170,7 @@ const CSS = `
     border-radius: 10px;
     border: 1px solid;
     font-family: 'JetBrains Mono', ui-monospace, monospace;
-    font-size: 12px;
+    font-size: calc(12px * var(--font-scale, 1));
     line-height: 1.55;
     white-space: pre-wrap;
     word-break: break-word;
@@ -191,10 +191,20 @@ const CSS = `
     color: #FF8A95;
   }
   .abp-preview-label {
-    font-size: 9.5px; font-weight: 700;
+    font-size: calc(9.5px * var(--font-scale, 1)); font-weight: 700;
     letter-spacing: .14em; text-transform: uppercase;
     color: #5B6474;
     margin-bottom: 8px;
+  }
+  :root[data-density="compact"] .abp-root { gap: 12px; }
+  :root[data-density="compact"] .abp-card-head { padding: 10px 14px 9px; }
+  :root[data-density="compact"] .abp-card-body { padding: 13px 14px; gap: 11px; }
+  :root[data-density="compact"] .abp-level { padding: 7px 11px; }
+  :root[data-density="compact"] .abp-email-toggle { padding: 10px 12px; }
+  :root[data-density="compact"] .abp-btn { padding: 7px 14px; }
+  :root[data-motion="reduced"] .abp-root * { transition: none !important; }
+  @media (prefers-reduced-motion: reduce) {
+    :root:not([data-reduce-motion="off"]) .abp-root * { transition: none !important; }
   }
 `;
 

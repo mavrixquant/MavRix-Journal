@@ -164,14 +164,14 @@ const CSS = `
   .cm-modal.is-busy .cm-head::before {
     animation-duration: .9s;
   }
-  .cm-title { font-family: var(--font-display, 'Outfit', system-ui, sans-serif); font-size: 16px; font-weight: 700; margin: 0; letter-spacing: -.015em; }
+  .cm-title { font-family: var(--font-display, 'Outfit', system-ui, sans-serif); font-size: calc(16px * var(--font-scale, 1)); font-weight: 700; margin: 0; letter-spacing: -.015em; }
   .cm-sub {
-    margin: 4px 0 0; font-size: 11.5px; color: var(--ink-2);
+    margin: 4px 0 0; font-size: calc(11.5px * var(--font-scale, 1)); color: var(--ink-2);
     font-family: 'JetBrains Mono', ui-monospace, monospace;
   }
   .cm-close {
     background: none; border: none; color: var(--ink-2);
-    font-size: 15px; cursor: pointer; padding: 6px; border-radius: 8px;
+    font-size: calc(15px * var(--font-scale, 1)); cursor: pointer; padding: 6px; border-radius: 8px;
     transition: all .2s;
   }
   .cm-close:hover:not(:disabled) {
@@ -188,7 +188,7 @@ const CSS = `
   }
   .cm-section-title {
     font-family: 'JetBrains Mono', ui-monospace, monospace;
-    font-size: 10px; font-weight: 700; letter-spacing: .14em;
+    font-size: calc(10px * var(--font-scale, 1)); font-weight: 700; letter-spacing: .14em;
     text-transform: uppercase; color: var(--accent);
     display: flex; align-items: center; gap: 8px;
   }
@@ -200,7 +200,7 @@ const CSS = `
   .cm-label {
     display: block; margin-bottom: 6px;
     font-family: 'JetBrains Mono', ui-monospace, monospace;
-    font-size: 10px; font-weight: 700; letter-spacing: .14em;
+    font-size: calc(10px * var(--font-scale, 1)); font-weight: 700; letter-spacing: .14em;
     text-transform: uppercase; color: var(--ink-3);
   }
   .cm-input, .cm-select {
@@ -208,7 +208,7 @@ const CSS = `
     background: rgba(6,7,9,.7);
     border: 1px solid rgba(255,255,255,.1);
     border-radius: 10px; color: var(--ink-1);
-    font-size: 12.5px;
+    font-size: calc(12.5px * var(--font-scale, 1));
     font-family: 'JetBrains Mono', ui-monospace, monospace;
     outline: none; box-sizing: border-box; transition: all .2s;
   }
@@ -232,7 +232,7 @@ const CSS = `
   .cm-addbtn {
     padding: 0 16px; border-radius: 10px; border: none;
     background: linear-gradient(135deg, var(--accent), var(--accent-2));
-    color: #060709; font-weight: 700; font-size: 11.5px;
+    color: #060709; font-weight: 700; font-size: calc(11.5px * var(--font-scale, 1));
     font-family: 'JetBrains Mono', ui-monospace, monospace;
     letter-spacing: .02em; cursor: pointer;
     display: inline-flex; align-items: center; justify-content: center; gap: 6px;
@@ -273,12 +273,12 @@ const CSS = `
   }
   .cm-row-name {
     font-family: 'JetBrains Mono', ui-monospace, monospace;
-    font-size: 13px; font-weight: 600; color: var(--ink-1);
+    font-size: calc(13px * var(--font-scale, 1)); font-weight: 600; color: var(--ink-1);
     overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
   }
   .cm-row-reason {
     font-family: 'JetBrains Mono', ui-monospace, monospace;
-    font-size: 10.5px; color: var(--ink-2);
+    font-size: calc(10.5px * var(--font-scale, 1)); color: var(--ink-2);
   }
   .cm-row-actions { display: flex; gap: 6px; flex-shrink: 0; }
 
@@ -318,7 +318,7 @@ const CSS = `
     border: 1px solid rgba(255,255,255,.14);
     border-radius: 8px;
     color: var(--ink-1);
-    font-size: 13px;
+    font-size: calc(13px * var(--font-scale, 1));
     font-family: 'JetBrains Mono', ui-monospace, monospace;
     outline: none;
   }
@@ -329,7 +329,7 @@ const CSS = `
   .cm-rename-error {
     margin-top: 6px;
     font-family: 'JetBrains Mono', ui-monospace, monospace;
-    font-size: 10.5px;
+    font-size: calc(10.5px * var(--font-scale, 1));
     color: #F45866;
     letter-spacing: .01em;
   }
@@ -340,12 +340,12 @@ const CSS = `
   }
   .cm-type-select {
     padding: 6px 28px 6px 10px;
-    font-size: 11px;
+    font-size: calc(11px * var(--font-scale, 1));
     max-width: 160px;
   }
   .cm-lock-pill {
     font-family: 'JetBrains Mono', ui-monospace, monospace;
-    font-size: 11px; padding: 4px 10px;
+    font-size: calc(11px * var(--font-scale, 1)); padding: 4px 10px;
     border-radius: 6px;
     background: rgba(255,255,255,.05);
     border: 1px solid var(--line);
@@ -362,7 +362,7 @@ const CSS = `
     border: 1px dashed rgba(255,255,255,.12);
     color: var(--ink-2);
     font-family: 'JetBrains Mono', ui-monospace, monospace;
-    font-size: 10.5px; font-weight: 600; letter-spacing: .04em;
+    font-size: calc(10.5px * var(--font-scale, 1)); font-weight: 600; letter-spacing: .04em;
     text-transform: uppercase;
     cursor: pointer;
     transition: all .18s;
@@ -392,7 +392,7 @@ const CSS = `
   }
   .cm-block-label {
     font-family: 'JetBrains Mono', ui-monospace, monospace;
-    font-size: 9.5px;
+    font-size: calc(9.5px * var(--font-scale, 1));
     font-weight: 700;
     letter-spacing: .14em;
     text-transform: uppercase;
@@ -413,7 +413,7 @@ const CSS = `
     border: 1px solid var(--accent-soft2);
     color: var(--accent);
     font-family: 'JetBrains Mono', ui-monospace, monospace;
-    font-size: 11px; font-weight: 600;
+    font-size: calc(11px * var(--font-scale, 1)); font-weight: 600;
     letter-spacing: .01em;
     max-width: 240px;
   }
@@ -440,7 +440,7 @@ const CSS = `
   }
   .cm-options-empty {
     font-family: 'JetBrains Mono', ui-monospace, monospace;
-    font-size: 10.5px;
+    font-size: calc(10.5px * var(--font-scale, 1));
     color: var(--ink-3);
     padding: 6px 0 10px;
     font-style: italic;
@@ -455,7 +455,7 @@ const CSS = `
     border: 1px solid rgba(255,255,255,.1);
     border-radius: 8px;
     color: var(--ink-1);
-    font-size: 12px;
+    font-size: calc(12px * var(--font-scale, 1));
     font-family: 'JetBrains Mono', ui-monospace, monospace;
     outline: none;
     transition: border-color .15s;
@@ -472,7 +472,7 @@ const CSS = `
     background: rgba(255,255,255,.03);
     color: var(--ink-2);
     font-family: 'JetBrains Mono', ui-monospace, monospace;
-    font-size: 11px; font-weight: 600; letter-spacing: .02em;
+    font-size: calc(11px * var(--font-scale, 1)); font-weight: 600; letter-spacing: .02em;
     cursor: pointer;
     transition: all .15s;
     white-space: nowrap;
@@ -511,7 +511,7 @@ const CSS = `
   .cm-value-text {
     flex: 1;
     font-family: 'JetBrains Mono', ui-monospace, monospace;
-    font-size: 12px;
+    font-size: calc(12px * var(--font-scale, 1));
     color: var(--ink-1);
     letter-spacing: .01em;
     overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
@@ -556,7 +556,7 @@ const CSS = `
     border: 1px solid var(--accent-soft2);
     color: var(--accent-2);
     font-family: 'JetBrains Mono', ui-monospace, monospace;
-    font-size: 11.5px;
+    font-size: calc(11.5px * var(--font-scale, 1));
     line-height: 1.6;
   }
   .cm-merge-warn b { color: var(--accent); }
@@ -568,7 +568,7 @@ const CSS = `
   .cm-merge-lead {
     margin: 0;
     font-family: 'JetBrains Mono', ui-monospace, monospace;
-    font-size: 13px;
+    font-size: calc(13px * var(--font-scale, 1));
     color: var(--ink-1);
     line-height: 1.6;
   }
@@ -576,7 +576,7 @@ const CSS = `
   .cm-merge-sub {
     margin: 0;
     font-family: 'JetBrains Mono', ui-monospace, monospace;
-    font-size: 12px;
+    font-size: calc(12px * var(--font-scale, 1));
     color: var(--ink-2);
     line-height: 1.6;
   }
@@ -589,7 +589,7 @@ const CSS = `
     border: 1px solid rgba(244,88,102,.22);
     color: #FF8A95;
     font-family: 'JetBrains Mono', ui-monospace, monospace;
-    font-size: 11.5px;
+    font-size: calc(11.5px * var(--font-scale, 1));
     line-height: 1.55;
   }
 
@@ -609,7 +609,7 @@ const CSS = `
   }
   .cm-loading-text {
     font-family: 'JetBrains Mono', ui-monospace, monospace;
-    font-size: 12px;
+    font-size: calc(12px * var(--font-scale, 1));
     color: var(--ink-1);
     letter-spacing: .02em;
   }
@@ -618,7 +618,7 @@ const CSS = `
     padding: 40px 20px; text-align: center;
     color: var(--ink-3);
     font-family: 'JetBrains Mono', ui-monospace, monospace;
-    font-size: 12px;
+    font-size: calc(12px * var(--font-scale, 1));
     border: 1px dashed rgba(255,255,255,.08);
     border-radius: 12px;
     background: rgba(255,255,255,.015);
@@ -630,11 +630,11 @@ const CSS = `
     border: 1px solid rgba(244,88,102,.28);
     color: #FF8A95;
     font-family: 'JetBrains Mono', ui-monospace, monospace;
-    font-size: 11.5px; line-height: 1.55;
+    font-size: calc(11.5px * var(--font-scale, 1)); line-height: 1.55;
   }
   .cm-hint {
     margin: 0; font-family: 'JetBrains Mono', ui-monospace, monospace;
-    font-size: 10.5px; line-height: 1.6; color: var(--ink-2);
+    font-size: calc(10.5px * var(--font-scale, 1)); line-height: 1.6; color: var(--ink-2);
   }
   .cm-hint b { color: var(--ink-1); font-weight: 700; }
   .cm-foot {
@@ -648,7 +648,7 @@ const CSS = `
     border: 1px solid rgba(255,255,255,.1);
     background: rgba(255,255,255,.03); color: var(--ink-2);
     font-family: 'JetBrains Mono', ui-monospace, monospace;
-    font-size: 11.5px; font-weight: 600; letter-spacing: .02em;
+    font-size: calc(11.5px * var(--font-scale, 1)); font-weight: 600; letter-spacing: .02em;
     cursor: pointer; transition: all .22s; white-space: nowrap;
   }
   .cm-btn:hover:not(:disabled) {
@@ -696,11 +696,49 @@ const CSS = `
     100% { background-position: 200% 50%; }
   }
   @keyframes cmSpin { to { transform: rotate(360deg); } }
+  :root[data-density="compact"] .cm-head { padding: 13px 16px 10px; }
+  :root[data-density="compact"] .cm-body { padding: 14px 16px; gap: 12px; }
+  :root[data-density="compact"] .cm-row { padding: 9px 11px; }
+  :root[data-density="compact"] .cm-input,
+  :root[data-density="compact"] .cm-select { padding: 7px 10px; border-radius: 8px; }
+  :root[data-density="compact"] .cm-addbtn { padding: 0 12px; border-radius: 8px; }
+  :root[data-density="compact"] .cm-foot { padding: 10px 16px; gap: 8px; }
+  :root[data-density="compact"] .cm-btn { padding: 7px 12px; border-radius: 8px; }
+
+  :root[data-motion="reduced"] .cm-overlay,
+  :root[data-motion="reduced"] .cm-modal,
+  :root[data-motion="reduced"] .cm-loading-overlay,
+  :root[data-motion="reduced"] .cm-head::before { animation: none !important; }
+  :root[data-motion="reduced"] .cm-spinner { animation-duration: 1.6s; }
+  :root[data-motion="reduced"] .cm-btn,
+  :root[data-motion="reduced"] .cm-icon-btn,
+  :root[data-motion="reduced"] .cm-opt-chip-remove,
+  :root[data-motion="reduced"] .cm-options-add button,
+  :root[data-motion="reduced"] .cm-value-btn,
+  :root[data-motion="reduced"] .cm-details-toggle,
+  :root[data-motion="reduced"] .cm-close,
+  :root[data-motion="reduced"] .cm-input,
+  :root[data-motion="reduced"] .cm-select,
+  :root[data-motion="reduced"] .cm-addbtn,
+  :root[data-motion="reduced"] .cm-row { transition: none !important; }
+
   @media (prefers-reduced-motion: reduce) {
-    .cm-head::before { animation: none !important; }
-    .cm-spinner { animation-duration: 1.6s; }
-    .cm-btn, .cm-icon-btn, .cm-opt-chip-remove, .cm-options-add button,
-    .cm-value-btn, .cm-details-toggle { transition: none !important; }
+    :root:not([data-reduce-motion="off"]) .cm-overlay,
+    :root:not([data-reduce-motion="off"]) .cm-modal,
+    :root:not([data-reduce-motion="off"]) .cm-loading-overlay,
+    :root:not([data-reduce-motion="off"]) .cm-head::before { animation: none !important; }
+    :root:not([data-reduce-motion="off"]) .cm-spinner { animation-duration: 1.6s; }
+    :root:not([data-reduce-motion="off"]) .cm-btn,
+    :root:not([data-reduce-motion="off"]) .cm-icon-btn,
+    :root:not([data-reduce-motion="off"]) .cm-opt-chip-remove,
+    :root:not([data-reduce-motion="off"]) .cm-options-add button,
+    :root:not([data-reduce-motion="off"]) .cm-value-btn,
+    :root:not([data-reduce-motion="off"]) .cm-details-toggle,
+    :root:not([data-reduce-motion="off"]) .cm-close,
+    :root:not([data-reduce-motion="off"]) .cm-input,
+    :root:not([data-reduce-motion="off"]) .cm-select,
+    :root:not([data-reduce-motion="off"]) .cm-addbtn,
+    :root:not([data-reduce-motion="off"]) .cm-row { transition: none !important; }
   }
 `;
 

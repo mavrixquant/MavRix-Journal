@@ -217,7 +217,7 @@ export default function TradeTable() {
           textAlign: 'center',
           padding: 20,
           fontFamily: "'JetBrains Mono', monospace",
-          fontSize: 12,
+          fontSize: 'calc(12px * var(--font-scale, 1))',
         }}
       >
         No trades to display.

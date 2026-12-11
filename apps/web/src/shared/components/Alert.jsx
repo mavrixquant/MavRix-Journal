@@ -104,7 +104,7 @@ const ALERT_CSS = `
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    font-size: 16px;
+    font-size: calc(16px * var(--font-scale, 1));
     background: var(--alert-tint, color-mix(in srgb, var(--accent) 10%, transparent));
     border: 1px solid var(--alert-tint-border, color-mix(in srgb, var(--accent) 30%, transparent));
     color: var(--alert-tint-text, var(--accent));
@@ -122,7 +122,7 @@ const ALERT_CSS = `
   .alert-title {
     margin: 0;
     font-family: var(--font-display, 'Outfit', system-ui, sans-serif);
-    font-size: 16px;
+    font-size: calc(16px * var(--font-scale, 1));
     font-weight: 700;
     letter-spacing: -.01em;
     color: var(--ink-1);
@@ -130,7 +130,7 @@ const ALERT_CSS = `
   }
   .alert-eyebrow {
     font-family: 'JetBrains Mono', ui-monospace, monospace;
-    font-size: 10px;
+    font-size: calc(10px * var(--font-scale, 1));
     letter-spacing: .14em;
     text-transform: uppercase;
     font-weight: 700;
@@ -143,7 +143,7 @@ const ALERT_CSS = `
     background: none;
     border: none;
     color: var(--ink-2);
-    font-size: 13px;
+    font-size: calc(13px * var(--font-scale, 1));
     cursor: pointer;
     padding: 6px;
     border-radius: 8px;
@@ -164,7 +164,7 @@ const ALERT_CSS = `
   }
   .alert-message {
     margin: 0;
-    font-size: 13.5px;
+    font-size: calc(13.5px * var(--font-scale, 1));
     line-height: 1.65;
     color: rgba(255,255,255,.72);
     font-family: 'JetBrains Mono', ui-monospace, monospace;
@@ -191,7 +191,7 @@ const ALERT_CSS = `
     padding: 9px 18px;
     border-radius: 10px;
     font-family: 'JetBrains Mono', ui-monospace, monospace;
-    font-size: 11.5px;
+    font-size: calc(11.5px * var(--font-scale, 1));
     font-weight: 700;
     letter-spacing: .02em;
     cursor: pointer;
@@ -257,10 +257,28 @@ const ALERT_CSS = `
     55%     { transform: translateX(230%) skewX(-18deg); }
   }
 
+  :root[data-density="compact"] .alert-head { padding: 14px 16px 6px; gap: 10px; }
+  :root[data-density="compact"] .alert-icon { width: 32px; height: 32px; border-radius: 9px; }
+  :root[data-density="compact"] .alert-body { padding: 2px 16px 16px; }
+  :root[data-density="compact"] .alert-actions { padding: 10px 16px; gap: 8px; }
+  :root[data-density="compact"] .alert-btn { padding: 7px 14px; border-radius: 8px; }
+
+  :root[data-motion="reduced"] .alert-overlay,
+  :root[data-motion="reduced"] .alert-modal,
+  :root[data-motion="reduced"] .alert-modal::before,
+  :root[data-motion="reduced"] .alert-btn-confirm::after { animation: none !important; }
+  :root[data-motion="reduced"] .alert-btn,
+  :root[data-motion="reduced"] .alert-btn-confirm,
+  :root[data-motion="reduced"] .alert-close { transition: none !important; }
+
   @media (prefers-reduced-motion: reduce) {
-    .alert-modal::before,
-    .alert-btn-confirm::after { animation: none !important; }
-    .alert-btn, .alert-btn-confirm, .alert-close { transition: none !important; }
+    :root:not([data-reduce-motion="off"]) .alert-overlay,
+    :root:not([data-reduce-motion="off"]) .alert-modal,
+    :root:not([data-reduce-motion="off"]) .alert-modal::before,
+    :root:not([data-reduce-motion="off"]) .alert-btn-confirm::after { animation: none !important; }
+    :root:not([data-reduce-motion="off"]) .alert-btn,
+    :root:not([data-reduce-motion="off"]) .alert-btn-confirm,
+    :root:not([data-reduce-motion="off"]) .alert-close { transition: none !important; }
   }
 `;
 

@@ -22,7 +22,7 @@ const CSS = `
     border: 1px solid var(--accent-soft2);
     color: var(--accent);
     font-family: 'JetBrains Mono', monospace;
-    font-size: 9px;
+    font-size: calc(9px * var(--font-scale, 1));
     font-weight: 700;
     letter-spacing: .1em;
     vertical-align: middle;
@@ -39,7 +39,7 @@ const CSS = `
     border: 1px solid rgba(255,255,255,.1);
     border-radius: 10px; color: #EEF0F5;
     font-family: 'JetBrains Mono', ui-monospace, monospace;
-    font-size: 12.5px; outline: none; box-sizing: border-box;
+    font-size: calc(12.5px * var(--font-scale, 1)); outline: none; box-sizing: border-box;
   }
   .agp-search input:focus { border-color: var(--accent); box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 15%, transparent); }
   .agp-search-icon {
@@ -57,7 +57,7 @@ const CSS = `
     padding: 6px 12px; border-radius: 7px; border: none;
     background: transparent; color: #949CAB;
     font-family: 'JetBrains Mono', ui-monospace, monospace;
-    font-size: 11px; font-weight: 600;
+    font-size: calc(11px * var(--font-scale, 1)); font-weight: 600;
     cursor: pointer; transition: all .18s;
   }
   .agp-seg-btn:hover { color: #EEF0F5; background: rgba(255,255,255,.04); }
@@ -73,7 +73,7 @@ const CSS = `
     background: linear-gradient(135deg, var(--accent), var(--accent-2));
     color: #060709;
     font-family: 'JetBrains Mono', ui-monospace, monospace;
-    font-size: 11.5px; font-weight: 700;
+    font-size: calc(11.5px * var(--font-scale, 1)); font-weight: 700;
     letter-spacing: .02em;
     cursor: pointer;
     box-shadow: 0 10px 30px -8px color-mix(in srgb, var(--accent) 55%, transparent), inset 0 1px 0 rgba(255,255,255,.4);
@@ -96,11 +96,11 @@ const CSS = `
     width: 100%; border-collapse: collapse;
     font-family: 'JetBrains Mono', ui-monospace, monospace;
     font-variant-numeric: tabular-nums;
-    font-size: 12px;
+    font-size: calc(12px * var(--font-scale, 1));
   }
   .agp-th {
     padding: 11px 14px; text-align: left;
-    font-size: 10px; font-weight: 700;
+    font-size: calc(10px * var(--font-scale, 1)); font-weight: 700;
     letter-spacing: .08em; text-transform: uppercase;
     color: #949CAB; background: rgba(0,0,0,.22);
     border-bottom: 1px solid rgba(255,255,255,.08);
@@ -124,15 +124,15 @@ const CSS = `
     border-radius: 50%;
     display: inline-flex; align-items: center; justify-content: center;
     font-family: 'JetBrains Mono', ui-monospace, monospace;
-    font-size: 13px; font-weight: 700;
+    font-size: calc(13px * var(--font-scale, 1)); font-weight: 700;
   }
   .agp-name { font-weight: 600; color: #EEF0F5; }
-  .agp-sub  { color: #949CAB; font-size: 11px; margin-top: 2px; max-width: 340px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .agp-sub  { color: #949CAB; font-size: calc(11px * var(--font-scale, 1)); margin-top: 2px; max-width: 340px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
   .agp-vis {
     display: inline-flex; align-items: center; gap: 5px;
     padding: 2px 8px; border-radius: 5px;
-    font-size: 10px; font-weight: 700;
+    font-size: calc(10px * var(--font-scale, 1)); font-weight: 700;
     letter-spacing: .06em; text-transform: uppercase;
     border: 1px solid;
   }
@@ -143,12 +143,12 @@ const CSS = `
     display: inline-flex; align-items: center; gap: 5px;
     font-family: 'JetBrains Mono', ui-monospace, monospace;
     font-variant-numeric: tabular-nums;
-    font-size: 11.5px; color: #949CAB;
+    font-size: calc(11.5px * var(--font-scale, 1)); color: #949CAB;
   }
 
   .agp-link {
     color: var(--accent); text-decoration: none;
-    font-weight: 600; font-size: 11.5px;
+    font-weight: 600; font-size: calc(11.5px * var(--font-scale, 1));
   }
   .agp-link:hover { color: var(--accent-2); text-decoration: underline; }
 
@@ -173,7 +173,16 @@ const CSS = `
   .agp-loading {
     padding: 60px 24px; text-align: center;
     color: #949CAB; font-family: 'JetBrains Mono', ui-monospace, monospace;
-    font-size: 12.5px;
+    font-size: calc(12.5px * var(--font-scale, 1));
+  }
+  :root[data-density="compact"] .agp-root { gap: 12px; }
+  :root[data-density="compact"] .agp-th { padding: 8px 10px; }
+  :root[data-density="compact"] .agp-td { padding: 8px 10px; }
+  :root[data-density="compact"] .agp-seg-btn { padding: 4px 9px; }
+  :root[data-density="compact"] .agp-new-btn { padding: 7px 13px; }
+  :root[data-motion="reduced"] .agp-root * { transition: none !important; }
+  @media (prefers-reduced-motion: reduce) {
+    :root:not([data-reduce-motion="off"]) .agp-root * { transition: none !important; }
   }
 `;
 

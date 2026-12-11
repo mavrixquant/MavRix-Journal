@@ -47,7 +47,7 @@ const CSS = `
     border-radius: 12px;
     color: #EEF0F5;
     font-family: 'JetBrains Mono', ui-monospace, monospace;
-    font-size: 24px;
+    font-size: calc(24px * var(--font-scale, 1));
     font-weight: 700;
     display: inline-flex;
     align-items: center;
@@ -77,14 +77,23 @@ const CSS = `
     50%      { box-shadow: 0 0 0 5px color-mix(in srgb, var(--accent) 8%, transparent); }
   }
 
+  :root[data-density="compact"] .otp-box { height: 50px; border-radius: 10px; }
+  :root[data-density="compact"] .otp-boxes { gap: 6px; }
+
   @media (max-width: 420px) {
-    .otp-box { height: 52px; font-size: 20px; border-radius: 10px; }
+    .otp-box { height: 52px; font-size: calc(20px * var(--font-scale, 1)); border-radius: 10px; }
     .otp-boxes { gap: 6px; }
   }
 
+  :root[data-motion="reduced"] .otp-box,
+  :root[data-motion="reduced"] .otp-root.is-focused .otp-box.is-cursor {
+    transition: none;
+    animation: none;
+  }
+
   @media (prefers-reduced-motion: reduce) {
-    .otp-box,
-    .otp-root.is-focused .otp-box.is-cursor {
+    :root:not([data-reduce-motion="off"]) .otp-box,
+    :root:not([data-reduce-motion="off"]) .otp-root.is-focused .otp-box.is-cursor {
       transition: none;
       animation: none;
     }

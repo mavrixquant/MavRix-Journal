@@ -19,7 +19,7 @@ const CSS = `
     padding: 2px 8px;
     border-radius: 5px;
     font-family: 'JetBrains Mono', ui-monospace, monospace;
-    font-size: 9.5px;
+    font-size: calc(9.5px * var(--font-scale, 1));
     font-weight: 700;
     letter-spacing: .08em;
     text-transform: uppercase;

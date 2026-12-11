@@ -81,8 +81,9 @@ const CSS = `
     color: #000000;
     text-decoration-color: #000000;
   }
+  :root[data-motion="reduced"] .msg-link { transition: none !important; }
   @media (prefers-reduced-motion: reduce) {
-    .msg-link { transition: none !important; }
+    :root:not([data-reduce-motion="off"]) .msg-link { transition: none !important; }
   }
 `;
 

@@ -56,13 +56,13 @@ const CSS = `
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    font-size: 24px;
+    font-size: calc(24px * var(--font-scale, 1));
     margin-bottom: 22px;
     box-shadow: 0 0 40px -8px color-mix(in srgb, var(--accent) 50%, transparent);
   }
   .cs-eyebrow {
     font-family: 'JetBrains Mono', ui-monospace, monospace;
-    font-size: 10px;
+    font-size: calc(10px * var(--font-scale, 1));
     font-weight: 700;
     letter-spacing: .18em;
     text-transform: uppercase;
@@ -73,7 +73,7 @@ const CSS = `
   .cs-title {
     margin: 0 0 10px;
     font-family: var(--font-display, 'Outfit', system-ui, sans-serif);
-    font-size: 22px;
+    font-size: calc(22px * var(--font-scale, 1));
     font-weight: 700;
     letter-spacing: -.02em;
     color: var(--ink-1);
@@ -81,7 +81,7 @@ const CSS = `
   }
   .cs-desc {
     margin: 0;
-    font-size: 13.5px;
+    font-size: calc(13.5px * var(--font-scale, 1));
     line-height: 1.7;
     color: rgba(255,255,255,.64);
     font-family: 'JetBrains Mono', ui-monospace, monospace;
@@ -95,18 +95,24 @@ const CSS = `
     background: rgba(255,255,255,.03);
     border: 1px solid var(--line-soft);
     font-family: 'JetBrains Mono', ui-monospace, monospace;
-    font-size: 10.5px;
+    font-size: calc(10.5px * var(--font-scale, 1));
     font-weight: 600;
     letter-spacing: .08em;
     text-transform: uppercase;
     color: var(--ink-3);
   }
+  :root[data-density="compact"] .cs-root { padding: 20px 12px; }
+  :root[data-density="compact"] .cs-card { padding: 38px 28px 34px; border-radius: 20px; }
+  :root[data-density="compact"] .cs-icon { width: 52px; height: 52px; margin-bottom: 16px; border-radius: 14px; }
+  :root[data-density="compact"] .cs-note { margin-top: 16px; padding: 5px 11px; }
+
   @keyframes csGrad {
     0%   { background-position: 0% 50%; }
     100% { background-position: 200% 50%; }
   }
+  :root[data-motion="reduced"] .cs-card::before { animation: none !important; }
   @media (prefers-reduced-motion: reduce) {
-    .cs-card::before { animation: none !important; }
+    :root:not([data-reduce-motion="off"]) .cs-card::before { animation: none !important; }
   }
 `;
 

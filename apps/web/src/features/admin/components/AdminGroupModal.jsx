@@ -94,11 +94,11 @@ const CSS = `
     gap: 10px;
     flex-shrink: 0;
   }
-  .agm-title { font-size: 15px; font-weight: 700; margin: 0; letter-spacing: -.01em; }
+  .agm-title { font-size: calc(15px * var(--font-scale, 1)); font-weight: 700; margin: 0; letter-spacing: -.01em; }
   .agm-sub {
     margin: 3px 0 0;
     font-family: 'JetBrains Mono', ui-monospace, monospace;
-    font-size: 10.5px;
+    font-size: calc(10.5px * var(--font-scale, 1));
     color: var(--ink-3);
     letter-spacing: .02em;
   }
@@ -139,7 +139,7 @@ const CSS = `
     background: transparent;
     color: var(--ink-2);
     font-family: 'JetBrains Mono', ui-monospace, monospace;
-    font-size: 11.5px;
+    font-size: calc(11.5px * var(--font-scale, 1));
     font-weight: 600;
     letter-spacing: .02em;
     cursor: pointer;
@@ -171,7 +171,7 @@ const CSS = `
     align-items: center;
     justify-content: space-between;
     font-family: 'JetBrains Mono', ui-monospace, monospace;
-    font-size: 10px;
+    font-size: calc(10px * var(--font-scale, 1));
     font-weight: 700;
     letter-spacing: .14em;
     text-transform: uppercase;
@@ -191,7 +191,7 @@ const CSS = `
     border: 1px solid rgba(255,255,255,.1);
     border-radius: 10px;
     color: var(--ink-1);
-    font-size: 13px;
+    font-size: calc(13px * var(--font-scale, 1));
     font-family: 'JetBrains Mono', ui-monospace, monospace;
     outline: none;
     box-sizing: border-box;
@@ -236,10 +236,10 @@ const CSS = `
     border-color: var(--accent-soft2);
     color: var(--accent);
   }
-  .agm-vis-name { font-size: 12.5px; font-weight: 700; color: var(--ink-1); margin-bottom: 2px; }
+  .agm-vis-name { font-size: calc(12.5px * var(--font-scale, 1)); font-weight: 700; color: var(--ink-1); margin-bottom: 2px; }
   .agm-vis-desc {
     font-family: 'JetBrains Mono', ui-monospace, monospace;
-    font-size: 10.5px; line-height: 1.55; color: var(--ink-2);
+    font-size: calc(10.5px * var(--font-scale, 1)); line-height: 1.55; color: var(--ink-2);
   }
 
   .agm-colors { display: flex; flex-wrap: wrap; gap: 8px; }
@@ -269,7 +269,7 @@ const CSS = `
     display: inline-flex; align-items: center; justify-content: center;
     background: rgba(6,7,9,.6);
     border: 1px solid rgba(255,255,255,.1);
-    font-size: 20px;
+    font-size: calc(20px * var(--font-scale, 1));
     color: var(--ink-3);
   }
 
@@ -282,7 +282,7 @@ const CSS = `
     background: rgba(6,7,9,.7);
     color: var(--ink-1);
     font-family: 'JetBrains Mono', ui-monospace, monospace;
-    font-size: 12.5px;
+    font-size: calc(12.5px * var(--font-scale, 1));
     outline: none;
     box-sizing: border-box;
     transition: border-color .2s, box-shadow .2s;
@@ -337,7 +337,7 @@ const CSS = `
     border: 1px solid var(--accent-soft2);
     color: var(--accent);
     font-family: 'JetBrains Mono', ui-monospace, monospace;
-    font-size: 11px; font-weight: 700;
+    font-size: calc(11px * var(--font-scale, 1)); font-weight: 700;
     display: inline-flex; align-items: center; justify-content: center;
     overflow: hidden;
     letter-spacing: .02em;
@@ -345,12 +345,12 @@ const CSS = `
   .agm-member-avatar img { width: 100%; height: 100%; object-fit: cover; }
   .agm-member-body { flex: 1; min-width: 0; }
   .agm-member-name {
-    font-size: 13px; font-weight: 600; color: var(--ink-1);
+    font-size: calc(13px * var(--font-scale, 1)); font-weight: 600; color: var(--ink-1);
     overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
   }
   .agm-member-email {
     font-family: 'JetBrains Mono', ui-monospace, monospace;
-    font-size: 10.5px; color: var(--ink-3);
+    font-size: calc(10.5px * var(--font-scale, 1)); color: var(--ink-3);
     overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
   }
 
@@ -360,7 +360,7 @@ const CSS = `
     padding: 2px 8px;
     border-radius: 5px;
     font-family: 'JetBrains Mono', ui-monospace, monospace;
-    font-size: 9.5px; font-weight: 700;
+    font-size: calc(9.5px * var(--font-scale, 1)); font-weight: 700;
     letter-spacing: .06em; text-transform: uppercase;
     border: 1px solid;
     white-space: nowrap;
@@ -372,7 +372,7 @@ const CSS = `
   .agm-you {
     margin-left: 6px;
     font-family: 'JetBrains Mono', ui-monospace, monospace;
-    font-size: 10.5px; font-weight: 500;
+    font-size: calc(10.5px * var(--font-scale, 1)); font-weight: 500;
     color: var(--ink-3);
   }
   /* min-width keeps role chips aligned on rows with no action buttons. */
@@ -408,7 +408,7 @@ const CSS = `
     border: 1px solid rgba(244,88,102,.28);
     color: #FF8A95;
     font-family: 'JetBrains Mono', ui-monospace, monospace;
-    font-size: 11.5px; line-height: 1.55;
+    font-size: calc(11.5px * var(--font-scale, 1)); line-height: 1.55;
   }
 
   .agm-empty {
@@ -416,7 +416,7 @@ const CSS = `
     text-align: center;
     color: var(--ink-3);
     font-family: 'JetBrains Mono', ui-monospace, monospace;
-    font-size: 12px; line-height: 1.7;
+    font-size: calc(12px * var(--font-scale, 1)); line-height: 1.7;
   }
 
   .agm-foot {
@@ -438,7 +438,7 @@ const CSS = `
     background: rgba(255,255,255,.03);
     color: var(--ink-2);
     font-family: 'JetBrains Mono', ui-monospace, monospace;
-    font-size: 11.5px; font-weight: 600;
+    font-size: calc(11.5px * var(--font-scale, 1)); font-weight: 600;
     letter-spacing: .02em;
     cursor: pointer;
     transition: all .2s;
@@ -473,6 +473,18 @@ const CSS = `
     color: #FF8A95;
   }
 
+  :root[data-density="compact"] .agm-head { padding: 13px 16px 10px; }
+  :root[data-density="compact"] .agm-tabs { margin: 10px 16px 0; }
+  :root[data-density="compact"] .agm-tab { padding: 6px 10px; }
+  :root[data-density="compact"] .agm-body { padding: 12px 16px 16px; gap: 10px; }
+  :root[data-density="compact"] .agm-input,
+  :root[data-density="compact"] .agm-textarea,
+  :root[data-density="compact"] .agm-search input { padding: 7px 10px; border-radius: 8px; }
+  :root[data-density="compact"] .agm-vis-tile { padding: 9px 11px; border-radius: 10px; }
+  :root[data-density="compact"] .agm-member { padding: 6px 8px; }
+  :root[data-density="compact"] .agm-foot { padding: 10px 16px; gap: 8px; }
+  :root[data-density="compact"] .agm-btn { padding: 7px 14px; border-radius: 8px; }
+
   @keyframes agmPop {
     from { opacity: 0; transform: translateY(-10px) scale(.97); }
     to   { opacity: 1; transform: none; }
@@ -481,9 +493,36 @@ const CSS = `
     0%   { background-position: 0% 50%; }
     100% { background-position: 200% 50%; }
   }
+  :root[data-motion="reduced"] .agm-modal,
+  :root[data-motion="reduced"] .agm-modal::before,
+  :root[data-motion="reduced"] .agm-overlay { animation: none !important; }
+  :root[data-motion="reduced"] .agm-btn,
+  :root[data-motion="reduced"] .agm-color,
+  :root[data-motion="reduced"] .agm-vis-tile,
+  :root[data-motion="reduced"] .agm-icon-btn,
+  :root[data-motion="reduced"] .agm-close,
+  :root[data-motion="reduced"] .agm-tab,
+  :root[data-motion="reduced"] .agm-member,
+  :root[data-motion="reduced"] .agm-input,
+  :root[data-motion="reduced"] .agm-textarea,
+  :root[data-motion="reduced"] .agm-add-row,
+  :root[data-motion="reduced"] .agm-member-actions { transition: none !important; }
+
   @media (prefers-reduced-motion: reduce) {
-    .agm-modal, .agm-modal::before, .agm-overlay { animation: none !important; }
-    .agm-btn, .agm-color, .agm-vis-tile, .agm-icon-btn, .agm-close, .agm-tab, .agm-member { transition: none !important; }
+    :root:not([data-reduce-motion="off"]) .agm-modal,
+    :root:not([data-reduce-motion="off"]) .agm-modal::before,
+    :root:not([data-reduce-motion="off"]) .agm-overlay { animation: none !important; }
+    :root:not([data-reduce-motion="off"]) .agm-btn,
+    :root:not([data-reduce-motion="off"]) .agm-color,
+    :root:not([data-reduce-motion="off"]) .agm-vis-tile,
+    :root:not([data-reduce-motion="off"]) .agm-icon-btn,
+    :root:not([data-reduce-motion="off"]) .agm-close,
+    :root:not([data-reduce-motion="off"]) .agm-tab,
+    :root:not([data-reduce-motion="off"]) .agm-member,
+    :root:not([data-reduce-motion="off"]) .agm-input,
+    :root:not([data-reduce-motion="off"]) .agm-textarea,
+    :root:not([data-reduce-motion="off"]) .agm-add-row,
+    :root:not([data-reduce-motion="off"]) .agm-member-actions { transition: none !important; }
   }
 `;
 
