@@ -54,8 +54,6 @@ export default function StrategyDetailPage() {
   const { id } = useParams();
   const navigate = useNavigate();
 
-  const [account, setAccount] = useState('all');
-  const [accountId, setAccountId] = useState('all');
   const [range, setRange] = useState('all');
   const [tab, setTab] = useState('performance');
   const [curve, setCurve] = useState('equity');
@@ -63,12 +61,8 @@ export default function StrategyDetailPage() {
   const [confirm, setConfirm] = useState(null); // 'archive' | 'delete'
 
   const filters = useMemo(
-    () => ({
-      accountType: account === 'all' ? undefined : account,
-      accountId: accountId === 'all' ? undefined : accountId,
-      ...rangeToFilter(range),
-    }),
-    [account, accountId, range],
+    () => rangeToFilter(range),
+    [range],
   );
 
   const { data, isLoading, isFetching, error } = useStrategyPerformance(id, filters);
@@ -157,7 +151,7 @@ export default function StrategyDetailPage() {
   if (error || !strategy) {
     return (
       <div className="sx-root page-fade-in">
-        <Link to="/journal/strategies" className="sx-back"><FaArrowLeft size={11} /> Back to Playbooks</Link>
+        <Link to="/manage/strategies" className="sx-back"><FaArrowLeft size={11} /> Back to Playbooks</Link>
         <EmptyState size="lg" icon={FaBrain} eyebrow="Not found" title="Strategy not found"
           description={error?.message || 'The strategy you tried to open does not exist.'} />
       </div>
@@ -165,7 +159,7 @@ export default function StrategyDetailPage() {
   }
 
   const hasTrades = s.n > 0;
-  const filtered = account !== 'all' || accountId !== 'all' || range !== 'all';
+  const filtered = range !== 'all';
   const playbookCount = PLAYBOOK_SECTIONS.reduce((n, sec) => n + (strategy.playbook?.[sec.key]?.length || 0), 0);
   const issues = data.compliance.filter((c) => c.violations > 0).length;
   const discipline = data.discipline;
@@ -182,7 +176,7 @@ export default function StrategyDetailPage() {
   return (
     <div className="sx-root page-fade-in" style={{ '--sx-c': strategy.color }}>
       <div className="sx-detail-top">
-        <Link to="/journal/strategies" className="sx-back"><FaArrowLeft size={11} /> Back to Playbooks</Link>
+        <Link to="/manage/strategies" className="sx-back"><FaArrowLeft size={11} /> Back to Playbooks</Link>
         <div className="sx-detail-actions">
           <button type="button" className="sx-btn" onClick={() => setEditOpen(true)}><FaEdit size={11} /> Edit</button>
           {strategy.status !== 'archived' && (
@@ -191,7 +185,7 @@ export default function StrategyDetailPage() {
             </button>
           )}
           <Menu items={[
-            { label: 'Duplicate', icon: <FaCopy />, onClick: () => run(async () => { const c = await duplicateM.mutateAsync(id); toast.success(`Created "${c.name}"`); navigate(`/journal/strategies/${c.id}`); }) },
+            { label: 'Duplicate', icon: <FaCopy />, onClick: () => run(async () => { const c = await duplicateM.mutateAsync(id); toast.success(`Created "${c.name}"`); navigate(`/manage/strategies/${c.id}`); }) },
             strategy.status !== 'archived'
               ? { label: 'Archive', icon: <FaArchive />, onClick: () => setConfirm('archive') }
               : { label: 'Restore', icon: <FaPlay />, onClick: () => run(() => updateM.mutateAsync({ id, patch: { status: 'active' } }), 'Strategy restored') },
@@ -214,18 +208,8 @@ export default function StrategyDetailPage() {
         </div>
       </header>
 
-      <ScopeBar account={account} onAccount={(v) => { setAccount(v); setAccountId('all'); }} range={range} onRange={setRange}
-        extra={
-          <>
-            {data.accounts.length > 1 && (
-              <select className="sx-select" value={accountId} onChange={(e) => setAccountId(e.target.value)} aria-label="Account">
-                <option value="all">All matching accounts</option>
-                {data.accounts.map((a) => <option key={a.id} value={a.id}>{a.name} ({a.n})</option>)}
-              </select>
-            )}
-            <span className={`sx-sync ${isFetching ? 'is-on' : ''}`}>Updating…</span>
-          </>
-        } />
+      <ScopeBar range={range} onRange={setRange}
+        extra={<span className={`sx-sync ${isFetching ? 'is-on' : ''}`}>Updating…</span>} />
 
       <section className="sx-kpis">
         <Stat label="Net P&L" value={hasTrades ? money(s.net, { sign: true }) : '—'} tone={tone(s.net)} sub={hasTrades ? `${s.n} trades · ${s.tradingDays} days` : 'No trades'} />
@@ -242,7 +226,7 @@ export default function StrategyDetailPage() {
         !hasTrades ? (
           <EmptyState icon={FaBrain} eyebrow={filtered ? 'No matches' : 'No trades yet'}
             title={filtered ? 'No trades in this scope' : 'Tag trades with this strategy'}
-            description={filtered ? 'Widen the date range or account filter.' : 'Open a trade, pick this strategy, and its performance appears here.'} />
+            description={filtered ? 'Widen the date range.' : 'Open a trade, pick this strategy, and its performance appears here.'} />
         ) : (
           <div className="sx-stack">
             <Panel title={curve === 'equity' ? 'Equity curve' : 'Drawdown'} sub="Cumulative P&L by trade, oldest to newest"
@@ -445,7 +429,7 @@ export default function StrategyDetailPage() {
         confirmText="Delete" cancelText="Cancel"
         onConfirm={async () => {
           setConfirm(null);
-          await run(async () => { await deleteM.mutateAsync(id); toast.success(`Deleted "${strategy.name}"`); navigate('/journal/strategies'); });
+          await run(async () => { await deleteM.mutateAsync(id); toast.success(`Deleted "${strategy.name}"`); navigate('/manage/strategies'); });
         }}
         onCancel={() => setConfirm(null)} />
     </div>

@@ -60,9 +60,9 @@ const AccountsPage = lazy(() => import('@/features/manage/accounts/AccountsPage'
 const StrategiesPage = lazy(() => import('@/features/manage/strategies/StrategiesPage'));
 const StrategyDetailPage = lazy(() => import('@/features/manage/strategies/StrategyDetailPage'));
 
-function StrategyLegacyRedirect() {
+function JournalStrategyLegacyRedirect() {
   const { id } = useParams();
-  return <Navigate to={id ? `/journal/strategies/${id}` : '/journal/strategies'} replace />;
+  return <Navigate to={id ? `/manage/strategies/${id}` : '/manage/strategies'} replace />;
 }
 
 const GexPage = lazy(() => import('@/features/utilities/gex/GexPage'));
@@ -209,8 +209,8 @@ export function AppRoutes() {
         <Route path="/journal/analyse" element={<AnalysePage />} />
         <Route path="/journal/logs" element={<TradeLogsPage />} />
         <Route path="/journal/notebook" element={<NotebookPage />} />
-        <Route path="/journal/strategies" element={<StrategiesPage />} />
-        <Route path="/journal/strategies/:id" element={<StrategyDetailPage />} />
+        <Route path="/journal/strategies" element={<Navigate to="/manage/strategies" replace />} />
+        <Route path="/journal/strategies/:id" element={<JournalStrategyLegacyRedirect />} />
         <Route path="/utilities/calendar" element={<EconomicCalendarPage />} />
         <Route path="/utilities/sessions" element={<SessionsPage />} />
 
@@ -224,8 +224,8 @@ export function AppRoutes() {
         <Route path="/utilities/calculators/:category/:calcId" element={<CalculatorPage />} />
 
         <Route path="/manage/accounts" element={<AccountsPage />} />
-        <Route path="/manage/strategies" element={<Navigate to="/journal/strategies" replace />} />
-        <Route path="/manage/strategies/:id" element={<StrategyLegacyRedirect />} />
+        <Route path="/manage/strategies" element={<StrategiesPage />} />
+        <Route path="/manage/strategies/:id" element={<StrategyDetailPage />} />
 
         <Route path="/utilities/gex" element={<PlanGate feature="GEX Levels"><GexPage /></PlanGate>} />
 

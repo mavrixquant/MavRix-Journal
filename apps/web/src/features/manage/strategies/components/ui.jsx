@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { FaEllipsisH } from 'react-icons/fa';
-import { RANGES, ACCOUNT_SCOPES } from '../lib/format';
+import { RANGES } from '../lib/format';
 
 export function StatusPill({ status }) {
   return <span className={`sx-status is-${status}`}>{status}</span>;
@@ -29,11 +29,9 @@ export function Segmented({ options, value, onChange, ariaLabel }) {
   );
 }
 
-export function ScopeBar({ account, onAccount, range, onRange, extra }) {
+export function ScopeBar({ range, onRange, extra }) {
   return (
     <div className="sx-scope">
-      <Segmented ariaLabel="Account type" value={account} onChange={onAccount}
-        options={ACCOUNT_SCOPES.map((a) => ({ id: a, label: a === 'all' ? 'All accounts' : a }))} />
       <Segmented ariaLabel="Date range" value={range} onChange={onRange} options={RANGES} />
       {extra}
     </div>

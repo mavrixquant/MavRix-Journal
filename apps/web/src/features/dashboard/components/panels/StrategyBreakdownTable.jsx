@@ -114,7 +114,7 @@ function StrategyCell({ row }) {
   }
   return (
     <Link
-      to={`/journal/strategies/${row.id}`}
+      to={`/manage/strategies/${row.id}`}
       style={{
         display: 'inline-flex',
         alignItems: 'center',

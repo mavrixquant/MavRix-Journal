@@ -48,7 +48,6 @@ const sortValue = (s, st, key) => {
 export default function StrategiesPage() {
   const navigate = useNavigate();
 
-  const [account, setAccount] = useState('all');
   const [range, setRange] = useState('all');
   const [status, setStatus] = useState('all');
   const [query, setQuery] = useState('');
@@ -59,8 +58,8 @@ export default function StrategiesPage() {
   const [deleteTarget, setDeleteTarget] = useState(null);
 
   const filters = useMemo(
-    () => ({ accountType: account === 'all' ? undefined : account, ...rangeToFilter(range) }),
-    [account, range],
+    () => rangeToFilter(range),
+    [range],
   );
 
   const { data: strategies = [], isLoading } = useStrategies();
@@ -142,7 +141,7 @@ export default function StrategiesPage() {
     <div className="sx-root page-fade-in">
       {hasAny && (
         <>
-          <ScopeBar account={account} onAccount={setAccount} range={range} onRange={setRange}
+          <ScopeBar range={range} onRange={setRange}
             extra={<span className={`sx-sync ${isFetching ? 'is-on' : ''}`}>Updating…</span>} />
 
           <section className="sx-hero sx-panel">
@@ -216,8 +215,8 @@ export default function StrategiesPage() {
             const st = statsById[s.id];
             return (
               <article key={s.id} className={`sx-card is-${s.status}`} style={{ '--sx-c': s.color }} tabIndex={0} role="link"
-                onClick={() => navigate(`/journal/strategies/${s.id}`)}
-                onKeyDown={(e) => { if (e.key === 'Enter') navigate(`/journal/strategies/${s.id}`); }}>
+                onClick={() => navigate(`/manage/strategies/${s.id}`)}
+                onKeyDown={(e) => { if (e.key === 'Enter') navigate(`/manage/strategies/${s.id}`); }}>
                 <header className="sx-card-head">
                   <span className="sx-card-dot" />
                   <h3>{s.name}</h3>
@@ -268,7 +267,7 @@ export default function StrategiesPage() {
               {rows.map((s) => {
                 const st = statsById[s.id];
                 return (
-                  <tr key={s.id} style={{ '--sx-c': s.color }} onClick={() => navigate(`/journal/strategies/${s.id}`)}>
+                  <tr key={s.id} style={{ '--sx-c': s.color }} onClick={() => navigate(`/manage/strategies/${s.id}`)}>
                     <td><span className="sx-name-cell"><i />{s.pinned && <FaStar size={10} className="sx-pin-ico" />}{s.name}</span></td>
                     <td><StatusPill status={s.status} /></td>
                     <td className="r">{st?.n ?? 0}</td>

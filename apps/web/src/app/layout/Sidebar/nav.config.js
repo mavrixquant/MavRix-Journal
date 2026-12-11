@@ -28,7 +28,6 @@ export const SIDEBAR_GROUPS = [
       { to: '/journal/analyse',    label: 'Analyse',           icon: FaChartPie },
       { to: '/journal/logs',       label: 'Trade logs',        icon: FaBook },
       { to: '/journal/notebook',   label: 'Notebook',          icon: FaClipboardList },
-      { to: '/journal/strategies', label: 'Playbooks',         icon: FaBrain },
     ],
   },
   {
@@ -49,6 +48,7 @@ export const SIDEBAR_GROUPS = [
     icon: FaUsers,
     items: [
       { to: '/manage/accounts',   label: 'Accounts',   icon: FaWallet },
+      { to: '/manage/strategies', label: 'Playbooks',  icon: FaBrain },
     ],
   },
   {
