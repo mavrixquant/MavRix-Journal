@@ -56,7 +56,7 @@ export const SIDEBAR_GROUPS = [
     label: 'Backtest',
     icon: FaProjectDiagram,
     items: [
-      { to: '/backtester', label: 'Sessions', icon: FaChartLine, pro: true },
+      { to: '/backtester', label: 'Backtester', icon: FaChartLine, pro: true },
     ],
   },
   {

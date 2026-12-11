@@ -2,6 +2,7 @@ import { useState, useMemo, useCallback, useEffect, useId } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import {
   FaFileUpload,
+  FaFileExport,
   FaFolderOpen,
   FaPlus,
   FaDownload,
@@ -22,6 +23,7 @@ import { enrichTradesFromDB } from '@/shared/trading/enrich';
 import { tradeTimeToUtcSeconds } from '@/shared/trading/tradeTime';
 import { resolveTimezone } from '@/shared/format/datetime';
 import UploadModal from './UploadModal';
+import ExportModal from './ExportModal';
 import AddTradeModal from './AddTradeModal';
 import TradeReviewDrawer from './TradeReviewDrawer';
 import ColumnManagerModal from './ColumnManagerModal';
@@ -841,6 +843,7 @@ export default function TradeLogsView({
   const [searchParams, setSearchParams] = useSearchParams();
 
   const [uploadOpen, setUploadOpen] = useState(false);
+  const [exportOpen, setExportOpen] = useState(false);
   const [addTradeOpen, setAddTradeOpen] = useState(false);
   const [columnsOpen, setColumnsOpen] = useState(false);
   const [editingTrade, setEditingTrade] = useState(null);
@@ -901,6 +904,11 @@ export default function TradeLogsView({
       return next.size === prev.size ? prev : next;
     });
   }, [enrichedTrades]);
+
+  const selectedTrades = useMemo(
+    () => enrichedTrades.filter((t) => selectedIds.has(t.id)),
+    [enrichedTrades, selectedIds]
+  );
 
   const symbolOptions = useMemo(() => {
     const s = new Set();
@@ -1166,8 +1174,17 @@ export default function TradeLogsView({
             <button type="button" className="jm-btn" onClick={() => setColumnsOpen(true)} title="Manage custom columns">
               <FaColumns size={11} /> <span>Columns</span>
             </button>
-            <button type="button" className="jm-btn" onClick={() => setUploadOpen(true)} title="Bulk-upload from Excel">
-              <FaFileUpload size={11} /> <span>Upload</span>
+            <button type="button" className="jm-btn" onClick={() => setUploadOpen(true)} title="Import trades from CSV, TSV, or Excel">
+              <FaFileUpload size={11} /> <span>Import</span>
+            </button>
+            <button
+              type="button"
+              className="jm-btn"
+              disabled={enrichedTrades.length === 0}
+              onClick={() => setExportOpen(true)}
+              title="Clean export to CSV or Excel"
+            >
+              <FaFileExport size={11} /> <span>Export</span>
             </button>
             <button type="button" className="jm-btn-primary" onClick={() => setAddTradeOpen(true)}>
               <FaPlus size={11} /> Add {isBacktest ? 'Test' : 'Trade'}
@@ -1427,6 +1444,13 @@ export default function TradeLogsView({
               <div style={{ flex: 1 }} />
               <button
                 type="button"
+                className="jm-bulk-apply"
+                onClick={() => setExportOpen(true)}
+              >
+                Export selected
+              </button>
+              <button
+                type="button"
                 className="jm-filter-clear"
                 onClick={() => setSelectedIds(new Set())}
               >
@@ -1454,12 +1478,12 @@ export default function TradeLogsView({
                   eyebrow="Empty"
                   title={`No ${isBacktest ? 'tests' : 'trades'} yet`}
                   description={
-                    `Add your first ${noun} manually, or bulk-import an .xlsx log. ` +
+                    `Add your first ${noun} manually, or bulk-import a CSV, TSV, or Excel log. ` +
                     `You can also define custom columns to capture more context.`
                   }
                   actions={[
                     { label: `Add ${isBacktest ? 'Test' : 'Trade'}`, icon: FaPlus, variant: 'primary', onClick: () => setAddTradeOpen(true) },
-                    { label: 'Upload', icon: FaFileUpload, variant: 'ghost', onClick: () => setUploadOpen(true) },
+                    { label: 'Import CSV / Excel', icon: FaFileUpload, variant: 'ghost', onClick: () => setUploadOpen(true) },
                   ]}
                 />
               }
@@ -1474,6 +1498,17 @@ export default function TradeLogsView({
           existingTrades={rawTrades}
           strategies={strategies}
           onSuccess={() => setUploadOpen(false)}
+        />
+
+        <ExportModal
+          isOpen={exportOpen}
+          onClose={() => setExportOpen(false)}
+          account={selectedAccount}
+          allTrades={enrichedTrades}
+          filteredTrades={filteredTrades}
+          selectedTrades={selectedTrades}
+          dynamicKeys={dynamicKeys}
+          userTagMap={userTagMap}
         />
 
         <AddTradeModal

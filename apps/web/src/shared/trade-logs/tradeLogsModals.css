@@ -1,7 +1,8 @@
-/* Visual harmonisation for the Trade Logs modals (Add / Upload / Columns). */
+/* Visual harmonisation for the Trade Logs modals (Add / Upload / Export / Columns). */
 
 .at-overlay.at-overlay,
 .upl-overlay.upl-overlay,
+.exp-overlay.exp-overlay,
 .cm-overlay.cm-overlay {
   background: radial-gradient(1200px 600px at 50% -10%, color-mix(in srgb, var(--accent) 7%, transparent), transparent 60%),
               rgba(4,5,8,.78);
@@ -11,6 +12,7 @@
 
 .at-modal.at-modal,
 .upl-modal.upl-modal,
+.exp-modal.exp-modal,
 .cm-modal.cm-modal {
   border-radius: 16px;
   background: linear-gradient(180deg, #151820 0%, #0D0F14 100%);
@@ -23,12 +25,14 @@
 
 .at-head.at-head,
 .upl-head.upl-head,
+.exp-head.exp-head,
 .cm-head.cm-head {
   padding: 20px 24px 16px;
   background: linear-gradient(180deg, rgba(255,255,255,.02), transparent);
 }
 .at-title.at-title,
 .upl-title.upl-title,
+.exp-title.exp-title,
 .cm-title.cm-title {
   font-family: var(--font-display);
   font-size: calc(18px * var(--font-scale, 1));
@@ -37,11 +41,13 @@
 
 .at-body.at-body,
 .upl-body.upl-body,
+.exp-body.exp-body,
 .cm-body.cm-body {
   padding: 20px 24px;
 }
 .at-foot.at-foot,
 .upl-foot.upl-foot,
+.exp-foot.exp-foot,
 .cm-foot.cm-foot {
   padding: 15px 24px;
   background: rgba(0,0,0,.24);
@@ -66,6 +72,7 @@
 /* Buttons */
 .at-btn.at-btn,
 .upl-btn.upl-btn,
+.exp-btn.exp-btn,
 .cm-btn.cm-btn {
   height: 38px;
   padding: 0 18px;
@@ -74,6 +81,7 @@
 }
 .at-btn-primary.at-btn-primary,
 .upl-btn-primary.upl-btn-primary,
+.exp-btn-primary.exp-btn-primary,
 .cm-btn-primary.cm-btn-primary {
   height: 38px;
   padding: 0 22px;
@@ -97,12 +105,15 @@
 
 :root[data-density="compact"] .at-head.at-head,
 :root[data-density="compact"] .upl-head.upl-head,
+:root[data-density="compact"] .exp-head.exp-head,
 :root[data-density="compact"] .cm-head.cm-head { padding: 14px 18px 12px; }
 :root[data-density="compact"] .at-body.at-body,
 :root[data-density="compact"] .upl-body.upl-body,
+:root[data-density="compact"] .exp-body.exp-body,
 :root[data-density="compact"] .cm-body.cm-body { padding: 14px 18px; }
 :root[data-density="compact"] .at-foot.at-foot,
 :root[data-density="compact"] .upl-foot.upl-foot,
+:root[data-density="compact"] .exp-foot.exp-foot,
 :root[data-density="compact"] .cm-foot.cm-foot { padding: 11px 18px; }
 :root[data-density="compact"] .at-section.at-section { padding: 12px; }
 :root[data-density="compact"] .at-input.at-input,
@@ -111,16 +122,18 @@
 :root[data-density="compact"] .cm-select.cm-select { min-height: 34px; }
 :root[data-density="compact"] .at-btn.at-btn,
 :root[data-density="compact"] .upl-btn.upl-btn,
+:root[data-density="compact"] .exp-btn.exp-btn,
 :root[data-density="compact"] .cm-btn.cm-btn,
 :root[data-density="compact"] .at-btn-primary.at-btn-primary,
 :root[data-density="compact"] .upl-btn-primary.upl-btn-primary,
+:root[data-density="compact"] .exp-btn-primary.exp-btn-primary,
 :root[data-density="compact"] .cm-btn-primary.cm-btn-primary { height: 32px; padding: 0 14px; }
 :root[data-density="compact"] .upl-drop.upl-drop { padding: 36px 18px; }
 :root[data-density="compact"] .upl-col-row.upl-col-row,
 :root[data-density="compact"] .cm-row.cm-row { padding: 10px 12px; }
 
 @media (max-width: 560px) {
-  .at-head.at-head, .upl-head.upl-head, .cm-head.cm-head { padding: 18px 18px 14px; }
-  .at-body.at-body, .upl-body.upl-body, .cm-body.cm-body { padding: 16px 18px; }
-  .at-foot.at-foot, .upl-foot.upl-foot, .cm-foot.cm-foot { padding: 14px 18px; }
+  .at-head.at-head, .upl-head.upl-head, .exp-head.exp-head, .cm-head.cm-head { padding: 18px 18px 14px; }
+  .at-body.at-body, .upl-body.upl-body, .exp-body.exp-body, .cm-body.cm-body { padding: 16px 18px; }
+  .at-foot.at-foot, .upl-foot.upl-foot, .exp-foot.exp-foot, .cm-foot.cm-foot { padding: 14px 18px; }
 }
