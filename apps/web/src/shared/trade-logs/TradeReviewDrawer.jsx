@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { FaTimes, FaCheck, FaEdit } from 'react-icons/fa';
+import { FaTimes, FaCheck, FaEdit, FaShareAlt } from 'react-icons/fa';
 import { toast } from 'sonner';
 import {
   EXECUTION_SCORES,
@@ -11,8 +11,11 @@ import {
   computeRealizedR,
 } from '@mavrix/shared';
 import Portal from '@/shared/components/Portal';
+import { useAccounts } from '@/shared/api/accounts';
 import { useStrategies } from '@/shared/api/strategies';
+import { useTags } from '@/shared/api/tags';
 import { useUpdateTrade } from '@/shared/api/trades';
+import ShareModal from '@/shared/reports/ShareModal';
 import UnifiedTagPicker from './UnifiedTagPicker';
 import PlaybookChecklistField from './PlaybookChecklistField';
 
@@ -191,8 +194,12 @@ export default function TradeReviewDrawer({
   onClose,
   trade,
   onOpenFullEdit,
+  onShare,
+  user = null,
 }) {
+  const { data: accounts = [] } = useAccounts();
   const { data: allStrategies = [] } = useStrategies();
+  const { data: userTags = [] } = useTags();
   const updateM = useUpdateTrade();
 
   const [strategyId, setStrategyId] = useState('');
@@ -201,6 +208,12 @@ export default function TradeReviewDrawer({
   const [behaviorTags, setBehaviorTags] = useState([]);
   const [customTagIds, setCustomTagIds] = useState([]);
   const [notes, setNotes] = useState('');
+  const [shareOpen, setShareOpen] = useState(false);
+
+  const userTagMap = useMemo(
+    () => Object.fromEntries(userTags.map((t) => [t.id, t])),
+    [userTags]
+  );
 
   useEffect(() => {
     if (!isOpen || !trade) return;
@@ -210,6 +223,7 @@ export default function TradeReviewDrawer({
     setBehaviorTags(normalizeBehaviorTags(trade.behaviorTags));
     setCustomTagIds(normalizeCustomTagIds(trade.customTagIds));
     setNotes(trade.notes || '');
+    setShareOpen(false);
   }, [isOpen, trade]);
 
   useEffect(() => {
@@ -293,6 +307,21 @@ export default function TradeReviewDrawer({
               </p>
             </div>
             <div className="trd-head-actions">
+              <button
+                type="button"
+                className="trd-icon-btn"
+                disabled={updateM.isPending}
+                onClick={() => {
+                  if (onShare) {
+                    onShare(trade);
+                  } else {
+                    setShareOpen(true);
+                  }
+                }}
+                title="Share trade breakdown"
+              >
+                <FaShareAlt size={11} /> Share
+              </button>
               {onOpenFullEdit && (
                 <button
                   type="button"
@@ -449,6 +478,17 @@ export default function TradeReviewDrawer({
           </div>
         </aside>
       </div>
+      {!onShare && shareOpen && (
+        <ShareModal
+          isOpen={shareOpen}
+          onClose={() => setShareOpen(false)}
+          initialMode="trade"
+          singleTrade={trade}
+          accounts={accounts}
+          user={user}
+          userTagMap={userTagMap}
+        />
+      )}
     </Portal>
   );
 }

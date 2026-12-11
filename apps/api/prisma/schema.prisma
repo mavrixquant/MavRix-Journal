@@ -754,12 +754,16 @@ model SharedReport {
   userId          String
   accountId       String?
   title           String    @default("")
+  shareType       String    @default("performance")
   period          String    @default("all")
   dateFrom        String?
   dateTo          String?
+  tradeIds        String[]  @default([])
   hideAmounts     Boolean   @default(false)
   showAccountName Boolean   @default(true)
   includeTrades   Boolean   @default(false)
+  includeNotes    Boolean   @default(false)
+  snapshotOnly    Boolean   @default(false)
   snapshot        Json?
   viewCount       Int       @default(0)
   revokedAt       DateTime?

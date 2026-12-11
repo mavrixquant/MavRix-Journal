@@ -33,7 +33,8 @@ export function MaintenanceGate({ children }) {
   const { user, loading: authLoading } = useAuth();
   const { data: status, isLoading: statusLoading, isError } = useSystemStatus();
 
-  const isPublicReport = location.pathname.startsWith('/report/');
+  const isPublicReport =
+    location.pathname.startsWith('/report/') || location.pathname.startsWith('/share/');
 
   // Public shared report links are standalone unauthenticated pages.
   // Rendering them directly avoids cold-start /api/system/status failures

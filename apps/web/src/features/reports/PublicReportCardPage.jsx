@@ -3,8 +3,8 @@ import { Link, useParams } from 'react-router-dom';
 import { Check, Copy, Printer, ArrowLeft, ShieldAlert } from 'lucide-react';
 import { toast } from 'sonner';
 import { usePublicReportCard } from '@/shared/api/reports';
-import ReportCardView from './ReportCardView';
-import './ReportCardView.css';
+import ReportCardView from '@/shared/reports/ReportCardView';
+import '@/shared/reports/ReportCardView.css';
 
 function PublicReportSkeleton() {
   return (
@@ -56,7 +56,11 @@ export default function PublicReportCardPage() {
               MavRix Journal
             </span>
             <span className="font-mono text-[10px] uppercase tracking-widest text-[#9098A9]">
-              Public Performance Report · No Login Required
+              {report?.meta?.shareType === 'trade'
+                ? 'Public Trade Breakdown · No Login Required'
+                : report?.meta?.shareType === 'trades'
+                  ? 'Public Trades Report · No Login Required'
+                  : 'Public Performance Report · No Login Required'}
             </span>
           </div>
         </Link>

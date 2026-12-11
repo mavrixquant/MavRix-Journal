@@ -10,7 +10,6 @@ const PAGE_INDEX = [
   { id: '/journal/analyse', title: 'Analyse', category: 'Journal', path: '/journal/analyse', description: 'Analyze trading performance with detailed metrics and reports' },
   { id: '/journal/logs', title: 'Trade logs', category: 'Journal', path: '/journal/logs', description: 'View and manage your trade history' },
   { id: '/journal/notebook', title: 'Notebook', category: 'Journal', path: '/journal/notebook', description: 'Daily pre-market plan, checklists and EOD review' },
-  { id: '/journal/report-card', title: 'Report card', category: 'Journal', path: '/journal/report-card', description: 'Generate and share a public performance report card' },
   { id: '/utilities/sessions', title: 'Sessions', category: 'Utilities', path: '/utilities/sessions', description: 'View market trading hours and session times' },
   { id: '/utilities/calendar', title: 'Economic Calendar', category: 'Utilities', path: '/utilities/calendar', description: 'Economic releases and high-impact news' },
   { id: '/utilities/gex', title: 'GEX Levels', category: 'Utilities', path: '/utilities/gex', description: 'Gamma exposure levels and market maker positioning' },

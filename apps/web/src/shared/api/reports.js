@@ -13,12 +13,18 @@ export const reportsKeys = {
 export async function getReportPreview(params = {}) {
   const sp = new URLSearchParams();
   if (params.accountId) sp.set('accountId', params.accountId);
+  if (params.shareType) sp.set('shareType', params.shareType);
   if (params.period) sp.set('period', params.period);
   if (params.period === 'custom' && params.dateFrom) sp.set('dateFrom', params.dateFrom);
   if (params.period === 'custom' && params.dateTo) sp.set('dateTo', params.dateTo);
+  if (Array.isArray(params.tradeIds) && params.tradeIds.length > 0) {
+    sp.set('tradeIds', params.tradeIds.join(','));
+  }
   if (params.hideAmounts) sp.set('hideAmounts', 'true');
   if (params.showAccountName === false) sp.set('showAccountName', 'false');
   if (params.includeTrades) sp.set('includeTrades', 'true');
+  if (params.includeNotes) sp.set('includeNotes', 'true');
+  if (params.snapshotOnly !== undefined) sp.set('snapshotOnly', String(Boolean(params.snapshotOnly)));
   if (params.title) sp.set('title', params.title);
   const qs = sp.toString();
   const data = await apiJson(`/api/reports/preview${qs ? `?${qs}` : ''}`);

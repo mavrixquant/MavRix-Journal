@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { ChevronLeft, ChevronRight, Save, Check, RefreshCw } from 'lucide-react';
 import { usePageHeader } from '@/app/layout/PageHeaderProvider';
+import { useAuth } from '@/app/providers/AuthProvider';
 import { useSettings } from '@/app/layout/Settings/SettingsProvider';
 import { useAccounts } from '@/shared/api/accounts';
 import { useTags } from '@/shared/api/tags';
@@ -74,6 +75,7 @@ function normalizePayload(draft) {
 
 export default function NotebookPage() {
   const [searchParams, setSearchParams] = useSearchParams();
+  const { user } = useAuth();
   const { settings } = useSettings();
   const tz = settings?.preferences?.timezone || 'auto';
   const today = useMemo(() => dayKey(new Date().toISOString(), tz), [tz]);
@@ -499,6 +501,7 @@ export default function NotebookPage() {
       <TradeReviewDrawer
         isOpen={!!reviewingTrade}
         trade={reviewingTrade}
+        user={user}
         onClose={() => setReviewingTrade(null)}
         onOpenFullEdit={(t) => setEditingTrade(t)}
       />

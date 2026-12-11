@@ -7,8 +7,10 @@ import { useAppContext } from '@/app/providers/AppProvider';
 import { useDashboardAccount } from '@/app/providers/useDashboardAccount';
 import { usePageHeader } from '@/app/layout/PageHeaderProvider';
 import { useAccounts } from '@/shared/api/accounts';
+import { useTags } from '@/shared/api/tags';
 import EmptyState from '@/shared/components/EmptyState';
 import Portal from '@/shared/components/Portal';
+import ShareModal from '@/shared/reports/ShareModal';
 
 import { useEnrichedTrades } from '@/features/dashboard/hooks/useEnrichedTrades';
 import { useUserLayouts } from '@/features/dashboard/hooks/useUserLayouts';
@@ -46,7 +48,13 @@ export default function DashboardView({ kind, header = null }) {
   const isBacktest = kind === 'backtest';
 
   const [fabOpen, setFabOpen] = useState(false);
+  const [shareOpen, setShareOpen] = useState(false);
   const fabRef = useRef(null);
+  const { data: userTags = [] } = useTags();
+  const userTagMap = useMemo(
+    () => Object.fromEntries(userTags.map((t) => [t.id, t])),
+    [userTags]
+  );
 
   const compatibleAccounts = useMemo(
     () =>
@@ -163,11 +171,11 @@ export default function DashboardView({ kind, header = null }) {
                     tabIndex={fabOpen ? 0 : -1}
                     onClick={() => {
                       setFabOpen(false);
-                      navigate('/journal/report-card');
+                      setShareOpen(true);
                     }}
                   >
                     <Share2 size={14} />
-                    <span>Report card</span>
+                    <span>Share performance</span>
                   </button>
                   <button
                     type="button"
@@ -198,6 +206,19 @@ export default function DashboardView({ kind, header = null }) {
             </button>
           </div>
         </Portal>
+      )}
+
+      {!isBacktest && (
+        <ShareModal
+          isOpen={shareOpen}
+          onClose={() => setShareOpen(false)}
+          initialMode="performance"
+          account={account}
+          accounts={compatibleAccounts}
+          trades={enriched.enrichedTrades}
+          user={user}
+          userTagMap={userTagMap}
+        />
       )}
     </div>
   );

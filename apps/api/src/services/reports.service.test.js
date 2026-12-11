@@ -16,6 +16,9 @@ const mockPrisma = {
   trade: {
     findMany: vi.fn(),
   },
+  userTag: {
+    findMany: vi.fn(),
+  },
   sharedReport: {
     create: vi.fn(),
     findMany: vi.fn(),
@@ -67,6 +70,7 @@ const SAMPLE_TRADES = [
 describe('reports.service', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    mockPrisma.userTag.findMany.mockResolvedValue([]);
   });
 
   describe('buildReportCardPayload', () => {
@@ -198,6 +202,66 @@ describe('reports.service', () => {
       // -410 + 792 = 382
       expect(payload.metrics.netPnl).toBe(382);
     });
+
+    it('builds single-trade breakdown with opt-in notes and dollar masking', () => {
+      const singleTrade = {
+        id: 't-99',
+        date: '2026-03-08',
+        entryTime: '09:40',
+        exitTime: '10:10',
+        symbol: 'NQ',
+        direction: 'Long',
+        entryPrice: 20100,
+        exitPrice: 20160,
+        stopLoss: 20080,
+        takeProfit: 20160,
+        quantity: 2,
+        pnl: 2400,
+        commission: 12,
+        executionScore: 5,
+        behaviorTags: ['followed_plan'],
+        customTagIds: ['tag-1'],
+        notes: 'Waited for 5m reclaim before scaling in.',
+        strategy: {
+          name: 'ORB Reclaim',
+          playbook: { entry: [{ id: 'r1', text: 'Break' }, { id: 'r2', text: 'Retest' }] },
+        },
+        playbookChecks: { r1: true, r2: true },
+      };
+
+      const hiddenNotes = buildReportCardPayload({
+        user: SAMPLE_USER,
+        account: SAMPLE_ACCOUNT,
+        trades: [singleTrade],
+        userTagMap: { 'tag-1': { id: 'tag-1', name: 'NY Open' } },
+        shareType: 'trade',
+        tradeIds: ['t-99'],
+        includeNotes: false,
+        hideAmounts: true,
+      });
+
+      expect(hiddenNotes.meta.shareType).toBe('trade');
+      expect(hiddenNotes.singleTrade).toBeTruthy();
+      expect(hiddenNotes.singleTrade.symbol).toBe('NQ');
+      expect(hiddenNotes.singleTrade.realizedR).toBe(3);
+      expect(hiddenNotes.singleTrade.notes).toBeUndefined();
+      expect(hiddenNotes.singleTrade.netPnl).toBeNull();
+      expect(hiddenNotes.singleTrade.customTags).toEqual(['NY Open']);
+      expect(hiddenNotes.singleTrade.adherencePct).toBe(100);
+
+      const withNotes = buildReportCardPayload({
+        user: SAMPLE_USER,
+        account: SAMPLE_ACCOUNT,
+        trades: [singleTrade],
+        shareType: 'trade',
+        tradeIds: ['t-99'],
+        includeNotes: true,
+        hideAmounts: false,
+      });
+
+      expect(withNotes.singleTrade.notes).toBe('Waited for 5m reclaim before scaling in.');
+      expect(withNotes.singleTrade.netPnl).toBe(2388);
+    });
   });
 
   describe('createShareLink & revokeShareLink', () => {
@@ -264,6 +328,48 @@ describe('reports.service', () => {
 
       await expect(revokeShareLink('user-1', 'share-1')).rejects.toMatchObject({ status: 404 });
     });
+
+    it('rejects multi-trade share creation when selected trades do not belong to user', async () => {
+      mockPrisma.user.findUnique.mockResolvedValue(SAMPLE_USER);
+      mockPrisma.trade.findMany.mockResolvedValue([]);
+
+      await expect(
+        createShareLink('user-1', {
+          shareType: 'trades',
+          tradeIds: ['foreign-trade-1', 'foreign-trade-2'],
+        })
+      ).rejects.toMatchObject({ status: 404 });
+    });
+
+    it('persists multi-trade share metadata with verified owned tradeIds', async () => {
+      mockPrisma.user.findUnique.mockResolvedValue(SAMPLE_USER);
+      mockPrisma.trade.findMany.mockResolvedValue([
+        { ...SAMPLE_TRADES[0], id: 't-1', accountId: 'acc-1' },
+        { ...SAMPLE_TRADES[2], id: 't-3', accountId: 'acc-1' },
+      ]);
+      mockPrisma.account.findMany.mockResolvedValue([SAMPLE_ACCOUNT]);
+      mockPrisma.sharedReport.create.mockImplementation(async ({ data, include }) => ({
+        id: 'share-multi',
+        ...data,
+        viewCount: 0,
+        createdAt: new Date('2026-03-10T12:00:00Z'),
+        updatedAt: new Date('2026-03-10T12:00:00Z'),
+        account: include?.account ? { id: SAMPLE_ACCOUNT.id, name: SAMPLE_ACCOUNT.name, type: SAMPLE_ACCOUNT.type } : null,
+      }));
+
+      const res = await createShareLink('user-1', {
+        shareType: 'trades',
+        tradeIds: ['t-1', 't-3'],
+        snapshotOnly: true,
+        title: 'Best Setups',
+      });
+
+      expect(res.share.shareType).toBe('trades');
+      expect(res.share.tradeIds).toEqual(['t-1', 't-3']);
+      expect(res.share.snapshotOnly).toBe(true);
+      expect(res.report.meta.includeTrades).toBe(true);
+      expect(res.report.trades).toHaveLength(2);
+    });
   });
 
   describe('getPublicReportByToken', () => {
@@ -317,6 +423,46 @@ describe('reports.service', () => {
         where: { id: 'share-1' },
         data: { viewCount: { increment: 1 } },
       });
+    });
+
+    it('serves frozen snapshot directly without querying live trades when snapshotOnly=true', async () => {
+      const token = 'FrozenSnapshotToken1234567890abcd';
+      const frozenSnap = buildReportCardPayload({
+        user: SAMPLE_USER,
+        account: SAMPLE_ACCOUNT,
+        trades: [{ ...SAMPLE_TRADES[0], id: 't-1' }],
+        shareType: 'trade',
+        tradeIds: ['t-1'],
+        snapshotOnly: true,
+      });
+
+      mockPrisma.sharedReport.findUnique.mockResolvedValue({
+        id: 'share-frozen',
+        token,
+        userId: 'user-1',
+        accountId: 'acc-1',
+        shareType: 'trade',
+        title: 'Frozen NQ Trade',
+        period: 'all',
+        tradeIds: ['t-1'],
+        hideAmounts: false,
+        showAccountName: true,
+        includeTrades: false,
+        includeNotes: false,
+        snapshotOnly: true,
+        viewCount: 1,
+        revokedAt: null,
+        createdAt: new Date('2026-03-10T12:00:00Z'),
+        user: SAMPLE_USER,
+        account: SAMPLE_ACCOUNT,
+        snapshot: frozenSnap,
+      });
+      mockPrisma.sharedReport.update.mockResolvedValue({});
+
+      const out = await getPublicReportByToken(token);
+      expect(mockPrisma.trade.findMany).not.toHaveBeenCalled();
+      expect(out.report.metrics.netPnl).toBe(1190);
+      expect(out.report.share.shareType).toBe('trade');
     });
   });
 });

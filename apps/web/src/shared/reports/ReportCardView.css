@@ -1,5 +1,5 @@
 /* ============================================================================
-   ReportCardView & Report Card Studio / Public Viewer Styles
+   ReportCardView & Unified Share Modal / Public Viewer Styles
    Architectural obsidian ledger aesthetic · Honors --font-scale,
    [data-density="compact"], and [data-motion="reduced"].
    ============================================================================ */
@@ -13,6 +13,88 @@
   gap: calc(18px * var(--density-gap, 1));
   color: var(--text, #F2F4F8);
   font-family: var(--font-sans);
+}
+
+/* ── Unified Share Modal Container ── */
+.rc-modal-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 1040;
+  background: rgba(6, 7, 9, 0.8);
+  backdrop-filter: blur(10px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 18px;
+}
+
+.rc-modal {
+  width: 100%;
+  max-width: 1140px;
+  max-height: 92vh;
+  max-height: 92dvh;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  border-radius: 16px;
+  border: 1px solid rgba(255, 255, 255, 0.11);
+  background: linear-gradient(180deg, #11141C 0%, #090B0F 100%);
+  box-shadow: 0 40px 100px -28px rgba(0, 0, 0, 0.95);
+  overflow: hidden;
+  color: var(--text, #F2F4F8);
+}
+
+.rc-modal-head {
+  padding: 16px 22px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px;
+  flex-shrink: 0;
+}
+
+.rc-modal-title {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: calc(17px * var(--font-scale, 1));
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  color: #F6F8FC;
+}
+
+.rc-modal-sub {
+  margin: 3px 0 0;
+  font-size: calc(12px * var(--font-scale, 1));
+  color: var(--ink-2, #9098A9);
+}
+
+.rc-modal-close {
+  width: 34px;
+  height: 34px;
+  border-radius: 9px;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  background: rgba(255, 255, 255, 0.03);
+  color: var(--ink-2, #9098A9);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: background-color 150ms ease, color 150ms ease, border-color 150ms ease;
+}
+
+.rc-modal-close:hover {
+  color: #F2F4F8;
+  border-color: rgba(255, 255, 255, 0.22);
+  background: rgba(255, 255, 255, 0.07);
+}
+
+.rc-modal-body {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 18px 22px 24px;
 }
 
 .rc-card {
@@ -296,6 +378,57 @@
   align-items: center;
   justify-content: space-between;
   gap: 8px;
+}
+
+/* ── Single-Trade Grid ── */
+.rc-single-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: calc(14px * var(--density-gap, 1));
+}
+
+.rc-single-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 14px;
+}
+
+.rc-single-tag-text {
+  font-family: var(--font-mono);
+  font-size: calc(11.5px * var(--font-scale, 1));
+  color: #D2D8E4;
+  padding: 3px 9px;
+  border-radius: 6px;
+  border: 1px solid rgba(255, 255, 255, 0.09);
+  background: rgba(255, 255, 255, 0.03);
+}
+
+.rc-single-notes {
+  border-top: 1px solid rgba(255, 255, 255, 0.07);
+  padding-top: 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.rc-single-notes-head {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.09em;
+  color: var(--ink-2, #9098A9);
+}
+
+.rc-single-notes-body {
+  margin: 0;
+  font-size: calc(13px * var(--font-scale, 1));
+  line-height: 1.55;
+  color: #D8DEE9;
+  white-space: pre-wrap;
 }
 
 /* ── Middle Grid: Equity Curve + Execution Stats ── */
@@ -962,33 +1095,6 @@
   cursor: not-allowed;
 }
 
-@media (max-width: 960px) {
-  .rc-options-grid {
-    grid-template-columns: minmax(0, 1fr);
-  }
-}
-
-@media (max-width: 560px) {
-  .rcp-calendars {
-    flex-direction: column;
-    align-items: center;
-  }
-  .rcp-inputs-row {
-    flex-direction: column;
-    align-items: stretch;
-  }
-  .rcp-date-sep {
-    display: none;
-  }
-  .rcp-footer {
-    flex-direction: column;
-    align-items: stretch;
-  }
-  .rcp-footer-actions {
-    justify-content: flex-end;
-  }
-}
-
 .rc-action-btn {
   display: inline-flex;
   align-items: center;
@@ -1294,12 +1400,22 @@
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
   .rc-mid-grid,
-  .rc-bottom-grid {
+  .rc-bottom-grid,
+  .rc-single-grid,
+  .rc-options-grid {
     grid-template-columns: minmax(0, 1fr);
   }
 }
 
 @media (max-width: 600px) {
+  .rc-modal-overlay {
+    padding: 0;
+  }
+  .rc-modal {
+    max-height: 100vh;
+    max-height: 100dvh;
+    border-radius: 0;
+  }
   .rc-card {
     padding: 18px 16px;
     border-radius: 14px;
@@ -1322,6 +1438,27 @@
   }
 }
 
+@media (max-width: 560px) {
+  .rcp-calendars {
+    flex-direction: column;
+    align-items: center;
+  }
+  .rcp-inputs-row {
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .rcp-date-sep {
+    display: none;
+  }
+  .rcp-footer {
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .rcp-footer-actions {
+    justify-content: flex-end;
+  }
+}
+
 /* ── Reduced motion ── */
 :root[data-motion="reduced"] .rc-card *,
 :root[data-motion="reduced"] .rc-studio-bar * {
@@ -1338,12 +1475,23 @@
   }
   .rc-public-topbar,
   .rc-studio-bar,
+  .rc-modal-head,
   .no-print {
     display: none !important;
   }
   .rc-public-page {
     padding: 0;
     background: #060709;
+  }
+  .rc-modal-overlay,
+  .rc-modal,
+  .rc-modal-body {
+    position: static !important;
+    overflow: visible !important;
+    max-height: none !important;
+    padding: 0 !important;
+    border: none !important;
+    background: transparent !important;
   }
   .rc-card {
     box-shadow: none;

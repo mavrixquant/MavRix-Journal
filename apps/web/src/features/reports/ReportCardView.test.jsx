@@ -5,7 +5,7 @@ import { render, screen, fireEvent, cleanup, waitFor } from '@testing-library/re
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 
-import ReportCardView from './ReportCardView';
+import ReportCardView from '@/shared/reports/ReportCardView';
 import PublicReportCardPage from './PublicReportCardPage';
 import { MaintenanceGate } from '@/app/router/MaintenanceGate';
 import { AuthProvider } from '@/app/providers/AuthProvider';
@@ -272,5 +272,93 @@ describe('ReportCardView & PublicReportCardPage', () => {
     });
     expect(screen.queryByText('Maintenance Screen')).not.toBeInTheDocument();
     expect(screen.queryByText('Landing Page')).not.toBeInTheDocument();
+  });
+
+  it('bypasses MaintenanceGate for /share/:token public routes on cold-start failure', async () => {
+    sessionStorage.clear();
+    vi.spyOn(globalThis, 'fetch').mockImplementation((input) => {
+      const url = String(input);
+      if (url.includes('/api/system/status') || url.includes('/api/auth/refresh')) {
+        return Promise.resolve(new Response(JSON.stringify({ error: 'Cold start' }), { status: 503 }));
+      }
+      if (url.includes('/api/reports/public/ShareRouteToken1234567890abcd')) {
+        return Promise.resolve(
+          new Response(JSON.stringify({ report: SAMPLE_REPORT }), {
+            status: 200,
+            headers: { 'Content-Type': 'application/json' },
+          })
+        );
+      }
+      return Promise.resolve(new Response('{}', { status: 404 }));
+    });
+
+    const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+
+    render(
+      <QueryClientProvider client={qc}>
+        <AuthProvider>
+          <MemoryRouter initialEntries={['/share/ShareRouteToken1234567890abcd']}>
+            <MaintenanceGate>
+              <Routes>
+                <Route path="/" element={<div>Landing Page</div>} />
+                <Route path="/maintenance" element={<div>Maintenance Screen</div>} />
+                <Route path="/share/:token" element={<PublicReportCardPage />} />
+              </Routes>
+            </MaintenanceGate>
+          </MemoryRouter>
+        </AuthProvider>
+      </QueryClientProvider>
+    );
+
+    await waitFor(() => {
+      expect(screen.getByRole('heading', { level: 1, name: 'Alex Mercer' })).toBeInTheDocument();
+    });
+    expect(screen.queryByText('Maintenance Screen')).not.toBeInTheDocument();
+  });
+
+  it('renders single-trade breakdown view with order levels, R-multiple, and opt-in notes', () => {
+    render(
+      <ReportCardView
+        report={{
+          ...SAMPLE_REPORT,
+          meta: {
+            ...SAMPLE_REPORT.meta,
+            shareType: 'trade',
+            title: 'NQ · Long Breakdown',
+            includeNotes: true,
+          },
+          singleTrade: {
+            date: '2026-03-08',
+            entryTime: '09:40',
+            exitTime: '10:10',
+            durationMinutes: 30,
+            symbol: 'NQ',
+            direction: 'Long',
+            strategyName: 'ORB Reclaim',
+            session: 'NY AM',
+            outcome: 'W',
+            entryPrice: 20100,
+            exitPrice: 20160,
+            stopLoss: 20080,
+            takeProfit: 20160,
+            quantity: 2,
+            realizedR: 3,
+            netPnl: 2388,
+            netPct: 2.39,
+            executionScore: 5,
+            adherencePct: 100,
+            adherenceSummary: '2/2 rules',
+            behaviorTags: ['Followed Plan'],
+            customTags: ['NY Open'],
+            notes: 'Clean retest hold above VWAP.',
+          },
+        }}
+      />
+    );
+
+    expect(screen.getByText('Order Execution Levels')).toBeInTheDocument();
+    expect(screen.getByText('+3.00R')).toBeInTheDocument();
+    expect(screen.getByText('ORB Reclaim')).toBeInTheDocument();
+    expect(screen.getByText('Clean retest hold above VWAP.')).toBeInTheDocument();
   });
 });

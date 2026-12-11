@@ -2,15 +2,43 @@ import * as reportsService from '../services/reports.service.js';
 
 export async function preview(req, res, next) {
   try {
-    const { accountId, period, dateFrom, dateTo, hideAmounts, showAccountName, includeTrades, title } = req.query;
+    const {
+      accountId,
+      shareType,
+      period,
+      dateFrom,
+      dateTo,
+      tradeIds,
+      hideAmounts,
+      showAccountName,
+      includeTrades,
+      includeNotes,
+      snapshotOnly,
+      title,
+    } = req.query;
+    const parsedTradeIds =
+      typeof tradeIds === 'string' && tradeIds.trim()
+        ? tradeIds.split(',').map((s) => s.trim()).filter(Boolean)
+        : Array.isArray(tradeIds)
+          ? tradeIds
+          : [];
     const report = await reportsService.getPreviewReport(req.userId, {
       accountId: typeof accountId === 'string' && accountId.trim() ? accountId.trim() : null,
+      shareType: typeof shareType === 'string' ? shareType : 'performance',
       period: typeof period === 'string' ? period : 'all',
       dateFrom: typeof dateFrom === 'string' ? dateFrom : null,
       dateTo: typeof dateTo === 'string' ? dateTo : null,
+      tradeIds: parsedTradeIds,
       hideAmounts: hideAmounts === 'true' || hideAmounts === '1',
       showAccountName: showAccountName !== 'false' && showAccountName !== '0',
       includeTrades: includeTrades === 'true' || includeTrades === '1',
+      includeNotes: includeNotes === 'true' || includeNotes === '1',
+      snapshotOnly:
+        snapshotOnly === 'true' || snapshotOnly === '1'
+          ? true
+          : snapshotOnly === 'false' || snapshotOnly === '0'
+            ? false
+            : undefined,
       title: typeof title === 'string' ? title : '',
     });
     res.json({ report });

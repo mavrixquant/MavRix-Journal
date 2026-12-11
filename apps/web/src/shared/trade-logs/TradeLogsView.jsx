@@ -11,6 +11,7 @@ import {
   FaTrash,
   FaChartLine,
   FaClipboardCheck,
+  FaShareAlt,
   FaTimes,
 } from 'react-icons/fa';
 import { toast } from 'sonner';
@@ -22,6 +23,7 @@ import { useTags } from '@/shared/api/tags';
 import { enrichTradesFromDB } from '@/shared/trading/enrich';
 import { tradeTimeToUtcSeconds } from '@/shared/trading/tradeTime';
 import { resolveTimezone } from '@/shared/format/datetime';
+import ShareModal from '@/shared/reports/ShareModal';
 import UploadModal from './UploadModal';
 import ExportModal from './ExportModal';
 import AddTradeModal from './AddTradeModal';
@@ -611,6 +613,7 @@ function buildColumns(
     onToggleAll,
     onToggleRow,
     onReview,
+    onShare,
     onEdit,
     onDelete,
     onViewChart,
@@ -794,7 +797,7 @@ function buildColumns(
     id: '__actions',
     header: '',
     meta: { label: 'Actions' },
-    size: 154,
+    size: 184,
     enableSorting: false,
     enableResizing: false,
     enableHiding: false,
@@ -805,6 +808,11 @@ function buildColumns(
           <button type="button" className="jm-row-btn" onClick={() => onReview(row)} title="Review trade" aria-label="Review trade">
             <FaClipboardCheck size={11} />
           </button>
+          {onShare && (
+            <button type="button" className="jm-row-btn" onClick={() => onShare(row)} title="Share trade" aria-label="Share trade">
+              <FaShareAlt size={11} />
+            </button>
+          )}
           {onViewChart && (
             <button type="button" className="jm-row-btn" onClick={() => onViewChart(row)} title="View on Chart" aria-label="View on Chart">
               <FaChartLine size={11} />
@@ -830,6 +838,7 @@ function buildColumns(
 export default function TradeLogsView({
   accountId,
   currentR = 1,
+  user = null,
   allowedTypes = [],
   noAccountsTitle,
   noAccountsMessage,
@@ -844,6 +853,7 @@ export default function TradeLogsView({
 
   const [uploadOpen, setUploadOpen] = useState(false);
   const [exportOpen, setExportOpen] = useState(false);
+  const [shareState, setShareState] = useState(null);
   const [addTradeOpen, setAddTradeOpen] = useState(false);
   const [columnsOpen, setColumnsOpen] = useState(false);
   const [editingTrade, setEditingTrade] = useState(null);
@@ -922,12 +932,16 @@ export default function TradeLogsView({
 
   useEffect(() => {
     if (accountsLoading) return;
-    if (searchParams.get('addTrade') !== '1') return;
-    setAddTradeOpen(true);
+    const wantAddTrade = searchParams.get('addTrade') === '1';
+    const wantShare = searchParams.get('share') === '1';
+    if (!wantAddTrade && !wantShare) return;
+    if (wantAddTrade) setAddTradeOpen(true);
+    if (wantShare && !isBacktest) setShareState({ mode: 'performance' });
     const next = new URLSearchParams(searchParams);
     next.delete('addTrade');
+    next.delete('share');
     setSearchParams(next, { replace: true });
-  }, [accountsLoading, searchParams, setSearchParams]);
+  }, [accountsLoading, searchParams, setSearchParams, isBacktest]);
 
   const handleEdit = useCallback((row) => {
     setEditingTrade(row);
@@ -1075,6 +1089,10 @@ export default function TradeLogsView({
     }
   }, [selectedIds, bulkUpdate]);
 
+  const handleShareTrade = useCallback((row) => {
+    setShareState({ mode: 'trade', singleTrade: row });
+  }, []);
+
   const columns = useMemo(
     () =>
       buildColumns(dynamicKeys, currency, isBacktest, {
@@ -1084,6 +1102,7 @@ export default function TradeLogsView({
         onToggleAll: handleToggleAll,
         onToggleRow: handleToggleRow,
         onReview: handleReview,
+        onShare: isBacktest ? null : handleShareTrade,
         onEdit: handleEdit,
         onDelete: handleDeleteRequest,
         onViewChart: isBacktest ? null : handleViewOnChart,
@@ -1098,6 +1117,7 @@ export default function TradeLogsView({
       handleToggleAll,
       handleToggleRow,
       handleReview,
+      handleShareTrade,
       handleEdit,
       handleDeleteRequest,
       handleViewOnChart,
@@ -1186,6 +1206,16 @@ export default function TradeLogsView({
             >
               <FaFileExport size={11} /> <span>Export</span>
             </button>
+            {!isBacktest && (
+              <button
+                type="button"
+                className="jm-btn"
+                onClick={() => setShareState({ mode: 'performance' })}
+                title="Create or manage public share links"
+              >
+                <FaShareAlt size={11} /> <span>Share</span>
+              </button>
+            )}
             <button type="button" className="jm-btn-primary" onClick={() => setAddTradeOpen(true)}>
               <FaPlus size={11} /> Add {isBacktest ? 'Test' : 'Trade'}
             </button>
@@ -1442,6 +1472,20 @@ export default function TradeLogsView({
               </div>
 
               <div style={{ flex: 1 }} />
+              {!isBacktest && (
+                <button
+                  type="button"
+                  className="jm-bulk-apply"
+                  onClick={() =>
+                    setShareState({
+                      mode: selectedTrades.length === 1 ? 'trade' : 'trades',
+                      singleTrade: selectedTrades.length === 1 ? selectedTrades[0] : null,
+                    })
+                  }
+                >
+                  Share selected
+                </button>
+              )}
               <button
                 type="button"
                 className="jm-bulk-apply"
@@ -1524,6 +1568,28 @@ export default function TradeLogsView({
           onClose={() => setReviewingTrade(null)}
           trade={reviewingTrade}
           onOpenFullEdit={(t) => handleEdit(t)}
+          onShare={
+            isBacktest
+              ? undefined
+              : (t) => {
+                  setReviewingTrade(null);
+                  setShareState({ mode: 'trade', singleTrade: t });
+                }
+          }
+          user={user}
+        />
+
+        <ShareModal
+          isOpen={!!shareState}
+          onClose={() => setShareState(null)}
+          initialMode={shareState?.mode || 'performance'}
+          account={selectedAccount}
+          accounts={accounts}
+          trades={enrichedTrades}
+          selectedTrades={selectedTrades}
+          singleTrade={shareState?.singleTrade || null}
+          user={user}
+          userTagMap={userTagMap}
         />
 
         <ColumnManagerModal
