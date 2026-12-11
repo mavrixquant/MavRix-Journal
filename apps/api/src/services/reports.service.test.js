@@ -179,6 +179,25 @@ describe('reports.service', () => {
       expect(masked.trades).toHaveLength(4);
       expect(masked.trades.every((t) => t.netPnl === null && typeof t.netPct === 'number')).toBe(true);
     });
+
+    it('filters trades accurately for period=custom with dateFrom/dateTo and formats periodLabel', () => {
+      const payload = buildReportCardPayload({
+        user: SAMPLE_USER,
+        account: SAMPLE_ACCOUNT,
+        trades: SAMPLE_TRADES,
+        period: 'custom',
+        dateFrom: '2026-03-04',
+        dateTo: '2026-03-03', // reversed intentionally to verify normalization
+      });
+
+      expect(payload.meta.period).toBe('custom');
+      expect(payload.meta.dateFrom).toBe('2026-03-03');
+      expect(payload.meta.dateTo).toBe('2026-03-04');
+      expect(payload.meta.periodLabel).toBe('Mar 3, 2026 – Mar 4, 2026');
+      expect(payload.metrics.tradeCount).toBe(2);
+      // -410 + 792 = 382
+      expect(payload.metrics.netPnl).toBe(382);
+    });
   });
 
   describe('createShareLink & revokeShareLink', () => {
@@ -206,6 +225,34 @@ describe('reports.service', () => {
       expect(res.share.token).toMatch(/^[A-Za-z0-9_-]{32}$/);
       expect(res.report.trader.displayName).toBe('Alex Mercer');
       expect(mockPrisma.sharedReport.create).toHaveBeenCalledTimes(1);
+    });
+
+    it('persists custom dateFrom/dateTo bounds when creating a custom period share link', async () => {
+      mockPrisma.user.findUnique.mockResolvedValue(SAMPLE_USER);
+      mockPrisma.account.findFirst.mockResolvedValue(SAMPLE_ACCOUNT);
+      mockPrisma.trade.findMany.mockResolvedValue(SAMPLE_TRADES);
+      mockPrisma.sharedReport.create.mockImplementation(async ({ data, include }) => ({
+        id: 'share-custom',
+        ...data,
+        viewCount: 0,
+        createdAt: new Date('2026-03-10T12:00:00Z'),
+        updatedAt: new Date('2026-03-10T12:00:00Z'),
+        account: include?.account ? { id: SAMPLE_ACCOUNT.id, name: SAMPLE_ACCOUNT.name, type: SAMPLE_ACCOUNT.type } : null,
+      }));
+
+      const res = await createShareLink('user-1', {
+        accountId: 'acc-1',
+        period: 'custom',
+        dateFrom: '2026-03-02',
+        dateTo: '2026-03-04',
+        title: 'March Window',
+      });
+
+      expect(res.share.period).toBe('custom');
+      expect(res.share.dateFrom).toBe('2026-03-02');
+      expect(res.share.dateTo).toBe('2026-03-04');
+      expect(res.report.metrics.tradeCount).toBe(3);
+      expect(res.report.meta.periodLabel).toBe('Mar 2, 2026 – Mar 4, 2026');
     });
 
     it('rejects revoking a share owned by another user with 404', async () => {

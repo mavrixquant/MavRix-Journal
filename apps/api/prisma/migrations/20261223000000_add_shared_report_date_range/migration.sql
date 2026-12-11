@@ -1,0 +1,3 @@
+ALTER TABLE "shared_reports"
+ADD COLUMN IF NOT EXISTS "dateFrom" TEXT,
+ADD COLUMN IF NOT EXISTS "dateTo" TEXT;

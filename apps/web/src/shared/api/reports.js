@@ -14,6 +14,8 @@ export async function getReportPreview(params = {}) {
   const sp = new URLSearchParams();
   if (params.accountId) sp.set('accountId', params.accountId);
   if (params.period) sp.set('period', params.period);
+  if (params.period === 'custom' && params.dateFrom) sp.set('dateFrom', params.dateFrom);
+  if (params.period === 'custom' && params.dateTo) sp.set('dateTo', params.dateTo);
   if (params.hideAmounts) sp.set('hideAmounts', 'true');
   if (params.showAccountName === false) sp.set('showAccountName', 'false');
   if (params.includeTrades) sp.set('includeTrades', 'true');

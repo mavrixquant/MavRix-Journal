@@ -2,10 +2,12 @@ import * as reportsService from '../services/reports.service.js';
 
 export async function preview(req, res, next) {
   try {
-    const { accountId, period, hideAmounts, showAccountName, includeTrades, title } = req.query;
+    const { accountId, period, dateFrom, dateTo, hideAmounts, showAccountName, includeTrades, title } = req.query;
     const report = await reportsService.getPreviewReport(req.userId, {
       accountId: typeof accountId === 'string' && accountId.trim() ? accountId.trim() : null,
       period: typeof period === 'string' ? period : 'all',
+      dateFrom: typeof dateFrom === 'string' ? dateFrom : null,
+      dateTo: typeof dateTo === 'string' ? dateTo : null,
       hideAmounts: hideAmounts === 'true' || hideAmounts === '1',
       showAccountName: showAccountName !== 'false' && showAccountName !== '0',
       includeTrades: includeTrades === 'true' || includeTrades === '1',

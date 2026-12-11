@@ -18,14 +18,23 @@ const shareCreateLimiter = rateLimit({
   message: 'Too many share links created. Please wait a few minutes.',
 });
 
-const createShareSchema = z.object({
-  accountId: z.string().trim().min(1).max(64).nullable().optional(),
-  period: z.enum(['all', 'month', '30d', '90d', 'ytd']).default('all'),
-  hideAmounts: z.boolean().default(false),
-  showAccountName: z.boolean().default(true),
-  includeTrades: z.boolean().default(false),
-  title: z.string().trim().max(80).default(''),
-});
+const ISO_DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
+
+const createShareSchema = z
+  .object({
+    accountId: z.string().trim().min(1).max(64).nullable().optional(),
+    period: z.enum(['all', 'month', '30d', '90d', 'ytd', 'custom']).default('all'),
+    dateFrom: z.string().regex(ISO_DATE_RE, 'Invalid start date').nullable().optional(),
+    dateTo: z.string().regex(ISO_DATE_RE, 'Invalid end date').nullable().optional(),
+    hideAmounts: z.boolean().default(false),
+    showAccountName: z.boolean().default(true),
+    includeTrades: z.boolean().default(false),
+    title: z.string().trim().max(80).default(''),
+  })
+  .refine(
+    (data) => data.period !== 'custom' || Boolean(data.dateFrom || data.dateTo),
+    { message: 'Custom period requires at least one start or end date', path: ['dateFrom'] }
+  );
 
 const validate = (schema) => (req, _res, next) => {
   try {

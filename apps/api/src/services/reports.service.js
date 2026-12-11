@@ -2,7 +2,7 @@ import crypto from 'node:crypto';
 import { prisma } from '../lib/prisma.js';
 import { HttpError } from '../middleware/error.js';
 
-export const VALID_PERIODS = new Set(['all', 'month', '30d', '90d', 'ytd']);
+export const VALID_PERIODS = new Set(['all', 'month', '30d', '90d', 'ytd', 'custom']);
 
 export const PERIOD_LABELS = Object.freeze({
   all: 'All Time',
@@ -10,9 +10,11 @@ export const PERIOD_LABELS = Object.freeze({
   '30d': 'Last 30 Days',
   '90d': 'Last 90 Days',
   ytd: 'Year to Date',
+  custom: 'Custom Range',
 });
 
 const TOKEN_RE = /^[A-Za-z0-9_-]{16,64}$/;
+const ISO_DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 
 const SESSION_RANGES = [
   { name: 'Asia', start: 1080, end: 120 },
@@ -36,6 +38,42 @@ function sanitizePhotoUrl(url) {
 
 export function normalizePeriod(period) {
   return VALID_PERIODS.has(period) ? period : 'all';
+}
+
+export function sanitizeDateRange(dateFrom, dateTo) {
+  const clean = (v) => (typeof v === 'string' && ISO_DATE_RE.test(v.trim()) ? v.trim() : null);
+  let from = clean(dateFrom);
+  let to = clean(dateTo);
+  if (from && to && from > to) {
+    [from, to] = [to, from];
+  }
+  return { dateFrom: from, dateTo: to };
+}
+
+function fmtShortDate(iso) {
+  if (!iso || !ISO_DATE_RE.test(iso)) return iso || '';
+  const [y, m, d] = iso.split('-').map(Number);
+  const dt = new Date(Date.UTC(y, m - 1, d));
+  return dt.toLocaleDateString('en-US', {
+    month: 'short',
+    day: 'numeric',
+    year: 'numeric',
+    timeZone: 'UTC',
+  });
+}
+
+export function formatPeriodLabel(period, dateFrom, dateTo) {
+  if (period === 'custom') {
+    if (dateFrom && dateTo) {
+      return dateFrom === dateTo
+        ? fmtShortDate(dateFrom)
+        : `${fmtShortDate(dateFrom)} – ${fmtShortDate(dateTo)}`;
+    }
+    if (dateFrom) return `From ${fmtShortDate(dateFrom)}`;
+    if (dateTo) return `Through ${fmtShortDate(dateTo)}`;
+    return 'Custom Range';
+  }
+  return PERIOD_LABELS[period] || 'All Time';
 }
 
 function parseMinutes(hhmm) {
@@ -157,14 +195,22 @@ export function buildReportCardPayload({
   accounts = [],
   trades = [],
   period = 'all',
+  dateFrom = null,
+  dateTo = null,
   hideAmounts = false,
   showAccountName = true,
   includeTrades = false,
   title = '',
   now = new Date(),
 }) {
-  const safePeriod = normalizePeriod(period);
-  const cutoff = periodCutoffDate(safePeriod, now);
+  const requestedPeriod = normalizePeriod(period);
+  const range =
+    requestedPeriod === 'custom'
+      ? sanitizeDateRange(dateFrom, dateTo)
+      : { dateFrom: null, dateTo: null };
+  const safePeriod =
+    requestedPeriod === 'custom' && !range.dateFrom && !range.dateTo ? 'all' : requestedPeriod;
+  const cutoff = safePeriod === 'custom' ? null : periodCutoffDate(safePeriod, now);
 
   const fullName = [user?.firstName, user?.lastName].filter(Boolean).join(' ').trim();
   const trader = {
@@ -186,6 +232,11 @@ export function buildReportCardPayload({
     .filter((t) => {
       const dateStr = typeof t.date === 'string' ? t.date.slice(0, 10) : '';
       if (!dateStr) return false;
+      if (safePeriod === 'custom') {
+        if (range.dateFrom && dateStr < range.dateFrom) return false;
+        if (range.dateTo && dateStr > range.dateTo) return false;
+        return true;
+      }
       if (cutoff && dateStr < cutoff) return false;
       return true;
     })
@@ -403,7 +454,9 @@ export function buildReportCardPayload({
     meta: {
       title: cleanTitle || 'Trading Report Card',
       period: safePeriod,
-      periodLabel: PERIOD_LABELS[safePeriod],
+      dateFrom: range.dateFrom,
+      dateTo: range.dateTo,
+      periodLabel: formatPeriodLabel(safePeriod, range.dateFrom, range.dateTo),
       accountName: accountLabel,
       accountType: account?.type || (scopeAccounts.length === 1 ? scopeAccounts[0].type : 'Portfolio'),
       currency: account?.currency || scopeAccounts[0]?.currency || 'USD',
@@ -516,7 +569,12 @@ async function loadOwnerScope(userId, accountId) {
 }
 
 export async function getPreviewReport(userId, opts = {}) {
-  const period = normalizePeriod(opts.period);
+  const requestedPeriod = normalizePeriod(opts.period);
+  const { dateFrom, dateTo } =
+    requestedPeriod === 'custom'
+      ? sanitizeDateRange(opts.dateFrom, opts.dateTo)
+      : { dateFrom: null, dateTo: null };
+  const period = requestedPeriod === 'custom' && !dateFrom && !dateTo ? 'all' : requestedPeriod;
   const hideAmounts = Boolean(opts.hideAmounts);
   const showAccountName = opts.showAccountName !== false;
   const includeTrades = Boolean(opts.includeTrades);
@@ -530,6 +588,8 @@ export async function getPreviewReport(userId, opts = {}) {
     accounts,
     trades,
     period,
+    dateFrom,
+    dateTo,
     hideAmounts,
     showAccountName,
     includeTrades,
@@ -544,6 +604,8 @@ function serializeShareRow(row) {
     accountId: row.accountId,
     title: row.title || 'Trading Report Card',
     period: row.period,
+    dateFrom: row.dateFrom || null,
+    dateTo: row.dateTo || null,
     hideAmounts: !!row.hideAmounts,
     showAccountName: !!row.showAccountName,
     includeTrades: !!row.includeTrades,
@@ -557,7 +619,12 @@ function serializeShareRow(row) {
 }
 
 export async function createShareLink(userId, opts = {}) {
-  const period = normalizePeriod(opts.period);
+  const requestedPeriod = normalizePeriod(opts.period);
+  const { dateFrom, dateTo } =
+    requestedPeriod === 'custom'
+      ? sanitizeDateRange(opts.dateFrom, opts.dateTo)
+      : { dateFrom: null, dateTo: null };
+  const period = requestedPeriod === 'custom' && !dateFrom && !dateTo ? 'all' : requestedPeriod;
   const hideAmounts = Boolean(opts.hideAmounts);
   const showAccountName = opts.showAccountName !== false;
   const includeTrades = Boolean(opts.includeTrades);
@@ -571,6 +638,8 @@ export async function createShareLink(userId, opts = {}) {
     accounts,
     trades,
     period,
+    dateFrom,
+    dateTo,
     hideAmounts,
     showAccountName,
     includeTrades,
@@ -586,6 +655,8 @@ export async function createShareLink(userId, opts = {}) {
       accountId: account ? account.id : null,
       title: report.meta.title,
       period,
+      dateFrom,
+      dateTo,
       hideAmounts,
       showAccountName,
       includeTrades,
@@ -701,6 +772,8 @@ export async function getPublicReportByToken(token) {
         accounts,
         trades,
         period: record.period,
+        dateFrom: record.dateFrom || record.snapshot?.meta?.dateFrom || null,
+        dateTo: record.dateTo || record.snapshot?.meta?.dateTo || null,
         hideAmounts: record.hideAmounts,
         showAccountName: record.showAccountName,
         includeTrades: Boolean(record.includeTrades),
