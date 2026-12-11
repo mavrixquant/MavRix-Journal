@@ -14,3 +14,4 @@ export * from './chat.js';
 export * from './friends.js';
 export * from './bugReport.js';
 export * from './notifications.js';
+export * from './reports.js';

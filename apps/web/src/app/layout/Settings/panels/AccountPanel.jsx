@@ -124,11 +124,26 @@ export default function AccountPanel() {
   return (
     <div className="settings-account">
       <div className="settings-account-head">
-        {user.photoURL ? (
-          <img src={user.photoURL} alt={displayName} className="settings-account-avatar" />
-        ) : (
-          <div className="settings-account-avatar">{initials}</div>
-        )}
+        {(user.photoUrl || user.photoURL) ? (
+          <img
+            src={user.photoUrl || user.photoURL}
+            alt={displayName}
+            referrerPolicy="no-referrer"
+            className="settings-account-avatar"
+            onError={(e) => {
+              e.currentTarget.style.display = 'none';
+              if (e.currentTarget.nextSibling) {
+                e.currentTarget.nextSibling.style.display = 'flex';
+              }
+            }}
+          />
+        ) : null}
+        <div
+          className="settings-account-avatar"
+          style={(user.photoUrl || user.photoURL) ? { display: 'none' } : undefined}
+        >
+          {initials}
+        </div>
         <div className="settings-account-headmeta">
           <span className="settings-account-name">{displayName}</span>
           <span className="settings-account-email">{user.email}</span>

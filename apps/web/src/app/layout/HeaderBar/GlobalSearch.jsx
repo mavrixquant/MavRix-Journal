@@ -10,6 +10,7 @@ const PAGE_INDEX = [
   { id: '/journal/analyse', title: 'Analyse', category: 'Journal', path: '/journal/analyse', description: 'Analyze trading performance with detailed metrics and reports' },
   { id: '/journal/logs', title: 'Trade logs', category: 'Journal', path: '/journal/logs', description: 'View and manage your trade history' },
   { id: '/journal/notebook', title: 'Notebook', category: 'Journal', path: '/journal/notebook', description: 'Daily pre-market plan, checklists and EOD review' },
+  { id: '/journal/report-card', title: 'Report card', category: 'Journal', path: '/journal/report-card', description: 'Generate and share a public performance report card' },
   { id: '/utilities/sessions', title: 'Sessions', category: 'Utilities', path: '/utilities/sessions', description: 'View market trading hours and session times' },
   { id: '/utilities/calendar', title: 'Economic Calendar', category: 'Utilities', path: '/utilities/calendar', description: 'Economic releases and high-impact news' },
   { id: '/utilities/gex', title: 'GEX Levels', category: 'Utilities', path: '/utilities/gex', description: 'Gamma exposure levels and market maker positioning' },
@@ -17,9 +18,7 @@ const PAGE_INDEX = [
   { id: '/utilities/chart', title: 'Chart', category: 'Utilities', path: '/utilities/chart', description: 'Real-time market chart with technical analysis' },
   { id: '/manage/accounts', title: 'Accounts', category: 'Manage', path: '/manage/accounts', description: 'Manage trading accounts and balances' },
   { id: '/manage/strategies', title: 'Playbooks & Strategies', category: 'Manage', path: '/manage/strategies', description: 'Create and manage trading playbooks and rule adherence' },
-  { id: '/backtester', title: 'Backtester Dashboard', category: 'Backtest', path: '/backtester', description: 'Backtest trading strategies and analyze performance' },
-  { id: '/backtester/logs', title: 'Test logs', category: 'Backtest', path: '/backtester/logs', description: 'View simulated trades from backtests' },
-  { id: '/backtester/simulator', title: 'Simulator', category: 'Backtest', path: '/backtester/simulator', description: 'Monte Carlo probability simulation' },
+  { id: '/backtester', title: 'Backtester', category: 'Backtest', path: '/backtester', description: 'Replay market history, place simulated trades, and analyze sessions' },
   { id: '/personal/chats', title: 'Chats', category: 'Personal Space', path: '/personal/chats', description: 'Direct messages, channels and discussions' },
 ];
 

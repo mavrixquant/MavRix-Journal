@@ -3,7 +3,7 @@ import { Outlet, useLocation } from 'react-router-dom';
 
 import { useAuth } from '@/app/providers/AuthProvider';
 import Sidebar, { SidebarContent } from './Sidebar/Sidebar';
-import HeaderBar, { HEADER_HEIGHT } from './HeaderBar/HeaderBar';
+import HeaderBar from './HeaderBar/HeaderBar';
 import TopStrip from './TopStrip';
 import SettingsModal from './Settings/SettingsModal';
 import { SettingsModalProvider } from './Settings/SettingsModalContext';
@@ -17,7 +17,6 @@ import BugReportModal from '@/features/bug-report/BugReportModal';
 import NotificationsSidebar from '@/app/layout/Notifications/NotificationsSidebar';
 import ChangelogModal from '@/features/changelog/ChangelogModal';
 import { useSystemStatus } from '@/shared/api/systemStatus';
-import { useDensity, HEADER_HEIGHT_MAP } from '@/shared/appearance/appearance';
 
 const STORAGE_KEY = 'mavrix:sidebar:collapsed';
 const LAST_PATH_KEY = 'mavrix:lastPath';
@@ -35,8 +34,6 @@ export default function AppLayout() {
   const location = useLocation();
   const { data: status } = useSystemStatus();
   const banner = status?.announcementBanner;
-  const density = useDensity();
-  const effectiveHeaderHeight = HEADER_HEIGHT_MAP[density] ?? HEADER_HEIGHT;
 
   const [collapsed, setCollapsed] = useState(() => {
     if (typeof window === 'undefined') return false;
@@ -149,7 +146,7 @@ export default function AppLayout() {
 
           <div
             className="app-shell-main min-h-screen"
-            style={{ '--hb-sticky-bottom': `${effectiveHeaderHeight + (hasActiveBanner ? 39 : 0)}px` }}
+            style={{ '--hb-sticky-bottom': hasActiveBanner ? '39px' : '0px' }}
           >
             <HeaderBar
               collapsed={collapsed}

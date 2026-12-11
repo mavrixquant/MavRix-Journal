@@ -131,7 +131,7 @@ export default function HeaderBar({
   return (
     <header
       className={`hb-root${hasActiveBanner ? ' is-below-banner' : ''}`}
-      style={hasActiveBanner ? { top: '39px' } : undefined}
+      style={hasActiveBanner ? { marginTop: '39px' } : undefined}
     >
       <div className="hb-left">
         <button
@@ -201,7 +201,23 @@ export default function HeaderBar({
             onClick={onAccountClick}
             aria-label="Account settings"
           >
-            <span className="hb-user-avatar">{initials}</span>
+            <span className="hb-user-avatar">
+              {user?.photoUrl ? (
+                <img
+                  src={user.photoUrl}
+                  alt={displayName}
+                  referrerPolicy="no-referrer"
+                  className="hb-user-avatar-img"
+                  onError={(e) => {
+                    e.currentTarget.style.display = 'none';
+                    if (e.currentTarget.nextSibling) {
+                      e.currentTarget.nextSibling.style.display = 'inline';
+                    }
+                  }}
+                />
+              ) : null}
+              <span style={user?.photoUrl ? { display: 'none' } : undefined}>{initials}</span>
+            </span>
             <span className="hb-user-name">{displayName}</span>
           </button>
         </HBTooltip>

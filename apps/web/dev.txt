@@ -8,3 +8,5 @@ git checkout dev
 npx prisma migrate deploy
 npx prisma generate
 npx prisma migrate status
+
+npx prisma migrate reset --force --skip-seed

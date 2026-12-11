@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Pencil, Plus, Wallet, TrendingUp } from 'lucide-react';
+import { Pencil, Plus, Wallet, TrendingUp, Share2 } from 'lucide-react';
 
 import { useAuth } from '@/app/providers/AuthProvider';
 import { useAppContext } from '@/app/providers/AppProvider';
@@ -155,19 +155,34 @@ export default function DashboardView({ kind, header = null }) {
                 <span>Customize</span>
               </button>
               {!isBacktest && (
-                <button
-                  type="button"
-                  role="menuitem"
-                  className="dfab-item solid"
-                  tabIndex={fabOpen ? 0 : -1}
-                  onClick={() => {
-                    setFabOpen(false);
-                    navigate('/journal/logs?addTrade=1');
-                  }}
-                >
-                  <Plus size={15} />
-                  <span>Add trade</span>
-                </button>
+                <>
+                  <button
+                    type="button"
+                    role="menuitem"
+                    className="dfab-item ghost"
+                    tabIndex={fabOpen ? 0 : -1}
+                    onClick={() => {
+                      setFabOpen(false);
+                      navigate('/journal/report-card');
+                    }}
+                  >
+                    <Share2 size={14} />
+                    <span>Report card</span>
+                  </button>
+                  <button
+                    type="button"
+                    role="menuitem"
+                    className="dfab-item solid"
+                    tabIndex={fabOpen ? 0 : -1}
+                    onClick={() => {
+                      setFabOpen(false);
+                      navigate('/journal/logs?addTrade=1');
+                    }}
+                  >
+                    <Plus size={15} />
+                    <span>Add trade</span>
+                  </button>
+                </>
               )}
             </div>
 

@@ -33,7 +33,16 @@ export function MaintenanceGate({ children }) {
   const { user, loading: authLoading } = useAuth();
   const { data: status, isLoading: statusLoading, isError } = useSystemStatus();
 
-  if (authLoading || statusLoading) {
+  const isPublicReport = location.pathname.startsWith('/report/');
+
+  // Public shared report links are standalone unauthenticated pages.
+  // Rendering them directly avoids cold-start /api/system/status failures
+  // bouncing visitors through /maintenance -> / on their first visit.
+  if (isPublicReport) {
+    return children;
+  }
+
+  if (statusLoading || authLoading) {
     return <BootLoader label="Loading" />;
   }
 
@@ -45,9 +54,15 @@ export function MaintenanceGate({ children }) {
   // because they run the site (including the admin panel) during an outage.
   const isAdmin = user?.role === 'superadmin' || user?.role === 'admin';
 
-  // Left maintenance while user is on /maintenance → send home.
+  // Left maintenance while user is on /maintenance → restore original path or send home.
   if (statusKnown && !maintenanceOn && location.pathname === '/maintenance') {
-    return <Navigate to="/" replace />;
+    const returnTo =
+      typeof location.state?.from === 'string' &&
+      location.state.from.startsWith('/') &&
+      !location.state.from.startsWith('/maintenance')
+        ? location.state.from
+        : '/';
+    return <Navigate to={returnTo} replace />;
   }
 
   // Admins bypass everything.
@@ -59,5 +74,6 @@ export function MaintenanceGate({ children }) {
   // Maintenance ON (or status unknown) → only public routes.
   if (PUBLIC_ROUTES.has(location.pathname)) return children;
 
-  return <Navigate to="/maintenance" replace />;
+  const from = `${location.pathname}${location.search || ''}${location.hash || ''}`;
+  return <Navigate to="/maintenance" replace state={from && from !== '/' ? { from } : undefined} />;
 }

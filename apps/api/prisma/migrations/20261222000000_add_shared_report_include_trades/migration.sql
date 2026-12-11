@@ -1,0 +1,2 @@
+ALTER TABLE "shared_reports"
+ADD COLUMN IF NOT EXISTS "includeTrades" BOOLEAN NOT NULL DEFAULT false;

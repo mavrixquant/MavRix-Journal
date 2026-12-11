@@ -16,13 +16,13 @@ import { bugReportRoutes } from './bugReport.routes.js';
 import { notificationsRoutes } from './notifications.routes.js';
 import { notebookRoutes } from './notebook.routes.js';
 import { tagsRoutes } from './tags.routes.js';
+import { reportsRoutes } from './reports.routes.js';
 import { getMetrics } from '../lib/metrics.js';
 
 export const apiRouter = Router();
 
 apiRouter.get('/health', (_req, res) =>
-  res.json({ ok: true, ts: Date.now() })
-);
+  res.json({ ok: true, ts: Date.now() }));
 
 // Observability endpoint - Prometheus metrics
 apiRouter.get('/metrics', async (_req, res) => {
@@ -51,4 +51,5 @@ apiRouter.use('/friends', friendsRoutes);
 apiRouter.use('/bug-reports', bugReportRoutes);
 apiRouter.use('/notifications', notificationsRoutes);
 apiRouter.use('/notebook', notebookRoutes);
+apiRouter.use('/reports', reportsRoutes);
 apiRouter.use('/admin', adminRoutes);

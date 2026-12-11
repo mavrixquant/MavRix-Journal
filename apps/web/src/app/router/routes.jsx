@@ -48,6 +48,12 @@ const NotebookPage = lazy(() => import('@/features/journal/notebook/NotebookPage
 const EconomicCalendarPage = lazy(() =>
   import('@/features/journal/economic-calendar/EconomicCalendarPage')
 );
+const ReportCardPage = lazy(() =>
+  import('@/features/reports/ReportCardPage')
+);
+const PublicReportCardPage = lazy(() =>
+  import('@/features/reports/PublicReportCardPage')
+);
 
 const SessionListPage = lazy(() => import('@/features/backtester/list/SessionListPage'));
 const BacktesterDashboardPage = lazy(() =>
@@ -160,6 +166,15 @@ export function AppRoutes() {
         }
       />
 
+      <Route
+        path="/report/:token"
+        element={
+          <Suspense fallback={<BootLoader label="Loading report card" />}>
+            <PublicReportCardPage />
+          </Suspense>
+        }
+      />
+
       <Route path="/login" element={<RequireGuest><Login /></RequireGuest>} />
       <Route path="/signup" element={<RequireGuest><Signup /></RequireGuest>} />
       <Route path="/forgot-password" element={<RequireGuest><ForgotPassword /></RequireGuest>} />
@@ -209,6 +224,7 @@ export function AppRoutes() {
         <Route path="/journal/analyse" element={<AnalysePage />} />
         <Route path="/journal/logs" element={<TradeLogsPage />} />
         <Route path="/journal/notebook" element={<NotebookPage />} />
+        <Route path="/journal/report-card" element={<ReportCardPage />} />
         <Route path="/journal/strategies" element={<Navigate to="/manage/strategies" replace />} />
         <Route path="/journal/strategies/:id" element={<JournalStrategyLegacyRedirect />} />
         <Route path="/utilities/calendar" element={<EconomicCalendarPage />} />

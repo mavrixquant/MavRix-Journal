@@ -1,0 +1,132 @@
+import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
+import { apiJson } from './client';
+
+const BASE_URL = import.meta.env.VITE_API_URL || 'http://localhost:4000';
+
+export const reportsKeys = {
+  all: ['reports'],
+  preview: (params) => ['reports', 'preview', params],
+  shares: () => ['reports', 'shares'],
+  publicCard: (token) => ['reports', 'public', token],
+};
+
+export async function getReportPreview(params = {}) {
+  const sp = new URLSearchParams();
+  if (params.accountId) sp.set('accountId', params.accountId);
+  if (params.period) sp.set('period', params.period);
+  if (params.hideAmounts) sp.set('hideAmounts', 'true');
+  if (params.showAccountName === false) sp.set('showAccountName', 'false');
+  if (params.includeTrades) sp.set('includeTrades', 'true');
+  if (params.title) sp.set('title', params.title);
+  const qs = sp.toString();
+  const data = await apiJson(`/api/reports/preview${qs ? `?${qs}` : ''}`);
+  return data.report;
+}
+
+export async function listReportShares() {
+  const data = await apiJson('/api/reports/shares');
+  return data.shares ?? [];
+}
+
+export async function createReportShare(payload) {
+  return apiJson('/api/reports/shares', {
+    method: 'POST',
+    body: JSON.stringify(payload),
+  });
+}
+
+export async function revokeReportShare(shareId) {
+  return apiJson(`/api/reports/shares/${encodeURIComponent(shareId)}`, {
+    method: 'DELETE',
+  });
+}
+
+/**
+ * Unauthenticated public fetch — intentionally omits credentials and avoids
+ * apiFetch's 401 refresh handler so anyone can open a shared Report Card
+ * link cleanly without signing in.
+ */
+export async function fetchPublicReportCard(token) {
+  if (!token) {
+    const err = new Error('Missing report token');
+    err.status = 404;
+    throw err;
+  }
+
+  const res = await fetch(
+    `${BASE_URL}/api/reports/public/${encodeURIComponent(token)}`,
+    {
+      method: 'GET',
+      credentials: 'omit',
+      headers: { Accept: 'application/json' },
+    }
+  );
+
+  const text = await res.text();
+  let body = null;
+  if (text) {
+    try {
+      body = JSON.parse(text);
+    } catch {
+      body = { raw: text };
+    }
+  }
+
+  if (!res.ok) {
+    const err = new Error(body?.error || `HTTP ${res.status}`);
+    err.status = res.status;
+    err.body = body;
+    throw err;
+  }
+
+  return body?.report;
+}
+
+export function useReportPreview(params, { enabled = true } = {}) {
+  return useQuery({
+    queryKey: reportsKeys.preview(params),
+    queryFn: () => getReportPreview(params),
+    enabled,
+    staleTime: 30_000,
+  });
+}
+
+export function useReportShares({ enabled = true } = {}) {
+  return useQuery({
+    queryKey: reportsKeys.shares(),
+    queryFn: listReportShares,
+    enabled,
+    staleTime: 30_000,
+  });
+}
+
+export function useCreateShareLink() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: createReportShare,
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: reportsKeys.shares() });
+    },
+  });
+}
+
+export function useRevokeShareLink() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: revokeReportShare,
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: reportsKeys.shares() });
+    },
+  });
+}
+
+export function usePublicReportCard(token) {
+  return useQuery({
+    queryKey: reportsKeys.publicCard(token),
+    queryFn: () => fetchPublicReportCard(token),
+    enabled: !!token,
+    retry: (failureCount, err) => err?.status !== 404 && failureCount < 2,
+    retryDelay: (n) => Math.min(1000 * 2 ** n, 4000),
+    staleTime: 60_000,
+  });
+}
