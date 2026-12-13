@@ -20,6 +20,26 @@ const serialize = (a) => ({
   currency: a.currency,
   type: a.type,
   columnConfigs: a.columnConfigs ?? {},
+  brokerLink: a.brokerLink
+    ? {
+        id: a.brokerLink.id,
+        connectionId: a.brokerLink.connectionId,
+        provider: a.brokerLink.connection?.provider || null,
+        connectionName: a.brokerLink.connection?.displayName || '',
+        connectionStatus: a.brokerLink.connection?.status || 'active',
+        externalAccountId: a.brokerLink.externalAccountId,
+        externalAccountName: a.brokerLink.externalAccountName,
+        syncEnabled: a.brokerLink.syncEnabled,
+        syncIntervalSec: a.brokerLink.syncIntervalSec,
+        lastSyncedAt: a.brokerLink.lastSyncedAt,
+        lastSyncStatus: a.brokerLink.lastSyncStatus,
+        lastSyncError: a.brokerLink.lastSyncError,
+        webhookTokenPrefix: a.brokerLink.webhookTokenPrefix || null,
+        dismissedCount: Array.isArray(a.brokerLink.dismissedExternalIds)
+          ? a.brokerLink.dismissedExternalIds.length
+          : 0,
+      }
+    : null,
   createdAt: a.createdAt,
   updatedAt: a.updatedAt,
 });
@@ -27,10 +47,21 @@ const serialize = (a) => ({
 const notify = (userId, keys) =>
   broadcastToUser(userId, 'invalidate', { keys });
 
+const ACCOUNT_INCLUDE = {
+  brokerLink: {
+    include: {
+      connection: {
+        select: { provider: true, displayName: true, status: true },
+      },
+    },
+  },
+};
+
 export async function listAccounts(userId) {
   const accounts = await prisma.account.findMany({
     where: { userId },
     orderBy: { createdAt: 'desc' },
+    include: ACCOUNT_INCLUDE,
   });
   return accounts.map(serialize);
 }
@@ -38,6 +69,7 @@ export async function listAccounts(userId) {
 export async function getAccount(userId, accountId) {
   const account = await prisma.account.findFirst({
     where: { id: accountId, userId },
+    include: ACCOUNT_INCLUDE,
   });
   if (!account) throw new HttpError(404, 'Account not found');
   return serialize(account);

@@ -45,6 +45,9 @@ function originOf(req) {
 export function csrfGuard(req, _res, next) {
   if (SAFE_METHODS.has(req.method)) return next();
 
+  // Desktop EAs / trading bridges push closed trades via cryptographic webhook token.
+  if (req.path === '/brokers/webhook') return next();
+
   // Bearer-authenticated requests are immune to CSRF (no ambient cookie).
   const auth = req.headers.authorization || '';
   if (auth.startsWith('Bearer ')) return next();

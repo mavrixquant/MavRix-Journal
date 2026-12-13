@@ -122,11 +122,21 @@ export const env = {
     otpMaxAttempts: Number(optional('TWO_FACTOR_OTP_MAX_ATTEMPTS', 5)),
     backupCodeCount: Number(optional('TWO_FACTOR_BACKUP_CODE_COUNT', 10)),
   },
+
+  brokerSync: {
+    enabled: process.env.BROKER_SYNC_ENABLED !== 'false',
+    pollMs: Number(process.env.BROKER_SYNC_POLL_MS || 30_000),
+    fetchTimeoutMs: Number(process.env.BROKER_FETCH_TIMEOUT_MS || 15_000),
+    encryptionKey: optional('BROKER_CREDENTIALS_ENCRYPTION_KEY') || optional('TWO_FACTOR_ENCRYPTION_KEY'),
+  },
 };
 
 // FIXED 2026-11-18 — startup validation for required secrets and config.
 if (!env.twoFactor.encryptionKey) {
   warn('config', 'TWO_FACTOR_ENCRYPTION_KEY is not set. TOTP secret encryption will fail at runtime.');
+}
+if (!env.brokerSync.encryptionKey) {
+  warn('config', 'BROKER_CREDENTIALS_ENCRYPTION_KEY is not set. Broker auto-sync credentials encryption will fall back or fail until configured.');
 }
 if (env.isProd && env.admin.bootstrapPassword) {
   warn('config', 'ADMIN_BOOTSTRAP_PASSWORD is set in production. Remove after initial bootstrap.');

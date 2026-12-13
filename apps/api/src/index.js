@@ -12,6 +12,7 @@ import { maintenanceGate } from './middleware/maintenance.js';
 import { csrfGuard } from './middleware/csrf.js';
 import { errorHandler, notFound } from './middleware/error.js';
 import { startCalendarSync, stopCalendarSync } from './lib/calendarSync.js';
+import { startBrokerSyncScheduler, stopBrokerSyncScheduler } from './lib/brokerSyncScheduler.js';
 import { ensureSuperadmin } from './lib/adminBootstrap.js';
 import { ensureDefaultChannels } from './services/channelBootstrap.js';
 import { markInterruptedJobs } from './services/adminMarketData.service.js';
@@ -66,11 +67,15 @@ const server = app.listen(env.port, async () => {
   try { await ensureDefaultChannels(); } catch (err) { log('channels', 'bootstrap failed', err); }
   try { await markInterruptedJobs(); } catch (err) { log('market-data', 'boot sweep failed', err); }
   if (env.calendar.syncEnabled) startCalendarSync();
+  if (env.brokerSync.enabled) {
+    try { await startBrokerSyncScheduler(); } catch (err) { log('broker-sync', 'scheduler start failed', err); }
+  }
 });
 
 const shutdown = (signal) => {
   log('api', `received ${signal}, shutting down`);
   stopCalendarSync();
+  stopBrokerSyncScheduler();
   server.close(() => process.exit(0));
 };
 

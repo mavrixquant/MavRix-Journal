@@ -79,8 +79,9 @@ model User {
   startedImportJobs MarketImportJob[]       @relation("ImportJobStarter")
   notebookEntries   DailyNotebookEntry[]
   checklistItems    PreTradeChecklistItem[]
-  userTags          UserTag[]
-  sharedReports     SharedReport[]
+  userTags           UserTag[]
+  sharedReports      SharedReport[]
+  brokerConnections  BrokerConnection[]
 
   @@index([role])
   @@index([plan])
@@ -100,9 +101,10 @@ model Account {
   createdAt     DateTime @default(now())
   updatedAt     DateTime @updatedAt
 
-  user          User           @relation(fields: [userId], references: [id], onDelete: Cascade)
+  user          User               @relation(fields: [userId], references: [id], onDelete: Cascade)
   trades        Trade[]
   sharedReports SharedReport[]
+  brokerLink    BrokerAccountLink?
 
   @@index([userId])
   @@map("accounts")
@@ -137,6 +139,9 @@ model Trade {
   executionScore Int?
   playbookChecks Json     @default("{}")
   dynamic        Json     @default("{}")
+  source         String   @default("manual") // manual | csv | broker_sync
+  externalBrokerId   String?
+  brokerConnectionId String?
   createdAt      DateTime @default(now())
   updatedAt      DateTime @updatedAt
 
@@ -146,6 +151,7 @@ model Trade {
   @@unique([accountId, tradeId])
   @@index([accountId])
   @@index([accountId, date])
+  @@index([accountId, externalBrokerId])
   @@index([strategyId])
   @@map("trades")
 }
@@ -776,4 +782,86 @@ model SharedReport {
   @@index([userId])
   @@index([token])
   @@map("shared_reports")
+}
+
+// ---------------------------------------------------------------------------
+// Direct Broker Auto Sync
+// ---------------------------------------------------------------------------
+model BrokerConnection {
+  id                   String    @id @default(cuid())
+  userId               String
+  provider             String    // projectx | ibkr_flex | webhook_bridge | tradovate
+  displayName          String
+  status               String    @default("active") // active | auth_error | paused | disconnected
+  encryptedCredentials String
+  credentialsIv        String
+  credentialsTag       String
+  tokenExpiresAt       DateTime?
+  providerMeta         Json      @default("{}")
+  lastError            String?
+  lastCheckedAt        DateTime?
+  createdAt            DateTime  @default(now())
+  updatedAt            DateTime  @updatedAt
+
+  user         User                @relation(fields: [userId], references: [id], onDelete: Cascade)
+  accountLinks BrokerAccountLink[]
+
+  @@index([userId])
+  @@index([userId, provider])
+  @@map("broker_connections")
+}
+
+model BrokerAccountLink {
+  id                   String    @id @default(cuid())
+  connectionId         String
+  accountId            String    @unique
+  externalAccountId  String
+  externalAccountName  String    @default("")
+  externalAccountType  String    @default("Live")
+  timezone             String    @default("UTC")
+  syncEnabled          Boolean   @default(true)
+  syncIntervalSec      Int       @default(300)
+  syncCursor           String?
+  openLotsBuffer       Json      @default("[]")
+  dismissedExternalIds String[]  @default([])
+  webhookTokenHash     String?   @unique
+  webhookTokenPrefix   String?
+  lastSyncedAt         DateTime?
+  nextSyncAt           DateTime?
+  syncLockUntil        DateTime?
+  lastSyncStatus       String    @default("idle") // idle | running | completed | partial | failed
+  lastSyncError        String?
+  createdAt            DateTime  @default(now())
+  updatedAt            DateTime  @updatedAt
+
+  connection BrokerConnection @relation(fields: [connectionId], references: [id], onDelete: Cascade)
+  account    Account          @relation(fields: [accountId], references: [id], onDelete: Cascade)
+  syncRuns   BrokerSyncRun[]
+
+  @@unique([connectionId, externalAccountId])
+  @@index([syncEnabled, nextSyncAt])
+  @@index([connectionId])
+  @@map("broker_account_links")
+}
+
+model BrokerSyncRun {
+  id             String    @id @default(cuid())
+  linkId         String
+  trigger        String    @default("manual") // initial_backfill | scheduled | manual | webhook
+  status         String    @default("running") // running | completed | partial | failed
+  fetchedFills   Int       @default(0)
+  tradesCreated  Int       @default(0)
+  tradesUpdated  Int       @default(0)
+  tradesSkipped  Int       @default(0)
+  unpairedFills  Int       @default(0)
+  errorCode      String?
+  errorMessage   String?
+  startedAt      DateTime  @default(now())
+  finishedAt     DateTime?
+
+  link BrokerAccountLink @relation(fields: [linkId], references: [id], onDelete: Cascade)
+
+  @@index([linkId, startedAt])
+  @@index([status])
+  @@map("broker_sync_runs")
 }

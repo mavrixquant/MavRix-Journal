@@ -13,17 +13,23 @@ import {
   FaClipboardCheck,
   FaShareAlt,
   FaTimes,
+  FaSyncAlt,
+  FaPlug,
+  FaHistory,
 } from 'react-icons/fa';
 import { toast } from 'sonner';
 
 import { useAccounts } from '@/shared/api/accounts';
 import { useTrades, useDeleteTrade, useBulkUpdateTrades } from '@/shared/api/trades';
+import { useSyncBrokerLink } from '@/shared/api/brokers';
 import { useStrategies } from '@/shared/api/strategies';
 import { useTags } from '@/shared/api/tags';
 import { enrichTradesFromDB } from '@/shared/trading/enrich';
 import { tradeTimeToUtcSeconds } from '@/shared/trading/tradeTime';
 import { resolveTimezone } from '@/shared/format/datetime';
 import ShareModal from '@/shared/reports/ShareModal';
+import BrokerConnectModal from '@/shared/brokers/BrokerConnectModal';
+import BrokerSyncDrawer from '@/shared/brokers/BrokerSyncDrawer';
 import UploadModal from './UploadModal';
 import ExportModal from './ExportModal';
 import AddTradeModal from './AddTradeModal';
@@ -40,6 +46,7 @@ import {
   computePlaybookAdherence,
   formatExecutionScoreLabel,
   getBehaviorTagMeta,
+  getBrokerProviderMeta,
 } from '@mavrix/shared';
 import './tradeLogsModals.css';
 
@@ -854,6 +861,8 @@ export default function TradeLogsView({
   const [uploadOpen, setUploadOpen] = useState(false);
   const [exportOpen, setExportOpen] = useState(false);
   const [shareState, setShareState] = useState(null);
+  const [brokerConnectOpen, setBrokerConnectOpen] = useState(false);
+  const [syncDrawerOpen, setSyncDrawerOpen] = useState(false);
   const [addTradeOpen, setAddTradeOpen] = useState(false);
   const [columnsOpen, setColumnsOpen] = useState(false);
   const [editingTrade, setEditingTrade] = useState(null);
@@ -873,6 +882,7 @@ export default function TradeLogsView({
 
   const deleteTrade = useDeleteTrade();
   const bulkUpdate = useBulkUpdateTrades();
+  const syncBrokerLinkMut = useSyncBrokerLink();
   const pendingTradeIds = usePendingDeleteIds('trade:');
 
   const selectedAccount = useMemo(
@@ -1254,11 +1264,62 @@ export default function TradeLogsView({
                 <span>{currency}</span>
                 <span>·</span>
                 <span>{formatMoney(startBal, currency)} start</span>
+                {selectedAccount.brokerLink && (
+                  <>
+                    <span>·</span>
+                    <span style={{ color: selectedAccount.brokerLink.connectionStatus === 'auth_error' ? '#F59E0B' : '#18D49E' }}>
+                      {getBrokerProviderMeta(selectedAccount.brokerLink.provider)?.shortName || selectedAccount.brokerLink.provider}{' '}
+                      {selectedAccount.brokerLink.connectionStatus === 'auth_error'
+                        ? 'Auth Needed'
+                        : selectedAccount.brokerLink.syncEnabled
+                          ? 'Auto-Sync'
+                          : 'Paused'}
+                    </span>
+                  </>
+                )}
               </span>
             </div>
           </div>
 
           <div className="jm-actions">
+            {!isBacktest && !selectedAccount.brokerLink && (
+              <button
+                type="button"
+                className="jm-btn"
+                onClick={() => setBrokerConnectOpen(true)}
+                title="Connect a broker for automated trade sync"
+              >
+                <FaPlug size={11} /> <span>Auto-Sync</span>
+              </button>
+            )}
+            {!isBacktest && selectedAccount.brokerLink && selectedAccount.brokerLink.provider !== 'webhook_bridge' && (
+              <button
+                type="button"
+                className="jm-btn"
+                disabled={syncBrokerLinkMut.isPending}
+                onClick={async () => {
+                  try {
+                    const res = await syncBrokerLinkMut.mutateAsync(selectedAccount.brokerLink.id);
+                    toast.success(`Synced: ${res.created || 0} new, ${res.skipped || 0} skipped`);
+                  } catch (err) {
+                    toast.error(err?.message || 'Sync failed');
+                  }
+                }}
+                title="Fetch latest closed trades from broker"
+              >
+                <FaSyncAlt size={11} /> <span>{syncBrokerLinkMut.isPending ? 'Syncing…' : 'Sync Now'}</span>
+              </button>
+            )}
+            {!isBacktest && selectedAccount.brokerLink && (
+              <button
+                type="button"
+                className="jm-btn"
+                onClick={() => setSyncDrawerOpen(true)}
+                title="Broker sync history and settings"
+              >
+                <FaHistory size={11} /> <span>Sync Info</span>
+              </button>
+            )}
             <button type="button" className="jm-btn" onClick={() => downloadTradeTemplate({ account: selectedAccount }).catch((e) => toast.error(e?.message || 'Failed to download template'))} title="Download .xlsx template">
               <FaDownload size={11} /> <span>Template</span>
             </button>
@@ -1679,6 +1740,21 @@ export default function TradeLogsView({
           account={selectedAccount}
           trades={rawTrades}
         />
+
+        <BrokerConnectModal
+          isOpen={brokerConnectOpen}
+          onClose={() => setBrokerConnectOpen(false)}
+          user={user}
+          initialLinkAccountId={selectedAccount?.id || null}
+        />
+
+        {syncDrawerOpen && selectedAccount?.brokerLink && (
+          <BrokerSyncDrawer
+            account={selectedAccount}
+            user={user}
+            onClose={() => setSyncDrawerOpen(false)}
+          />
+        )}
       </div>
     </>
   );

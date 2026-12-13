@@ -7,18 +7,27 @@ import {
   FaChartLine,
   FaExchangeAlt,
   FaFolderOpen,
+  FaPlug,
+  FaSyncAlt,
+  FaHistory,
 } from 'react-icons/fa';
 import { useQueries } from '@tanstack/react-query';
+import { toast } from 'sonner';
+import { getBrokerProviderMeta } from '@mavrix/shared';
 
 import Alert from '@/shared/components/Alert';
 import LoadingOverlay from '@/shared/components/LoadingOverlay';
 import EmptyState from '@/shared/components/EmptyState';
 import { usePageHeader } from '@/app/layout/PageHeaderProvider';
+import { useAuth } from '@/app/providers/AuthProvider';
 
 import { useAccounts, deleteAccount } from '@/shared/api/accounts';
 import { getTrades, deleteTradesByAccountId, tradesKeys } from '@/shared/api/trades';
+import { useSyncBrokerLink } from '@/shared/api/brokers';
 import { queryClient } from '@/shared/api/queryClient';
 
+import BrokerConnectModal from '@/shared/brokers/BrokerConnectModal';
+import BrokerSyncDrawer from '@/shared/brokers/BrokerSyncDrawer';
 import AccountFormModal from './AccountFormModal';
 import './AccountsPage.css';
 
@@ -77,6 +86,7 @@ function Spark({ values }) {
 }
 
 export default function AccountsPage() {
+  const { user } = useAuth();
   const { data: accounts = [], isLoading: loading } = useAccounts();
 
   const [selectedType, setSelectedType] = useState('Live');
@@ -86,10 +96,31 @@ export default function AccountsPage() {
   const openEdit = (account) => setModalState({ open: true, account });
   const closeModal = () => setModalState({ open: false, account: null });
 
+  const [brokerWizardOpen, setBrokerWizardOpen] = useState(false);
+  const [syncDrawerAccountId, setSyncDrawerAccountId] = useState(null);
+  const syncLinkMut = useSyncBrokerLink();
+
   const [deleteAlert, setDeleteAlert] = useState({ show: false, accountId: null, accountName: '', tradesCount: 0 });
   const [loadingDelete, setLoadingDelete] = useState(false);
   const [successAlert, setSuccessAlert] = useState({ show: false, message: '' });
   const [errorAlert, setErrorAlert] = useState({ show: false, message: '' });
+
+  const syncDrawerAccount = useMemo(
+    () => accounts.find((a) => a.id === syncDrawerAccountId) || null,
+    [accounts, syncDrawerAccountId]
+  );
+
+  const handleQuickSync = async (acc) => {
+    if (!acc?.brokerLink?.id) return;
+    try {
+      const res = await syncLinkMut.mutateAsync(acc.brokerLink.id);
+      toast.success(
+        `${acc.name}: ${res.created || 0} new trade(s), ${res.skipped || 0} skipped`
+      );
+    } catch (err) {
+      toast.error(err?.message || 'Sync failed');
+    }
+  };
 
   usePageHeader({
     title: 'Portfolio Accounts',
@@ -214,6 +245,9 @@ export default function AccountsPage() {
             ))}
           </div>
           <div className="acc-toolbar-spacer" />
+          <button type="button" className="acc-icon-btn" style={{ height: 38, padding: '0 14px' }} onClick={() => setBrokerWizardOpen(true)}>
+            <FaPlug size={11} /> Connect Broker
+          </button>
           <button type="button" className="acc-btn-primary" onClick={openCreate}>
             <FaPlus size={11} /> New Account
           </button>
@@ -291,7 +325,10 @@ export default function AccountsPage() {
                 ? 'Create your first trading account to start logging trades.'
                 : `No accounts matching the selected filter category (${selectedType}).`
             }
-            actions={[{ label: 'Create Account', icon: FaPlus, variant: 'primary', onClick: openCreate }]}
+            actions={[
+              { label: 'Create Account', icon: FaPlus, variant: 'primary', onClick: openCreate },
+              { label: 'Connect Broker', icon: FaPlug, variant: 'ghost', onClick: () => setBrokerWizardOpen(true) },
+            ]}
           />
         ) : (
           <div className="acc-grid">
@@ -302,13 +339,31 @@ export default function AccountsPage() {
               const bal = parseFloat(acc.balance) || 0;
               const ret = bal > 0 && m.count > 0 ? (m.pnl / bal) * 100 : null;
               const pnlClass = m.count === 0 ? 'dim' : m.pnl > 0 ? 'pos' : m.pnl < 0 ? 'neg' : 'dim';
+              const link = acc.brokerLink;
+              const providerMeta = link ? getBrokerProviderMeta(link.provider) : null;
+              const syncIssue = link && (link.connectionStatus === 'auth_error' || link.lastSyncStatus === 'failed');
 
               return (
                 <article key={acc.id} className={`acc-card acc-account ${meta.cls}`}>
                   <div className="acc-account-head">
                     <div style={{ minWidth: 0 }}>
                       <h3 className="acc-name" title={acc.name}>{acc.name}</h3>
-                      <span className="acc-base">Base · {acc.currency}</span>
+                      <span className="acc-base">
+                        Base · {acc.currency}
+                        {link && (
+                          <>
+                            {' · '}
+                            <span className={syncIssue ? 'acc-sync-warn' : 'acc-sync-ok'}>
+                              {providerMeta?.shortName || link.provider}{' '}
+                              {link.connectionStatus === 'auth_error'
+                                ? 'Auth Needed'
+                                : !link.syncEnabled
+                                  ? 'Paused'
+                                  : 'Auto-Sync'}
+                            </span>
+                          </>
+                        )}
+                      </span>
                     </div>
                     <span className={`acc-badge ${meta.cls}`}>{type}</span>
                   </div>
@@ -344,6 +399,27 @@ export default function AccountsPage() {
                       {m.count} {m.count === 1 ? (type === 'Backtest' ? 'test' : 'trade') : (type === 'Backtest' ? 'tests' : 'trades')}
                     </span>
                     <div className="acc-account-actions">
+                      {link && link.provider !== 'webhook_bridge' && (
+                        <button
+                          type="button"
+                          className="acc-icon-btn"
+                          disabled={syncLinkMut.isPending}
+                          onClick={() => handleQuickSync(acc)}
+                          title="Sync new trades now"
+                        >
+                          <FaSyncAlt size={10} /> Sync
+                        </button>
+                      )}
+                      {link && (
+                        <button
+                          type="button"
+                          className="acc-icon-btn"
+                          onClick={() => setSyncDrawerAccountId(acc.id)}
+                          title="View sync activity and settings"
+                        >
+                          <FaHistory size={10} /> Activity
+                        </button>
+                      )}
                       <button type="button" className="acc-icon-btn" onClick={() => openEdit(acc)}>
                         <FaEdit size={11} /> Edit
                       </button>
@@ -365,6 +441,16 @@ export default function AccountsPage() {
         )}
 
         <AccountFormModal isOpen={modalState.open} account={modalState.account} onClose={closeModal} />
+        <BrokerConnectModal
+          isOpen={brokerWizardOpen}
+          user={user}
+          onClose={() => setBrokerWizardOpen(false)}
+        />
+        <BrokerSyncDrawer
+          account={syncDrawerAccount}
+          user={user}
+          onClose={() => setSyncDrawerAccountId(null)}
+        />
 
         <Alert
           isOpen={deleteAlert.show}

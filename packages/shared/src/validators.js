@@ -604,3 +604,84 @@ export const checklistItemUpdateSchema = z
 export const checklistReorderSchema = z.object({
   orderedIds: z.array(z.string().min(1).max(64)).min(1).max(100),
 });
+
+// ---------------------------------------------------------------------------
+// Direct Broker Auto Sync
+// ---------------------------------------------------------------------------
+export const BROKER_PROVIDER_ENUM = z.enum(['projectx', 'ibkr_flex', 'webhook_bridge', 'tradovate']);
+
+export const brokerCredentialsSchema = z.record(
+  z.string().trim().min(1).max(64),
+  z.union([z.string(), z.number(), z.boolean()])
+);
+
+export const brokerTestConnectionSchema = z.object({
+  provider: BROKER_PROVIDER_ENUM,
+  displayName: z.string().trim().max(120).optional(),
+  credentials: brokerCredentialsSchema,
+});
+
+export const brokerMappingItemSchema = z.object({
+  externalAccountId: z.string().trim().min(1).max(120),
+  externalAccountName: z.string().trim().max(120).optional().default(''),
+  externalAccountType: z.enum(['Live', 'Demo']).optional().default('Live'),
+  mode: z.enum(['create', 'link']),
+  existingAccountId: z.string().trim().min(1).max(64).nullable().optional(),
+  accountName: z.string().trim().min(1).max(120).optional(),
+  balance: z.number().finite().nonnegative().optional(),
+  currency: z.enum(CURRENCIES).optional().default('USD'),
+  accountType: z.enum(['Live', 'Demo']).optional().default('Live'),
+  timezone: z.string().trim().min(1).max(64).optional().default('UTC'),
+  syncIntervalSec: z.number().int().min(0).max(86400).optional().default(300),
+});
+
+export const brokerCreateConnectionSchema = z.object({
+  provider: BROKER_PROVIDER_ENUM,
+  displayName: z.string().trim().min(1).max(120),
+  credentials: brokerCredentialsSchema,
+  lookbackDays: z.number().int().min(1).max(730).optional().default(30),
+  runInitialSync: z.boolean().optional().default(true),
+  mappings: z.array(brokerMappingItemSchema).min(1, 'Select at least one sub-account to sync').max(25),
+});
+
+export const brokerUpdateLinkSchema = z
+  .object({
+    syncEnabled: z.boolean().optional(),
+    syncIntervalSec: z.number().int().min(0).max(86400).optional(),
+    timezone: z.string().trim().min(1).max(64).optional(),
+    clearDismissed: z.boolean().optional(),
+  })
+  .refine((d) => Object.keys(d).length > 0, {
+    message: 'At least one field is required',
+  });
+
+export const brokerReconnectSchema = z.object({
+  displayName: z.string().trim().min(1).max(120).optional(),
+  credentials: brokerCredentialsSchema,
+});
+
+export const brokerWebhookTradeSchema = z.object({
+  externalTradeId: z.string().trim().min(1).max(160),
+  symbol: z.string().trim().min(1).max(40),
+  direction: z.enum(['Long', 'Short', 'long', 'short', 'BUY', 'SELL', 'buy', 'sell']),
+  date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
+  entryTime: z.string().trim().max(32).optional(),
+  exitTime: z.string().trim().max(32).optional(),
+  openedAt: z.string().trim().max(64).optional(),
+  closedAt: z.string().trim().max(64).optional(),
+  entryPrice: z.number().finite().optional(),
+  exitPrice: z.number().finite().optional(),
+  stopLoss: z.number().finite().nullable().optional(),
+  takeProfit: z.number().finite().nullable().optional(),
+  quantity: z.number().finite().positive().optional(),
+  pnl: z.number().finite(),
+  commission: z.number().finite().nullable().optional(),
+  notes: z.string().max(4000).optional(),
+});
+
+export const brokerWebhookPayloadSchema = z.object({
+  trades: z.array(brokerWebhookTradeSchema).min(1).max(500).optional(),
+  trade: brokerWebhookTradeSchema.optional(),
+}).refine((d) => (Array.isArray(d.trades) && d.trades.length > 0) || !!d.trade, {
+  message: 'Provide either "trade" or a non-empty "trades" array',
+});

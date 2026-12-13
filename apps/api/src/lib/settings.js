@@ -9,6 +9,7 @@ export const DEFAULTS = Object.freeze({
   maintenanceMode: false,
   maintenanceMessage: 'We are performing scheduled maintenance. Back shortly.',
   maxAccountsPerUser: 10,
+  maxSyncedAccountsPro: 25,
   maxTradesPerAccount: 10_000,
   announcementBanner: '',
 });

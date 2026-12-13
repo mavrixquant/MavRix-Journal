@@ -19,6 +19,7 @@ import { notificationsRoutes } from './notifications.routes.js';
 import { notebookRoutes } from './notebook.routes.js';
 import { tagsRoutes } from './tags.routes.js';
 import { reportsRoutes } from './reports.routes.js';
+import { brokersRoutes } from './brokers.routes.js';
 import { getMetrics } from '../lib/metrics.js';
 
 export const apiRouter = Router();
@@ -54,4 +55,5 @@ apiRouter.use('/bug-reports', bugReportRoutes);
 apiRouter.use('/notifications', notificationsRoutes);
 apiRouter.use('/notebook', notebookRoutes);
 apiRouter.use('/reports', reportsRoutes);
+apiRouter.use('/brokers', brokersRoutes);
 apiRouter.use('/admin', adminRoutes);

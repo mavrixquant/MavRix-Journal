@@ -158,6 +158,8 @@ function serialize(t) {
     customTagIds: Array.isArray(t.customTagIds) ? t.customTagIds : [],
     executionScore: t.executionScore ?? null,
     playbookChecks: normalizePlaybookChecks(t.playbookChecks),
+    source: t.source || 'manual',
+    externalBrokerId: t.externalBrokerId || null,
     createdAt: t.createdAt,
     updatedAt: t.updatedAt,
   };
@@ -412,8 +414,30 @@ export async function bulkUpdateTrades(userId, payload) {
 export async function deleteTrade(userId, id) {
   const existing = await assertTradeOwnership(userId, id);
   const accountId = existing.accountId;
-  await prisma.trade.delete({ where: { id } });
-  notify(userId, [['trades', accountId], ['strategies'], ['notebook']]);
+
+  await prisma.$transaction(async (tx) => {
+    await tx.trade.delete({ where: { id } });
+
+    if (existing.externalBrokerId && existing.source === 'broker_sync') {
+      const link = await tx.brokerAccountLink.findUnique({
+        where: { accountId },
+        select: { id: true, dismissedExternalIds: true },
+      });
+      if (link) {
+        const current = Array.isArray(link.dismissedExternalIds) ? link.dismissedExternalIds : [];
+        if (!current.includes(existing.externalBrokerId)) {
+          await tx.brokerAccountLink.update({
+            where: { id: link.id },
+            data: {
+              dismissedExternalIds: [...current.slice(-999), existing.externalBrokerId],
+            },
+          });
+        }
+      }
+    }
+  });
+
+  notify(userId, [['trades', accountId], ['strategies'], ['notebook'], ['broker', 'connections']]);
   return { ok: true };
 }
 

@@ -1,0 +1,750 @@
+import { useEffect, useMemo, useState } from 'react';
+import { FaTimes, FaCheck, FaCopy, FaSyncAlt, FaPlug, FaLock } from 'react-icons/fa';
+import { toast } from 'sonner';
+import {
+  BROKER_PROVIDERS,
+  BROKER_LOOKBACK_OPTIONS,
+  BROKER_INTERVAL_OPTIONS,
+} from '@mavrix/shared';
+import Portal from '@/shared/components/Portal';
+import { useAccounts } from '@/shared/api/accounts';
+import {
+  useTestBrokerConnection,
+  useCreateBrokerConnection,
+} from '@/shared/api/brokers';
+import { API_BASE_URL } from '@/shared/api/client';
+import './BrokerModal.css';
+
+const COMMON_TIMEZONES = [
+  'UTC',
+  'America/New_York',
+  'America/Chicago',
+  'Europe/London',
+  'Asia/Kolkata',
+  'Asia/Singapore',
+];
+
+function getDefaultTimezone() {
+  try {
+    return Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC';
+  } catch {
+    return 'UTC';
+  }
+}
+
+function hasProAccessFor(user) {
+  if (!user) return false;
+  return user.plan === 'pro' || user.role === 'admin' || user.role === 'superadmin';
+}
+
+export default function BrokerConnectModal({
+  isOpen,
+  onClose,
+  user = null,
+  initialLinkAccountId = null,
+}) {
+  const hasProAccess = hasProAccessFor(user);
+  const { data: accounts = [] } = useAccounts();
+
+  const testMut = useTestBrokerConnection();
+  const createMut = useCreateBrokerConnection();
+
+  const [step, setStep] = useState(1);
+  const [providerId, setProviderId] = useState('projectx');
+  const [displayName, setDisplayName] = useState('');
+  const [credentials, setCredentials] = useState({});
+  const [discoveredAccounts, setDiscoveredAccounts] = useState([]);
+  const [mappings, setMappings] = useState([]);
+  const [lookbackDays, setLookbackDays] = useState(30);
+  const [timezone, setTimezone] = useState(getDefaultTimezone);
+  const [syncIntervalSec, setSyncIntervalSec] = useState(300);
+  const [error, setError] = useState('');
+  const [connectResult, setConnectResult] = useState(null);
+
+  const selectedProvider = useMemo(
+    () => BROKER_PROVIDERS.find((p) => p.id === providerId) || BROKER_PROVIDERS[0],
+    [providerId]
+  );
+
+  // Unlinked Live/Demo MavRix accounts eligible for linking pre-existing CSV accounts
+  const linkableAccounts = useMemo(
+    () =>
+      accounts.filter(
+        (a) => (a.type === 'Live' || a.type === 'Demo') && !a.brokerLink
+      ),
+    [accounts]
+  );
+
+  const tzOptions = useMemo(() => {
+    const localTz = getDefaultTimezone();
+    return [...new Set([localTz, ...COMMON_TIMEZONES])];
+  }, []);
+
+  useEffect(() => {
+    if (!isOpen) return;
+    setStep(1);
+    setProviderId('projectx');
+    setDisplayName('');
+    setCredentials({ baseUrl: 'https://api.topstepx.com' });
+    setDiscoveredAccounts([]);
+    setMappings([]);
+    setLookbackDays(30);
+    setTimezone(getDefaultTimezone());
+    setSyncIntervalSec(300);
+    setError('');
+    setConnectResult(null);
+  }, [isOpen]);
+
+  const handleSelectProvider = (nextId) => {
+    setProviderId(nextId);
+    const meta = BROKER_PROVIDERS.find((p) => p.id === nextId);
+    const nextCreds = {};
+    if (meta) {
+      for (const f of meta.fields) {
+        if (f.defaultValue !== undefined) nextCreds[f.key] = f.defaultValue;
+      }
+      setSyncIntervalSec(meta.defaultIntervalSec ?? 300);
+    }
+    setCredentials(nextCreds);
+    setError('');
+  };
+
+  if (!isOpen) return null;
+
+  const busy = testMut.isPending || createMut.isPending;
+
+  const handleTestAndDiscover = async (e) => {
+    e.preventDefault();
+    if (busy) return;
+    setError('');
+
+    const payloadCreds = { ...credentials };
+    for (const field of selectedProvider.fields) {
+      if (field.type === 'number' && payloadCreds[field.key] !== undefined && payloadCreds[field.key] !== '') {
+        payloadCreds[field.key] = Number(payloadCreds[field.key]);
+      }
+    }
+
+    try {
+      const res = await testMut.mutateAsync({
+        provider: providerId,
+        displayName: displayName.trim() || selectedProvider.name,
+        credentials: payloadCreds,
+      });
+
+      const found = Array.isArray(res.accounts) ? res.accounts : [];
+      if (found.length === 0) {
+        setError('Connection succeeded, but no trading sub-accounts were returned.');
+        return;
+      }
+
+      setDiscoveredAccounts(found);
+      setMappings(
+        found.map((acc, idx) => {
+          const shouldPreLink = idx === 0 && initialLinkAccountId && linkableAccounts.some((a) => a.id === initialLinkAccountId);
+          return {
+            selected: true,
+            externalAccountId: acc.externalAccountId,
+            externalAccountName: acc.externalAccountName,
+            externalAccountType: acc.accountType === 'Demo' ? 'Demo' : 'Live',
+            mode: shouldPreLink ? 'link' : 'create',
+            existingAccountId: shouldPreLink ? initialLinkAccountId : (linkableAccounts[0]?.id || ''),
+            accountName: acc.externalAccountName || `${selectedProvider.shortName} · ${acc.externalAccountId}`,
+            balance: acc.balance ?? 0,
+            currency: acc.currency || 'USD',
+            accountType: acc.accountType === 'Demo' ? 'Demo' : 'Live',
+          };
+        })
+      );
+      setStep(2);
+    } catch (err) {
+      setError(err?.message || 'Unable to verify broker credentials.');
+    }
+  };
+
+  const updateMapping = (idx, patch) => {
+    setMappings((prev) =>
+      prev.map((m, i) => (i === idx ? { ...m, ...patch } : m))
+    );
+  };
+
+  const handleConfirmConnect = async (e) => {
+    e.preventDefault();
+    if (busy) return;
+    setError('');
+
+    const chosen = mappings.filter((m) => m.selected);
+    if (chosen.length === 0) {
+      setError('Select at least one sub-account to sync.');
+      return;
+    }
+
+    const preparedMappings = chosen.map((m) => ({
+      externalAccountId: m.externalAccountId,
+      externalAccountName: m.externalAccountName,
+      externalAccountType: m.externalAccountType,
+      mode: m.mode,
+      existingAccountId: m.mode === 'link' ? m.existingAccountId : null,
+      accountName: m.mode === 'create' ? m.accountName.trim() : undefined,
+      balance: m.mode === 'create' ? Number(m.balance) || 0 : undefined,
+      currency: m.currency,
+      accountType: m.accountType,
+      timezone,
+      syncIntervalSec: selectedProvider.id === 'webhook_bridge' ? 0 : Number(syncIntervalSec),
+    }));
+
+    const linkTargets = preparedMappings
+      .filter((m) => m.mode === 'link')
+      .map((m) => m.existingAccountId);
+
+    if (linkTargets.some((id) => !id)) {
+      setError('Pick an existing MavRix account for each row set to Link Existing.');
+      return;
+    }
+    if (new Set(linkTargets).size !== linkTargets.length) {
+      setError('Each existing MavRix account can only be mapped to one broker sub-account.');
+      return;
+    }
+
+    const payloadCreds = { ...credentials };
+    for (const field of selectedProvider.fields) {
+      if (field.type === 'number' && payloadCreds[field.key] !== undefined && payloadCreds[field.key] !== '') {
+        payloadCreds[field.key] = Number(payloadCreds[field.key]);
+      }
+    }
+
+    try {
+      const res = await createMut.mutateAsync({
+        provider: providerId,
+        displayName: (displayName.trim() || selectedProvider.name).slice(0, 120),
+        credentials: payloadCreds,
+        lookbackDays: Number(lookbackDays) || 30,
+        runInitialSync: selectedProvider.id !== 'webhook_bridge',
+        mappings: preparedMappings,
+      });
+      setConnectResult(res);
+      setStep(3);
+      toast.success('Broker connected successfully');
+    } catch (err) {
+      setError(err?.message || 'Failed to save broker connection.');
+    }
+  };
+
+  const copyText = async (text, label) => {
+    try {
+      await navigator.clipboard.writeText(text);
+      toast.success(`${label} copied`);
+    } catch {
+      toast.error('Copy failed');
+    }
+  };
+
+  const webhookEndpoint = `${API_BASE_URL}/api/brokers/webhook`;
+  const samplePayload = JSON.stringify(
+    {
+      trade: {
+        externalTradeId: 'mt5_deal_991827',
+        symbol: 'XAUUSD',
+        direction: 'Long',
+        openedAt: '2026-03-10T13:30:00Z',
+        closedAt: '2026-03-10T14:12:00Z',
+        entryPrice: 2910.5,
+        exitPrice: 2918.2,
+        quantity: 1.0,
+        pnl: 770.0,
+        commission: 7.0,
+      },
+    },
+    null,
+    2
+  );
+
+  return (
+    <Portal>
+      <div
+        className="brk-overlay"
+        onClick={(e) => {
+          if (e.target === e.currentTarget && !busy) onClose();
+        }}
+      >
+        <div
+          className="brk-modal"
+          role="dialog"
+          aria-modal="true"
+          aria-label="Connect Broker Auto Sync"
+        >
+          <div className="brk-head">
+            <div>
+              <h2 className="brk-title">Connect Broker Auto Sync</h2>
+              <p className="brk-sub">
+                Sync trades directly into individual accounts without overwriting your notes or tags
+              </p>
+            </div>
+            <button
+              type="button"
+              className="brk-close"
+              onClick={onClose}
+              disabled={busy}
+              aria-label="Close"
+            >
+              <FaTimes />
+            </button>
+          </div>
+
+          {hasProAccess && (
+            <div className="brk-stepper" aria-label="Connection setup progress">
+              <div className={`brk-step ${step === 1 ? 'is-active' : step > 1 ? 'is-done' : ''}`}>
+                <span className="brk-step-num">{step > 1 ? <FaCheck size={10} /> : '1'}</span>
+                <span>Authenticate</span>
+              </div>
+              <span className="brk-step-sep" />
+              <div className={`brk-step ${step === 2 ? 'is-active' : step > 2 ? 'is-done' : ''}`}>
+                <span className="brk-step-num">{step > 2 ? <FaCheck size={10} /> : '2'}</span>
+                <span>Map Sub-Accounts</span>
+              </div>
+              <span className="brk-step-sep" />
+              <div className={`brk-step ${step === 3 ? 'is-active' : ''}`}>
+                <span className="brk-step-num">3</span>
+                <span>Sync Ready</span>
+              </div>
+            </div>
+          )}
+
+          {!hasProAccess ? (
+            <>
+              <div className="brk-body" style={{ alignItems: 'center', textAlign: 'center', padding: '36px 24px' }}>
+                <div
+                  style={{
+                    width: 56,
+                    height: 56,
+                    borderRadius: 14,
+                    display: 'grid',
+                    placeItems: 'center',
+                    background: 'color-mix(in srgb, var(--accent) 12%, transparent)',
+                    border: '1px solid var(--accent-soft2)',
+                    color: 'var(--accent)',
+                  }}
+                >
+                  <FaLock size={22} />
+                </div>
+                <div>
+                  <h3 className="brk-title" style={{ marginBottom: 8 }}>
+                    Direct Broker Auto Sync requires Pro
+                  </h3>
+                  <p className="brk-sub" style={{ maxWidth: 420, margin: '0 auto', lineHeight: 1.6 }}>
+                    Automated broker connections, background fill pairing, and webhook bridges are available on the Pro plan. CSV imports remain free for all accounts.
+                  </p>
+                </div>
+              </div>
+              <div className="brk-foot">
+                <div className="brk-foot-actions">
+                  <button type="button" className="brk-btn" onClick={onClose}>
+                    Close
+                  </button>
+                </div>
+              </div>
+            </>
+          ) : step === 1 ? (
+            <form onSubmit={handleTestAndDiscover} style={{ display: 'flex', flexDirection: 'column', flex: 1, minHeight: 0 }}>
+              <div className="brk-body">
+                {error && <div className="brk-error" role="alert">{error}</div>}
+
+                <div>
+                  <span className="brk-section-label">1. Select Broker / Platform</span>
+                  <div className="brk-provider-grid">
+                    {BROKER_PROVIDERS.map((p) => {
+                      const active = p.id === providerId;
+                      return (
+                        <button
+                          key={p.id}
+                          type="button"
+                          className={`brk-provider-card ${active ? 'is-selected' : ''}`}
+                          onClick={() => handleSelectProvider(p.id)}
+                        >
+                          <div className="brk-provider-title">{p.name}</div>
+                          <div className="brk-provider-meta">
+                            {p.category} · {p.authMethod === 'webhook' ? 'Push Webhook' : 'Direct API'}
+                          </div>
+                          <div className="brk-provider-desc">{p.summary}</div>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+
+                <div>
+                  <label className="brk-section-label" htmlFor="brk-display-name">
+                    Connection Nickname
+                  </label>
+                  <input
+                    id="brk-display-name"
+                    type="text"
+                    className="brk-input"
+                    value={displayName}
+                    onChange={(e) => setDisplayName(e.target.value)}
+                    placeholder={`e.g. Main ${selectedProvider.shortName} Login`}
+                    maxLength={120}
+                  />
+                </div>
+
+                <div className="brk-grid-2">
+                  {selectedProvider.fields.map((field) => (
+                    <div key={field.key}>
+                      <label className="brk-section-label" htmlFor={`brk-f-${field.key}`}>
+                        {field.label}
+                      </label>
+                      {field.type === 'select' ? (
+                        <select
+                          id={`brk-f-${field.key}`}
+                          className="brk-input brk-select"
+                          value={credentials[field.key] ?? field.defaultValue ?? ''}
+                          onChange={(e) =>
+                            setCredentials((prev) => ({ ...prev, [field.key]: e.target.value }))
+                          }
+                          required={field.required}
+                        >
+                          {field.options.map((opt) => (
+                            <option key={opt.value} value={opt.value}>
+                              {opt.label}
+                            </option>
+                          ))}
+                        </select>
+                      ) : (
+                        <input
+                          id={`brk-f-${field.key}`}
+                          type={field.type === 'password' ? 'password' : field.type === 'number' ? 'number' : 'text'}
+                          className="brk-input"
+                          value={credentials[field.key] ?? ''}
+                          onChange={(e) =>
+                            setCredentials((prev) => ({ ...prev, [field.key]: e.target.value }))
+                          }
+                          placeholder={field.placeholder}
+                          required={field.required}
+                          min={field.type === 'number' ? '0' : undefined}
+                          step={field.type === 'number' ? '0.01' : undefined}
+                        />
+                      )}
+                    </div>
+                  ))}
+                </div>
+
+                <details className="brk-guide">
+                  <summary>How to get {selectedProvider.shortName} credentials</summary>
+                  <ol>
+                    {selectedProvider.setupSteps.map((s, idx) => (
+                      <li key={idx}>{s}</li>
+                    ))}
+                  </ol>
+                </details>
+              </div>
+
+              <div className="brk-foot">
+                <span className="brk-sub" style={{ margin: 0 }}>
+                  Encrypted at rest with AES-256-GCM
+                </span>
+                <div className="brk-foot-actions">
+                  <button type="button" className="brk-btn" onClick={onClose} disabled={busy}>
+                    Cancel
+                  </button>
+                  <button type="submit" className="brk-btn-primary" disabled={busy}>
+                    <FaPlug size={11} />
+                    {testMut.isPending ? 'Verifying…' : 'Test & Continue'}
+                  </button>
+                </div>
+              </div>
+            </form>
+          ) : step === 2 ? (
+            <form onSubmit={handleConfirmConnect} style={{ display: 'flex', flexDirection: 'column', flex: 1, minHeight: 0 }}>
+              <div className="brk-body">
+                {error && <div className="brk-error" role="alert">{error}</div>}
+
+                <div className="brk-grid-2">
+                  <div>
+                    <label className="brk-section-label" htmlFor="brk-timezone">
+                      Trade Timezone
+                    </label>
+                    <select
+                      id="brk-timezone"
+                      className="brk-input brk-select"
+                      value={timezone}
+                      onChange={(e) => setTimezone(e.target.value)}
+                    >
+                      {tzOptions.map((tz) => (
+                        <option key={tz} value={tz}>
+                          {tz}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+
+                  {selectedProvider.id !== 'webhook_bridge' && (
+                    <div>
+                      <label className="brk-section-label" htmlFor="brk-interval">
+                        Auto-Sync Cadence
+                      </label>
+                      <select
+                        id="brk-interval"
+                        className="brk-input brk-select"
+                        value={syncIntervalSec}
+                        onChange={(e) => setSyncIntervalSec(Number(e.target.value))}
+                      >
+                        {BROKER_INTERVAL_OPTIONS.map((opt) => (
+                          <option key={opt.value} value={opt.value}>
+                            {opt.label}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+                  )}
+                </div>
+
+                {selectedProvider.id !== 'webhook_bridge' && (
+                  <div>
+                    <label className="brk-section-label" htmlFor="brk-lookback">
+                      Initial History Backfill
+                    </label>
+                    <select
+                      id="brk-lookback"
+                      className="brk-input brk-select"
+                      value={lookbackDays}
+                      onChange={(e) => setLookbackDays(Number(e.target.value))}
+                    >
+                      {BROKER_LOOKBACK_OPTIONS.map((opt) => (
+                        <option key={opt.id} value={opt.days}>
+                          {opt.label}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                )}
+
+                <div>
+                  <span className="brk-section-label">
+                    Discovered Sub-Accounts ({discoveredAccounts.length})
+                  </span>
+                  <div className="brk-subacct-list">
+                    {mappings.map((m, idx) => (
+                      <div
+                        key={m.externalAccountId}
+                        className={`brk-subacct ${m.selected ? 'is-selected' : ''}`}
+                      >
+                        <div
+                          className="brk-subacct-top"
+                          onClick={() => updateMapping(idx, { selected: !m.selected })}
+                        >
+                          <div className="brk-subacct-left">
+                            <input
+                              type="checkbox"
+                              checked={m.selected}
+                              onChange={(e) => updateMapping(idx, { selected: e.target.checked })}
+                              onClick={(e) => e.stopPropagation()}
+                              aria-label={`Select ${m.externalAccountName}`}
+                            />
+                            <div>
+                              <div className="brk-subacct-name">{m.externalAccountName}</div>
+                              <div className="brk-subacct-meta">
+                                ID {m.externalAccountId} · {m.externalAccountType} · {m.currency}
+                              </div>
+                            </div>
+                          </div>
+
+                          {m.selected && (
+                            <div
+                              className="brk-seg"
+                              onClick={(e) => e.stopPropagation()}
+                            >
+                              <button
+                                type="button"
+                                className={`brk-seg-btn ${m.mode === 'create' ? 'active' : ''}`}
+                                onClick={() => updateMapping(idx, { mode: 'create' })}
+                              >
+                                New Account
+                              </button>
+                              <button
+                                type="button"
+                                className={`brk-seg-btn ${m.mode === 'link' ? 'active' : ''}`}
+                                disabled={linkableAccounts.length === 0}
+                                title={linkableAccounts.length === 0 ? 'No unlinked accounts available' : 'Link to an existing MavRix account'}
+                                onClick={() => updateMapping(idx, { mode: 'link' })}
+                              >
+                                Link Existing
+                              </button>
+                            </div>
+                          )}
+                        </div>
+
+                        {m.selected && m.mode === 'create' && (
+                          <div className="brk-grid-2">
+                            <div>
+                              <label className="brk-section-label">MavRix Account Name</label>
+                              <input
+                                type="text"
+                                className="brk-input"
+                                value={m.accountName}
+                                onChange={(e) => updateMapping(idx, { accountName: e.target.value })}
+                                required
+                              />
+                            </div>
+                            <div className="brk-grid-2">
+                              <div>
+                                <label className="brk-section-label">Starting Capital</label>
+                                <input
+                                  type="number"
+                                  className="brk-input"
+                                  min="0"
+                                  step="0.01"
+                                  value={m.balance}
+                                  onChange={(e) => updateMapping(idx, { balance: e.target.value })}
+                                  required
+                                />
+                              </div>
+                              <div>
+                                <label className="brk-section-label">Type</label>
+                                <select
+                                  className="brk-input brk-select"
+                                  value={m.accountType}
+                                  onChange={(e) => updateMapping(idx, { accountType: e.target.value })}
+                                >
+                                  <option value="Live">Live</option>
+                                  <option value="Demo">Demo</option>
+                                </select>
+                              </div>
+                            </div>
+                          </div>
+                        )}
+
+                        {m.selected && m.mode === 'link' && (
+                          <div>
+                            <label className="brk-section-label">Existing Unlinked Account</label>
+                            <select
+                              className="brk-input brk-select"
+                              value={m.existingAccountId || ''}
+                              onChange={(e) => updateMapping(idx, { existingAccountId: e.target.value })}
+                              required
+                            >
+                              <option value="">Select account…</option>
+                              {linkableAccounts.map((acc) => (
+                                <option key={acc.id} value={acc.id}>
+                                  {acc.name} ({acc.type} · {acc.currency})
+                                </option>
+                              ))}
+                            </select>
+                          </div>
+                        )}
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              </div>
+
+              <div className="brk-foot">
+                <button type="button" className="brk-btn" onClick={() => setStep(1)} disabled={busy}>
+                  Back
+                </button>
+                <div className="brk-foot-actions">
+                  <button type="button" className="brk-btn" onClick={onClose} disabled={busy}>
+                    Cancel
+                  </button>
+                  <button type="submit" className="brk-btn-primary" disabled={busy}>
+                    <FaSyncAlt size={11} />
+                    {createMut.isPending ? 'Connecting & Syncing…' : 'Connect & Start Sync'}
+                  </button>
+                </div>
+              </div>
+            </form>
+          ) : (
+            <>
+              <div className="brk-body">
+                <div className="brk-subacct is-selected">
+                  <div className="brk-subacct-name">
+                    {connectResult?.connection?.displayName || selectedProvider.name} Connected
+                  </div>
+                  <div className="brk-subacct-meta">
+                    {(connectResult?.connection?.accountLinks || []).length} sub-account link(s) active
+                  </div>
+                </div>
+
+                {Array.isArray(connectResult?.initialRuns) && connectResult.initialRuns.length > 0 && (
+                  <div>
+                    <span className="brk-section-label">Initial Backfill Summary</span>
+                    <table className="brk-runs-table">
+                      <thead>
+                        <tr>
+                          <th>Sub-Account</th>
+                          <th>Status</th>
+                          <th className="num">Imported</th>
+                          <th className="num">Skipped</th>
+                          <th className="num">Open Lots</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {connectResult.initialRuns.map((run) => {
+                          const link = connectResult?.connection?.accountLinks?.find((l) => l.id === run.linkId);
+                          return (
+                            <tr key={run.linkId}>
+                              <td>{link?.account?.name || link?.externalAccountName || run.accountId}</td>
+                              <td className={run.ok ? 'brk-status-ok' : 'brk-status-err'}>
+                                {run.ok ? 'Completed' : run.error || 'Error'}
+                              </td>
+                              <td className="num">{run.created ?? 0}</td>
+                              <td className="num">{run.skipped ?? 0}</td>
+                              <td className="num">{run.unpairedFills ?? 0}</td>
+                            </tr>
+                          );
+                        })}
+                      </tbody>
+                    </table>
+                  </div>
+                )}
+
+                {Array.isArray(connectResult?.webhookSecrets) && connectResult.webhookSecrets.length > 0 && (
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+                    <span className="brk-section-label">Webhook Endpoint & Secret (Copy Now)</span>
+                    <div className="brk-codebox">
+                      <span>POST {webhookEndpoint}</span>
+                      <button
+                        type="button"
+                        className="brk-btn"
+                        style={{ height: 30, padding: '0 10px' }}
+                        onClick={() => copyText(webhookEndpoint, 'Webhook URL')}
+                      >
+                        <FaCopy size={11} /> Copy URL
+                      </button>
+                    </div>
+                    {connectResult.webhookSecrets.map((sec) => (
+                      <div key={sec.accountId} className="brk-codebox">
+                        <span>Bearer {sec.webhookToken}</span>
+                        <button
+                          type="button"
+                          className="brk-btn"
+                          style={{ height: 30, padding: '0 10px' }}
+                          onClick={() => copyText(sec.webhookToken, 'Bearer Secret')}
+                        >
+                          <FaCopy size={11} /> Copy Secret
+                        </button>
+                      </div>
+                    ))}
+                    <div>
+                      <span className="brk-section-label">Sample EA / NinjaTrader JSON Payload</span>
+                      <div className="brk-codebox">
+                        <pre>{samplePayload}</pre>
+                      </div>
+                    </div>
+                  </div>
+                )}
+              </div>
+
+              <div className="brk-foot">
+                <div className="brk-foot-actions">
+                  <button type="button" className="brk-btn-primary" onClick={onClose}>
+                    Done
+                  </button>
+                </div>
+              </div>
+            </>
+          )}
+        </div>
+      </div>
+    </Portal>
+  );
+}
