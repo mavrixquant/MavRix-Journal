@@ -285,6 +285,8 @@
 .dash-tb-btn, .dash-tb-primary { display: inline-flex; align-items: center; gap: 7px; height: 32px; padding: 0 14px; border-radius: 9px; font: 600 calc(11.5px * var(--font-scale, 1)) var(--d-mono); cursor: pointer; transition: all .15s var(--ease-out); }
 .dash-tb-btn { border: 1px solid var(--d-line-2); background: transparent; color: var(--d-ink-2); }
 .dash-tb-btn:hover { color: var(--d-ink); border-color: rgba(255,255,255,.28); }
+.dash-tb-btn:disabled { opacity: .4; cursor: not-allowed; }
+.dash-tb-btn:disabled:hover { color: var(--d-ink-2); border-color: var(--d-line-2); }
 .dash-tb-primary { border: 1px solid var(--accent); background: var(--accent); color: #090A0D; }
 .dash-tb-primary:hover { filter: brightness(1.08); box-shadow: 0 0 22px -4px var(--accent); }
 .dash-editor-overlay { position: absolute; inset: 0; z-index: 10; pointer-events: none; background: rgba(6,7,9,.28); }

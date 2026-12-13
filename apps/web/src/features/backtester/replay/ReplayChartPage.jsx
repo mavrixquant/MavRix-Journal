@@ -15,6 +15,7 @@ import {
   useBacktestSession, useBacktestTrades, useCreateBacktestTrade, useUpdateBacktestTrade,
   useDeleteBacktestTrade, useUpdateBacktestSession,
 } from '@/shared/api/backtestSessions';
+import { createHistoryStack, isEditableTarget, showUndoToast } from '@/shared/lib/undo';
 import DrawingToolbar from '@/shared/charts/DrawingToolbar';
 import { CSS as MK_CSS } from '@/shared/charts/chartStyles';
 import { pricePrecision } from '@/shared/charts/chartTheme';
@@ -169,26 +170,66 @@ export default function ReplayChartPage() {
   const [hideDrawings, setHideDrawings] = useState(false);
   const [selectedId, setSelectedId] = useState(null);
   const [drawings, setDrawingsState] = useState(EMPTY);
+  const historyRef = useRef(createHistoryStack(40));
+  const [canUndo, setCanUndo] = useState(false);
   const symRef = useRef(symbol);
+  const drawingsRef = useRef(drawings);
+  drawingsRef.current = drawings;
 
   useEffect(() => {
     symRef.current = symbol;
     if (!sessionId || !symbol) return;
     setDrawingsState(readJson(drawKey(sessionId, symbol), EMPTY));
+    historyRef.current.clear();
+    setCanUndo(false);
     setSelectedId(null);
     setTool('cursor');
   }, [sessionId, symbol]);
 
   const setDrawings = useCallback((next) => {
+    historyRef.current.push(drawingsRef.current);
+    setCanUndo(true);
     setDrawingsState(next);
     writeJson(drawKey(sessionId, symRef.current), next);
   }, [sessionId]);
 
+  const undo = useCallback(() => {
+    const prev = historyRef.current.pop();
+    if (!prev) return;
+    setCanUndo(historyRef.current.canUndo());
+    setDrawingsState(prev);
+    writeJson(drawKey(sessionId, symRef.current), prev);
+    setSelectedId(null);
+  }, [sessionId]);
+
+  const clearDrawings = useCallback(() => {
+    const prev = drawingsRef.current;
+    if (!prev.length) {
+      setSelectedId(null);
+      return;
+    }
+    const clearedSymbol = symRef.current;
+    setDrawings([]);
+    setSelectedId(null);
+    showUndoToast({
+      message: `Cleared ${prev.length} drawing${prev.length === 1 ? '' : 's'}`,
+      onUndo: () => {
+        if (symRef.current !== clearedSymbol) return;
+        if (drawingsRef.current.length === 0) undo();
+        else setDrawings(prev);
+      },
+    });
+  }, [setDrawings, undo]);
+
   /* ------------------------------ keyboard ------------------------------ */
   useEffect(() => {
     const onKey = (e) => {
-      const el = e.target;
-      if (el && (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA' || el.tagName === 'SELECT' || el.isContentEditable)) return;
+      if (isEditableTarget(e.target)) return;
+      if ((e.metaKey || e.ctrlKey) && !e.shiftKey && e.key.toLowerCase() === 'z') {
+        e.preventDefault();
+        undo();
+        return;
+      }
       if (e.metaKey || e.ctrlKey || e.altKey) return;
       if (e.code === 'Space') { e.preventDefault(); engine.toggle(); }
       else if (e.key === 'ArrowRight') { e.preventDefault(); engine.step(1); }
@@ -197,7 +238,7 @@ export default function ReplayChartPage() {
       else if (e.key === 'f' || e.key === 'F') toggleFs();
       else if (e.key === 'i' || e.key === 'I') setIndOpen((v) => !v);
       else if ((e.key === 'Delete' || e.key === 'Backspace') && selectedId) {
-        setDrawings(drawings.filter((d) => d.id !== selectedId));
+        setDrawings(drawingsRef.current.filter((d) => d.id !== selectedId));
         setSelectedId(null);
       } else if (e.key === 'Escape') {
         if (fs && !nativeFs.current) setFs(false);
@@ -206,7 +247,7 @@ export default function ReplayChartPage() {
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [engine, selectedId, drawings, setDrawings, toggleFs, fs]);
+  }, [engine, selectedId, setDrawings, undo, toggleFs, fs]);
 
   /* ------------------------------ derived ------------------------------ */
   const balance = useMemo(
@@ -221,9 +262,9 @@ export default function ReplayChartPage() {
     [drawings, selectedId],
   );
   const removeDrawing = useCallback((id) => {
-    setDrawings(drawings.filter((d) => d.id !== id));
+    setDrawings(drawingsRef.current.filter((d) => d.id !== id));
     setSelectedId(null);
-  }, [drawings, setDrawings]);
+  }, [setDrawings]);
 
   // Dates the replay can jump to = the days actually covered by the loaded bars.
   const dateRange = useMemo(() => {
@@ -319,7 +360,8 @@ export default function ReplayChartPage() {
               tool={tool} onTool={setTool} magnet={magnet} onMagnet={() => setMagnet((v) => !v)}
               color={drawColor} onColor={setDrawColor} hidden={hideDrawings}
               onToggleHidden={() => setHideDrawings((v) => !v)}
-              count={drawings.length} onClear={() => { setDrawings([]); setSelectedId(null); }}
+              count={drawings.length} onClear={clearDrawings}
+              canUndo={canUndo} onUndo={undo}
             />
 
             <div className="mk-stage">

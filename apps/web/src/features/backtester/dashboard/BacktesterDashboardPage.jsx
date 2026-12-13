@@ -10,6 +10,7 @@ import {
 import { useSettings } from '@/app/layout/Settings/SettingsProvider';
 import { usePageHeader } from '@/app/layout/PageHeaderProvider';
 import { resolveTimezone } from '@/shared/format/datetime';
+import { usePendingDeleteIds } from '@/shared/lib/undo';
 import {
   useBacktestSession, useBacktestTrades, useUpdateBacktestSession, useDeleteBacktestSession,
 } from '@/shared/api/backtestSessions';
@@ -53,7 +54,12 @@ export default function BacktesterDashboardPage() {
   const [tab, setTab] = useState('overview');
 
   const session = sessionQ.data;
-  const trades = tradesQ.data || EMPTY;
+  const rawTrades = tradesQ.data || EMPTY;
+  const pendingTradeIds = usePendingDeleteIds(`bt-trade:${sessionId}:`);
+  const trades = useMemo(
+    () => (pendingTradeIds.size > 0 ? rawTrades.filter((t) => !pendingTradeIds.has(t.tradeId)) : rawTrades),
+    [rawTrades, pendingTradeIds]
+  );
   usePageHeader({ title: 'Backtester', subtitle: session?.name });
 
   const stats = useMemo(() => (session ? computeSessionStats(trades, session, { tz }) : null), [trades, session, tz]);

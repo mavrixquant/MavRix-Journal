@@ -58,6 +58,7 @@ const ACTION_TYPES = {
   SET_FILTER_PARAMS: 'SET_FILTER_PARAMS',
   SET_UI: 'SET_UI',
   RESET_FILTERS: 'RESET_FILTERS',
+  RESTORE_FILTERS: 'RESTORE_FILTERS',
   SET_OPTIMIZE: 'SET_OPTIMIZE',
   RESET_OPTIMIZE: 'RESET_OPTIMIZE',
   SET_ACCOUNTS: 'SET_ACCOUNTS',
@@ -108,6 +109,21 @@ function appReducer(state, action) {
         activeFilterType: 'none',
         filterParams: { sessionLimit: 2, dayLimit: 2, winLimit: 2, lossLimit: 2 },
       };
+    case ACTION_TYPES.RESTORE_FILTERS: {
+      const snap = action.payload || {};
+      return {
+        ...state,
+        filterSelections: snap.filterSelections ?? {},
+        strategyIds: snap.strategyIds ?? [],
+        tagIds: snap.tagIds ?? [],
+        executionScores: snap.executionScores ?? [],
+        stMode: snap.stMode ?? 'session',
+        selectedSessions: snap.selectedSessions ?? [],
+        selectedTimeBlocks: snap.selectedTimeBlocks ?? [],
+        activeFilterType: snap.activeFilterType ?? 'none',
+        filterParams: snap.filterParams ?? { sessionLimit: 2, dayLimit: 2, winLimit: 2, lossLimit: 2 },
+      };
+    }
     case ACTION_TYPES.SET_OPTIMIZE:
       return {
         ...state,

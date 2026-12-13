@@ -34,7 +34,9 @@ import {
   Loader2,
 } from 'lucide-react';
 
+import { toast } from 'sonner';
 import Portal from '@/shared/components/Portal';
+import { pendingDeletes, showUndoToast, usePendingDeleteIds } from '@/shared/lib/undo';
 import { useChangelogModal } from '@/features/changelog/ChangelogContext';
 import {
   useNotifications,
@@ -184,9 +186,32 @@ export default function NotificationsSidebar({ isOpen = false, onClose }) {
     return () => window.removeEventListener('keydown', onKey);
   }, [isOpen, onClose]);
 
-  const items = tab === 'common' ? common : broadcasts;
+  const pendingNotifIds = usePendingDeleteIds('notif:');
+
+  const visibleCommon = useMemo(
+    () => common.filter((n) => !pendingNotifIds.has(n.id)),
+    [common, pendingNotifIds]
+  );
+  const visibleBroadcasts = useMemo(
+    () => broadcasts.filter((n) => !pendingNotifIds.has(n.id)),
+    [broadcasts, pendingNotifIds]
+  );
+
+  const pendingCommonUnread = useMemo(
+    () => common.filter((n) => !n.readAt && pendingNotifIds.has(n.id)).length,
+    [common, pendingNotifIds]
+  );
+  const pendingBroadcastsUnread = useMemo(
+    () => broadcasts.filter((n) => !n.readAt && pendingNotifIds.has(n.id)).length,
+    [broadcasts, pendingNotifIds]
+  );
+
+  const displayCommonUnread = Math.max(0, commonUnread - pendingCommonUnread);
+  const displayBroadcastsUnread = Math.max(0, broadcastsUnread - pendingBroadcastsUnread);
+
+  const items = tab === 'common' ? visibleCommon : visibleBroadcasts;
   const loading = tab === 'common' ? loadingCommon : loadingBroadcasts;
-  const unreadForTab = tab === 'common' ? commonUnread : broadcastsUnread;
+  const unreadForTab = tab === 'common' ? displayCommonUnread : displayBroadcastsUnread;
 
   const groups = useMemo(() => groupByDay(items), [items]);
   const hasRead = useMemo(() => items.some((n) => n.readAt), [items]);
@@ -219,9 +244,23 @@ export default function NotificationsSidebar({ isOpen = false, onClose }) {
     }
   };
 
-  const handleDelete = (e, id) => {
+  const handleDelete = (e, n) => {
     e.stopPropagation();
-    del.mutate(id);
+    const key = `notif:${n.id}`;
+    pendingDeletes.schedule({
+      key,
+      commit: () => del.mutateAsync(n.id),
+      keepaliveRequest: {
+        path: `/api/notifications/${encodeURIComponent(n.id)}`,
+        options: { method: 'DELETE' },
+      },
+      onError: () => toast.error('Could not delete notification'),
+    });
+    showUndoToast({
+      message: 'Notification deleted',
+      description: n.title || undefined,
+      onUndo: () => pendingDeletes.cancel(key),
+    });
   };
 
   return (
@@ -241,8 +280,8 @@ export default function NotificationsSidebar({ isOpen = false, onClose }) {
             <div className="notif-header-text">
               <h2 className="notif-header-title">Notifications</h2>
               <p className="notif-header-sub">
-                {commonUnread + broadcastsUnread > 0
-                  ? (commonUnread + broadcastsUnread) + ' unread'
+                {displayCommonUnread + displayBroadcastsUnread > 0
+                  ? (displayCommonUnread + displayBroadcastsUnread) + ' unread'
                   : 'All caught up'}
               </p>
             </div>
@@ -259,7 +298,7 @@ export default function NotificationsSidebar({ isOpen = false, onClose }) {
 
           <div className="notif-tabs" role="tablist">
             {TABS.map((t) => {
-              const unread = t.id === 'common' ? commonUnread : broadcastsUnread;
+              const unread = t.id === 'common' ? displayCommonUnread : displayBroadcastsUnread;
               const active = tab === t.id;
               return (
                 <button
@@ -364,7 +403,7 @@ export default function NotificationsSidebar({ isOpen = false, onClose }) {
                           <button
                             type="button"
                             className="notif-icon-btn is-danger"
-                            onClick={(e) => handleDelete(e, n.id)}
+                            onClick={(e) => handleDelete(e, n)}
                             title="Delete"
                             aria-label="Delete notification"
                           >

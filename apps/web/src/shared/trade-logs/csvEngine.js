@@ -1081,3 +1081,15 @@ export function deleteMappingPreset(id) {
     localStorage.setItem(PRESETS_STORAGE_KEY, JSON.stringify(parsed.filter((p) => p.id !== id)));
   } catch {}
 }
+
+export function restoreMappingPreset(item) {
+  if (!item || typeof item !== 'object' || typeof item.id !== 'string') return;
+  try {
+    const raw = localStorage.getItem(PRESETS_STORAGE_KEY);
+    const parsed = raw ? JSON.parse(raw) : [];
+    const list = Array.isArray(parsed) ? parsed : [];
+    if (list.some((p) => p.id === item.id)) return;
+    const next = [item, ...list].slice(0, 25);
+    localStorage.setItem(PRESETS_STORAGE_KEY, JSON.stringify(next));
+  } catch {}
+}

@@ -15,6 +15,7 @@ import DynamicFilters from '@/features/dashboard/components/filters/DynamicFilte
 import SessionTimeModal from '@/features/dashboard/components/filters/SessionTimeModal';
 import LimitsModal from '@/features/dashboard/components/filters/LimitsModal';
 import OptimizeModal from '@/features/dashboard/components/optimize/OptimizeModal';
+import { showUndoToast } from '@/shared/lib/undo';
 import { Popover, PopoverContent, PopoverTrigger } from '@/shared/ui/popover';
 
 function StrategyPicker({ strategies, selectedIds, onChange }) {
@@ -263,6 +264,7 @@ export default function AnalyseFilters() {
     setSelectedTimeBlocks,
     setActiveFilterType,
     resetAllFilters,
+    restoreFilters,
   } = useFilters();
 
   const [showSessionModal, setShowSessionModal] = useState(false);
@@ -402,6 +404,25 @@ export default function AnalyseFilters() {
   const sessionTimeActive = selectedSessions.length > 0 || selectedTimeBlocks.length > 0;
   const limitsActive = activeFilterType !== 'none';
 
+  const handleResetFilters = () => {
+    const snapshot = {
+      filterSelections: { ...(filterSelections || {}) },
+      strategyIds: [...strategyIds],
+      tagIds: [...tagIds],
+      executionScores: [...executionScores],
+      stMode,
+      selectedSessions: [...selectedSessions],
+      selectedTimeBlocks: [...selectedTimeBlocks],
+      activeFilterType,
+      filterParams: { ...(filterParams || {}) },
+    };
+    resetAllFilters();
+    showUndoToast({
+      message: 'Filters cleared',
+      onUndo: () => restoreFilters(snapshot),
+    });
+  };
+
   return (
     <>
       <div className="af-root">
@@ -444,7 +465,7 @@ export default function AnalyseFilters() {
           <button
             type="button"
             className="af-btn-reset"
-            onClick={resetAllFilters}
+            onClick={handleResetFilters}
             disabled={!hasAnyFilters}
             title={hasAnyFilters ? 'Clear all filters' : 'No filters active'}
           >

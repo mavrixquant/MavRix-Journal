@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
+import { useQueryClient } from '@tanstack/react-query';
+import { toast } from 'sonner';
 import { ChevronLeft, ChevronRight, Save, Check, RefreshCw } from 'lucide-react';
 import { usePageHeader } from '@/app/layout/PageHeaderProvider';
 import { useAuth } from '@/app/providers/AuthProvider';
@@ -7,6 +9,9 @@ import { useSettings } from '@/app/layout/Settings/SettingsProvider';
 import { useAccounts } from '@/shared/api/accounts';
 import { useTags } from '@/shared/api/tags';
 import {
+  createChecklistItem,
+  deleteChecklistItem,
+  notebookKeys,
   useChecklistItems,
   useCreateChecklistItem,
   useDeleteChecklistItem,
@@ -17,6 +22,7 @@ import {
   useUpdateChecklistItem,
   useUpsertNotebookEntry,
 } from '@/shared/api/notebook';
+import { pendingDeletes, showUndoToast, usePendingDeleteIds } from '@/shared/lib/undo';
 import { fmtMoney, fmtPct, longDate, toneColor } from '@/features/dashboard/components/viz/format';
 import { dayKey } from '@/shared/format/datetime';
 import TradeReviewDrawer from '@/shared/trade-logs/TradeReviewDrawer';
@@ -103,12 +109,14 @@ export default function NotebookPage() {
   const monthQuery = useNotebookMonth(calendarMonth);
   const checklistQuery = useChecklistItems();
 
+  const qc = useQueryClient();
   const upsertMutation = useUpsertNotebookEntry();
   const createRule = useCreateChecklistItem();
   const updateRule = useUpdateChecklistItem();
   const deleteRule = useDeleteChecklistItem();
   const reorderRules = useReorderChecklistItems();
   const resetRules = useResetChecklistDefaults();
+  const pendingChecklistIds = usePendingDeleteIds('checklist:');
 
   const [draft, setDraft] = useState(emptyDraft);
   const [dirty, setDirty] = useState(false);
@@ -288,6 +296,57 @@ export default function NotebookPage() {
     return { count, net, winRate };
   }, [dayTrades]);
 
+  const visibleChecklistItems = useMemo(
+    () => (checklistQuery.data || []).filter((item) => !pendingChecklistIds.has(item.id)),
+    [checklistQuery.data, pendingChecklistIds]
+  );
+
+  const handleDeleteChecklistRule = useCallback(
+    (id) => {
+      const target = (checklistQuery.data || []).find((i) => i.id === id);
+      const key = `checklist:${id}`;
+      pendingDeletes.schedule({
+        key,
+        commit: () => deleteRule.mutateAsync(id),
+        keepaliveRequest: {
+          path: `/api/notebook/checklist/${encodeURIComponent(id)}`,
+          options: { method: 'DELETE' },
+        },
+        onError: (err) => toast.error(err?.message || 'Unable to delete checklist rule.'),
+      });
+      showUndoToast({
+        message: 'Checklist rule deleted',
+        description: target?.text || undefined,
+        onUndo: () => pendingDeletes.cancel(key),
+      });
+    },
+    [checklistQuery.data, deleteRule]
+  );
+
+  const handleResetChecklistDefaults = useCallback(async () => {
+    const previousItems = visibleChecklistItems.map(({ text, category, isActive }) => ({
+      text,
+      category,
+      isActive,
+    }));
+    for (const item of checklistQuery.data || []) {
+      pendingDeletes.cancel(`checklist:${item.id}`);
+    }
+    const nextDefaults = await resetRules.mutateAsync();
+    showUndoToast({
+      message: 'Checklist reset to defaults',
+      onErrorMessage: 'Could not restore previous checklist rules',
+      onUndo: async () => {
+        const currentIds = (nextDefaults || []).map((i) => i.id);
+        await Promise.all(currentIds.map((rid) => deleteChecklistItem(rid)));
+        for (const prev of previousItems) {
+          await createChecklistItem(prev);
+        }
+        await qc.invalidateQueries({ queryKey: notebookKeys.all });
+      },
+    });
+  }, [visibleChecklistItems, checklistQuery.data, resetRules, qc]);
+
   const isChecklistMutating =
     createRule.isPending ||
     updateRule.isPending ||
@@ -464,7 +523,7 @@ export default function NotebookPage() {
               />
 
               <PreTradeChecklistCard
-                items={checklistQuery.data || []}
+                items={visibleChecklistItems}
                 isLoading={checklistQuery.isLoading}
                 isError={checklistQuery.isError}
                 errorMessage={checklistQuery.error?.message}
@@ -473,9 +532,9 @@ export default function NotebookPage() {
                 onToggleCheck={handleToggleCheck}
                 onCreateItem={(payload) => createRule.mutateAsync(payload)}
                 onUpdateItem={(args) => updateRule.mutateAsync(args)}
-                onDeleteItem={(id) => deleteRule.mutateAsync(id)}
+                onDeleteItem={handleDeleteChecklistRule}
                 onReorderItems={(ids) => reorderRules.mutateAsync(ids)}
-                onResetDefaults={() => resetRules.mutateAsync()}
+                onResetDefaults={handleResetChecklistDefaults}
                 isMutating={isChecklistMutating}
               />
 

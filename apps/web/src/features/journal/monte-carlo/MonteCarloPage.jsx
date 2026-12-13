@@ -23,10 +23,12 @@ import '@/features/dashboard/dashboardShell.css';
 import '@/features/journal/analyse/analyse.css';
 import './monteCarlo.css';
 
+import { showUndoToast } from '@/shared/lib/undo';
 import { useMonteCarloSimulation } from './useMonteCarloSimulation';
 import {
   deletePresetFromStorage,
   loadSavedPresets,
+  restorePresetToStorage,
   savePresetToStorage,
 } from './presetsStorage';
 import ConfigRail from './components/ConfigRail';
@@ -187,10 +189,21 @@ export default function MonteCarloPage() {
   );
 
   const handleDeletePreset = useCallback((id) => {
+    const deleted = presets.find((p) => p.id === id);
     const updated = deletePresetFromStorage(id);
     setPresets(updated);
-    toast.success('Preset removed');
-  }, []);
+    if (deleted) {
+      showUndoToast({
+        message: `Removed preset "${deleted.name}"`,
+        onUndo: () => {
+          const restored = restorePresetToStorage(deleted);
+          setPresets(restored);
+        },
+      });
+    } else {
+      toast.success('Preset removed');
+    }
+  }, [presets]);
 
   const handleRerollSeed = useCallback(() => {
     const nextSeed = normalizeSeed(null);

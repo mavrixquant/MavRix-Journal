@@ -1,11 +1,11 @@
-import { Eye, EyeOff, Magnet, Trash2 } from 'lucide-react';
+import { Eye, EyeOff, Magnet, Trash2, Undo2 } from 'lucide-react';
 import { Popover, PopoverContent, PopoverTrigger } from '@/shared/ui/popover';
 import { TOOLS, DRAW_COLORS } from './drawings';
 import { ToolIcon } from './ChartIcons';
 
 export default function DrawingToolbar({
   tool, onTool, magnet, onMagnet, color, onColor,
-  hidden, onToggleHidden, count, onClear,
+  hidden, onToggleHidden, count, onClear, canUndo, onUndo,
 }) {
   return (
     <div className="mk-rail" role="toolbar" aria-label="Drawing tools" aria-orientation="vertical">
@@ -40,6 +40,18 @@ export default function DrawingToolbar({
 
       <span className="mk-rail-grow" />
 
+      {typeof onUndo === 'function' && (
+        <button
+          type="button"
+          className="mk-tool"
+          onClick={onUndo}
+          disabled={!canUndo}
+          aria-label="Undo drawing change (Ctrl+Z)"
+          title="Undo drawing change (Ctrl+Z)"
+        >
+          <Undo2 size={15} />
+        </button>
+      )}
       <button type="button" className={`mk-tool${hidden ? ' is-on' : ''}`} onClick={onToggleHidden} aria-pressed={hidden} aria-label={hidden ? 'Show drawings' : 'Hide drawings'} title={hidden ? 'Show drawings' : 'Hide drawings'}>
         {hidden ? <EyeOff size={15} /> : <Eye size={15} />}
       </button>

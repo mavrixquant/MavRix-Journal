@@ -1,4 +1,5 @@
-const BASE_URL = import.meta.env.VITE_API_URL || 'http://localhost:4000';
+export const API_BASE_URL = import.meta.env.VITE_API_URL || 'http://localhost:4000';
+const BASE_URL = API_BASE_URL;
 const REFRESH_TIMEOUT_MS = 10_000;
 
 let accessToken = null;
@@ -12,6 +13,20 @@ export function setAccessToken(token) {
 
 export function getAccessToken() {
   return accessToken;
+}
+
+export function keepaliveFetch(path, options = {}) {
+  const headers = { ...(options.headers || {}) };
+  if (accessToken) headers.Authorization = `Bearer ${accessToken}`;
+  if (options.body && !headers['Content-Type']) {
+    headers['Content-Type'] = 'application/json';
+  }
+  return fetch(`${BASE_URL}${path}`, {
+    ...options,
+    headers,
+    credentials: 'include',
+    keepalive: true,
+  }).catch(() => {});
 }
 
 export function setUnauthorizedHandler(fn) {

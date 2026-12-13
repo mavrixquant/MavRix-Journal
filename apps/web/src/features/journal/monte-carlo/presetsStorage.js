@@ -54,3 +54,14 @@ export function deletePresetFromStorage(id) {
   localStorage.setItem(STORAGE_KEY, JSON.stringify(next));
   return next;
 }
+
+export function restorePresetToStorage(preset) {
+  if (!preset || typeof preset !== 'object' || typeof preset.id !== 'string') {
+    return loadSavedPresets();
+  }
+  const existing = loadSavedPresets();
+  if (existing.some((p) => p.id === preset.id)) return existing;
+  const next = [preset, ...existing].slice(0, 20);
+  localStorage.setItem(STORAGE_KEY, JSON.stringify(next));
+  return next;
+}

@@ -12,6 +12,7 @@ import { resolveTimezone } from '@/shared/format/datetime';
 import { useSettings } from '@/app/layout/Settings/SettingsProvider';
 import { useDashboardAccount } from '@/app/providers/useDashboardAccount';
 import { usePageHeader } from '@/app/layout/PageHeaderProvider';
+import { showUndoToast } from '@/shared/lib/undo';
 
 import CandlestickChart from './components/CandlestickChart';
 import { MultiChartGrid } from './components/MultiChartGrid';
@@ -204,7 +205,24 @@ export default function MarketChartPage() {
     setSelectedId((cur) => (cur === id ? null : cur));
   }, [setDrawings]);
 
-  const clearDrawings = useCallback(() => { if (drawingsRef.current.length) setDrawings([]); setSelectedId(null); }, [setDrawings]);
+  const clearDrawings = useCallback(() => {
+    const prev = drawingsRef.current;
+    if (!prev.length) {
+      setSelectedId(null);
+      return;
+    }
+    const clearedSymbol = symbolRef.current;
+    setDrawings([]);
+    setSelectedId(null);
+    showUndoToast({
+      message: `Cleared ${prev.length} drawing${prev.length === 1 ? '' : 's'}`,
+      onUndo: () => {
+        if (symbolRef.current !== clearedSymbol) return;
+        if (drawingsRef.current.length === 0) undo();
+        else setDrawings(prev);
+      },
+    });
+  }, [setDrawings, undo]);
 
   /* --------------------------------- URL params --------------------------------- */
   const setSymbol = useCallback((next) => {

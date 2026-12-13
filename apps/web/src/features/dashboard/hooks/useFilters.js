@@ -19,6 +19,7 @@ export function useFilters() {
   };
 
   const resetAllFilters = () => dispatch({ type: actions.RESET_FILTERS });
+  const restoreFilters = (snapshot) => dispatch({ type: actions.RESTORE_FILTERS, payload: snapshot });
   const setSTMode = (mode) => dispatch({ type: actions.SET_ST_MODE, payload: mode });
   const setSelectedSessions = (s) => dispatch({ type: actions.SET_SELECTED_SESSIONS, payload: s });
   const setSelectedTimeBlocks = (b) => dispatch({ type: actions.SET_SELECTED_TIME_BLOCKS, payload: b });
@@ -49,6 +50,7 @@ export function useFilters() {
     setTagIds,
     setExecutionScores,
     resetAllFilters,
+    restoreFilters,
     setSTMode,
     setSelectedSessions,
     setSelectedTimeBlocks,

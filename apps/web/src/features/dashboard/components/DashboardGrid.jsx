@@ -1,9 +1,11 @@
 import { Component, useEffect, useMemo, useState } from 'react';
-import { FaEye, FaEyeSlash, FaUndo, FaTimes, FaCheck, FaGripVertical, FaPlus } from 'react-icons/fa';
+import { FaEye, FaEyeSlash, FaTimes, FaCheck, FaGripVertical, FaPlus } from 'react-icons/fa';
+import { RotateCcw, Undo2 } from 'lucide-react';
 
 import MeasuredGrid from '@/features/dashboard/components/MeasuredGrid';
 import { PANEL_REGISTRY, panelLabel } from '@/features/dashboard/components/panels/panelRegistry';
 import { MAX_NAME_LEN } from '@/features/dashboard/hooks/useDashboardEditor';
+import { isEditableTarget } from '@/shared/lib/undo';
 import {
   GRID_COLS,
   GRID_COLS_BY_BP,
@@ -52,6 +54,19 @@ export default function DashboardGrid({ editor, layouts, activeId, gridMetrics }
   }, []);
 
   const { editMode, draftLayouts, draftActiveId } = editor;
+
+  useEffect(() => {
+    if (!editMode) return undefined;
+    const onKeyDown = (e) => {
+      if (editor.renamingId || isEditableTarget(e.target)) return;
+      if ((e.metaKey || e.ctrlKey) && !e.shiftKey && e.key.toLowerCase() === 'z') {
+        e.preventDefault();
+        editor.undoDraft?.();
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [editMode, editor]);
 
   const committedItems = useMemo(() => {
     const active = layouts.find((l) => l.id === activeId) || layouts[0];
@@ -170,8 +185,22 @@ export default function DashboardGrid({ editor, layouts, activeId, gridMetrics }
 
           <div style={{ flex: 1 }} />
 
-          <button type="button" onClick={editor.handleReset} className="dash-tb-btn">
-            <FaUndo size={11} /> Reset
+          <button
+            type="button"
+            onClick={editor.undoDraft}
+            disabled={!editor.canUndoDraft}
+            className="dash-tb-btn"
+            title="Undo last layout change (Ctrl+Z)"
+          >
+            <Undo2 size={12} /> Undo
+          </button>
+          <button
+            type="button"
+            onClick={editor.handleReset}
+            className="dash-tb-btn"
+            title="Reset active layout tab to defaults"
+          >
+            <RotateCcw size={12} /> Reset defaults
           </button>
           <button type="button" onClick={editor.cancelEdit} className="dash-tb-btn">
             <FaTimes size={11} /> Cancel

@@ -23,6 +23,7 @@ import { createTrades } from '@/shared/api/trades';
 import { updateAccountColumnConfigs } from '@/shared/api/accounts';
 import { queryClient } from '@/shared/api/queryClient';
 import { normalizeColumnConfigs } from '@mavrix/shared';
+import { showUndoToast } from '@/shared/lib/undo';
 import {
   BROKER_PRESETS,
   DATE_FORMAT_OPTIONS,
@@ -34,6 +35,7 @@ import {
   loadSavedPresets,
   normalizeAndValidateRows,
   parseSourceFile,
+  restoreMappingPreset,
   saveMappingPreset,
   suggestColumnMapping,
 } from './csvEngine';
@@ -1007,11 +1009,23 @@ export default function UploadModal({
   };
 
   const handleDeleteSavedPreset = (id) => {
+    const deleted = savedPresets.find((p) => p.id === id);
     deleteMappingPreset(id);
     const updated = loadSavedPresets(account?.type);
     setSavedPresets(updated);
     if (presetId === id) setPresetId('auto');
-    toast.success('Preset deleted');
+    if (deleted) {
+      showUndoToast({
+        message: `Deleted preset "${deleted.name}"`,
+        onUndo: () => {
+          restoreMappingPreset(deleted);
+          setSavedPresets(loadSavedPresets(account?.type));
+          setPresetId(deleted.id);
+        },
+      });
+    } else {
+      toast.success('Preset deleted');
+    }
   };
 
   const mappingStatus = useMemo(() => {

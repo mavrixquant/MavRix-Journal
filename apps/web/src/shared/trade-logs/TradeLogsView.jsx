@@ -30,9 +30,9 @@ import AddTradeModal from './AddTradeModal';
 import TradeReviewDrawer from './TradeReviewDrawer';
 import ColumnManagerModal from './ColumnManagerModal';
 import { downloadTradeTemplate } from './downloadTemplate';
+import { pendingDeletes, showUndoToast, usePendingDeleteIds } from '@/shared/lib/undo';
 import DataTable from '@/shared/ui/data-table';
 import { PageSkeleton } from '@/shared/ui/page-skeleton';
-import Alert from '@/shared/components/Alert';
 import EmptyState from '@/shared/components/EmptyState';
 import {
   EXECUTION_SCORES,
@@ -858,7 +858,6 @@ export default function TradeLogsView({
   const [columnsOpen, setColumnsOpen] = useState(false);
   const [editingTrade, setEditingTrade] = useState(null);
   const [reviewingTrade, setReviewingTrade] = useState(null);
-  const [deletingTrade, setDeletingTrade] = useState(null);
   const [resultFilter, setResultFilter] = useState('all');
   const [dirFilter, setDirFilter] = useState('all');
   const [behaviorFilter, setBehaviorFilter] = useState('all');
@@ -874,6 +873,7 @@ export default function TradeLogsView({
 
   const deleteTrade = useDeleteTrade();
   const bulkUpdate = useBulkUpdateTrades();
+  const pendingTradeIds = usePendingDeleteIds('trade:');
 
   const selectedAccount = useMemo(
     () => accounts.find((a) => a.id === accountId) || null,
@@ -901,9 +901,14 @@ export default function TradeLogsView({
     return () => window.removeEventListener('resize', updateHeight);
   }, []);
 
+  const visibleRawTrades = useMemo(
+    () => rawTrades.filter((t) => !pendingTradeIds.has(t.id)),
+    [rawTrades, pendingTradeIds]
+  );
+
   const { enrichedTrades, dynamicKeys } = useMemo(
-    () => enrichTradesFromDB(rawTrades),
-    [rawTrades]
+    () => enrichTradesFromDB(visibleRawTrades),
+    [visibleRawTrades]
   );
 
   useEffect(() => {
@@ -952,19 +957,28 @@ export default function TradeLogsView({
     setReviewingTrade(row);
   }, []);
 
-  const handleDeleteRequest = useCallback((row) => setDeletingTrade(row), []);
-
-  const handleDeleteConfirm = useCallback(async () => {
-    const trade = deletingTrade;
-    if (!trade) return;
-    setDeletingTrade(null);
-    try {
-      await deleteTrade.mutateAsync(trade.id);
-      toast.success('Trade deleted');
-    } catch (err) {
-      toast.error(err?.message || 'Could not delete trade');
-    }
-  }, [deletingTrade, deleteTrade]);
+  const handleDeleteRequest = useCallback(
+    (row) => {
+      if (!row?.id) return;
+      const key = `trade:${row.id}`;
+      pendingDeletes.schedule({
+        key,
+        commit: () => deleteTrade.mutateAsync(row.id),
+        keepaliveRequest: {
+          path: `/api/trades/${encodeURIComponent(row.id)}`,
+          options: { method: 'DELETE' },
+        },
+        onError: (err) => toast.error(err?.message || 'Could not delete trade'),
+      });
+      const label = [row.dir, row.symbol].filter(Boolean).join(' ');
+      showUndoToast({
+        message: label ? `Deleted ${label} trade` : 'Trade deleted',
+        description: row.date ? `${row.date}${row.entry ? ` at ${row.entry}` : ''}` : undefined,
+        onUndo: () => pendingDeletes.cancel(key),
+      });
+    },
+    [deleteTrade]
+  );
 
   const handleAddModalClose = useCallback(() => {
     setAddTradeOpen(false);
@@ -1078,16 +1092,73 @@ export default function TradeLogsView({
   }, []);
 
   const runBulkAction = useCallback(async (patch, okMsg) => {
-    const tradeIds = [...selectedIds];
+    const targets = enrichedTrades.filter((t) => selectedIds.has(t.id));
+    const tradeIds = targets.map((t) => t.id);
     if (tradeIds.length === 0) return;
+
+    const revert = async () => {
+      const ops = [];
+      if (patch.strategyId !== undefined) {
+        const byPrev = new Map();
+        for (const t of targets) {
+          const prevVal = t.strategyId ?? null;
+          if (prevVal === (patch.strategyId ?? null)) continue;
+          if (!byPrev.has(prevVal)) byPrev.set(prevVal, []);
+          byPrev.get(prevVal).push(t.id);
+        }
+        for (const [prevVal, ids] of byPrev.entries()) {
+          ops.push(bulkUpdate.mutateAsync({ tradeIds: ids, strategyId: prevVal }));
+        }
+      }
+      if (patch.executionScore !== undefined) {
+        const byPrev = new Map();
+        for (const t of targets) {
+          const prevVal = t.executionScore ?? null;
+          if (prevVal === (patch.executionScore ?? null)) continue;
+          if (!byPrev.has(prevVal)) byPrev.set(prevVal, []);
+          byPrev.get(prevVal).push(t.id);
+        }
+        for (const [prevVal, ids] of byPrev.entries()) {
+          ops.push(bulkUpdate.mutateAsync({ tradeIds: ids, executionScore: prevVal }));
+        }
+      }
+      if (Array.isArray(patch.addBehaviorTags) && patch.addBehaviorTags.length > 0) {
+        for (const tagId of patch.addBehaviorTags) {
+          const idsToRemove = targets
+            .filter((t) => !(t.behaviorTags || []).includes(tagId))
+            .map((t) => t.id);
+          if (idsToRemove.length > 0) {
+            ops.push(bulkUpdate.mutateAsync({ tradeIds: idsToRemove, removeBehaviorTags: [tagId] }));
+          }
+        }
+      }
+      if (Array.isArray(patch.addCustomTagIds) && patch.addCustomTagIds.length > 0) {
+        for (const tagId of patch.addCustomTagIds) {
+          const idsToRemove = targets
+            .filter((t) => !(t.customTagIds || []).includes(tagId))
+            .map((t) => t.id);
+          if (idsToRemove.length > 0) {
+            ops.push(bulkUpdate.mutateAsync({ tradeIds: idsToRemove, removeCustomTagIds: [tagId] }));
+          }
+        }
+      }
+      if (ops.length > 0) {
+        await Promise.all(ops);
+      }
+    };
+
     try {
       await bulkUpdate.mutateAsync({ tradeIds, ...patch });
-      toast.success(okMsg);
       setSelectedIds(new Set());
+      showUndoToast({
+        message: okMsg,
+        onErrorMessage: 'Could not undo bulk update',
+        onUndo: revert,
+      });
     } catch (err) {
       toast.error(err?.message || 'Bulk update failed');
     }
-  }, [selectedIds, bulkUpdate]);
+  }, [enrichedTrades, selectedIds, bulkUpdate]);
 
   const handleShareTrade = useCallback((row) => {
     setShareState({ mode: 'trade', singleTrade: row });
@@ -1358,10 +1429,20 @@ export default function TradeLogsView({
                   type="button"
                   className="jm-filter-clear"
                   onClick={() => {
+                    const prev = { strategyFilter, tagFilter, symbolFilter, scoreFilter };
                     setStrategyFilter('all');
                     setTagFilter('all');
                     setSymbolFilter('all');
                     setScoreFilter('all');
+                    showUndoToast({
+                      message: 'Table filters cleared',
+                      onUndo: () => {
+                        setStrategyFilter(prev.strategyFilter);
+                        setTagFilter(prev.tagFilter);
+                        setSymbolFilter(prev.symbolFilter);
+                        setScoreFilter(prev.scoreFilter);
+                      },
+                    });
                   }}
                 >
                   <FaTimes size={10} /> Clear
@@ -1597,21 +1678,6 @@ export default function TradeLogsView({
           onClose={() => setColumnsOpen(false)}
           account={selectedAccount}
           trades={rawTrades}
-        />
-
-        <Alert
-          isOpen={!!deletingTrade}
-          type="confirm"
-          title="Delete trade?"
-          message={
-            deletingTrade
-              ? `Delete the ${deletingTrade.dir || ''} ${deletingTrade.symbol || ''} trade from ${deletingTrade.date} at ${deletingTrade.entry || ''}? This cannot be undone.`
-              : ''
-          }
-          confirmText="Delete"
-          cancelText="Cancel"
-          onConfirm={handleDeleteConfirm}
-          onCancel={() => setDeletingTrade(null)}
         />
       </div>
     </>
