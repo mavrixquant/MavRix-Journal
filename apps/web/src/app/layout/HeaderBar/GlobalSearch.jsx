@@ -8,6 +8,7 @@ import { useHotkey } from '@/shared/hooks/useHotkey';
 const PAGE_INDEX = [
   { id: '/journal', title: 'Dashboard', category: 'Journal', path: '/journal', description: 'Track open positions, daily P&L and recent performance' },
   { id: '/journal/analyse', title: 'Analyse', category: 'Journal', path: '/journal/analyse', description: 'Analyze trading performance with detailed metrics and reports' },
+  { id: '/journal/monte-carlo', title: 'Monte Carlo', category: 'Journal', path: '/journal/monte-carlo', description: 'Simulate 1,000+ trade sequences for Risk of Ruin, drawdowns and prop challenge odds' },
   { id: '/journal/logs', title: 'Trade logs', category: 'Journal', path: '/journal/logs', description: 'View and manage your trade history' },
   { id: '/journal/notebook', title: 'Notebook', category: 'Journal', path: '/journal/notebook', description: 'Daily pre-market plan, checklists and EOD review' },
   { id: '/utilities/sessions', title: 'Sessions', category: 'Utilities', path: '/utilities/sessions', description: 'View market trading hours and session times' },

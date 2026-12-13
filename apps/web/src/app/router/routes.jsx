@@ -43,6 +43,7 @@ const TwoFactorVerifyPage = lazy(() => import('@/features/auth/pages/TwoFactorVe
 
 const DashboardPage = lazy(() => import('@/features/journal/dashboard/DashboardPage'));
 const AnalysePage = lazy(() => import('@/features/journal/analyse/AnalysePage'));
+const MonteCarloPage = lazy(() => import('@/features/journal/monte-carlo/MonteCarloPage'));
 const TradeLogsPage = lazy(() => import('@/features/journal/trade-logs/TradeLogsPage'));
 const NotebookPage = lazy(() => import('@/features/journal/notebook/NotebookPage'));
 const EconomicCalendarPage = lazy(() =>
@@ -228,6 +229,14 @@ export function AppRoutes() {
       <Route element={<RequireVerified><AppLayout /></RequireVerified>}>
         <Route path="/journal" element={<DashboardPage />} />
         <Route path="/journal/analyse" element={<AnalysePage />} />
+        <Route
+          path="/journal/monte-carlo"
+          element={
+            <PlanGate feature="Monte Carlo Simulator">
+              <MonteCarloPage />
+            </PlanGate>
+          }
+        />
         <Route path="/journal/logs" element={<TradeLogsPage />} />
         <Route path="/journal/notebook" element={<NotebookPage />} />
         <Route path="/journal/report-card" element={<Navigate to="/journal/logs?share=1" replace />} />

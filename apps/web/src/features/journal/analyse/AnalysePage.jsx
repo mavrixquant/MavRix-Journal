@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react';
+import { Link } from 'react-router-dom';
 import { useQueries } from '@tanstack/react-query';
-import { FaChartBar, FaSearch } from 'react-icons/fa';
+import { FaChartBar, FaDiceD20, FaSearch } from 'react-icons/fa';
 
 import { useAuth } from '@/app/providers/AuthProvider';
 import { actions, useAppContext } from '@/app/providers/AppProvider';
@@ -203,17 +204,31 @@ export default function AnalysePage() {
                 </button>
               ))}
             </div>
-            {isBacktest && (
-              <div className="ax-target">
-                <span>Target</span>
-                <Seg
-                  value={state.currentR}
-                  options={R_TARGETS}
-                  label="Target R"
-                  onChange={(v) => dispatch({ type: actions.SET_CURRENT_R, payload: v })}
-                />
-              </div>
-            )}
+            <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+              <Link
+                to={
+                  state.strategyIds?.length === 1
+                    ? `/journal/monte-carlo?strategy=${encodeURIComponent(state.strategyIds[0])}`
+                    : '/journal/monte-carlo'
+                }
+                className="af-btn"
+                style={{ textDecoration: 'none', height: 30, marginBottom: 4 }}
+              >
+                <FaDiceD20 size={12} />
+                <span>Simulate in Monte Carlo</span>
+              </Link>
+              {isBacktest && (
+                <div className="ax-target">
+                  <span>Target</span>
+                  <Seg
+                    value={state.currentR}
+                    options={R_TARGETS}
+                    label="Target R"
+                    onChange={(v) => dispatch({ type: actions.SET_CURRENT_R, payload: v })}
+                  />
+                </div>
+              )}
+            </div>
           </div>
 
           <div role="tabpanel">
