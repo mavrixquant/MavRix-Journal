@@ -6,6 +6,7 @@ import { getTotalClientCount, getClientCount } from '../lib/broadcaster.js';
 import {
   generateSecureToken,
   generateOtp,
+  hashResetToken,
   VERIFY_TTL_MS,
   OTP_TTL_MS,
 } from '../lib/tokens.js';
@@ -38,6 +39,14 @@ const adminUserShape = (u) => ({
 function assertNotSelf(actorId, targetId, verb) {
   if (actorId === targetId) {
     throw new HttpError(400, `You cannot ${verb} your own account.`);
+  }
+}
+
+function assertActorOutranksTarget(actor, target, verb) {
+  if (!actor || !target) return;
+  if (actor.role === 'superadmin') return;
+  if (target.role === 'admin' || target.role === 'superadmin') {
+    throw new HttpError(403, `Only superadmins can ${verb} ${target.role} accounts.`);
   }
 }
 
@@ -255,6 +264,7 @@ export async function getUserDetail(userId) {
 export async function updateUser(actor, targetId, patch) {
   const target = await prisma.user.findUnique({ where: { id: targetId } });
   if (!target) throw new HttpError(404, 'User not found');
+  assertActorOutranksTarget(actor, target, 'modify');
 
   const data = {};
 
@@ -324,7 +334,7 @@ export async function updateUser(actor, targetId, patch) {
   }
 
   await prisma.user.update({ where: { id: targetId }, data });
-  invalidateSvCache(targetId);
+  await invalidateSvCache(targetId);
 
   if (data.email) {
     const fresh = await prisma.user.findUnique({ where: { id: targetId } });
@@ -350,11 +360,13 @@ export async function updateUser(actor, targetId, patch) {
 export async function verifyUserEmail(actor, targetId) {
   const target = await prisma.user.findUnique({ where: { id: targetId } });
   if (!target) throw new HttpError(404, 'User not found');
+  assertActorOutranksTarget(actor, target, 'verify');
 
   await prisma.user.update({
     where: { id: targetId },
     data: { emailVerified: true, verifyToken: null, verifyTokenExpiry: null },
   });
+  await invalidateSvCache(targetId);
 
   await writeAudit({
     actorId: actor.id,
@@ -371,6 +383,7 @@ export async function verifyUserEmail(actor, targetId) {
 export async function unverifyUserEmail(actor, targetId) {
   const target = await prisma.user.findUnique({ where: { id: targetId } });
   if (!target) throw new HttpError(404, 'User not found');
+  assertActorOutranksTarget(actor, target, 'unverify');
 
   const verifyToken = generateSecureToken();
   const verifyTokenExpiry = new Date(Date.now() + VERIFY_TTL_MS);
@@ -379,6 +392,7 @@ export async function unverifyUserEmail(actor, targetId) {
     where: { id: targetId },
     data: { emailVerified: false, verifyToken, verifyTokenExpiry },
   });
+  await invalidateSvCache(targetId);
 
   await writeAudit({
     actorId: actor.id,
@@ -395,13 +409,15 @@ export async function unverifyUserEmail(actor, targetId) {
 export async function triggerUserPasswordReset(actor, targetId) {
   const target = await prisma.user.findUnique({ where: { id: targetId } });
   if (!target) throw new HttpError(404, 'User not found');
+  assertActorOutranksTarget(actor, target, 'reset password for');
 
   const otp = generateOtp();
+  const resetTokenHash = hashResetToken(otp);
   const resetTokenExpiry = new Date(Date.now() + OTP_TTL_MS);
 
   await prisma.user.update({
     where: { id: targetId },
-    data: { resetToken: otp, resetTokenExpiry, resetOtpAttempts: 0 },
+    data: { resetToken: resetTokenHash, resetTokenExpiry, resetOtpAttempts: 0 },
   });
 
   await sendPasswordResetOtpEmail({ to: target.email, otp });
@@ -420,10 +436,11 @@ export async function triggerUserPasswordReset(actor, targetId) {
 
 export async function banUser(actor, targetId, reason) {
   assertNotSelf(actor.id, targetId, 'ban');
-  await assertNotLastSuperadmin(targetId, 'ban');
 
   const target = await prisma.user.findUnique({ where: { id: targetId } });
   if (!target) throw new HttpError(404, 'User not found');
+  assertActorOutranksTarget(actor, target, 'ban');
+  await assertNotLastSuperadmin(targetId, 'ban');
   if (target.isBanned) return getUserDetail(targetId);
 
   await prisma.user.update({
@@ -436,7 +453,7 @@ export async function banUser(actor, targetId, reason) {
       tokenVersion: { increment: 1 },
     },
   });
-  invalidateSvCache(targetId);
+  await invalidateSvCache(targetId);
 
   await writeAudit({
     actorId: actor.id,
@@ -454,6 +471,7 @@ export async function banUser(actor, targetId, reason) {
 export async function unbanUser(actor, targetId) {
   const target = await prisma.user.findUnique({ where: { id: targetId } });
   if (!target) throw new HttpError(404, 'User not found');
+  assertActorOutranksTarget(actor, target, 'unban');
   if (!target.isBanned) return getUserDetail(targetId);
 
   await prisma.user.update({
@@ -465,6 +483,7 @@ export async function unbanUser(actor, targetId) {
       bannedBy: null,
     },
   });
+  await invalidateSvCache(targetId);
 
   await writeAudit({
     actorId: actor.id,
@@ -481,12 +500,13 @@ export async function unbanUser(actor, targetId) {
 export async function forceLogoutUser(actor, targetId) {
   const target = await prisma.user.findUnique({ where: { id: targetId } });
   if (!target) throw new HttpError(404, 'User not found');
+  assertActorOutranksTarget(actor, target, 'force-logout');
 
   await prisma.user.update({
     where: { id: targetId },
     data: { tokenVersion: { increment: 1 } },
   });
-  invalidateSvCache(targetId);
+  await invalidateSvCache(targetId);
 
   await writeAudit({
     actorId: actor.id,
@@ -511,7 +531,7 @@ export async function deleteUser(actor, targetId) {
   if (!target) throw new HttpError(404, 'User not found');
 
   await prisma.user.delete({ where: { id: targetId } });
-  invalidateSvCache(targetId);
+  await invalidateSvCache(targetId);
 
   await writeAudit({
     actorId: actor.id,

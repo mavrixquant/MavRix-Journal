@@ -1,6 +1,7 @@
 import * as authService from '../services/auth.service.js';
 import { prisma } from '../lib/prisma.js';
 import { invalidateSvCache } from '../lib/session.js';
+import { verifyAccessToken, verifyRefreshToken } from '../lib/jwt.js';
 
 const REFRESH_COOKIE = 'refreshToken';
 const REFRESH_MAX_AGE = 30 * 24 * 60 * 60 * 1000;
@@ -55,16 +56,49 @@ export async function refresh(req, res, next) {
   } catch (e) { next(e); }
 }
 
+function resolveLogoutUserId(req) {
+  if (req.userId) return req.userId;
+
+  const authHeader = req.headers?.authorization || '';
+  if (authHeader.startsWith('Bearer ')) {
+    const token = authHeader.slice(7).trim();
+    if (token) {
+      try {
+        const payload = verifyAccessToken(token, { ignoreExpiration: true });
+        if (payload?.sub) return payload.sub;
+      } catch {
+        // Fall through to refresh cookie
+      }
+    }
+  }
+
+  const refreshToken = req.cookies?.[REFRESH_COOKIE];
+  if (refreshToken) {
+    try {
+      const payload = verifyRefreshToken(refreshToken);
+      if (payload?.sub) return payload.sub;
+    } catch {
+      // Invalid or expired refresh cookie
+    }
+  }
+
+  return null;
+}
+
 export async function logout(req, res) {
   clearRefreshCookie(res);
 
-  // C1 fix: Invalidate server-side session by incrementing tokenVersion
-  if (req.userId) {
-    await prisma.user.update({
-      where: { id: req.userId },
-      data: { tokenVersion: { increment: 1 } },
-    });
-    invalidateSvCache(req.userId);
+  const userId = resolveLogoutUserId(req);
+  if (userId) {
+    try {
+      await prisma.user.update({
+        where: { id: userId },
+        data: { tokenVersion: { increment: 1 } },
+      });
+    } catch {
+      // Ignore if user record no longer exists
+    }
+    await invalidateSvCache(userId);
   }
 
   res.status(204).end();

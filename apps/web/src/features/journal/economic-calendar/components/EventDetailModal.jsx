@@ -2,6 +2,7 @@
 import { useEffect } from 'react';
 import { X, ExternalLink } from 'lucide-react';
 import Portal from '@/shared/components/Portal';
+import { safeHttpUrl } from '@/shared/lib/safeUrl';
 import {
   IMPACT_META,
   CURRENCY_NAMES,
@@ -408,17 +409,21 @@ export default function EventDetailModal({ event, onClose }) {
           </div>
 
           <div className="edm-foot">
-            {event.sourceUrl && (
-              <a
-                className="edm-link"
-                href={event.sourceUrl}
-                target="_blank"
-                rel="noopener noreferrer"
-              >
-                <ExternalLink size={12} />
-                Source
-              </a>
-            )}
+            {(() => {
+              const safeSourceUrl = safeHttpUrl(event.sourceUrl);
+              if (!safeSourceUrl) return null;
+              return (
+                <a
+                  className="edm-link"
+                  href={safeSourceUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                >
+                  <ExternalLink size={12} />
+                  Source
+                </a>
+              );
+            })()}
             <button
               type="button"
               className="edm-link"

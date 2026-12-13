@@ -1,22 +1,14 @@
 import { prisma } from '../lib/prisma.js';
 import { HttpError } from '../middleware/error.js';
 import { broadcastToUser } from '../lib/broadcaster.js';
-
-const RESERVED_TRADE_FIELDS = new Set([
-  'id', 'accountId', 'tradeId', 'strategyId',
-  'date', 'entryTime', 'exitTime', 'direction', 'symbol',
-  'mae', 'mfe', 'slPoints',
-  'entryPrice', 'exitPrice', 'takeProfit', 'stopLoss',
-  'pnl', 'quantity', 'commission', 'notes',
-  'behaviorTags', 'executionScore',
-  'dynamic', 'strategy', 'createdAt', 'updatedAt',
-]);
+import { getSettings } from '../lib/settings.js';
+import { isUnsafeDynamicKey } from '@mavrix/shared/validators';
 
 const stripReservedColumnNames = (configs) => {
   if (!configs || typeof configs !== 'object') return {};
   const out = {};
   for (const [k, v] of Object.entries(configs)) {
-    if (!RESERVED_TRADE_FIELDS.has(k)) out[k] = v;
+    if (!isUnsafeDynamicKey(k)) out[k] = v;
   }
   return out;
 };
@@ -52,6 +44,15 @@ export async function getAccount(userId, accountId) {
 }
 
 export async function createAccount(userId, data) {
+  const settings = await getSettings();
+  const maxAccounts = Number(settings.maxAccountsPerUser);
+  if (Number.isFinite(maxAccounts) && maxAccounts > 0) {
+    const count = await prisma.account.count({ where: { userId } });
+    if (count >= maxAccounts) {
+      throw new HttpError(403, `Account limit reached (max ${maxAccounts} accounts).`);
+    }
+  }
+
   const payload = { ...data };
   if (payload.columnConfigs) {
     payload.columnConfigs = stripReservedColumnNames(payload.columnConfigs);

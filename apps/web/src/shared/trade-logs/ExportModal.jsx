@@ -548,7 +548,7 @@ export default function ExportModal({
     setSelectedColIds(new Set(availableColumns.filter((c) => c.defaultSelected).map((c) => c.id)));
   };
 
-  const handleExport = () => {
+  const handleExport = async () => {
     if (targetTrades.length === 0) {
       toast.error('No trades available in the selected scope');
       return;
@@ -559,7 +559,7 @@ export default function ExportModal({
     }
 
     try {
-      const result = exportTradesFile({
+      const result = await exportTradesFile({
         trades: targetTrades,
         account,
         userTagMap,
@@ -805,8 +805,8 @@ export default function ExportModal({
                 disabled={targetTrades.length === 0 || activeColumns.length === 0}
                 onClick={handleExport}
               >
-                <FaDownload size={12} />
-                <span>
+                <FaDownload size={12} color="black" />
+                <span style={{ color: 'black' }}>
                   Download {format === 'csv' ? 'CSV' : 'Excel'} ({targetTrades.length})
                 </span>
               </button>

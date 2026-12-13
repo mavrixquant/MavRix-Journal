@@ -96,7 +96,22 @@ export function useSSEBridge({ enabled = true, currentUserId = null } = {}) {
         return;
       }
 
-      const url = `${BASE_URL}/api/events?token=${encodeURIComponent(token)}`;
+      let ticket;
+      try {
+        const res = await apiJson('/api/events/ticket', { method: 'POST' });
+        ticket = res?.ticket || '';
+      } catch {
+        if (!cancelled) scheduleReconnect();
+        return;
+      }
+      if (cancelled) return;
+
+      if (!ticket) {
+        scheduleReconnect();
+        return;
+      }
+
+      const url = `${BASE_URL}/api/events?ticket=${encodeURIComponent(ticket)}`;
       const es = new EventSource(url);
       esRef.current = es;
 

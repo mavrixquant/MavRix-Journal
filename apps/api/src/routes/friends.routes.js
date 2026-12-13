@@ -1,13 +1,13 @@
 
 import { Router } from 'express';
 import { z } from 'zod';
-import { requireAuth } from '../middleware/auth.js';
+import { requireAuth, requireVerified } from '../middleware/auth.js';
 import { rateLimit } from '../lib/rateLimit.js';
 import * as ctrl from '../controllers/friends.controller.js';
 
 export const friendsRoutes = Router();
 
-friendsRoutes.use(requireAuth);
+friendsRoutes.use(requireAuth, requireVerified);
 
 const validate = (schema) => (req, _res, next) => {
   try {

@@ -2,8 +2,8 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 
 // Set required env vars BEFORE importing any modules
 vi.stubEnv('DATABASE_URL', 'postgresql://test:test@localhost:5432/test');
-vi.stubEnv('JWT_SECRET', 'test-secret');
-vi.stubEnv('REFRESH_SECRET', 'test-refresh-secret');
+vi.stubEnv('JWT_ACCESS_SECRET', 'test-access-secret');
+vi.stubEnv('JWT_REFRESH_SECRET', 'test-refresh-secret');
 vi.stubEnv('NODE_ENV', 'test');
 
 // Use vi.hoisted for mocks referenced in vi.mock factories
@@ -39,7 +39,7 @@ vi.mock('../lib/prisma.js', () => ({
 
 import * as authController from './auth.controller.js';
 import * as sessionLib from '../lib/session.js';
-import { _prisma } from '../lib/prisma.js'; // Imported for type consistency in tests
+import { signAccessToken, signRefreshToken } from '../lib/jwt.js';
 
 describe('auth.controller - C1: Logout increments tokenVersion', () => {
   const mockReq = {
@@ -107,9 +107,43 @@ describe('auth.controller - C1: Logout increments tokenVersion', () => {
       expect(sessionLib.invalidateSvCache).toHaveBeenCalledWith('user-1');
     });
 
+    it('extracts userId from Authorization Bearer token when req.userId is unset', async () => {
+      const mockRes = createMockRes();
+      const accessToken = signAccessToken({ sub: 'user-bearer', role: 'user', sv: 0 });
+      mockPrismaUserUpdate.mockResolvedValue({ id: 'user-bearer', tokenVersion: 1 });
+
+      await authController.logout(
+        { headers: { authorization: `Bearer ${accessToken}` }, cookies: {} },
+        mockRes
+      );
+
+      expect(mockPrismaUserUpdate).toHaveBeenCalledWith({
+        where: { id: 'user-bearer' },
+        data: { tokenVersion: { increment: 1 } },
+      });
+      expect(sessionLib.invalidateSvCache).toHaveBeenCalledWith('user-bearer');
+    });
+
+    it('extracts userId from refreshToken cookie when Bearer header is absent', async () => {
+      const mockRes = createMockRes();
+      const refreshToken = signRefreshToken({ sub: 'user-cookie', role: 'user', sv: 0 });
+      mockPrismaUserUpdate.mockResolvedValue({ id: 'user-cookie', tokenVersion: 1 });
+
+      await authController.logout(
+        { headers: {}, cookies: { refreshToken } },
+        mockRes
+      );
+
+      expect(mockPrismaUserUpdate).toHaveBeenCalledWith({
+        where: { id: 'user-cookie' },
+        data: { tokenVersion: { increment: 1 } },
+      });
+      expect(sessionLib.invalidateSvCache).toHaveBeenCalledWith('user-cookie');
+    });
+
     it('handles logout when userId not on request', async () => {
       const mockRes = createMockRes();
-      const reqWithoutUser = { cookies: {} };
+      const reqWithoutUser = { cookies: {}, headers: {} };
 
       await authController.logout(reqWithoutUser, mockRes);
 

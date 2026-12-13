@@ -9,6 +9,7 @@ import {
   Save,
 } from 'lucide-react';
 import { toast } from 'sonner';
+import { safeHttpUrl } from '@/shared/lib/safeUrl';
 
 import { useAuth } from '@/app/providers/AuthProvider';
 import {
@@ -487,9 +488,13 @@ export default function AdminBugReportsPage() {
                               <div className="abr-details-block">
                                 <span className="abr-details-label">Page</span>
                                 <span className="abr-details-value">
-                                  {r.pageUrl
-                                    ? <a href={r.pageUrl} target="_blank" rel="noopener noreferrer">{r.pageUrl}</a>
-                                    : '—'}
+                                  {(() => {
+                                    const safePageUrl = safeHttpUrl(r.pageUrl);
+                                    if (safePageUrl) {
+                                      return <a href={safePageUrl} target="_blank" rel="noopener noreferrer">{r.pageUrl}</a>;
+                                    }
+                                    return r.pageUrl || '—';
+                                  })()}
                                 </span>
                               </div>
                               <div className="abr-details-block" style={{ gridColumn: '1 / -1' }}>

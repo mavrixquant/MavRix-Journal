@@ -1,13 +1,13 @@
 import { Router } from 'express';
 import { z } from 'zod';
 import { layoutSchema } from '@mavrix/shared/validators';
-import { requireAuth } from '../middleware/auth.js';
+import { requireAuth, requireVerified } from '../middleware/auth.js';
 import * as usersController from '../controllers/users.controller.js';
 import * as preferencesController from '../controllers/preferences.controller.js';
 
 export const usersRoutes = Router();
 
-usersRoutes.use(requireAuth);
+usersRoutes.use(requireAuth, requireVerified);
 
 const validate = (schema) => (req, _res, next) => {
   try {

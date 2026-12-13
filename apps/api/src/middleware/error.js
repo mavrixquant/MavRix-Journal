@@ -1,4 +1,5 @@
 import logger from '../lib/logger.js';
+import { env } from '../config/env.js';
 
 export class HttpError extends Error {
   constructor(status, message, details) {
@@ -21,8 +22,11 @@ export const errorHandler = (err, req, res, _next) => {
   }
 
   const status = err.status || 500;
-  const body = { error: err.message || 'Internal error' };
-  if (err.details) body.details = err.details;
+  const isInternalInProd = status >= 500 && env.isProd;
+  const body = {
+    error: isInternalInProd ? 'Internal server error' : (err.message || 'Internal error'),
+  };
+  if (err.details && !isInternalInProd) body.details = err.details;
 
   if (status >= 500) {
     logger.error({ err, req: { method: req.method, url: req.url, userId: req.user?.id } }, err.message);

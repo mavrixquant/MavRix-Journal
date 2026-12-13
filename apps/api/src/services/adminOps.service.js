@@ -63,6 +63,9 @@ export async function getActiveSessions() {
 export async function disconnectUserSessions(actor, userId) {
   const target = await prisma.user.findUnique({ where: { id: userId } });
   if (!target) throw new HttpError(404, 'User not found');
+  if (actor.role !== 'superadmin' && (target.role === 'admin' || target.role === 'superadmin')) {
+    throw new HttpError(403, `Only superadmins can disconnect ${target.role} sessions.`);
+  }
 
   const closed = disconnectUser(userId);
 

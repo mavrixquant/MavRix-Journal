@@ -1,11 +1,11 @@
 
 import { Router } from 'express';
-import { requireAuth } from '../middleware/auth.js';
+import { requireAuth, requireVerified, requirePro } from '../middleware/auth.js';
 import * as ctrl from '../controllers/marketData.controller.js';
 
 export const marketDataRoutes = Router();
 
-marketDataRoutes.use(requireAuth);
+marketDataRoutes.use(requireAuth, requireVerified, requirePro);
 
 marketDataRoutes.get('/catalog', ctrl.catalog);
 marketDataRoutes.get('/bars', ctrl.bars);

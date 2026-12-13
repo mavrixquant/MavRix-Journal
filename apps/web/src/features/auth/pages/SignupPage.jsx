@@ -17,7 +17,7 @@ import { Divider } from '../components/Divider';
 
 const signupFormSchema = signupSchema
   .extend({
-    confirmPassword: z.string().min(6).max(128),
+    confirmPassword: z.string().min(8, 'Password must be at least 8 characters').max(128),
   })
   .refine((d) => d.password === d.confirmPassword, {
     message: 'Passwords do not match',

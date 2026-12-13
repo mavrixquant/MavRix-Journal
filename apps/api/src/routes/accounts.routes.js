@@ -1,12 +1,12 @@
 import { Router } from 'express';
 import { z } from 'zod';
-import { accountSchema } from '@mavrix/shared/validators';
-import { requireAuth } from '../middleware/auth.js';
+import { DANGEROUS_OBJECT_KEYS, accountSchema } from '@mavrix/shared/validators';
+import { requireAuth, requireVerified } from '../middleware/auth.js';
 import * as accountsController from '../controllers/accounts.controller.js';
 
 export const accountsRoutes = Router();
 
-accountsRoutes.use(requireAuth);
+accountsRoutes.use(requireAuth, requireVerified);
 
 const validate = (schema) => (req, _res, next) => {
   try {
@@ -26,7 +26,13 @@ const columnConfigEntrySchema = z.union([
 ]);
 
 const columnConfigsSchema = z.object({
-  columnConfigs: z.record(columnConfigEntrySchema).default({}),
+  columnConfigs: z
+    .record(z.string().trim().min(1).max(64), columnConfigEntrySchema)
+    .refine(
+      (obj) => Object.keys(obj).every((k) => !DANGEROUS_OBJECT_KEYS.has(k)),
+      'Invalid column key'
+    )
+    .default({}),
 });
 
 accountsRoutes.get('/', accountsController.list);

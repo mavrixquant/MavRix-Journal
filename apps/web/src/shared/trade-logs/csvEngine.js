@@ -1,4 +1,4 @@
-import * as XLSX from 'xlsx';
+import ExcelJS from 'exceljs';
 import {
   MAX_DROPDOWN_UNIQUES,
   generateTradeId,
@@ -7,7 +7,9 @@ import {
   normalizeExecutionScore,
 } from '@mavrix/shared';
 
+export const MAX_IMPORT_FILE_BYTES = 10 * 1024 * 1024; // 10 MB
 export const PRESETS_STORAGE_KEY = 'mavrix:import-presets:v1';
+const UNSAFE_OBJECT_KEYS = new Set(['__proto__', 'constructor', 'prototype']);
 
 export const RESERVED_TRADE_NAMES = new Set([
   'date', 'entryTime', 'exitTime', 'entryDateTime', 'exitDateTime',
@@ -339,16 +341,21 @@ export function parseDelimitedText(text, delimiter) {
 
   const rawHeaders = nonEmptyRows[0];
   const seen = new Map();
-  const headers = rawHeaders.map((h, idx) => {
-    const base = String(h || '').trim() || `Column ${idx + 1}`;
+  const headers = [];
+  const headerIndices = [];
+  rawHeaders.forEach((h, idx) => {
+    const rawBase = String(h || '').trim() || `Column ${idx + 1}`;
+    const base = UNSAFE_OBJECT_KEYS.has(rawBase) ? `Column_${rawBase}` : rawBase;
     const count = (seen.get(base) || 0) + 1;
     seen.set(base, count);
-    return count === 1 ? base : `${base} (${count})`;
+    headers.push(count === 1 ? base : `${base} (${count})`);
+    headerIndices.push(idx);
   });
 
   const dataRows = nonEmptyRows.slice(1).map((r) => {
     const obj = {};
-    headers.forEach((h, idx) => {
+    headers.forEach((h, i) => {
+      const idx = headerIndices[i];
       obj[h] = r[idx] !== undefined ? r[idx] : '';
     });
     return obj;
@@ -357,14 +364,38 @@ export function parseDelimitedText(text, delimiter) {
   return { headers, rows: dataRows, delimiter: delim };
 }
 
+function unwrapExcelCell(value) {
+  if (value === null || value === undefined) return '';
+  if (value instanceof Date) return value;
+  if (typeof value === 'object') {
+    if ('result' in value) return unwrapExcelCell(value.result);
+    if (Array.isArray(value.richText)) {
+      return value.richText.map((part) => (part && typeof part.text === 'string' ? part.text : '')).join('');
+    }
+    if (typeof value.text === 'string') return value.text;
+    if (typeof value.hyperlink === 'string') return value.hyperlink;
+    if (value.error) return '';
+    return String(value);
+  }
+  return value;
+}
+
 export async function parseSourceFile(file, { delimiter = 'auto', sheetName = null } = {}) {
   if (!file) throw new Error('No file selected.');
+  if (typeof file.size === 'number' && file.size > MAX_IMPORT_FILE_BYTES) {
+    throw new Error('File exceeds the 10 MB import size limit.');
+  }
+
   const name = file.name || '';
-  const isExcel = /\.(xlsx|xls|xlsm|ods)$/i.test(name);
+  if (/\.(xls|ods)$/i.test(name)) {
+    throw new Error('Legacy .xls and .ods formats are not supported. Please save as .xlsx or .csv.');
+  }
+
+  const isExcel = /\.(xlsx|xlsm)$/i.test(name);
   const isDelimited = /\.(csv|tsv|txt)$/i.test(name);
 
   if (!isExcel && !isDelimited) {
-    throw new Error('Unsupported file format. Choose .csv, .tsv, .txt, .xlsx, or .xls.');
+    throw new Error('Unsupported file format. Choose .csv, .tsv, .txt, or .xlsx.');
   }
 
   if (isDelimited) {
@@ -386,20 +417,59 @@ export async function parseSourceFile(file, { delimiter = 'auto', sheetName = nu
   }
 
   const buf = await file.arrayBuffer();
-  const wb = XLSX.read(buf, { type: 'array' });
-  const sheetNames = wb.SheetNames || [];
+  const wb = new ExcelJS.Workbook();
+  await wb.xlsx.load(buf);
+  const sheetNames = (wb.worksheets || []).map((w) => w.name).filter(Boolean);
   if (sheetNames.length === 0) {
     throw new Error('The workbook has no sheets.');
   }
   const activeSheet = sheetName && sheetNames.includes(sheetName) ? sheetName : sheetNames[0];
-  const ws = wb.Sheets[activeSheet];
-  const rawRows = XLSX.utils.sheet_to_json(ws, { defval: '' });
-  if (rawRows.length === 0) {
+  const ws = wb.getWorksheet(activeSheet);
+  if (!ws) {
     throw new Error(`Sheet "${activeSheet}" is empty.`);
   }
 
-  const rawHeaders = Object.keys(rawRows[0]).map((h) => h.trim());
-  const headers = rawHeaders.filter((h) => {
+  let headerCols = null;
+  const rawRows = [];
+
+  ws.eachRow({ includeEmpty: false }, (row) => {
+    const rawValues = Array.isArray(row.values) ? row.values : [];
+    const maxCol = Math.max(0, rawValues.length - 1);
+    const cells = [];
+    let hasValue = false;
+    for (let c = 1; c <= maxCol; c++) {
+      const val = unwrapExcelCell(rawValues[c]);
+      cells.push(val);
+      if (val !== '' && val !== null && val !== undefined && String(val).trim() !== '') {
+        hasValue = true;
+      }
+    }
+    if (!hasValue) return;
+
+    if (!headerCols) {
+      const seen = new Map();
+      headerCols = cells.map((h, idx) => {
+        const rawBase = String(h || '').trim() || `Column ${idx + 1}`;
+        const base = UNSAFE_OBJECT_KEYS.has(rawBase) ? `Column_${rawBase}` : rawBase;
+        const count = (seen.get(base) || 0) + 1;
+        seen.set(base, count);
+        return count === 1 ? base : `${base} (${count})`;
+      });
+      return;
+    }
+
+    const obj = {};
+    headerCols.forEach((h, idx) => {
+      obj[h] = cells[idx] !== undefined ? cells[idx] : '';
+    });
+    rawRows.push(obj);
+  });
+
+  if (!headerCols || rawRows.length === 0) {
+    throw new Error(`Sheet "${activeSheet}" is empty.`);
+  }
+
+  const headers = headerCols.filter((h) => {
     if (h !== 'Custom Columns') return true;
     return rawRows.some((r) => {
       const v = r[h];
@@ -410,8 +480,7 @@ export async function parseSourceFile(file, { delimiter = 'auto', sheetName = nu
   const rows = rawRows.map((r) => {
     const obj = {};
     headers.forEach((h) => {
-      const matchKey = Object.keys(r).find((k) => k.trim() === h);
-      obj[h] = matchKey !== undefined ? r[matchKey] : '';
+      obj[h] = r[h] !== undefined ? r[h] : '';
     });
     return obj;
   });
@@ -525,10 +594,12 @@ export function suggestColumnMapping(headers, sampleRows, isBacktest, presetId =
 export function normalizeDateValue(value, dateFormat = 'auto') {
   if (value === null || value === undefined || value === '') return '';
 
-  if (typeof value === 'number' && Number.isFinite(value)) {
-    const parsed = XLSX.SSF.parse_date_code(value);
-    if (parsed && parsed.y && parsed.m && parsed.d) {
-      return `${String(parsed.y).padStart(4, '0')}-${String(parsed.m).padStart(2, '0')}-${String(parsed.d).padStart(2, '0')}`;
+  if (typeof value === 'number' && Number.isFinite(value) && value > 0 && value < 2958466) {
+    const serial = Math.floor(value);
+    const adjusted = serial < 60 ? serial + 1 : serial;
+    const d = new Date(Date.UTC(1899, 11, 30) + adjusted * 86_400_000);
+    if (!Number.isNaN(d.getTime())) {
+      return d.toISOString().slice(0, 10);
     }
   }
 

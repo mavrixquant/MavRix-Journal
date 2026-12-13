@@ -149,6 +149,21 @@ export default function DashboardView({ kind, header = null }) {
               role="menu"
               aria-hidden={!fabOpen}
             >
+              {!isBacktest && (
+                <button
+                  type="button"
+                  role="menuitem"
+                  className="dfab-item ghost"
+                  tabIndex={fabOpen ? 0 : -1}
+                  onClick={() => {
+                    setFabOpen(false);
+                    setShareOpen(true);
+                  }}
+                >
+                  <Share2 size={14} />
+                  <span>Share performance</span>
+                </button>
+              )}
               <button
                 type="button"
                 role="menuitem"
@@ -164,19 +179,6 @@ export default function DashboardView({ kind, header = null }) {
               </button>
               {!isBacktest && (
                 <>
-                  <button
-                    type="button"
-                    role="menuitem"
-                    className="dfab-item ghost"
-                    tabIndex={fabOpen ? 0 : -1}
-                    onClick={() => {
-                      setFabOpen(false);
-                      setShareOpen(true);
-                    }}
-                  >
-                    <Share2 size={14} />
-                    <span>Share performance</span>
-                  </button>
                   <button
                     type="button"
                     role="menuitem"

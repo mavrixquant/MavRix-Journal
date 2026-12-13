@@ -7,13 +7,13 @@ import {
   userSearchSchema,
   updateConversationSchema,
 } from '@mavrix/shared/validators';
-import { requireAuth } from '../middleware/auth.js';
+import { requireAuth, requireVerified } from '../middleware/auth.js';
 import { rateLimit } from '../lib/rateLimit.js';
 import * as ctrl from '../controllers/chat.controller.js';
 
 export const chatRoutes = Router();
 
-chatRoutes.use(requireAuth);
+chatRoutes.use(requireAuth, requireVerified);
 
 const validate = (schema) => (req, _res, next) => {
   try {

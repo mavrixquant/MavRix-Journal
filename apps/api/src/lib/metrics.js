@@ -99,7 +99,9 @@ export const metricsMiddleware = (req, res, next) => {
     const end = process.hrtime.bigint();
     const durationNs = Number(end - start);
     const durationSeconds = durationNs / 1e9;
-    const route = req.route?.path || req.path;
+    const route = req.route
+      ? `${req.baseUrl || ''}${req.route.path}`
+      : '__unmatched__';
 
     const labels = {
       method: req.method,
@@ -117,7 +119,9 @@ export const metricsMiddleware = (req, res, next) => {
 
 // Error tracking middleware alternative name
 export const errorTracker = (err, req, res, next) => {
-  const route = req.route?.path || req.path;
+  const route = req.route
+    ? `${req.baseUrl || ''}${req.route.path}`
+    : '__unmatched__';
   apiErrors.inc({
     type: err.constructor.name,
     route,

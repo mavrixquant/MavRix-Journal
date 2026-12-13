@@ -9,6 +9,8 @@ import { HttpError } from '../middleware/error.js';
 import {
   generateSecureToken,
   generateOtp,
+  hashResetToken,
+  verifyResetTokenHash,
   VERIFY_TTL_MS,
   OTP_TTL_MS,
   OTP_MAX_ATTEMPTS,
@@ -19,6 +21,7 @@ import {
 } from '../lib/mailer.js';
 import { verifyGoogleAccessToken } from '../lib/google.js';
 import { invalidateSvCache } from '../lib/session.js';
+import { getSettings } from '../lib/settings.js';
 import { addUserToDefaultChannels } from './channelBootstrap.js';
 import { signTwoFactorSession } from '../lib/jwt.js';
 import { enabledMethods } from './twoFactor.service.js';
@@ -81,6 +84,11 @@ function scheduleDefaultChannelsForUser(userId) {
 }
 
 export async function signup({ email, password, firstName, lastName }) {
+  const settings = await getSettings();
+  if (!settings.signupsEnabled) {
+    throw new HttpError(403, 'New account registrations are currently closed.');
+  }
+
   const existing = await prisma.user.findUnique({ where: { email } });
   if (existing) throw new HttpError(409, 'Email already registered');
 
@@ -175,6 +183,7 @@ export async function verifyEmail(token) {
     where: { id: user.id },
     data: { emailVerified: true, verifyToken: null, verifyTokenExpiry: null },
   });
+  await invalidateSvCache(user.id);
 
   return { ok: true };
 }
@@ -277,7 +286,7 @@ export async function loginWithGoogle(accessToken) {
     if (!byEmail.emailVerified) {
       throw new HttpError(
         409,
-        'An account with this email already exists and is not verified. Verify it first or log in with your password.'
+        'Unable to link Google sign-in automatically. Please verify your email or sign in with your password.'
       );
     }
 
@@ -305,6 +314,11 @@ export async function loginWithGoogle(accessToken) {
     });
     scheduleDefaultChannelsForUser(linked.id);
     return { user: publicUser(linked), ...issueTokens(linked) };
+  }
+
+  const settings = await getSettings();
+  if (!settings.signupsEnabled) {
+    throw new HttpError(403, 'New account registrations are currently closed.');
   }
 
   // FIXED 2026-11-15 — first-time Google signup also gets the default
@@ -389,11 +403,12 @@ export async function requestPasswordReset(email) {
   if (!user) return { ok: true };
 
   const otp = generateOtp();
+  const resetTokenHash = hashResetToken(otp);
   const resetTokenExpiry = new Date(Date.now() + OTP_TTL_MS);
 
   await prisma.user.update({
     where: { id: user.id },
-    data: { resetToken: otp, resetTokenExpiry, resetOtpAttempts: 0 },
+    data: { resetToken: resetTokenHash, resetTokenExpiry, resetOtpAttempts: 0 },
   });
 
   await sendPasswordResetOtpEmail({ to: user.email, otp });
@@ -418,7 +433,7 @@ export async function verifyResetOtp(email, otp) {
   if ((user.resetOtpAttempts ?? 0) >= OTP_MAX_ATTEMPTS) {
     throw new HttpError(429, 'Too many attempts. Request a new code.');
   }
-  if (user.resetToken !== code) {
+  if (!verifyResetTokenHash(code, user.resetToken)) {
     await prisma.user.update({
       where: { id: user.id },
       data: { resetOtpAttempts: { increment: 1 } },
@@ -430,8 +445,8 @@ export async function verifyResetOtp(email, otp) {
 }
 
 export async function confirmPasswordReset(email, otp, newPassword) {
-  if (!newPassword || String(newPassword).length < 6) {
-    throw new HttpError(400, 'Password must be at least 6 characters');
+  if (!newPassword || String(newPassword).length < 8) {
+    throw new HttpError(400, 'Password must be at least 8 characters');
   }
 
   const id = String(email || '').trim().toLowerCase();
@@ -451,7 +466,7 @@ export async function confirmPasswordReset(email, otp, newPassword) {
   if ((user.resetOtpAttempts ?? 0) >= OTP_MAX_ATTEMPTS) {
     throw new HttpError(429, 'Too many attempts. Request a new code.');
   }
-  if (user.resetToken !== code) {
+  if (!verifyResetTokenHash(code, user.resetToken)) {
     await prisma.user.update({
       where: { id: user.id },
       data: { resetOtpAttempts: { increment: 1 } },
@@ -470,7 +485,7 @@ export async function confirmPasswordReset(email, otp, newPassword) {
       tokenVersion: { increment: 1 },
     },
   });
-  invalidateSvCache(user.id);
+  await invalidateSvCache(user.id);
 
   return { ok: true };
 }
@@ -517,8 +532,8 @@ export async function setUsername(userId, username) {
 // ---------------------------------------------------------------------------
 
 export async function setPassword(userId, newPassword) {
-  if (!newPassword || String(newPassword).length < 6) {
-    throw new HttpError(400, 'Password must be at least 6 characters');
+  if (!newPassword || String(newPassword).length < 8) {
+    throw new HttpError(400, 'Password must be at least 8 characters');
   }
 
   const user = await prisma.user.findUnique({ where: { id: userId } });
@@ -532,14 +547,14 @@ export async function setPassword(userId, newPassword) {
     where: { id: userId },
     data: { passwordHash, tokenVersion: { increment: 1 } },
   });
-  invalidateSvCache(userId);
+  await invalidateSvCache(userId);
 
   return { user: publicUser(updated), ...issueTokens(updated) };
 }
 
 export async function changePassword(userId, oldPassword, newPassword) {
-  if (!newPassword || String(newPassword).length < 6) {
-    throw new HttpError(400, 'New password must be at least 6 characters');
+  if (!newPassword || String(newPassword).length < 8) {
+    throw new HttpError(400, 'New password must be at least 8 characters');
   }
 
   const user = await prisma.user.findUnique({ where: { id: userId } });
@@ -556,7 +571,7 @@ export async function changePassword(userId, oldPassword, newPassword) {
     where: { id: userId },
     data: { passwordHash, tokenVersion: { increment: 1 } },
   });
-  invalidateSvCache(userId);
+  await invalidateSvCache(userId);
 
   return { user: publicUser(updated), ...issueTokens(updated) };
 }

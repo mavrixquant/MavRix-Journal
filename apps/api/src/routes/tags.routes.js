@@ -1,11 +1,11 @@
 import { Router } from 'express';
 import { userTagSchema, userTagUpdateSchema } from '@mavrix/shared/validators';
-import { requireAuth } from '../middleware/auth.js';
+import { requireAuth, requireVerified } from '../middleware/auth.js';
 import * as ctrl from '../controllers/tags.controller.js';
 
 export const tagsRoutes = Router();
 
-tagsRoutes.use(requireAuth);
+tagsRoutes.use(requireAuth, requireVerified);
 
 const validate = (schema) => (req, _res, next) => {
   try {

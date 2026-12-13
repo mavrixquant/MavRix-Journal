@@ -19,11 +19,19 @@ import logger, { log, warn, error } from './lib/logger.js';
 import { metricsMiddleware } from './lib/metrics.js';
 
 const app = express();
+app.set('trust proxy', env.trustProxy);
 
 app.use(helmet());
 app.use(compression());
 app.use(cors({
-  origin: env.clientOrigin,
+  origin(origin, callback) {
+    if (!origin) return callback(null, true);
+    const normalized = origin.replace(/\/+$/, '');
+    if (env.allowedOrigins.includes(normalized)) {
+      return callback(null, true);
+    }
+    return callback(null, false);
+  },
   credentials: true,
   // Admin GEX export returns the server-chosen filename in this header; it
   // must be exposed or the browser can't read it on a cross-origin response.

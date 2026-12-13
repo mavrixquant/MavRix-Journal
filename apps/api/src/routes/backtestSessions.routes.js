@@ -5,13 +5,13 @@ import {
   backtestTradeCreateSchema,
   backtestTradePatchSchema,
 } from '@mavrix/shared';
-import { requireAuth } from '../middleware/auth.js';
+import { requireAuth, requireVerified, requirePro } from '../middleware/auth.js';
 import { rateLimit } from '../lib/rateLimit.js';
 import * as ctrl from '../controllers/backtestSessions.controller.js';
 
 export const backtestSessionsRoutes = Router();
 
-backtestSessionsRoutes.use(requireAuth);
+backtestSessionsRoutes.use(requireAuth, requireVerified, requirePro);
 
 const validate = (schema) => (req, _res, next) => {
   try {

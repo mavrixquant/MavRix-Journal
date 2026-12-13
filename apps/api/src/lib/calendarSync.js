@@ -51,6 +51,20 @@ function nullIfEmpty(v) {
   return s === '' ? null : s;
 }
 
+function sanitizeHttpUrl(v) {
+  const s = nullIfEmpty(v);
+  if (!s) return null;
+  try {
+    const u = new URL(s);
+    if (u.protocol === 'http:' || u.protocol === 'https:') {
+      return u.toString();
+    }
+  } catch {
+    // Ignore non-http(s) or malformed URLs
+  }
+  return null;
+}
+
 
 async function fetchCalendarRange(fromIso, toIso, baseUrl, timeoutMs) {
   const url =
@@ -159,7 +173,7 @@ function mapBiquoteRow(row) {
     revisedPrevious: nullIfEmpty(row.revisedPrevious),
     revision: Number.isFinite(row.revision) ? Number(row.revision) : null,
     timeMode: nullIfEmpty(row.timeMode),
-    sourceUrl: nullIfEmpty(row.sourceUrl),
+    sourceUrl: sanitizeHttpUrl(row.sourceUrl),
     source: nullIfEmpty(row.source) || 'unknown',
   };
 }

@@ -2,8 +2,8 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 
 // Set required env vars BEFORE importing any modules
 vi.stubEnv('DATABASE_URL', 'postgresql://test:test@localhost:5432/test');
-vi.stubEnv('JWT_SECRET', 'test-secret');
-vi.stubEnv('REFRESH_SECRET', 'test-refresh-secret');
+vi.stubEnv('JWT_ACCESS_SECRET', 'test-secret');
+vi.stubEnv('JWT_REFRESH_SECRET', 'test-refresh-secret');
 vi.stubEnv('NODE_ENV', 'test');
 
 const mockPrisma = {

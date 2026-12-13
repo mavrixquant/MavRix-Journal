@@ -93,6 +93,9 @@ async function send({ to, subject, html, text, attachment }) {
     return { ok: true, skipped: true };
   }
   if (!process.env.BREVO_API_KEY) {
+    if (process.env.NODE_ENV === 'production') {
+      throw new Error('Email delivery unavailable: BREVO_API_KEY is not configured in production.');
+    }
     console.log('\n======================== [mailer:console-fallback] ========================');
     console.log(`To:      ${to}`);
     console.log(`From:    ${MAIL_FROM_NAME} <${MAIL_FROM}>`);
@@ -212,7 +215,7 @@ export async function sendBroadcastEmail({ to, message, level = 'info' }) {
   const subject = `${MAIL_FROM_NAME} — ${meta.label}`;
 
   const body = `
-    <p style="margin:0 0 14px;font-size:14.5px;">${String(message).replace(/</g, '&lt;').replace(/>/g, '&gt;')}</p>
+    <p style="margin:0 0 14px;font-size:14.5px;white-space:pre-wrap;">${escapeHtml(message)}</p>
   `;
 
   const text = [subject, '', message].join('\n');
@@ -247,7 +250,11 @@ export async function sendBugReportEmail({
   userAgent,
 }) {
   const to = SUPPORT_EMAIL;
-  const subject = `[Bug Report] ${report.category.toUpperCase()} · ${report.severity.toUpperCase()} · ${report.title.slice(0, 80)}`;
+  const safeTitle = String(report.title || '')
+    .replace(/[\r\n\0]+/g, ' ')
+    .trim()
+    .slice(0, 80);
+  const subject = `[Bug Report] ${report.category.toUpperCase()} · ${report.severity.toUpperCase()} · ${safeTitle}`;
 
   const submitterName =
     [user?.firstName, user?.lastName].filter(Boolean).join(' ').trim() ||

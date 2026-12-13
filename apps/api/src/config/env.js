@@ -1,3 +1,4 @@
+import crypto from 'node:crypto';
 import { warn } from '../lib/logger.js';
 
 const required = (key) => {
@@ -7,6 +8,30 @@ const required = (key) => {
 };
 
 const optional = (key, fallback = '') => process.env[key] || fallback;
+
+const parseOrigins = (...values) => {
+  const list = [];
+  const seen = new Set();
+  for (const val of values) {
+    if (!val) continue;
+    for (const part of String(val).split(',')) {
+      const normalized = part.trim().replace(/\/+$/, '');
+      if (normalized && !seen.has(normalized)) {
+        seen.add(normalized);
+        list.push(normalized);
+      }
+    }
+  }
+  return list;
+};
+
+const parseTrustProxy = (raw) => {
+  if (raw === undefined || raw === '') return 1;
+  if (raw === 'true') return true;
+  if (raw === 'false') return false;
+  const n = Number(raw);
+  return Number.isInteger(n) && n >= 0 ? n : raw;
+};
 
 const validateUrl = (url, allowedHosts = []) => {
   try {
@@ -23,16 +48,28 @@ const validateUrl = (url, allowedHosts = []) => {
   }
 };
 
+const accessSecret = required('JWT_ACCESS_SECRET');
+const refreshSecret = required('JWT_REFRESH_SECRET');
+const twoFactorSecret =
+  optional('TWO_FACTOR_SESSION_SECRET') ||
+  crypto.createHmac('sha256', accessSecret).update('mavrix:2fa-session:v1').digest('hex');
+
+const primaryClientOrigin = process.env.CLIENT_ORIGIN || 'http://localhost:5173';
+const allowedOrigins = parseOrigins(primaryClientOrigin, process.env.CLIENT_ORIGINS);
+
 export const env = {
   nodeEnv: process.env.NODE_ENV || 'development',
   port: Number(process.env.PORT || 4000),
-  clientOrigin: process.env.CLIENT_ORIGIN || 'http://localhost:5173',
+  clientOrigin: primaryClientOrigin.replace(/\/+$/, ''),
+  allowedOrigins,
+  trustProxy: parseTrustProxy(process.env.TRUST_PROXY),
 
   databaseUrl: required('DATABASE_URL'),
 
   jwt: {
-    accessSecret: required('JWT_ACCESS_SECRET'),
-    refreshSecret: required('JWT_REFRESH_SECRET'),
+    accessSecret,
+    refreshSecret,
+    twoFactorSecret,
     accessTtl: process.env.ACCESS_TOKEN_TTL || '15m',
     refreshTtl: process.env.REFRESH_TOKEN_TTL || '30d',
   },

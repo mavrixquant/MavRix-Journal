@@ -1,10 +1,10 @@
 import { Router } from 'express';
-import { requireAuth } from '../middleware/auth.js';
+import { requireAuth, requireVerified } from '../middleware/auth.js';
 import * as ctrl from '../controllers/notifications.controller.js';
 
 export const notificationsRoutes = Router();
 
-notificationsRoutes.use(requireAuth);
+notificationsRoutes.use(requireAuth, requireVerified);
 
 // Specific routes first so /unread-count, /read-all, /read-clear never
 // collide with /:id.

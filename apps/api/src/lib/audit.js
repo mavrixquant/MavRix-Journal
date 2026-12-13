@@ -34,7 +34,6 @@ export async function writeAudit(ctx) {
     if (!actorId || !action) return;
 
     const ipAddress =
-      req?.headers?.['x-forwarded-for']?.split(',')[0]?.trim() ||
       req?.ip ||
       req?.socket?.remoteAddress ||
       null;

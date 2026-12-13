@@ -1,11 +1,11 @@
 import { Router } from 'express';
 import { strategySchema, strategyFilterSchema } from '@mavrix/shared/validators';
-import { requireAuth } from '../middleware/auth.js';
+import { requireAuth, requireVerified } from '../middleware/auth.js';
 import * as ctrl from '../controllers/strategies.controller.js';
 
 export const strategiesRoutes = Router();
 
-strategiesRoutes.use(requireAuth);
+strategiesRoutes.use(requireAuth, requireVerified);
 
 const validate = (schema) => (req, _res, next) => {
   try {

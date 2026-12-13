@@ -15,7 +15,7 @@ import { GEX_SYMBOLS } from './gex.js';
 
 export const signupSchema = z.object({
   email: z.string().trim().toLowerCase().email(),
-  password: z.string().min(6).max(128),
+  password: z.string().min(8, 'Password must be at least 8 characters').max(128),
   firstName: z.string().trim().min(1).max(60),
   lastName: z.string().trim().min(1).max(60),
 });
@@ -42,6 +42,62 @@ export const usernameSchema = z
   .regex(/^[a-z0-9_]{3,30}$/, 'Username must be 3-30 chars: a-z, 0-9, _');
 
 
+export const DANGEROUS_OBJECT_KEYS = new Set([
+  '__proto__',
+  'constructor',
+  'prototype',
+  'toString',
+  'valueOf',
+  'hasOwnProperty',
+]);
+
+export const RESERVED_TRADE_FIELD_KEYS = new Set([
+  'id',
+  'accountId',
+  'tradeId',
+  'strategyId',
+  'strategy',
+  'dynamic',
+  'createdAt',
+  'updatedAt',
+  'date',
+  'entryTime',
+  'exitTime',
+  'direction',
+  'symbol',
+  'mae',
+  'mfe',
+  'slPoints',
+  'entryPrice',
+  'exitPrice',
+  'takeProfit',
+  'stopLoss',
+  'pnl',
+  'quantity',
+  'commission',
+  'notes',
+  'behaviorTags',
+  'customTagIds',
+  'executionScore',
+  'playbookChecks',
+]);
+
+export function isUnsafeDynamicKey(key) {
+  return (
+    typeof key !== 'string' ||
+    !key.trim() ||
+    DANGEROUS_OBJECT_KEYS.has(key) ||
+    RESERVED_TRADE_FIELD_KEYS.has(key)
+  );
+}
+
+export const customColumnNameSchema = z
+  .string()
+  .trim()
+  .min(1, 'Column name is required')
+  .max(64, 'Column name must be 64 characters or fewer')
+  .refine((k) => !isUnsafeDynamicKey(k), 'Invalid or reserved column name');
+
 const columnTypeEnum = z.enum(['text', 'dropdown', 'number']);
 
 const columnConfigEntrySchema = z.union([
@@ -52,7 +108,13 @@ const columnConfigEntrySchema = z.union([
   }),
 ]);
 
-const columnConfigsSchema = z.record(columnConfigEntrySchema).default({});
+const columnConfigsSchema = z
+  .record(z.string().trim().min(1).max(64), columnConfigEntrySchema)
+  .refine(
+    (obj) => Object.keys(obj).every((k) => !DANGEROUS_OBJECT_KEYS.has(k)),
+    'Invalid column key'
+  )
+  .default({});
 
 
 const decimal = z.number().finite();
@@ -147,27 +209,50 @@ export const groupDiscoverQuerySchema = z.object({
 });
 
 
-export const tradeSchema = z.object({
+const nullableFiniteNumber = z.preprocess(
+  (v) => (v === 'null' || v === '' || v === undefined ? null : v),
+  z.number().finite().nullable()
+);
+
+const nullableNonNegNumber = z.preprocess(
+  (v) => (v === 'null' || v === '' || v === undefined ? null : v),
+  z.number().finite().nonnegative().nullable()
+);
+
+const nullablePositiveNumber = z.preprocess(
+  (v) => (v === 'null' || v === '' || v === undefined ? null : v),
+  z.number().finite().positive().nullable()
+);
+
+const executionScoreField = z.preprocess(
+  (v) => (v === '' || v === null || v === undefined || v === 'null' ? null : Number(v)),
+  z.number().int().min(1).max(5).nullable()
+);
+
+const sanitizePassthroughKeys = (obj) =>
+  Object.keys(obj).every((k) => !DANGEROUS_OBJECT_KEYS.has(k));
+
+const tradeBaseFields = {
   date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
   entryTime: z.string().regex(/^\d{2}:\d{2}$/),
   exitTime: z.string().regex(/^\d{2}:\d{2}$/),
   direction: z.enum(DIRECTIONS),
   symbol: z.string().trim().max(30).optional().default(''),
 
-  strategyId: z.string().min(1).nullable().optional(),
+  strategyId: z.string().min(1).max(64).nullable().optional(),
 
-  mae: z.number().finite().nonnegative().nullable().optional(),
-  mfe: z.number().finite().nonnegative().nullable().optional(),
-  slPoints: z.number().finite().nonnegative().nullable().optional(),
+  mae: nullableNonNegNumber.optional(),
+  mfe: nullableNonNegNumber.optional(),
+  slPoints: nullableNonNegNumber.optional(),
 
-  entryPrice: z.number().finite().nullable().optional(),
-  exitPrice: z.number().finite().nullable().optional(),
-  takeProfit: z.number().finite().nullable().optional(),
-  stopLoss: z.number().finite().nullable().optional(),
+  entryPrice: nullableFiniteNumber.optional(),
+  exitPrice: nullableFiniteNumber.optional(),
+  takeProfit: nullableFiniteNumber.optional(),
+  stopLoss: nullableFiniteNumber.optional(),
 
   pnl: z.number().finite().default(0),
-  quantity: z.number().finite().positive().nullable().optional(),
-  commission: z.number().finite().nonnegative().nullable().optional(),
+  quantity: nullablePositiveNumber.optional(),
+  commission: nullableNonNegNumber.optional(),
   notes: z.string().max(2000).optional().default(''),
   behaviorTags: z.preprocess(
     (v) => (v === undefined ? [] : normalizeBehaviorTags(v)),
@@ -177,15 +262,78 @@ export const tradeSchema = z.object({
     (v) => (v === undefined ? [] : normalizeCustomTagIds(v)),
     z.array(z.string().min(1).max(64)).max(30)
   ).optional().default([]),
-  executionScore: z.preprocess(
-    (v) => (v === '' || v === null || v === undefined || v === 'null' ? null : Number(v)),
-    z.number().int().min(1).max(5).nullable()
-  ).optional().default(null),
+  executionScore: executionScoreField.optional().default(null),
   playbookChecks: z.preprocess(
     (v) => (v === undefined ? {} : normalizePlaybookChecks(v)),
     z.record(z.string().min(1).max(64), z.boolean())
   ).optional().default({}),
-}).passthrough();
+};
+
+export const tradeSchema = z
+  .object(tradeBaseFields)
+  .passthrough()
+  .refine(sanitizePassthroughKeys, { message: 'Invalid field name in payload' });
+
+export const tradeCreateSchema = z
+  .object({
+    accountId: z.string().min(1).max(64),
+    ...tradeBaseFields,
+  })
+  .passthrough()
+  .refine(sanitizePassthroughKeys, { message: 'Invalid field name in payload' });
+
+export const tradeUpdateSchema = z
+  .object({
+    date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
+    entryTime: z.string().regex(/^\d{2}:\d{2}$/).optional(),
+    exitTime: z.string().regex(/^\d{2}:\d{2}$/).optional(),
+    direction: z.enum(DIRECTIONS).optional(),
+    symbol: z.string().trim().max(30).optional(),
+    strategyId: z.string().min(1).max(64).nullable().optional(),
+    mae: nullableNonNegNumber.optional(),
+    mfe: nullableNonNegNumber.optional(),
+    slPoints: nullableNonNegNumber.optional(),
+    entryPrice: nullableFiniteNumber.optional(),
+    exitPrice: nullableFiniteNumber.optional(),
+    takeProfit: nullableFiniteNumber.optional(),
+    stopLoss: nullableFiniteNumber.optional(),
+    pnl: z.number().finite().optional(),
+    quantity: nullablePositiveNumber.optional(),
+    commission: nullableNonNegNumber.optional(),
+    notes: z.string().max(2000).optional(),
+    behaviorTags: z.preprocess(
+      (v) => normalizeBehaviorTags(v),
+      z.array(z.enum(TRADE_BEHAVIOR_TAG_IDS)).max(TRADE_BEHAVIOR_TAG_IDS.length)
+    ).optional(),
+    customTagIds: z.preprocess(
+      (v) => normalizeCustomTagIds(v),
+      z.array(z.string().min(1).max(64)).max(30)
+    ).optional(),
+    executionScore: executionScoreField.optional(),
+    playbookChecks: z.preprocess(
+      (v) => normalizePlaybookChecks(v),
+      z.record(z.string().min(1).max(64), z.boolean())
+    ).optional(),
+  })
+  .passthrough()
+  .refine(sanitizePassthroughKeys, { message: 'Invalid field name in payload' });
+
+export const addCustomColumnSchema = z.object({
+  name: customColumnNameSchema,
+});
+
+export const renameCustomColumnSchema = z.object({
+  newName: customColumnNameSchema,
+});
+
+export const renameColumnValueSchema = z.object({
+  oldValue: z.string().trim().min(1, 'oldValue is required').max(240),
+  newValue: z.string().trim().min(1, 'newValue is required').max(240),
+});
+
+export const clearColumnValueSchema = z.object({
+  value: z.string().trim().min(1, 'value is required').max(240),
+});
 
 const tagColorEnum = z.enum(CUSTOM_TAG_COLORS.map((c) => c.hex));
 
@@ -322,12 +470,52 @@ export const updateConversationSchema = z.object({
 
 // Password management schemas
 export const setPasswordSchema = z.object({
-  password: z.string().min(6, 'Password must be at least 6 characters').max(128),
+  password: z.string().min(8, 'Password must be at least 8 characters').max(128),
 });
 
 export const changePasswordSchema = z.object({
   oldPassword: z.string().min(1, 'Current password is required').max(128),
-  newPassword: z.string().min(6, 'Password must be at least 6 characters').max(128),
+  newPassword: z.string().min(8, 'Password must be at least 8 characters').max(128),
+});
+
+export const verifyEmailSchema = z.object({
+  token: z.string().trim().min(1, 'Token required').max(256),
+});
+
+export const googleOAuthSchema = z.object({
+  accessToken: z.string().trim().min(1, 'accessToken required').max(4096),
+});
+
+export const requestPasswordResetSchema = z.object({
+  email: z.string().trim().toLowerCase().email('Enter a valid email address'),
+});
+
+export const twoFactorVerifySchema = z.object({
+  sessionToken: z.string().trim().min(1, 'sessionToken is required').max(2048),
+  method: z.enum(['totp', 'email']),
+  code: z.string().trim().min(1, 'code is required').max(32),
+});
+
+export const twoFactorSendEmailSchema = z.object({
+  sessionToken: z.string().trim().min(1, 'sessionToken is required').max(2048),
+});
+
+export const twoFactorConfirmCodeSchema = z.object({
+  code: z.string().trim().min(1, 'code is required').max(32),
+});
+
+export const twoFactorDisableTotpSchema = z.object({
+  password: z.string().max(128).optional().default(''),
+  code: z.string().trim().min(1, 'code is required').max(32),
+});
+
+export const twoFactorDisableEmailSchema = z.object({
+  password: z.string().max(128).optional().default(''),
+});
+
+export const twoFactorRegenerateBackupSchema = z.object({
+  password: z.string().max(128).optional().default(''),
+  code: z.string().trim().min(1, 'code is required').max(32),
 });
 
 
@@ -342,7 +530,7 @@ export const verifyResetOtpSchema = z.object({
 export const confirmPasswordResetSchema = z.object({
   email: z.string().trim().toLowerCase().email(),
   otp: z.string().trim().regex(/^\d{6}$/, 'Enter the 6-digit code'),
-  newPassword: z.string().min(6, 'Password must be at least 6 characters').max(128),
+  newPassword: z.string().min(8, 'Password must be at least 8 characters').max(128),
 });
 
 // ---------------------------------------------------------------------------

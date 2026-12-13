@@ -1,6 +1,6 @@
 import { Router } from 'express';
 import { z } from 'zod';
-import { requireAuth } from '../middleware/auth.js';
+import { requireAuth, requireVerified } from '../middleware/auth.js';
 import { rateLimit } from '../lib/rateLimit.js';
 import * as reportsController from '../controllers/reports.controller.js';
 
@@ -57,7 +57,7 @@ const validate = (schema) => (req, _res, next) => {
 reportsRoutes.get('/public/:token', publicReadLimiter, reportsController.getPublic);
 
 // Owner-authenticated endpoints.
-reportsRoutes.get('/preview', requireAuth, reportsController.preview);
-reportsRoutes.get('/shares', requireAuth, reportsController.listShares);
-reportsRoutes.post('/shares', requireAuth, shareCreateLimiter, validate(createShareSchema), reportsController.createShare);
-reportsRoutes.delete('/shares/:id', requireAuth, reportsController.revokeShare);
+reportsRoutes.get('/preview', requireAuth, requireVerified, reportsController.preview);
+reportsRoutes.get('/shares', requireAuth, requireVerified, reportsController.listShares);
+reportsRoutes.post('/shares', requireAuth, requireVerified, shareCreateLimiter, validate(createShareSchema), reportsController.createShare);
+reportsRoutes.delete('/shares/:id', requireAuth, requireVerified, reportsController.revokeShare);

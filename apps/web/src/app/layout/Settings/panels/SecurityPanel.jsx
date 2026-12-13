@@ -182,8 +182,8 @@ function PasswordModal({
   const canSubmit = (() => {
     if (saving) return false;
     if (isForgotOtp) return /^\d{6}$/.test(form.otp);
-    if (isSet || isForgotNew) return form.newPassword.length >= 6 && form.newPassword === form.confirmPassword;
-    if (isChange) return form.oldPassword.length > 0 && form.newPassword.length >= 6 && form.newPassword === form.confirmPassword;
+    if (isSet || isForgotNew) return form.newPassword.length >= 8 && form.newPassword === form.confirmPassword;
+    if (isChange) return form.oldPassword.length > 0 && form.newPassword.length >= 8 && form.newPassword === form.confirmPassword;
     return false;
   })();
 
@@ -233,7 +233,7 @@ function PasswordModal({
                 <label className="pw-label" htmlFor="pw-new">New Password</label>
                 <input id="pw-new" type="password" className="pw-input"
                   value={form.newPassword} autoComplete="new-password"
-                  placeholder="At least 6 characters"
+                  placeholder="At least 8 characters"
                   disabled={saving} autoFocus={isForgotNew || isSet}
                   onChange={(e) => setForm({ ...form, newPassword: e.target.value })} />
               </div>
@@ -346,7 +346,7 @@ export default function SecurityPanel() {
   const handlePasswordSubmit = async () => {
     setPasswordError('');
     if (passwordModal === 'set' || passwordModal === 'change' || passwordModal === 'forgot-new') {
-      if (passwordForm.newPassword.length < 6) { setPasswordError('Password must be at least 6 characters.'); return; }
+      if (passwordForm.newPassword.length < 8) { setPasswordError('Password must be at least 8 characters.'); return; }
       if (passwordForm.newPassword !== passwordForm.confirmPassword) { setPasswordError('Passwords do not match.'); return; }
     }
     if (passwordModal === 'change' && !passwordForm.oldPassword) { setPasswordError('Current password is required.'); return; }

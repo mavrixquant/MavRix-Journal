@@ -1,4 +1,4 @@
-import * as XLSX from 'xlsx';
+import ExcelJS from 'exceljs';
 import { sanitizeCsvCell } from './exportEngine';
 
 const SAMPLE_DATE  = '2025-01-15';
@@ -43,7 +43,7 @@ function journalSample() {
   ];
 }
 
-export function downloadTradeTemplate({ account, format = 'xlsx' }) {
+export async function downloadTradeTemplate({ account, format = 'xlsx' }) {
   const isBacktest = account?.type === 'Backtest';
   const headers = isBacktest ? backtestHeaders() : journalHeaders();
   const sample  = isBacktest ? backtestSample()  : journalSample();
@@ -72,10 +72,24 @@ export function downloadTradeTemplate({ account, format = 'xlsx' }) {
     return;
   }
 
-  const ws = XLSX.utils.aoa_to_sheet([headers, sample]);
-  ws['!cols'] = headers.map((h) => ({ wch: Math.max(12, String(h).length + 4) }));
+  const wb = new ExcelJS.Workbook();
+  const ws = wb.addWorksheet('Trades');
+  ws.addRow(headers);
+  ws.addRow(sample);
+  headers.forEach((h, idx) => {
+    ws.getColumn(idx + 1).width = Math.max(12, String(h).length + 4);
+  });
 
-  const wb = XLSX.utils.book_new();
-  XLSX.utils.book_append_sheet(wb, ws, 'Trades');
-  XLSX.writeFile(wb, `${kind}-template-${safeName}-${date}.xlsx`);
+  const buffer = await wb.xlsx.writeBuffer();
+  const blob = new Blob([buffer], {
+    type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+  });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = `${kind}-template-${safeName}-${date}.xlsx`;
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+  URL.revokeObjectURL(url);
 }

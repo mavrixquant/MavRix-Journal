@@ -13,7 +13,7 @@ class SkipError extends Error {
   }
 }
 
-export function createRunner({ run, baseUrl, adminId, prisma }) {
+export function createRunner({ run, baseUrl, adminId, prisma, healthCheckToken }) {
   const results = [];
   const cleanups = [];
   const ids = Object.create(null);
@@ -113,7 +113,10 @@ export function createRunner({ run, baseUrl, adminId, prisma }) {
       headers['Content-Type'] = 'application/json';
     }
 
-    if (run?.id) headers['X-Health-Check-Run'] = run.id;
+    if (run?.id && healthCheckToken) {
+      headers['X-Health-Check-Run'] = run.id;
+      headers['X-Health-Check-Token'] = healthCheckToken;
+    }
 
     const res = await fetch(url, {
       method: opts.method || 'GET',

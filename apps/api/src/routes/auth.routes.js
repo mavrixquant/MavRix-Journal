@@ -5,8 +5,19 @@ import {
   setUsernameSchema,
   setPasswordSchema,
   changePasswordSchema,
+  verifyEmailSchema,
+  googleOAuthSchema,
+  requestPasswordResetSchema,
+  verifyResetOtpSchema,
+  confirmPasswordResetSchema,
+  updateProfileSchema,
+  twoFactorVerifySchema,
+  twoFactorSendEmailSchema,
+  twoFactorConfirmCodeSchema,
+  twoFactorDisableTotpSchema,
+  twoFactorDisableEmailSchema,
+  twoFactorRegenerateBackupSchema,
 } from '@mavrix/shared/validators';
-import { verifyResetOtpSchema, confirmPasswordResetSchema, updateProfileSchema } from '@mavrix/shared/validators';
 import { requireAuth } from '../middleware/auth.js';
 import * as authController from '../controllers/auth.controller.js';
 import { rateLimit } from '../lib/rateLimit.js';
@@ -79,12 +90,12 @@ authRoutes.patch('/profile', requireAuth, validate(updateProfileSchema), authCon
 authRoutes.post('/refresh', refreshLimiter, authController.refresh);
 authRoutes.post('/logout', authController.logout);
 authRoutes.get('/me', requireAuth, authController.me);
-authRoutes.post('/verify-email', emailLimiter, authController.verifyEmail);
+authRoutes.post('/verify-email', emailLimiter, validate(verifyEmailSchema), authController.verifyEmail);
 authRoutes.post('/resend-verification', requireAuth, emailLimiter, authController.resendVerification);
-authRoutes.post('/google', googleLimiter, authController.googleLogin);
-authRoutes.post('/google/link', requireAuth, authController.googleLink);
+authRoutes.post('/google', googleLimiter, validate(googleOAuthSchema), authController.googleLogin);
+authRoutes.post('/google/link', requireAuth, validate(googleOAuthSchema), authController.googleLink);
 authRoutes.post('/google/unlink', requireAuth, authController.googleUnlink);
-authRoutes.post('/request-password-reset', resetRequestLimiter, authController.requestPasswordReset);
+authRoutes.post('/request-password-reset', resetRequestLimiter, validate(requestPasswordResetSchema), authController.requestPasswordReset);
 authRoutes.post('/verify-reset-otp', resetOtpLimiter, validate(verifyResetOtpSchema), authController.verifyResetOtp);
 authRoutes.post('/reset-password', resetOtpLimiter, validate(confirmPasswordResetSchema), authController.resetPassword);
 // ============================================================================
@@ -104,18 +115,18 @@ const verifyLimiter = rateLimit({
 });
 
 // Public — session-token based (user knows their password, needs 2nd factor)
-authRoutes.post('/2fa/verify',     verifyLimiter,    twoFactorController.verifyLogin);
-authRoutes.post('/2fa/send-email', loginOtpLimiter, twoFactorController.sendEmailOtp);
+authRoutes.post('/2fa/verify',     verifyLimiter,    validate(twoFactorVerifySchema), twoFactorController.verifyLogin);
+authRoutes.post('/2fa/send-email', loginOtpLimiter, validate(twoFactorSendEmailSchema), twoFactorController.sendEmailOtp);
 
 // Protected — logged in user managing their 2FA
 authRoutes.get ('/2fa/status',      requireAuth, twoFactorController.status);
 
 authRoutes.post('/2fa/totp/setup',   requireAuth, twoFactorController.setupTotp);
-authRoutes.post('/2fa/totp/confirm', requireAuth, twoFactorController.confirmTotp);
-authRoutes.post('/2fa/totp/disable', requireAuth, twoFactorController.disableTotp);
+authRoutes.post('/2fa/totp/confirm', requireAuth, validate(twoFactorConfirmCodeSchema), twoFactorController.confirmTotp);
+authRoutes.post('/2fa/totp/disable', requireAuth, validate(twoFactorDisableTotpSchema), twoFactorController.disableTotp);
 
 authRoutes.post('/2fa/email/enable',  requireAuth, loginOtpLimiter, twoFactorController.enableEmail);
-authRoutes.post('/2fa/email/confirm', requireAuth, twoFactorController.confirmEmail);
-authRoutes.post('/2fa/email/disable', requireAuth, twoFactorController.disableEmail);
+authRoutes.post('/2fa/email/confirm', requireAuth, validate(twoFactorConfirmCodeSchema), twoFactorController.confirmEmail);
+authRoutes.post('/2fa/email/disable', requireAuth, validate(twoFactorDisableEmailSchema), twoFactorController.disableEmail);
 
-authRoutes.post('/2fa/backup-codes/regenerate', requireAuth, twoFactorController.regenerateBackupCodes);
+authRoutes.post('/2fa/backup-codes/regenerate', requireAuth, validate(twoFactorRegenerateBackupSchema), twoFactorController.regenerateBackupCodes);

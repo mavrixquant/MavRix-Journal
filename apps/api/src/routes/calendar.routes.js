@@ -1,11 +1,11 @@
 import { Router } from 'express';
-import { requireAuth } from '../middleware/auth.js';
+import { requireAuth, requireVerified } from '../middleware/auth.js';
 import { requireAdmin } from '../middleware/admin.js';
 import * as calendarController from '../controllers/calendar.controller.js';
 
 export const calendarRoutes = Router();
 
-calendarRoutes.use(requireAuth);
+calendarRoutes.use(requireAuth, requireVerified);
 
 calendarRoutes.get('/', calendarController.list);
 calendarRoutes.get('/currencies', calendarController.currencies);

@@ -5,12 +5,12 @@ import {
   checklistItemUpdateSchema,
   checklistReorderSchema,
 } from '@mavrix/shared/validators';
-import { requireAuth } from '../middleware/auth.js';
+import { requireAuth, requireVerified } from '../middleware/auth.js';
 import * as ctrl from '../controllers/notebook.controller.js';
 
 export const notebookRoutes = Router();
 
-notebookRoutes.use(requireAuth);
+notebookRoutes.use(requireAuth, requireVerified);
 
 const validate = (schema) => (req, _res, next) => {
   try {

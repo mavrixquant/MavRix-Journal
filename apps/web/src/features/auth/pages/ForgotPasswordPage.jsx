@@ -85,7 +85,7 @@ export default function ForgotPassword() {
     e.preventDefault();
     setError('');
     setInfo('');
-    if (password.length < 6) { setError('Password must be at least 6 characters.'); return; }
+    if (password.length < 8) { setError('Password must be at least 8 characters.'); return; }
     if (password !== confirm) { setError('Passwords do not match.'); return; }
 
     setLoading(true);
@@ -234,7 +234,7 @@ export default function ForgotPassword() {
     <AuthLayout
       eyebrow="New password"
       title="Choose a new password"
-      subtitle="Minimum 6 characters. This will replace your old one."
+      subtitle="Minimum 8 characters. This will replace your old one."
       showBackLink={false}
       footer="Back to"
       footerLinkText="Sign in"

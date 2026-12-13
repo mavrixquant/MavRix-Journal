@@ -1,6 +1,10 @@
 import { prisma } from '../lib/prisma.js';
 import { HttpError } from '../middleware/error.js';
 import {
+  DANGEROUS_OBJECT_KEYS,
+  isUnsafeDynamicKey,
+} from '@mavrix/shared/validators';
+import {
   generateTradeId,
   normalizeBehaviorTags,
   normalizeColumnConfigs,
@@ -9,6 +13,7 @@ import {
   normalizePlaybookChecks,
 } from '@mavrix/shared';
 import { broadcastToUser } from '../lib/broadcaster.js';
+import { getSettings } from '../lib/settings.js';
 
 const RESERVED = new Set([
   'date',
@@ -38,17 +43,22 @@ const RESERVED = new Set([
   'playbookChecks',
 ]);
 
-// Fields removed from the Trade model but still sent by older clients.
-// Strip silently before Prisma sees them — a legacy row holding
-// the literal string "null" in the removed field would otherwise throw a Float type error
-// on PATCH /api/trades/:id.
-const DEPRECATED_TRADE_FIELDS = new Set();
+// Structural or legacy fields that must never be stored in custom dynamic JSON.
+const DEPRECATED_TRADE_FIELDS = new Set([
+  'id',
+  'accountId',
+  'tradeId',
+  'userId',
+  'strategy',
+  'createdAt',
+  'updatedAt',
+]);
 
 function stripDeprecatedTradeFields(input) {
   if (!input || typeof input !== 'object') return input;
   const out = {};
   for (const [k, v] of Object.entries(input)) {
-    if (DEPRECATED_TRADE_FIELDS.has(k)) continue;
+    if (DEPRECATED_TRADE_FIELDS.has(k) || DANGEROUS_OBJECT_KEYS.has(k)) continue;
     out[k] = v;
   }
   return out;
@@ -57,10 +67,10 @@ function stripDeprecatedTradeFields(input) {
 function splitTradePayload(rawPayload) {
   const payload = stripDeprecatedTradeFields(rawPayload);
   const reserved = {};
-  const dynamic = {};
-  
+  const dynamic = Object.create(null);
+
   const NUMERIC_FIELDS = new Set([
-    'pnl', 'quantity', 'commission', 'mae', 'mfe', 'slPoints', 
+    'pnl', 'quantity', 'commission', 'mae', 'mfe', 'slPoints',
     'entryPrice', 'exitPrice', 'takeProfit', 'stopLoss'
   ]);
 
@@ -92,18 +102,18 @@ function splitTradePayload(rawPayload) {
       } else {
         reserved[k] = v;
       }
-    } else {
+    } else if (!isUnsafeDynamicKey(k)) {
       dynamic[k] = v === undefined || v === null ? '' : String(v);
     }
   });
-  return { reserved, dynamic };
+  return { reserved, dynamic: { ...dynamic } };
 }
 
 function sanitizeDynamic(dynamic) {
   if (!dynamic || typeof dynamic !== 'object') return {};
   const out = {};
   for (const [k, v] of Object.entries(dynamic)) {
-    if (RESERVED.has(k)) continue;
+    if (isUnsafeDynamicKey(k)) continue;
     out[k] = v;
   }
   return out;
@@ -113,6 +123,7 @@ function serialize(t) {
   const dyn = sanitizeDynamic(t.dynamic);
 
   return {
+    ...dyn,
     id: t.id,
     accountId: t.accountId,
     strategyId: t.strategyId,
@@ -147,7 +158,6 @@ function serialize(t) {
     customTagIds: Array.isArray(t.customTagIds) ? t.customTagIds : [],
     executionScore: t.executionScore ?? null,
     playbookChecks: normalizePlaybookChecks(t.playbookChecks),
-    ...dyn,
     createdAt: t.createdAt,
     updatedAt: t.updatedAt,
   };
@@ -206,10 +216,22 @@ export async function getTrade(userId, id) {
   return serialize(t);
 }
 
+async function assertTradeLimitAvailable(accountId, addingCount = 1) {
+  const settings = await getSettings();
+  const maxTrades = Number(settings.maxTradesPerAccount);
+  if (!Number.isFinite(maxTrades) || maxTrades <= 0) return;
+
+  const currentCount = await prisma.trade.count({ where: { accountId } });
+  if (currentCount + addingCount > maxTrades) {
+    throw new HttpError(403, `Trade limit reached (max ${maxTrades} trades per account).`);
+  }
+}
+
 export async function createTrade(userId, payload) {
   const { accountId, strategyId } = payload;
   if (!accountId) throw new HttpError(400, 'accountId is required');
   await assertAccountOwnership(userId, accountId);
+  await assertTradeLimitAvailable(accountId, 1);
   if (strategyId) await assertStrategyOwnership(userId, strategyId);
 
   const { reserved, dynamic } = splitTradePayload(payload);
@@ -232,6 +254,7 @@ export async function createTrade(userId, payload) {
 
 export async function bulkCreateTrades(userId, { accountId, trades, columnConfigs }) {
   await assertAccountOwnership(userId, accountId);
+  await assertTradeLimitAvailable(accountId, trades.length);
 
   const strategyIds = [
     ...new Set(trades.map((t) => t.strategyId).filter(Boolean)),
@@ -407,8 +430,8 @@ export async function addCustomColumn(userId, accountId, columnName) {
   if (!columnName || !columnName.trim()) {
     throw new HttpError(400, 'columnName is required');
   }
-  if (RESERVED.has(columnName)) {
-    throw new HttpError(400, `"${columnName}" is a reserved column name`);
+  if (isUnsafeDynamicKey(columnName)) {
+    throw new HttpError(400, `"${columnName}" is a reserved or invalid column name`);
   }
   const trades = await prisma.trade.findMany({
     where: { accountId },
@@ -430,6 +453,9 @@ export async function addCustomColumn(userId, accountId, columnName) {
 
 export async function deleteCustomColumn(userId, accountId, columnName) {
   await assertAccountOwnership(userId, accountId);
+  if (isUnsafeDynamicKey(columnName)) {
+    throw new HttpError(400, `"${columnName}" is a reserved or invalid column name`);
+  }
   const trades = await prisma.trade.findMany({
     where: { accountId },
     select: { id: true, dynamic: true },
@@ -453,8 +479,8 @@ export async function renameCustomColumn(userId, accountId, oldName, newName) {
   if (!newName || !newName.trim()) {
     throw new HttpError(400, 'newName is required');
   }
-  if (RESERVED.has(newName)) {
-    throw new HttpError(400, `"${newName}" is a reserved column name`);
+  if (isUnsafeDynamicKey(oldName) || isUnsafeDynamicKey(newName)) {
+    throw new HttpError(400, `"${newName}" is a reserved or invalid column name`);
   }
   const trades = await prisma.trade.findMany({
     where: { accountId },
@@ -463,7 +489,7 @@ export async function renameCustomColumn(userId, accountId, oldName, newName) {
   await prisma.$transaction(
     trades.map((t) => {
       const next = { ...sanitizeDynamic(t.dynamic) };
-      if (oldName in next) {
+      if (Object.hasOwn(next, oldName)) {
         next[newName] = next[oldName];
         delete next[oldName];
       }
@@ -489,8 +515,8 @@ export async function renameColumnValue(
   if (!columnName || !String(columnName).trim()) {
     throw new HttpError(400, 'columnName is required');
   }
-  if (RESERVED.has(columnName)) {
-    throw new HttpError(400, `"${columnName}" is a reserved column name`);
+  if (isUnsafeDynamicKey(columnName)) {
+    throw new HttpError(400, `"${columnName}" is a reserved or invalid column name`);
   }
   if (typeof oldValue !== 'string' || !oldValue.trim()) {
     throw new HttpError(400, 'oldValue is required and must be a non-empty string');
@@ -576,8 +602,8 @@ export async function clearColumnValue(
   if (!columnName || !String(columnName).trim()) {
     throw new HttpError(400, 'columnName is required');
   }
-  if (RESERVED.has(columnName)) {
-    throw new HttpError(400, `"${columnName}" is a reserved column name`);
+  if (isUnsafeDynamicKey(columnName)) {
+    throw new HttpError(400, `"${columnName}" is a reserved or invalid column name`);
   }
   if (typeof value !== 'string' || !value.trim()) {
     throw new HttpError(400, 'value is required and must be a non-empty string');

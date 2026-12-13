@@ -1,5 +1,7 @@
 import { Router } from 'express';
 import { getVersion, getChangelog, getSystemStatus } from '../controllers/version.controller.js';
+import { requireAuth } from '../middleware/auth.js';
+import { requireAdmin } from '../middleware/admin.js';
 import { authRoutes } from './auth.routes.js';
 import { accountsRoutes } from './accounts.routes.js';
 import { tradesRoutes } from './trades.routes.js';
@@ -24,8 +26,8 @@ export const apiRouter = Router();
 apiRouter.get('/health', (_req, res) =>
   res.json({ ok: true, ts: Date.now() }));
 
-// Observability endpoint - Prometheus metrics
-apiRouter.get('/metrics', async (_req, res) => {
+// Observability endpoint - Prometheus metrics (admin-only)
+apiRouter.get('/metrics', requireAuth, requireAdmin, async (_req, res) => {
   res.set('Content-Type', 'text/plain; charset=utf-8');
   res.end(await getMetrics());
 });

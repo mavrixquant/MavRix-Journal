@@ -1,11 +1,11 @@
 import { Router } from 'express';
-import { requireAuth } from '../middleware/auth.js';
+import { requireAuth, requireVerified } from '../middleware/auth.js';
 import { rateLimit } from '../lib/rateLimit.js';
 import * as ctrl from '../controllers/bugReport.controller.js';
 
 export const bugReportRoutes = Router();
 
-bugReportRoutes.use(requireAuth);
+bugReportRoutes.use(requireAuth, requireVerified);
 
 const submitLimiter = rateLimit({
   windowMs: 60 * 60 * 1000,

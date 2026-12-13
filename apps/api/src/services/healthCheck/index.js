@@ -88,11 +88,17 @@ export function startHealthCheck({ phases, requestedBy }) {
   );
   const run = createRun({ phases: selected, requestedBy });
 
-  beginHealthCheckMode(run.id);
+  const healthCheckToken = beginHealthCheckMode(run.id);
 
   (async () => {
     const baseUrl = `http://127.0.0.1:${env.port}`;
-    const runner = createRunner({ run, baseUrl, adminId: requestedBy, prisma });
+    const runner = createRunner({
+      run,
+      baseUrl,
+      adminId: requestedBy,
+      prisma,
+      healthCheckToken,
+    });
 
     const admin = await prisma.user.findUnique({
       where: { id: requestedBy },

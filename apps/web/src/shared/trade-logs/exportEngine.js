@@ -1,4 +1,4 @@
-import * as XLSX from 'xlsx';
+import ExcelJS from 'exceljs';
 import { getBehaviorTagMeta } from '@mavrix/shared';
 
 const RESERVED_TRADE_FIELDS = new Set([
@@ -301,7 +301,7 @@ export function buildExportFileName({ account, scope = 'filtered', format = 'csv
   return `${safeName}-${scope}-${date}.${ext}`;
 }
 
-export function exportTradesFile({
+export async function exportTradesFile({
   trades,
   account,
   userTagMap = {},
@@ -328,19 +328,34 @@ export function exportTradesFile({
         return str;
       })
     );
-    const aoa = [headers, ...dataRows];
-    const ws = XLSX.utils.aoa_to_sheet(aoa);
-    ws['!cols'] = headers.map((h, colIdx) => {
+
+    const wb = new ExcelJS.Workbook();
+    const ws = wb.addWorksheet('Trades');
+    ws.addRow(headers);
+    for (const row of dataRows) {
+      ws.addRow(row);
+    }
+    headers.forEach((h, colIdx) => {
       let maxLen = String(h).length;
-      for (let r = 1; r < Math.min(aoa.length, 200); r++) {
-        const len = String(aoa[r][colIdx] ?? '').length;
+      for (let r = 0; r < Math.min(dataRows.length, 200); r++) {
+        const len = String(dataRows[r][colIdx] ?? '').length;
         if (len > maxLen) maxLen = len;
       }
-      return { wch: Math.min(48, Math.max(11, maxLen + 3)) };
+      ws.getColumn(colIdx + 1).width = Math.min(48, Math.max(11, maxLen + 3));
     });
-    const wb = XLSX.utils.book_new();
-    XLSX.utils.book_append_sheet(wb, ws, 'Trades');
-    XLSX.writeFile(wb, fileName);
+
+    const buffer = await wb.xlsx.writeBuffer();
+    const blob = new Blob([buffer], {
+      type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+    });
+    const url = URL.createObjectURL(blob);
+    const anchor = document.createElement('a');
+    anchor.href = url;
+    anchor.download = fileName;
+    document.body.appendChild(anchor);
+    anchor.click();
+    document.body.removeChild(anchor);
+    URL.revokeObjectURL(url);
     return { fileName, rowCount: trades.length, columnCount: columns.length };
   }
 

@@ -15,6 +15,19 @@ import { isHealthCheckActive } from '../lib/healthCheckMode.js';
 
 const VALID_IMPACTS = ['high', 'medium', 'low'];
 
+function sanitizeHttpUrl(raw) {
+  if (!raw) return null;
+  try {
+    const u = new URL(String(raw).trim());
+    if (u.protocol === 'http:' || u.protocol === 'https:') {
+      return u.toString();
+    }
+  } catch {
+    // Ignore invalid URLs
+  }
+  return null;
+}
+
 function buildWhere({ q, currency, impact, from, to } = {}) {
   const where = {};
 
@@ -241,7 +254,7 @@ export async function importEvents(actor, { rows, mode = 'merge' } = {}) {
           r.revisedPrevious != null && r.revisedPrevious !== '' ? String(r.revisedPrevious) : null,
         revision: Number.isFinite(Number(r.revision)) ? Number(r.revision) : null,
         timeMode: r.timeMode ? String(r.timeMode) : null,
-        sourceUrl: r.sourceUrl ? String(r.sourceUrl) : null,
+        sourceUrl: sanitizeHttpUrl(r.sourceUrl),
         source: String(r.source || 'import'),
       });
     } catch (err) {

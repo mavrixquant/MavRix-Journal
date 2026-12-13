@@ -26,20 +26,7 @@ import { HttpError } from './error.js';
 
 const SAFE_METHODS = new Set(['GET', 'HEAD', 'OPTIONS']);
 
-const allowedOrigins = (() => {
-  const list = new Set();
-  const add = (value) => {
-    if (!value) return;
-    for (const part of String(value).split(',')) {
-      const trimmed = part.trim();
-      if (trimmed) list.add(trimmed.replace(/\/+$/, ''));
-    }
-  };
-  add(env.clientOrigin);
-  // Optional comma-separated extra origins for multi-host deployments.
-  add(process.env.CLIENT_ORIGINS);
-  return list;
-})();
+const allowedOrigins = new Set(env.allowedOrigins);
 
 function originOf(req) {
   const origin = req.get?.('origin');

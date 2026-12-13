@@ -1188,7 +1188,7 @@ export default function TradeLogsView({
           </div>
 
           <div className="jm-actions">
-            <button type="button" className="jm-btn" onClick={() => downloadTradeTemplate({ account: selectedAccount })} title="Download .xlsx template">
+            <button type="button" className="jm-btn" onClick={() => downloadTradeTemplate({ account: selectedAccount }).catch((e) => toast.error(e?.message || 'Failed to download template'))} title="Download .xlsx template">
               <FaDownload size={11} /> <span>Template</span>
             </button>
             <button type="button" className="jm-btn" onClick={() => setColumnsOpen(true)} title="Manage custom columns">

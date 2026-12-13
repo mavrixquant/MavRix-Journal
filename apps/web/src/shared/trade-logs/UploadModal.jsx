@@ -1297,13 +1297,13 @@ export default function UploadModal({
                     {sourceData ? `Loaded: ${sourceData.fileName}` : 'Drop a CSV, TSV, or Excel file here, or click to browse'}
                   </div>
                   <div className="upl-drop-sub">
-                    Supports .csv, .tsv, .txt, .xlsx, and .xls exports from TradingView, MetaTrader 4/5, NinjaTrader, Tradovate, ThinkorSwim, Interactive Brokers, or custom spreadsheets.
+                    Supports .csv, .tsv, .txt, and .xlsx exports from TradingView, MetaTrader 4/5, NinjaTrader, Tradovate, ThinkorSwim, Interactive Brokers, or custom spreadsheets (max 10 MB).
                   </div>
                   <input
                     id="upl-universal-file"
                     ref={fileInputRef}
                     type="file"
-                    accept=".csv,.tsv,.txt,.xlsx,.xls,.xlsm,.ods"
+                    accept=".csv,.tsv,.txt,.xlsx,.xlsm"
                     style={{ display: 'none' }}
                     onChange={(e) => {
                       const f = e.target.files?.[0];
@@ -1424,14 +1424,14 @@ export default function UploadModal({
                     <button
                       type="button"
                       className="upl-btn upl-btn-sm"
-                      onClick={() => downloadTradeTemplate({ account, format: 'csv' })}
+                      onClick={() => downloadTradeTemplate({ account, format: 'csv' }).catch((e) => toast.error(e?.message || 'Failed to download template'))}
                     >
                       <FaFileCsv size={12} /> CSV Template
                     </button>
                     <button
                       type="button"
                       className="upl-btn upl-btn-sm"
-                      onClick={() => downloadTradeTemplate({ account, format: 'xlsx' })}
+                      onClick={() => downloadTradeTemplate({ account, format: 'xlsx' }).catch((e) => toast.error(e?.message || 'Failed to download template'))}
                     >
                       <FaFileExcel size={12} /> Excel Template
                     </button>
