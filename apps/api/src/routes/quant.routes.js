@@ -96,6 +96,17 @@ quantRoutes.get('/regimes', requirePro, async (req, res, next) => {
   }
 });
 
+// Free + Pro: Automated Live FX Currency Strength
+quantRoutes.get('/fx-strength', async (req, res, next) => {
+  try {
+    const forceRefresh = req.query.refresh === '1';
+    const data = await quantService.getLiveFxStrength({ forceRefresh });
+    res.json(data);
+  } catch (e) {
+    next(e);
+  }
+});
+
 quantRoutes.get('/correlations', requirePro, async (req, res, next) => {
   try {
     const syms = typeof req.query.symbols === 'string'

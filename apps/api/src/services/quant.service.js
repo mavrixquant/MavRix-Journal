@@ -16,6 +16,10 @@ import {
   detectTiltPatterns,
 } from '@mavrix/shared';
 import { normalizeChartSymbolCandidates } from './proFeatures.service.js';
+import { get as cacheGet, set as cacheSet } from '../lib/marketData/cache.js';
+import { getQuote as getYahooQuote, getBars as getYahooBars } from '../lib/marketData/yahooProvider.js';
+import { getQuote as getBiquoteQuote, getBars as getBiquoteBars } from '../lib/marketData/biquoteProvider.js';
+import { BIQUOTE_SYMBOL_MAP } from '../lib/marketData/symbolMap.js';
 
 async function loadScopedTrades(userId, accountId) {
   let accountIds;
@@ -205,8 +209,167 @@ export async function getRegimeBreakdown(userId, { accountId } = {}) {
   };
 }
 
-// 5. Currency Strength & Cross-Asset Correlation Matrix
+// 5. Automated Live FX Currency Strength & Cross-Asset Correlation Matrix
+const FX_BASKET_PAIRS = [
+  'EURUSD',
+  'GBPUSD',
+  'USDJPY',
+  'AUDUSD',
+  'USDCAD',
+  'USDCHF',
+  'NZDUSD',
+  'EURJPY',
+  'GBPJPY',
+  'EURGBP',
+];
+
 const DEFAULT_CORR_SYMBOLS = ['NQ', 'ES', 'YM', 'CL', 'GC', 'EURUSD', 'GBPUSD', 'USDJPY'];
+
+const MACRO_YAHOO_ALIASES = {
+  NQ: 'NQ=F',
+  MNQ: 'MNQ=F',
+  ES: 'ES=F',
+  MES: 'MES=F',
+  YM: 'YM=F',
+  MYM: 'MYM=F',
+  RTY: 'RTY=F',
+  GC: 'GC=F',
+  MGC: 'MGC=F',
+  CL: 'CL=F',
+  MCL: 'MCL=F',
+  SI: 'SI=F',
+  ZB: 'ZB=F',
+  DXY: 'DX-Y.NYB',
+  BTCUSD: 'BTC-USD',
+  ETHUSD: 'ETH-USD',
+  SOLUSD: 'SOL-USD',
+  EURUSD: 'EURUSD=X',
+  GBPUSD: 'GBPUSD=X',
+  USDJPY: 'USDJPY=X',
+  AUDUSD: 'AUDUSD=X',
+  USDCAD: 'USDCAD=X',
+  USDCHF: 'USDCHF=X',
+  NZDUSD: 'NZDUSD=X',
+  EURJPY: 'EURJPY=X',
+  GBPJPY: 'GBPJPY=X',
+  EURGBP: 'EURGBP=X',
+};
+
+async function fetchLiveFxPairQuote(pair) {
+  let quote;
+  let provider = null;
+  try {
+    quote = await getBiquoteQuote(pair);
+    if (quote && quote.price != null) provider = 'Biquote';
+  } catch {
+    quote = null;
+  }
+
+  if (!quote || quote.changePct == null) {
+    try {
+      const yq = await getYahooQuote(`${pair}=X`);
+      if (yq && yq.price != null) {
+        quote = yq;
+        provider = 'Yahoo';
+      }
+    } catch {
+      // ignore
+    }
+  }
+
+  if (quote && Number.isFinite(Number(quote.changePct))) {
+    return {
+      pair,
+      price: quote.price != null ? Number(quote.price) : null,
+      changePct: Number(quote.changePct),
+      provider,
+    };
+  }
+
+  // Fallback to DB 1d MarketBar latest two closes
+  try {
+    const bars = await prisma.marketBar.findMany({
+      where: { symbol: pair, interval: '1d' },
+      orderBy: { time: 'desc' },
+      take: 2,
+    });
+    if (bars.length >= 2 && bars[1].close > 0) {
+      return {
+        pair,
+        price: Number(bars[0].close),
+        changePct: Number((((bars[0].close - bars[1].close) / bars[1].close) * 100).toFixed(3)),
+        provider: 'MarketBar',
+      };
+    }
+  } catch {
+    // ignore
+  }
+
+  return null;
+}
+
+export async function getLiveFxStrength({ forceRefresh = false } = {}) {
+  const cacheKey = 'quant:fx-strength:v1';
+  if (!forceRefresh) {
+    const cached = cacheGet(cacheKey);
+    if (cached) return cached;
+  }
+
+  const results = await Promise.all(FX_BASKET_PAIRS.map((pair) => fetchLiveFxPairQuote(pair)));
+  const pairs = results.filter(Boolean);
+  const liveCount = pairs.filter((p) => p.provider === 'Biquote' || p.provider === 'Yahoo').length;
+  const dbCount = pairs.filter((p) => p.provider === 'MarketBar').length;
+
+  const payload = {
+    source: liveCount > 0 ? 'live' : dbCount > 0 ? 'market_bars' : 'unavailable',
+    updatedAt: new Date().toISOString(),
+    pairs,
+    currencyStrength: computeCurrencyStrength(pairs),
+  };
+
+  if (pairs.length > 0) {
+    cacheSet(cacheKey, payload, 60_000);
+  }
+  return payload;
+}
+
+async function fetchLiveDailyCloses(sym, lookbackDays) {
+  const range = lookbackDays > 90 ? '6mo' : '3mo';
+  const cacheKey = `quant:macro-daily:${sym}:${range}`;
+  const cached = cacheGet(cacheKey);
+  if (cached) return cached;
+
+  let closes = [];
+  const ySym = MACRO_YAHOO_ALIASES[sym] || (sym.length <= 5 ? sym : null);
+
+  if (BIQUOTE_SYMBOL_MAP[sym]) {
+    try {
+      const from = new Date(Date.now() - Math.max(30, lookbackDays + 15) * 86_400_000);
+      const bars = await getBiquoteBars(BIQUOTE_SYMBOL_MAP[sym], '1d', { from, to: new Date() });
+      if (bars.length >= 5) {
+        closes = bars.map((b) => Number(b.close)).filter(Number.isFinite);
+      }
+    } catch {
+      // fall through to Yahoo
+    }
+  }
+
+  if (closes.length < 5 && ySym) {
+    try {
+      const bars = await getYahooBars(ySym, '1d', { range });
+      if (bars.length >= 5) {
+        closes = bars.map((b) => Number(b.close)).filter(Number.isFinite);
+      }
+    } catch {
+      // ignore
+    }
+  }
+
+  if (closes.length >= 5) {
+    cacheSet(cacheKey, closes, 15 * 60_000);
+  }
+  return closes;
+}
 
 export async function getMacroCorrelations(symbols = DEFAULT_CORR_SYMBOLS, lookbackDays = 60) {
   const cleanSyms = (Array.isArray(symbols) ? symbols : DEFAULT_CORR_SYMBOLS)
@@ -214,34 +377,51 @@ export async function getMacroCorrelations(symbols = DEFAULT_CORR_SYMBOLS, lookb
     .filter(Boolean)
     .slice(0, 12);
 
-  const from = new Date(Date.now() - Math.max(14, Math.min(365, Number(lookbackDays) || 60)) * 86_400_000);
+  const days = Math.max(14, Math.min(365, Number(lookbackDays) || 60));
+  const from = new Date(Date.now() - days * 86_400_000);
   const seriesMap = {};
   const pairChanges = [];
 
-  for (const sym of cleanSyms) {
-    const candidates = normalizeChartSymbolCandidates(sym);
-    let bars = [];
-    for (const c of candidates) {
-      bars = await prisma.marketBar.findMany({
-        where: { symbol: c, interval: '1d', time: { gte: from } },
-        orderBy: { time: 'asc' },
-        take: 180,
-      });
-      if (bars.length >= 5) break;
-    }
-    if (bars.length >= 5) {
-      seriesMap[sym] = bars.map((b) => b.close);
-      const last = bars[bars.length - 1].close;
-      const prev = bars[bars.length - 2].close;
-      if (/^[A-Z]{6}$/.test(sym) && prev > 0) {
-        pairChanges.push({ pair: sym, changePct: ((last - prev) / prev) * 100 });
+  await Promise.all(
+    cleanSyms.map(async (sym) => {
+      const candidates = normalizeChartSymbolCandidates(sym);
+      let closes = [];
+      for (const c of candidates) {
+        const bars = await prisma.marketBar.findMany({
+          where: { symbol: c, interval: '1d', time: { gte: from } },
+          orderBy: { time: 'asc' },
+          take: 180,
+        });
+        if (bars.length >= 5) {
+          closes = bars.map((b) => Number(b.close)).filter(Number.isFinite);
+          break;
+        }
       }
-    }
+
+      if (closes.length < 5) {
+        closes = await fetchLiveDailyCloses(sym, days);
+      }
+
+      if (closes.length >= 5) {
+        seriesMap[sym] = closes.slice(-Math.max(10, days));
+        const last = closes[closes.length - 1];
+        const prev = closes[closes.length - 2];
+        if (/^[A-Z]{6}$/.test(sym) && prev > 0) {
+          pairChanges.push({ pair: sym, changePct: ((last - prev) / prev) * 100 });
+        }
+      }
+    })
+  );
+
+  // Preserve requested symbol order
+  const orderedSeriesMap = {};
+  for (const sym of cleanSyms) {
+    if (seriesMap[sym]) orderedSeriesMap[sym] = seriesMap[sym];
   }
 
   return {
-    symbolsAvailable: Object.keys(seriesMap),
-    correlation: computeCorrelationMatrix(seriesMap),
+    symbolsAvailable: Object.keys(orderedSeriesMap),
+    correlation: computeCorrelationMatrix(orderedSeriesMap),
     currencyStrength: computeCurrencyStrength(pairChanges),
   };
 }

@@ -378,6 +378,21 @@ export function useMarketRegimes({ accountId, enabled = true } = {}) {
   });
 }
 
+export async function getLiveFxStrength({ refresh = false } = {}) {
+  const qs = refresh ? '?refresh=1' : '';
+  return apiJson(`/api/quant/fx-strength${qs}`);
+}
+
+export function useLiveFxStrength({ enabled = true } = {}) {
+  return useQuery({
+    queryKey: ['quant', 'fx-strength'],
+    queryFn: () => getLiveFxStrength(),
+    enabled,
+    staleTime: 60_000,
+    refetchInterval: 60_000,
+  });
+}
+
 export function useMacroCorrelations({ symbols, lookbackDays = 60, enabled = true } = {}) {
   const params = new URLSearchParams({ lookbackDays: String(lookbackDays) });
   if (Array.isArray(symbols) && symbols.length > 0) params.set('symbols', symbols.join(','));
