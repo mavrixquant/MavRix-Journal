@@ -48,8 +48,42 @@ const TRADE_SELECT = {
   customTagIds: true,
   playbookChecks: true,
   notes: true,
+  source: true,
   strategy: { select: { name: true, playbook: true } },
 };
+
+function computeMonthlyHeatmapAndVerified(trades = [], hideAmounts = false) {
+  const byMonth = new Map();
+  let brokerSyncedCount = 0;
+  for (const t of trades) {
+    if (t.source === 'broker_sync') brokerSyncedCount += 1;
+    const ym = String(t.date || '').slice(0, 7);
+    if (!/^\d{4}-\d{2}$/.test(ym)) continue;
+    const net = (Number(t.pnl) || 0) - Math.max(0, Number(t.commission) || 0);
+    const cur = byMonth.get(ym) || { ym, netPnl: 0, trades: 0, wins: 0 };
+    cur.trades += 1;
+    if (net > 0) cur.wins += 1;
+    cur.netPnl = Math.round((cur.netPnl + net) * 100) / 100;
+    byMonth.set(ym, cur);
+  }
+  const monthlyHeatmap = [...byMonth.values()]
+    .sort((a, b) => a.ym.localeCompare(b.ym))
+    .map((m) => ({
+      ym: m.ym,
+      trades: m.trades,
+      winRatePct: m.trades ? Math.round((m.wins / m.trades) * 100) : 0,
+      netPnl: hideAmounts ? null : m.netPnl,
+      positive: m.netPnl >= 0,
+    }));
+
+  const verifiedSeal = trades.length > 0 && brokerSyncedCount === trades.length;
+  return {
+    monthlyHeatmap,
+    verifiedSeal,
+    brokerSyncedCount,
+    totalCount: trades.length,
+  };
+}
 
 function cleanTradeIdList(tradeIds) {
   if (!Array.isArray(tradeIds)) return [];
@@ -214,7 +248,7 @@ export async function getPreviewReport(userId, opts = {}) {
     cfg.tradeIds
   );
 
-  return buildReportCardPayload({
+  const report = buildReportCardPayload({
     user,
     account,
     accounts,
@@ -232,6 +266,17 @@ export async function getPreviewReport(userId, opts = {}) {
     snapshotOnly: cfg.snapshotOnly,
     title: cfg.title,
   });
+
+  const extra = computeMonthlyHeatmapAndVerified(trades, cfg.hideAmounts);
+  return {
+    ...report,
+    tearSheet: {
+      verifiedSeal: extra.verifiedSeal,
+      brokerSyncedCount: extra.brokerSyncedCount,
+      totalCount: extra.totalCount,
+      monthlyHeatmap: opts.includeHeatmap !== false ? extra.monthlyHeatmap : [],
+    },
+  };
 }
 
 function serializeShareRow(row) {
@@ -255,6 +300,10 @@ function serializeShareRow(row) {
     includeTrades: !!row.includeTrades,
     includeNotes: !!row.includeNotes,
     snapshotOnly: !!row.snapshotOnly,
+    verifiedSeal: !!row.verifiedSeal,
+    mentorEnabled: !!row.mentorEnabled,
+    includeHeatmap: row.includeHeatmap !== false,
+    expiresAt: row.expiresAt || null,
     viewCount: row.viewCount ?? 0,
     createdAt: row.createdAt,
     updatedAt: row.updatedAt,
@@ -304,6 +353,24 @@ export async function createShareLink(userId, opts = {}) {
     title: cfg.title,
   });
 
+  const extra = computeMonthlyHeatmapAndVerified(trades, cfg.hideAmounts);
+  const mentorEnabled = Boolean(opts.mentorEnabled);
+  const includeHeatmap = opts.includeHeatmap !== false;
+  const expiresAt = opts.expiresInDays && Number(opts.expiresInDays) > 0
+    ? new Date(Date.now() + Number(opts.expiresInDays) * 86_400_000)
+    : null;
+
+  const enrichedReport = {
+    ...report,
+    tearSheet: {
+      verifiedSeal: extra.verifiedSeal,
+      brokerSyncedCount: extra.brokerSyncedCount,
+      totalCount: extra.totalCount,
+      monthlyHeatmap: includeHeatmap ? extra.monthlyHeatmap : [],
+      mentorEnabled,
+    },
+  };
+
   const token = crypto.randomBytes(24).toString('base64url');
 
   const created = await prisma.sharedReport.create({
@@ -322,7 +389,11 @@ export async function createShareLink(userId, opts = {}) {
       includeTrades: cfg.includeTrades,
       includeNotes: cfg.includeNotes,
       snapshotOnly: cfg.snapshotOnly,
-      snapshot: report,
+      verifiedSeal: extra.verifiedSeal,
+      mentorEnabled,
+      includeHeatmap,
+      expiresAt,
+      snapshot: enrichedReport,
     },
     include: {
       account: { select: { id: true, name: true, type: true } },
@@ -331,7 +402,7 @@ export async function createShareLink(userId, opts = {}) {
 
   return {
     share: serializeShareRow(created),
-    report,
+    report: enrichedReport,
   };
 }
 
@@ -402,6 +473,9 @@ export async function getPublicReportByToken(token) {
 
   if (!record || record.revokedAt || !record.user || record.user.isBanned) {
     throw new HttpError(404, 'Report card not found or link has been revoked');
+  }
+  if (record.expiresAt && new Date(record.expiresAt).getTime() < Date.now()) {
+    throw new HttpError(404, 'This tearsheet link has expired');
   }
 
   const shareType = normalizeShareType(record.shareType);
@@ -506,12 +580,154 @@ export async function getPublicReportByToken(token) {
   return {
     report: {
       ...report,
+      tearSheet: report.tearSheet || {
+        verifiedSeal: Boolean(record.verifiedSeal),
+        mentorEnabled: Boolean(record.mentorEnabled),
+        monthlyHeatmap: [],
+      },
       share: {
         token: record.token,
         shareType,
+        verifiedSeal: Boolean(record.verifiedSeal),
+        mentorEnabled: Boolean(record.mentorEnabled),
+        expiresAt: record.expiresAt || null,
         createdAt: record.createdAt,
         viewCount: (record.viewCount ?? 0) + 1,
       },
     },
   };
 }
+
+export async function getPublicTearSheetByHandle(rawHandle) {
+  const handle = String(rawHandle || '').trim().toLowerCase();
+  if (!/^[a-z0-9_]{3,30}$/.test(handle)) {
+    throw new HttpError(404, 'Tearsheet not found');
+  }
+
+  const user = await prisma.user.findUnique({
+    where: { username: handle },
+    select: { id: true, isBanned: true },
+  });
+  if (!user || user.isBanned) throw new HttpError(404, 'Tearsheet not found');
+
+  const latestShare = await prisma.sharedReport.findFirst({
+    where: {
+      userId: user.id,
+      revokedAt: null,
+      shareType: 'performance',
+      OR: [{ expiresAt: null }, { expiresAt: { gt: new Date() } }],
+    },
+    orderBy: [{ verifiedSeal: 'desc' }, { createdAt: 'desc' }],
+    select: { token: true },
+  });
+
+  if (!latestShare) {
+    throw new HttpError(404, 'No active public tearsheet published for this handle');
+  }
+  return getPublicReportByToken(latestShare.token);
+}
+
+// ---------------------------------------------------------------------------
+// Mentor Annotation Mode (Owner + Optional Public Mentor Link Annotations)
+// ---------------------------------------------------------------------------
+export async function listPublicReportAnnotations(token) {
+  if (typeof token !== 'string' || !TOKEN_RE.test(token)) {
+    throw new HttpError(404, 'Report not found');
+  }
+  const report = await prisma.sharedReport.findUnique({
+    where: { token },
+    select: { id: true, revokedAt: true, expiresAt: true, mentorEnabled: true },
+  });
+  if (!report || report.revokedAt || (report.expiresAt && new Date(report.expiresAt) < new Date())) {
+    throw new HttpError(404, 'Report not found or expired');
+  }
+  if (!report.mentorEnabled) return { annotations: [], mentorEnabled: false };
+
+  const annotations = await prisma.tradeAnnotation.findMany({
+    where: { sharedReportId: report.id },
+    orderBy: { createdAt: 'asc' },
+    take: 100,
+  });
+  return { annotations, mentorEnabled: true };
+}
+
+export async function createPublicReportAnnotation(token, payload) {
+  if (typeof token !== 'string' || !TOKEN_RE.test(token)) {
+    throw new HttpError(404, 'Report not found');
+  }
+  const report = await prisma.sharedReport.findUnique({
+    where: { token },
+    select: { id: true, userId: true, revokedAt: true, expiresAt: true, mentorEnabled: true },
+  });
+  if (!report || report.revokedAt || (report.expiresAt && new Date(report.expiresAt) < new Date())) {
+    throw new HttpError(404, 'Report not found or expired');
+  }
+  if (!report.mentorEnabled) {
+    throw new HttpError(403, 'Mentor annotations are disabled for this tearsheet');
+  }
+
+  const trade = await prisma.trade.findFirst({
+    where: { id: payload.tradeId, account: { userId: report.userId } },
+    select: { id: true },
+  });
+  if (!trade) throw new HttpError(404, 'Trade not found on this report');
+
+  const count = await prisma.tradeAnnotation.count({ where: { sharedReportId: report.id } });
+  if (count >= 100) throw new HttpError(400, 'Annotation limit reached for this report');
+
+  return prisma.tradeAnnotation.create({
+    data: {
+      tradeId: trade.id,
+      sharedReportId: report.id,
+      authorName: payload.authorName,
+      comment: payload.comment,
+      pinTimestamp: payload.pinTimestamp || null,
+    },
+  });
+}
+
+export async function listTradeAnnotationsForOwner(userId, tradeId) {
+  const trade = await prisma.trade.findFirst({
+    where: { id: tradeId, account: { userId } },
+    select: { id: true },
+  });
+  if (!trade) throw new HttpError(404, 'Trade not found');
+
+  return prisma.tradeAnnotation.findMany({
+    where: { tradeId },
+    orderBy: { createdAt: 'asc' },
+    take: 100,
+  });
+}
+
+export async function createTradeAnnotationForOwner(userId, tradeId, payload) {
+  const trade = await prisma.trade.findFirst({
+    where: { id: tradeId, account: { userId } },
+    select: { id: true },
+  });
+  if (!trade) throw new HttpError(404, 'Trade not found');
+
+  return prisma.tradeAnnotation.create({
+    data: {
+      tradeId: trade.id,
+      userId,
+      authorName: payload.authorName,
+      comment: payload.comment,
+      pinTimestamp: payload.pinTimestamp || null,
+    },
+  });
+}
+
+export async function deleteTradeAnnotationForOwner(userId, annotationId) {
+  const row = await prisma.tradeAnnotation.findFirst({
+    where: {
+      id: annotationId,
+      trade: { account: { userId } },
+    },
+    select: { id: true },
+  });
+  if (!row) throw new HttpError(404, 'Annotation not found');
+  await prisma.tradeAnnotation.delete({ where: { id: annotationId } });
+  return { ok: true };
+}
+

@@ -7,14 +7,17 @@ import { queryClient } from '@/shared/api/queryClient';
 import { useJournalTrades } from '@/shared/api/journalTrades';
 import { useGexDay, useGexDays } from '@/shared/api/gex';
 import { useNotebookEntry } from '@/shared/api/notebook';
-import { getUserChartDrawings, saveUserChartDrawings } from '@/shared/api/proFeatures';
-import { GEX_SYMBOLS, parseGexString } from '@mavrix/shared';
+import { getUserChartDrawings, saveUserChartDrawings, useSessionLevels } from '@/shared/api/proFeatures';
+import { GEX_SYMBOLS, parseGexString, computeSessionLevelsFromBars } from '@mavrix/shared';
 import { getTimezoneOffsetSeconds, toDisplaySeconds, tradeTimeToUtcSeconds } from '@/shared/trading/tradeTime';
 import { dayKey, resolveTimezone } from '@/shared/format/datetime';
 import { useSettings } from '@/app/layout/Settings/SettingsProvider';
+import { useAuth } from '@/app/providers/AuthProvider';
+import { isProUser } from '@/features/plan/PlanGate';
 import { useDashboardAccount } from '@/app/providers/useDashboardAccount';
 import { usePageHeader } from '@/app/layout/PageHeaderProvider';
 import { showUndoToast } from '@/shared/lib/undo';
+import { toast } from 'sonner';
 
 import CandlestickChart from './components/CandlestickChart';
 import { MultiChartGrid } from './components/MultiChartGrid';
@@ -122,6 +125,8 @@ function formatChartTime(t, interval, tz) {
 export default function MarketChartPage() {
   const [searchParams, setSearchParams] = useSearchParams();
   const { settings } = useSettings();
+  const { user } = useAuth();
+  const isPro = isProUser(user);
   const { accountId } = useDashboardAccount();
   const chartRef = useRef(null);
   const rootRef = useRef(null);
@@ -145,6 +150,11 @@ export default function MarketChartPage() {
   const [showTrades, setShowTrades] = useState(prefs.showTrades !== false);
   const [showLabels, setShowLabels] = useState(!!prefs.showLabels);
   const [showNotebookLevels, setShowNotebookLevels] = useState(prefs.showNotebookLevels !== false);
+  const [showVpvr, setShowVpvr] = useState(!!prefs.showVpvr);
+  const [showTpo, setShowTpo] = useState(!!prefs.showTpo);
+  const [showSessionLevels, setShowSessionLevels] = useState(!!prefs.showSessionLevels);
+  const [showKillzones, setShowKillzones] = useState(!!prefs.showKillzones);
+  const [anchoredVwapTime, setAnchoredVwapTime] = useState(null);
   // Multi-chart sync preferences
   const [syncCrosshair, setSyncCrosshair] = useState(true);
   const [syncSymbol, setSyncSymbol] = useState(false);
@@ -153,8 +163,9 @@ export default function MarketChartPage() {
     writeJson(PREF_KEY, {
       chartType, log: logScale, magnet, gridMode, indicators, panelOpen, panelTab,
       drawColor, showTrades, showLabels, showNotebookLevels,
+      showVpvr, showTpo, showSessionLevels, showKillzones,
     });
-  }, [chartType, logScale, magnet, gridMode, indicators, panelOpen, panelTab, drawColor, showTrades, showLabels, showNotebookLevels]);
+  }, [chartType, logScale, magnet, gridMode, indicators, panelOpen, panelTab, drawColor, showTrades, showLabels, showNotebookLevels, showVpvr, showTpo, showSessionLevels, showKillzones]);
 
   /* ----------------------------------- UI state ----------------------------------- */
   const [drawer, setDrawer] = useState(false);
@@ -422,6 +433,18 @@ export default function MarketChartPage() {
       .filter((lvl) => Number.isFinite(lvl.price) && lvl.price > 0 && (!lvl.symbol || lvl.symbol === symbol));
   }, [todayNotebook, symbol]);
 
+  /* ---------------------------- Auto Session Levels (ORB/IB/ONH/PDH) ---------------------------- */
+  const sessionLevelsQuery = useSessionLevels({
+    symbol,
+    orbMinutes: 15,
+    enabled: Boolean(showSessionLevels && symbol && isPro),
+  });
+  const localSessionLevels = useMemo(() => {
+    if (!showSessionLevels || bars.length < 4 || interval === '1d') return null;
+    return computeSessionLevelsFromBars(bars, { orbMinutes: 15 });
+  }, [showSessionLevels, bars, interval]);
+  const activeSessionLevels = sessionLevelsQuery.data?.levels || localSessionLevels;
+
   /* ------------------------ journal trades -> boxes, markers, list ------------------------ */
   const journalResult = useJournalTrades({ accountId });
   const journal = journalResult?.trades || EMPTY;
@@ -612,6 +635,36 @@ export default function MarketChartPage() {
             showNotebookLevels={showNotebookLevels}
             onToggleNotebookLevels={() => setShowNotebookLevels((v) => !v)}
             notebookLevelCount={notebookLevels.length}
+            showVpvr={showVpvr}
+            onToggleVpvr={() => {
+              if (!isPro) { toast.info('Visible Range Volume Profile (VPVR) is included with MavRix Pro.'); return; }
+              setShowVpvr((v) => !v);
+            }}
+            showTpo={showTpo}
+            onToggleTpo={() => {
+              if (!isPro) { toast.info('Market Profile (30m TPO) is included with MavRix Pro.'); return; }
+              setShowTpo((v) => !v);
+            }}
+            showSessionLevels={showSessionLevels}
+            onToggleSessionLevels={() => {
+              if (!isPro) { toast.info('Auto Session Levels (ORB, IB, ONH/ONL, PDH/PDL) are included with MavRix Pro.'); return; }
+              setShowSessionLevels((v) => !v);
+            }}
+            showKillzones={showKillzones}
+            onToggleKillzones={() => setShowKillzones((v) => !v)}
+            anchoredVwapActive={anchoredVwapTime != null}
+            anchoredVwapArming={tool === 'avwap'}
+            onToggleAvwap={() => {
+              if (!isPro) { toast.info('Anchored VWAP is included with MavRix Pro.'); return; }
+              if (anchoredVwapTime != null) setAnchoredVwapTime(null);
+              else setTool((cur) => (cur === 'avwap' ? 'cursor' : 'avwap'));
+            }}
+            onCreateAlert={() => {
+              const targetPrice = crosshairOhlc?.close ?? (bars.length ? bars[bars.length - 1].close : undefined);
+              window.dispatchEvent(new CustomEvent('mavrix:open-alert', {
+                detail: { symbol, targetPrice },
+              }));
+            }}
             from={fromParam} to={toParam} presets={PRESETS} activePreset={activePreset} onPreset={applyPreset} onRangeChange={handleRangeChange}
             canUndo={canUndo} onUndo={undo} onScreenshot={() => chartRef.current?.screenshot()}
             onRefresh={handleRefresh} isRefreshing={barsQuery.isFetching && !barsQuery.isFetchingNextPage}
@@ -664,7 +717,42 @@ export default function MarketChartPage() {
                     gexLevels={gexLevels}
                     notebookLevels={notebookLevels}
                     showNotebookLevels={showNotebookLevels}
+                    showVpvr={showVpvr}
+                    showTpo={showTpo}
+                    showKillzones={showKillzones}
+                    showSessionLevels={showSessionLevels}
+                    sessionLevels={activeSessionLevels}
+                    anchoredVwapTime={anchoredVwapTime}
+                    onAnchoredVwapChange={setAnchoredVwapTime}
                   />
+                  {showSessionLevels && activeSessionLevels?.orbStats?.breakoutDays > 0 && (
+                    <div
+                      style={{
+                        position: 'absolute',
+                        bottom: 36,
+                        left: 14,
+                        zIndex: 4,
+                        padding: '4px 10px',
+                        borderRadius: 7,
+                        background: 'rgba(11,13,18,0.88)',
+                        border: '1px solid rgba(255,255,255,0.1)',
+                        fontFamily: "'JetBrains Mono', monospace",
+                        fontSize: 10.5,
+                        color: '#949CAB',
+                        pointerEvents: 'none',
+                      }}
+                    >
+                      15m ORB Continuation:{' '}
+                      <b style={{ color: '#18D49E' }}>
+                        {activeSessionLevels.orbStats.continuationRatePct ?? 0}%
+                      </b>{' '}
+                      · Fakeout:{' '}
+                      <b style={{ color: '#F45866' }}>
+                        {activeSessionLevels.orbStats.fakeoutRatePct ?? 0}%
+                      </b>{' '}
+                      ({activeSessionLevels.orbStats.breakoutDays}d)
+                    </div>
+                  )}
                   {barsQuery.isLoading && bars.length === 0 && <div className="mk-skel" aria-hidden />}
                   {barsQuery.isError && bars.length === 0 && (
                     <div className="mk-state" role="alert">

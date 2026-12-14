@@ -12,6 +12,12 @@ import {
   useTestBrokerConnection,
   useCreateBrokerConnection,
 } from '@/shared/api/brokers';
+import {
+  useCryptoConnections,
+  useCreateCryptoConnection,
+  useSyncCryptoConnection,
+  useDeleteCryptoConnection,
+} from '@/shared/api/proFeatures';
 import { API_BASE_URL } from '@/shared/api/client';
 import './BrokerModal.css';
 
@@ -48,6 +54,19 @@ export default function BrokerConnectModal({
 
   const testMut = useTestBrokerConnection();
   const createMut = useCreateBrokerConnection();
+
+  const [modalMode, setModalMode] = useState('broker'); // 'broker' | 'crypto'
+  const [cryptoExchange, setCryptoExchange] = useState('bybit');
+  const [cryptoLabel, setCryptoLabel] = useState('');
+  const [cryptoApiKey, setCryptoApiKey] = useState('');
+  const [cryptoApiSecret, setCryptoApiSecret] = useState('');
+  const [cryptoPassphrase, setCryptoPassphrase] = useState('');
+  const [cryptoAccountId, setCryptoAccountId] = useState('');
+
+  const { data: cryptoData } = useCryptoConnections({ enabled: isOpen && hasProAccess && modalMode === 'crypto' });
+  const createCryptoMut = useCreateCryptoConnection();
+  const syncCryptoMut = useSyncCryptoConnection();
+  const deleteCryptoMut = useDeleteCryptoConnection();
 
   const [step, setStep] = useState(1);
   const [providerId, setProviderId] = useState('projectx');
@@ -111,7 +130,33 @@ export default function BrokerConnectModal({
 
   if (!isOpen) return null;
 
-  const busy = testMut.isPending || createMut.isPending;
+  const busy = testMut.isPending || createMut.isPending || createCryptoMut.isPending || syncCryptoMut.isPending;
+
+  const cryptoConnections = cryptoData?.connections || [];
+  const liveDemoAccounts = accounts.filter((a) => a.type === 'Live' || a.type === 'Demo');
+
+  const handleSaveCrypto = async (e) => {
+    e.preventDefault();
+    if (busy) return;
+    setError('');
+    try {
+      await createCryptoMut.mutateAsync({
+        exchange: cryptoExchange,
+        label: cryptoLabel.trim() || `${cryptoExchange.toUpperCase()} Main`,
+        apiKey: cryptoApiKey.trim(),
+        apiSecret: cryptoApiSecret.trim(),
+        passphrase: cryptoPassphrase.trim(),
+        accountId: cryptoAccountId || null,
+      });
+      toast.success('Crypto exchange API key encrypted & saved');
+      setCryptoLabel('');
+      setCryptoApiKey('');
+      setCryptoApiSecret('');
+      setCryptoPassphrase('');
+    } catch (err) {
+      setError(err?.message || 'Failed to save crypto exchange connection');
+    }
+  };
 
   const handleTestAndDiscover = async (e) => {
     e.preventDefault();
@@ -292,6 +337,27 @@ export default function BrokerConnectModal({
           </div>
 
           {hasProAccess && (
+            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/[0.06] px-6 py-2.5">
+              <div className="brk-seg">
+                <button
+                  type="button"
+                  className={`brk-seg-btn ${modalMode === 'broker' ? 'active' : ''}`}
+                  onClick={() => setModalMode('broker')}
+                >
+                  Futures / FX Brokers &amp; EA Bridge
+                </button>
+                <button
+                  type="button"
+                  className={`brk-seg-btn ${modalMode === 'crypto' ? 'active' : ''}`}
+                  onClick={() => setModalMode('crypto')}
+                >
+                  Crypto Exchanges (Bybit · Binance · Kraken · Coinbase)
+                </button>
+              </div>
+            </div>
+          )}
+
+          {hasProAccess && modalMode === 'broker' && (
             <div className="brk-stepper" aria-label="Connection setup progress">
               <div className={`brk-step ${step === 1 ? 'is-active' : step > 1 ? 'is-done' : ''}`}>
                 <span className="brk-step-num">{step > 1 ? <FaCheck size={10} /> : '1'}</span>
@@ -329,10 +395,10 @@ export default function BrokerConnectModal({
                 </div>
                 <div>
                   <h3 className="brk-title" style={{ marginBottom: 8 }}>
-                    Direct Broker Auto Sync requires Pro
+                    Direct Broker &amp; Crypto Auto Sync requires Pro
                   </h3>
                   <p className="brk-sub" style={{ maxWidth: 420, margin: '0 auto', lineHeight: 1.6 }}>
-                    Automated broker connections, background fill pairing, and webhook bridges are available on the Pro plan. CSV imports remain free for all accounts.
+                    Automated broker connections, crypto exchange API sync, background fill pairing, and webhook bridges are available on the Pro plan. CSV &amp; HTML imports remain free for all accounts.
                   </p>
                 </div>
               </div>
@@ -344,6 +410,159 @@ export default function BrokerConnectModal({
                 </div>
               </div>
             </>
+          ) : modalMode === 'crypto' ? (
+            <form onSubmit={handleSaveCrypto} style={{ display: 'flex', flexDirection: 'column', flex: 1, minHeight: 0 }}>
+              <div className="brk-body">
+                {error && <div className="brk-error" role="alert">{error}</div>}
+                <div className="brk-grid-2">
+                  <div>
+                    <label className="brk-section-label" htmlFor="brk-crypto-ex">Exchange (Read-Only API)</label>
+                    <select
+                      id="brk-crypto-ex"
+                      className="brk-input brk-select"
+                      value={cryptoExchange}
+                      onChange={(e) => setCryptoExchange(e.target.value)}
+                    >
+                      <option value="bybit">Bybit (V5 Perps / Spot)</option>
+                      <option value="binance">Binance (Futures / Spot)</option>
+                      <option value="kraken">Kraken (Pro / Spot &amp; Futures)</option>
+                      <option value="coinbase">Coinbase Advanced Trade</option>
+                    </select>
+                  </div>
+                  <div>
+                    <label className="brk-section-label" htmlFor="brk-crypto-label">Connection Label</label>
+                    <input
+                      id="brk-crypto-label"
+                      type="text"
+                      className="brk-input"
+                      value={cryptoLabel}
+                      onChange={(e) => setCryptoLabel(e.target.value)}
+                      placeholder="e.g. Bybit Main Perps"
+                      required
+                    />
+                  </div>
+                  <div>
+                    <label className="brk-section-label" htmlFor="brk-crypto-key">API Key (Read-Only)</label>
+                    <input
+                      id="brk-crypto-key"
+                      type="text"
+                      className="brk-input"
+                      value={cryptoApiKey}
+                      onChange={(e) => setCryptoApiKey(e.target.value)}
+                      placeholder="Paste read-only API key"
+                      required
+                    />
+                  </div>
+                  <div>
+                    <label className="brk-section-label" htmlFor="brk-crypto-secret">API Secret</label>
+                    <input
+                      id="brk-crypto-secret"
+                      type="password"
+                      className="brk-input"
+                      value={cryptoApiSecret}
+                      onChange={(e) => setCryptoApiSecret(e.target.value)}
+                      placeholder="Encrypted with AES-256-GCM"
+                      required
+                    />
+                  </div>
+                  <div>
+                    <label className="brk-section-label" htmlFor="brk-crypto-pass">Passphrase (Coinbase optional)</label>
+                    <input
+                      id="brk-crypto-pass"
+                      type="password"
+                      className="brk-input"
+                      value={cryptoPassphrase}
+                      onChange={(e) => setCryptoPassphrase(e.target.value)}
+                      placeholder="Optional"
+                    />
+                  </div>
+                  <div>
+                    <label className="brk-section-label" htmlFor="brk-crypto-acct">Target MavRix Account</label>
+                    <select
+                      id="brk-crypto-acct"
+                      className="brk-input brk-select"
+                      value={cryptoAccountId}
+                      onChange={(e) => setCryptoAccountId(e.target.value)}
+                    >
+                      <option value="">Default / Choose at sync</option>
+                      {liveDemoAccounts.map((a) => (
+                        <option key={a.id} value={a.id}>
+                          {a.name} ({a.type})
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                </div>
+
+                <div className="mt-2">
+                  <span className="brk-section-label">Saved Crypto Exchange Connections ({cryptoConnections.length})</span>
+                  {cryptoConnections.length === 0 ? (
+                    <div className="rounded-lg border border-dashed border-white/10 py-4 text-center text-xs text-[#9098A9]">
+                      No crypto exchange API connections saved yet.
+                    </div>
+                  ) : (
+                    <div className="brk-subacct-list">
+                      {cryptoConnections.map((c) => (
+                        <div key={c.id} className="brk-subacct flex items-center justify-between gap-2">
+                          <div>
+                            <div className="brk-subacct-name">
+                              {c.label} <span className="text-xs font-mono text-[#E4B45A]">({String(c.exchange || '').toUpperCase()})</span>
+                            </div>
+                            <div className="brk-subacct-meta">
+                              {c.lastSyncedAt ? `Last synced: ${new Date(c.lastSyncedAt).toLocaleString()}` : 'Ready to sync'}
+                              {c.lastError ? ` · Error: ${c.lastError}` : ''}
+                            </div>
+                          </div>
+                          <div className="flex items-center gap-2">
+                            <button
+                              type="button"
+                              className="brk-btn"
+                              style={{ height: 30, padding: '0 10px' }}
+                              disabled={syncCryptoMut.isPending}
+                              onClick={async () => {
+                                try {
+                                  const targetId = c.accountId || cryptoAccountId || liveDemoAccounts[0]?.id;
+                                  const res = await syncCryptoMut.mutateAsync({ id: c.id, accountId: targetId });
+                                  toast.success(`Synced ${res?.created ?? 0} crypto executions`);
+                                } catch (err) {
+                                  toast.error(err?.message || 'Crypto sync failed');
+                                }
+                              }}
+                            >
+                              <FaSyncAlt size={11} /> Sync
+                            </button>
+                            <button
+                              type="button"
+                              className="brk-btn"
+                              style={{ height: 30, padding: '0 10px', color: '#F45866' }}
+                              disabled={deleteCryptoMut.isPending}
+                              onClick={() => deleteCryptoMut.mutate(c.id)}
+                            >
+                              Remove
+                            </button>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              </div>
+
+              <div className="brk-foot">
+                <span className="brk-sub" style={{ margin: 0 }}>
+                  Read-only permissions only · Never enable withdrawal rights
+                </span>
+                <div className="brk-foot-actions">
+                  <button type="button" className="brk-btn" onClick={onClose} disabled={busy}>
+                    Close
+                  </button>
+                  <button type="submit" className="brk-btn-primary" disabled={busy}>
+                    <FaPlug size={11} />
+                    {createCryptoMut.isPending ? 'Encrypting…' : 'Save Crypto Exchange'}
+                  </button>
+                </div>
+              </div>
+            </form>
           ) : step === 1 ? (
             <form onSubmit={handleTestAndDiscover} style={{ display: 'flex', flexDirection: 'column', flex: 1, minHeight: 0 }}>
               <div className="brk-body">

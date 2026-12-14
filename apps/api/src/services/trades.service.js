@@ -17,6 +17,7 @@ import {
 import { broadcastToUser } from '../lib/broadcaster.js';
 import { getSettings } from '../lib/settings.js';
 import { evaluateAndPushAccountRiskAlerts } from './proFeatures.service.js';
+import { applyAutoTagsForAccount } from './autoTags.service.js';
 
 const RESERVED = new Set([
   'date',
@@ -295,6 +296,7 @@ export async function createTrade(userId, payload) {
     });
     notify(userId, [['trades', accountId], ['strategies'], ['notebook']]);
     void evaluateAndPushAccountRiskAlerts(userId, accountId).catch(() => {});
+    void applyAutoTagsForAccount(userId, accountId, [t.id]).catch(() => {});
     return serialize(t);
   } catch (err) {
     if (err.code === 'P2002') {
@@ -359,6 +361,7 @@ export async function bulkCreateTrades(userId, { accountId, trades, columnConfig
 
   notify(userId, [['trades', accountId], ['accounts'], ['strategies'], ['notebook']]);
   void evaluateAndPushAccountRiskAlerts(userId, accountId).catch(() => {});
+  void applyAutoTagsForAccount(userId, accountId).catch(() => {});
   return { created: prepared.length };
 }
 

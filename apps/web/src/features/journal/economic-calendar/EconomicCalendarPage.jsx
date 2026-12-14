@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
+import { ShieldAlert, Lock, Activity, X } from 'lucide-react';
 
 import {
   useCalendarEvents,
@@ -7,6 +8,10 @@ import {
 } from '@/shared/api/calendar';
 import { DEFAULT_CALENDAR_CURRENCIES } from '@mavrix/shared';
 import { usePageHeader } from '@/app/layout/PageHeaderProvider';
+import { useAuth } from '@/app/providers/AuthProvider';
+import { useDashboardAccount } from '@/app/providers/useDashboardAccount';
+import { isProUser } from '@/features/plan/PlanGate';
+import { useNewsAudit } from '@/shared/api/proFeatures';
 
 import { useCalendarFilters } from './hooks/useCalendarFilters';
 import CalendarFilters from './components/CalendarFilters';
@@ -284,6 +289,13 @@ function useNow(ms) {
 }
 
 export default function EconomicCalendarPage() {
+  const { user } = useAuth();
+  const isPro = isProUser(user);
+  const { accountId } = useDashboardAccount();
+  const [forensicsOpen, setForensicsOpen] = useState(false);
+
+  const newsAuditQuery = useNewsAudit({ accountId, windowMin: 15, enabled: true });
+
   const filters = useCalendarFilters();
   const meta = useCalendarMeta();
   const currencies = useCalendarCurrencies();
@@ -360,11 +372,43 @@ export default function EconomicCalendarPage() {
 
   usePageHeader({ title: 'Economic Calendar', subtitle: subText });
 
+  const nextBlackout = newsAuditQuery.data?.nextBlackoutEvent;
+  const inBlackoutZone = nextBlackout && Math.abs(nextBlackout.minutesAway) <= 30;
+  const forensics = newsAuditQuery.data?.forensics;
+
   return (
     <>
       <style>{CSS}</style>
       <div className="ec-root page-fade-in">
-        
+        {/* Live High-Impact News Blackout Shield Strip */}
+        <div
+          className={`flex flex-wrap items-center justify-between gap-3 rounded-[12px] border px-3.5 py-2 text-[12px] ${
+            inBlackoutZone
+              ? 'border-[#F45866]/50 bg-[#F45866]/10 text-[#EEF0F5]'
+              : 'border-white/[0.08] bg-[#101217]/90 text-[#949CAB]'
+          }`}
+        >
+          <div className="flex items-center gap-2.5 min-w-0">
+            <ShieldAlert size={15} className={inBlackoutZone ? 'text-[#F45866]' : 'text-[#E4B45A]'} />
+            {nextBlackout ? (
+              <span className="truncate">
+                <b className="text-[#EEF0F5]">Blackout Shield:</b> {nextBlackout.currency} {nextBlackout.title}{' '}
+                <span className="font-mono text-[#E4B45A]">
+                  ({nextBlackout.minutesAway >= 0 ? `in ${nextBlackout.minutesAway}m` : `${Math.abs(nextBlackout.minutesAway)}m ago`})
+                </span>
+              </span>
+            ) : (
+              <span><b className="text-[#EEF0F5]">Blackout Shield:</b> Clear — no Tier-1 red-folder release within ±15m</span>
+            )}
+          </div>
+          <button
+            type="button"
+            onClick={() => setForensicsOpen((v) => !v)}
+            className="inline-flex items-center gap-1.5 rounded-[7px] border border-white/15 bg-white/[0.04] px-2.5 py-1 font-mono text-[11px] font-semibold text-[#EEF0F5] hover:border-[#E4B45A]/50"
+          >
+            <Activity size={12} /> News-Day P&amp;L Forensics {!isPro && <Lock size={10} className="text-[#E4B45A]" />}
+          </button>
+        </div>
 
         <div className="ec-main">
           <section className="ec-left">
@@ -424,6 +468,97 @@ export default function EconomicCalendarPage() {
           </aside>
         </div>
       </div>
+
+      {forensicsOpen && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 backdrop-blur-sm p-4"
+          role="dialog"
+          aria-modal="true"
+          aria-label="News-Day Performance Forensics"
+        >
+          <div className="w-full max-w-[620px] rounded-[16px] border border-white/[0.1] bg-[#101217] p-5 text-[#EEF0F5] shadow-2xl space-y-4">
+            <div className="flex items-center justify-between border-b border-white/[0.08] pb-3">
+              <div>
+                <h3 className="font-display text-[16px] font-bold">News-Day Performance Forensics</h3>
+                <p className="text-[12px] text-[#949CAB]">
+                  Trades executed within ±15m of red-folder releases vs clean sessions.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setForensicsOpen(false)}
+                className="rounded-lg p-1.5 text-[#949CAB] hover:bg-white/10"
+              >
+                <X size={16} />
+              </button>
+            </div>
+
+            {!isPro ? (
+              <div className="rounded-[12px] border border-[#E4B45A]/30 bg-[#E4B45A]/[0.06] p-4 space-y-2 text-[12.5px]">
+                <div className="flex items-center gap-1.5 font-mono text-[11px] font-bold uppercase text-[#E4B45A]">
+                  <Lock size={12} /> Pro Forensics
+                </div>
+                <p><b>Goal:</b> Reveal how much slippage and chop near CPI, NFP, and FOMC actually costs your bottom line.</p>
+                <p className="text-[#949CAB]"><b>Mechanism:</b> Cross-references every trade entry timestamp against historical high-impact releases (±15m window) and ranks your P&amp;L by event type.</p>
+              </div>
+            ) : !forensics ? (
+              <div className="py-8 text-center font-mono text-[12px] text-[#949CAB]">Loading news forensics…</div>
+            ) : (
+              <div className="space-y-4">
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+                  <div className="rounded-[10px] border border-white/[0.06] bg-[#07080B] p-3">
+                    <span className="block font-mono text-[9.5px] uppercase text-[#949CAB]">News-Window Trades</span>
+                    <span className="font-mono text-[18px] font-bold tabular-nums">{forensics.newsWindowTrades}</span>
+                  </div>
+                  <div className="rounded-[10px] border border-white/[0.06] bg-[#07080B] p-3">
+                    <span className="block font-mono text-[9.5px] uppercase text-[#949CAB]">News Avg P&amp;L</span>
+                    <span className={`font-mono text-[18px] font-bold tabular-nums ${forensics.newsWindowAvgPnl >= 0 ? 'text-[#18D49E]' : 'text-[#F45866]'}`}>
+                      ${forensics.newsWindowAvgPnl.toFixed(0)}
+                    </span>
+                  </div>
+                  <div className="rounded-[10px] border border-white/[0.06] bg-[#07080B] p-3">
+                    <span className="block font-mono text-[9.5px] uppercase text-[#949CAB]">Clean-Session Trades</span>
+                    <span className="font-mono text-[18px] font-bold tabular-nums">{forensics.cleanTrades}</span>
+                  </div>
+                  <div className="rounded-[10px] border border-white/[0.06] bg-[#07080B] p-3">
+                    <span className="block font-mono text-[9.5px] uppercase text-[#949CAB]">Clean Avg P&amp;L</span>
+                    <span className={`font-mono text-[18px] font-bold tabular-nums ${forensics.cleanAvgPnl >= 0 ? 'text-[#18D49E]' : 'text-[#F45866]'}`}>
+                      ${forensics.cleanAvgPnl.toFixed(0)}
+                    </span>
+                  </div>
+                </div>
+
+                {forensics.byEvent?.length > 0 && (
+                  <div className="max-h-60 overflow-y-auto rounded-[10px] border border-white/[0.06] bg-[#07080B]">
+                    <table className="w-full text-left font-mono text-[11.5px] tabular-nums">
+                      <thead className="border-b border-white/[0.06] text-[#949CAB]">
+                        <tr>
+                          <th className="px-3 py-2">Release</th>
+                          <th className="px-3 py-2">Ccy</th>
+                          <th className="px-3 py-2 text-right">Trades</th>
+                          <th className="px-3 py-2 text-right">Net P&amp;L</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {forensics.byEvent.map((ev) => (
+                          <tr key={`${ev.title}_${ev.currency}`} className="border-t border-white/[0.04]">
+                            <td className="px-3 py-2 text-[#EEF0F5]">{ev.title}</td>
+                            <td className="px-3 py-2 text-[#E4B45A]">{ev.currency}</td>
+                            <td className="px-3 py-2 text-right">{ev.trades}</td>
+                            <td className={`px-3 py-2 text-right font-bold ${ev.pnl >= 0 ? 'text-[#18D49E]' : 'text-[#F45866]'}`}>
+                              ${ev.pnl.toFixed(0)}
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                )}
+              </div>
+            )}
+          </div>
+        </div>
+      )}
 
       {selectedEvent && (
         <EventDetailModal event={selectedEvent} onClose={filters.closeEvent} />

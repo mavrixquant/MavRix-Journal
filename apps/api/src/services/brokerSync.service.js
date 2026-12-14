@@ -24,6 +24,7 @@ import {
 } from '../lib/brokers/executionPairing.js';
 import { pushNotification } from './notifications.service.js';
 import { evaluateAndPushAccountRiskAlerts } from './proFeatures.service.js';
+import { applyAutoTagsForAccount } from './autoTags.service.js';
 
 const MANUAL_COOLDOWN_MS = 30_000;
 const LOCK_LEASE_MS = 90_000;
@@ -630,6 +631,7 @@ export async function syncLinkById(
     });
     if (reconcile.created > 0) {
       void evaluateAndPushAccountRiskAlerts(ownerId, link.accountId).catch(() => {});
+      void applyAutoTagsForAccount(ownerId, link.accountId).catch(() => {});
     }
 
     return {

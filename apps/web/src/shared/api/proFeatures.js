@@ -312,3 +312,340 @@ export async function saveUserChartDrawings(symbol, drawings) {
     body: JSON.stringify({ drawings }),
   });
 }
+
+// ---------------------------------------------------------------------------
+// 7. Quant Lab, Killzones, Session Levels, Correlations & Forensics
+// ---------------------------------------------------------------------------
+export async function getQuantKillzones() {
+  return apiJson('/api/quant/killzones');
+}
+
+export function useQuantKillzones(options = {}) {
+  return useQuery({
+    queryKey: ['quant', 'killzones'],
+    queryFn: getQuantKillzones,
+    staleTime: 60_000,
+    ...options,
+  });
+}
+
+export function useCreateKillzone() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (payload) =>
+      apiJson('/api/quant/killzones', { method: 'POST', body: JSON.stringify(payload) }),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['quant', 'killzones'] }),
+  });
+}
+
+export function useDeleteKillzone() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (id) => apiJson(`/api/quant/killzones/${encodeURIComponent(id)}`, { method: 'DELETE' }),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['quant', 'killzones'] }),
+  });
+}
+
+export function useNewsAudit({ accountId, windowMin = 15, enabled = true } = {}) {
+  const params = new URLSearchParams();
+  if (accountId) params.set('accountId', accountId);
+  if (windowMin) params.set('windowMin', String(windowMin));
+  return useQuery({
+    queryKey: ['quant', 'news-audit', accountId || 'all', windowMin],
+    queryFn: () => apiJson(`/api/quant/news-audit?${params.toString()}`),
+    enabled,
+    staleTime: 60_000,
+  });
+}
+
+export function useSessionLevels({ symbol = 'NQ', orbMinutes = 15, enabled = true } = {}) {
+  return useQuery({
+    queryKey: ['quant', 'session-levels', symbol, orbMinutes],
+    queryFn: () =>
+      apiJson(`/api/quant/session-levels?symbol=${encodeURIComponent(symbol)}&orbMinutes=${orbMinutes}`),
+    enabled: Boolean(enabled && symbol),
+    staleTime: 60_000,
+  });
+}
+
+export function useMarketRegimes({ accountId, enabled = true } = {}) {
+  const qs = accountId ? `?accountId=${encodeURIComponent(accountId)}` : '';
+  return useQuery({
+    queryKey: ['quant', 'regimes', accountId || 'all'],
+    queryFn: () => apiJson(`/api/quant/regimes${qs}`),
+    enabled,
+    staleTime: 60_000,
+  });
+}
+
+export function useMacroCorrelations({ symbols, lookbackDays = 60, enabled = true } = {}) {
+  const params = new URLSearchParams({ lookbackDays: String(lookbackDays) });
+  if (Array.isArray(symbols) && symbols.length > 0) params.set('symbols', symbols.join(','));
+  return useQuery({
+    queryKey: ['quant', 'correlations', symbols?.join(',') || 'default', lookbackDays],
+    queryFn: () => apiJson(`/api/quant/correlations?${params.toString()}`),
+    enabled,
+    staleTime: 60_000,
+  });
+}
+
+export function useWhatIfSimulation() {
+  return useMutation({
+    mutationFn: (payload) =>
+      apiJson('/api/quant/what-if', { method: 'POST', body: JSON.stringify(payload) }),
+  });
+}
+
+export function useOptimalStopTarget({ accountId, enabled = true } = {}) {
+  const qs = accountId ? `?accountId=${encodeURIComponent(accountId)}` : '';
+  return useQuery({
+    queryKey: ['quant', 'optimal-stops', accountId || 'all'],
+    queryFn: () => apiJson(`/api/quant/optimal-stops${qs}`),
+    enabled,
+    staleTime: 60_000,
+  });
+}
+
+export function useStrategyDrift({ enabled = true } = {}) {
+  return useQuery({
+    queryKey: ['quant', 'strategy-drift'],
+    queryFn: () => apiJson('/api/quant/strategy-drift'),
+    enabled,
+    staleTime: 60_000,
+  });
+}
+
+export function useTiltForensics({ accountId, enabled = true } = {}) {
+  const qs = accountId ? `?accountId=${encodeURIComponent(accountId)}` : '';
+  return useQuery({
+    queryKey: ['quant', 'tilt-forensics', accountId || 'all'],
+    queryFn: () => apiJson(`/api/quant/tilt-forensics${qs}`),
+    enabled,
+    staleTime: 60_000,
+  });
+}
+
+// ---------------------------------------------------------------------------
+// 8. Price/Indicator Alerts & Outbound Webhooks
+// ---------------------------------------------------------------------------
+export function useAlertsAndWebhooks({ enabled = true } = {}) {
+  return useQuery({
+    queryKey: ['alerts'],
+    queryFn: () => apiJson('/api/alerts'),
+    enabled,
+    staleTime: 30_000,
+  });
+}
+
+export function useCreateAlertRule() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (payload) =>
+      apiJson('/api/alerts/rules', { method: 'POST', body: JSON.stringify(payload) }),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['alerts'] }),
+  });
+}
+
+export function useUpdateAlertRule() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, payload }) =>
+      apiJson(`/api/alerts/rules/${encodeURIComponent(id)}`, { method: 'PATCH', body: JSON.stringify(payload) }),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['alerts'] }),
+  });
+}
+
+export function useDeleteAlertRule() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (id) => apiJson(`/api/alerts/rules/${encodeURIComponent(id)}`, { method: 'DELETE' }),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['alerts'] }),
+  });
+}
+
+export function useEvaluateAlerts() {
+  return useMutation({
+    mutationFn: (marketStates) =>
+      apiJson('/api/alerts/evaluate', { method: 'POST', body: JSON.stringify({ marketStates }) }),
+  });
+}
+
+export function useCreateWebhookEndpoint() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (payload) =>
+      apiJson('/api/alerts/webhooks', { method: 'POST', body: JSON.stringify(payload) }),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['alerts'] }),
+  });
+}
+
+export function useTestWebhookEndpoint() {
+  return useMutation({
+    mutationFn: (id) =>
+      apiJson(`/api/alerts/webhooks/${encodeURIComponent(id)}/test`, { method: 'POST' }),
+  });
+}
+
+export function useDeleteWebhookEndpoint() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (id) => apiJson(`/api/alerts/webhooks/${encodeURIComponent(id)}`, { method: 'DELETE' }),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['alerts'] }),
+  });
+}
+
+// ---------------------------------------------------------------------------
+// 9. Auto-Tagging Rule Engine
+// ---------------------------------------------------------------------------
+export function useAutoTagRules({ enabled = true } = {}) {
+  return useQuery({
+    queryKey: ['auto-tags'],
+    queryFn: () => apiJson('/api/auto-tags'),
+    enabled,
+    staleTime: 30_000,
+  });
+}
+
+export function useCreateAutoTagRule() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (payload) =>
+      apiJson('/api/auto-tags', { method: 'POST', body: JSON.stringify(payload) }),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['auto-tags'] }),
+  });
+}
+
+export function useUpdateAutoTagRule() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, payload }) =>
+      apiJson(`/api/auto-tags/${encodeURIComponent(id)}`, { method: 'PATCH', body: JSON.stringify(payload) }),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['auto-tags'] }),
+  });
+}
+
+export function useDeleteAutoTagRule() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (id) => apiJson(`/api/auto-tags/${encodeURIComponent(id)}`, { method: 'DELETE' }),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['auto-tags'] }),
+  });
+}
+
+export function useApplyAutoTags() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (payload) =>
+      apiJson('/api/auto-tags/apply', { method: 'POST', body: JSON.stringify(payload) }),
+    onSuccess: () => qc.invalidateQueries({ queryKey: tradesKeys.all }),
+  });
+}
+
+// ---------------------------------------------------------------------------
+// 10. Direct Crypto Exchange Connections
+// ---------------------------------------------------------------------------
+export function useCryptoConnections({ enabled = true } = {}) {
+  return useQuery({
+    queryKey: ['crypto-connections'],
+    queryFn: () => apiJson('/api/crypto-sync/connections'),
+    enabled,
+    staleTime: 30_000,
+  });
+}
+
+export function useCreateCryptoConnection() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (payload) =>
+      apiJson('/api/crypto-sync/connections', { method: 'POST', body: JSON.stringify(payload) }),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['crypto-connections'] }),
+  });
+}
+
+export function useSyncCryptoConnection() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, accountId }) =>
+      apiJson(`/api/crypto-sync/connections/${encodeURIComponent(id)}/sync`, {
+        method: 'POST',
+        body: JSON.stringify({ accountId }),
+      }),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ['crypto-connections'] });
+      qc.invalidateQueries({ queryKey: tradesKeys.all });
+    },
+  });
+}
+
+export function useDeleteCryptoConnection() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (id) =>
+      apiJson(`/api/crypto-sync/connections/${encodeURIComponent(id)}`, { method: 'DELETE' }),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['crypto-connections'] }),
+  });
+}
+
+// ---------------------------------------------------------------------------
+// 11. Mentor Annotations & Push Levels to Daily Notebook
+// ---------------------------------------------------------------------------
+export function useTradeAnnotations(tradeId, { enabled = true } = {}) {
+  return useQuery({
+    queryKey: ['trade-annotations', tradeId],
+    queryFn: () => apiJson(`/api/reports/trades/${encodeURIComponent(tradeId)}/annotations`),
+    enabled: Boolean(enabled && tradeId),
+  });
+}
+
+export function useCreateTradeAnnotation() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ tradeId, payload }) =>
+      apiJson(`/api/reports/trades/${encodeURIComponent(tradeId)}/annotations`, {
+        method: 'POST',
+        body: JSON.stringify(payload),
+      }),
+    onSuccess: (_res, { tradeId }) => qc.invalidateQueries({ queryKey: ['trade-annotations', tradeId] }),
+  });
+}
+
+export function useDeleteTradeAnnotation() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id }) =>
+      apiJson(`/api/reports/annotations/${encodeURIComponent(id)}`, { method: 'DELETE' }),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['trade-annotations'] }),
+  });
+}
+
+export async function pushLevelsToDailyNotebook({ symbol = '', levels = [] }) {
+  const today = new Date().toISOString().slice(0, 10);
+  const res = await apiJson(`/api/notebook/entry?date=${encodeURIComponent(today)}`);
+  const entry = res?.entry || {};
+  const existing = Array.isArray(entry.keyLevels) ? entry.keyLevels : [];
+  const nextLevels = [
+    ...existing,
+    ...levels.map((l, idx) => ({
+      id: `orb_${Date.now().toString(36)}_${idx}`,
+      symbol: String(symbol || l.symbol || '').toUpperCase().slice(0, 20),
+      label: String(l.label || '').slice(0, 80),
+      price: String(l.price || '').slice(0, 32),
+      note: String(l.note || '').slice(0, 240),
+    })),
+  ].slice(0, 40);
+
+  return apiJson(`/api/notebook/entry/${encodeURIComponent(today)}`, {
+    method: 'PUT',
+    body: JSON.stringify({
+      bias: entry.bias || '',
+      watchlist: Array.isArray(entry.watchlist) ? entry.watchlist : [],
+      keyLevels: nextLevels,
+      morningPlan: entry.morningPlan || '',
+      eodReview: entry.eodReview || '',
+      lessons: entry.lessons || '',
+      disciplineRating: entry.disciplineRating ?? null,
+      checklistChecks: entry.checklistChecks || {},
+    }),
+  });
+}
+

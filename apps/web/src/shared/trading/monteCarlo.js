@@ -39,7 +39,12 @@ export const DEFAULT_SIM_CONFIG = {
     maxDrawdownPct: 10,
     drawdownType: 'static', // 'static' | 'eod-trailing' | 'intraday-trailing'
     minDaysPerPhase: 4,
+    consistencyLimitPct: 30,
+    payoutFrequencyDays: 14,
   },
+  multiStrategyEnabled: false,
+  strategyWeights: [],
+  crossCorrelation: 0.25,
   seed: 42107,
   lockSeed: true,
 };
@@ -127,11 +132,43 @@ export function normalizeTradePool(trades, options = {}) {
     normalization = 'r-prefer',
     initialBalance = 100000,
     fallbackRiskPct = 1.0,
+    multiStrategyEnabled = false,
+    strategyWeights = [],
+    crossCorrelation = 0.25,
   } = options;
 
   const refBalance = Number(initialBalance) > 0 ? Number(initialBalance) : 100000;
   const fallbackRiskFraction = Math.max(0.0005, (Number(fallbackRiskPct) || 1.0) / 100);
   const baseRiskUsd = refBalance * fallbackRiskFraction;
+
+  const weightMap = new Map();
+  let weightSum = 0;
+  if (multiStrategyEnabled && Array.isArray(strategyWeights)) {
+    for (const sw of strategyWeights) {
+      const w = Number(sw?.weightPct);
+      if (sw?.strategyId && Number.isFinite(w) && w > 0) {
+        weightMap.set(String(sw.strategyId), w);
+        weightSum += w;
+      }
+    }
+  }
+  const hasPortfolioBlend = multiStrategyEnabled && weightMap.size > 0 && weightSum > 0;
+  let portfolioHhi = 1;
+  if (hasPortfolioBlend) {
+    portfolioHhi = 0;
+    for (const w of weightMap.values()) {
+      const share = w / weightSum;
+      portfolioHhi += share * share;
+    }
+  }
+  const parsedCorr =
+    crossCorrelation === null || crossCorrelation === undefined || crossCorrelation === ''
+      ? 0.25
+      : Number(crossCorrelation);
+  const corrClamped = Math.max(0, Math.min(1, Number.isFinite(parsedCorr) ? parsedCorr : 0.25));
+  const varianceDampener = hasPortfolioBlend
+    ? Math.sqrt(Math.max(0.25, corrClamped + (1 - corrClamped) * portfolioHhi))
+    : 1;
 
   const rawList = Array.isArray(trades) ? trades : [];
 
@@ -140,10 +177,13 @@ export function normalizeTradePool(trades, options = {}) {
     const dStr = getTradeDateStr(t);
     if (dateFrom && dStr < dateFrom) return false;
     if (dateTo && dStr > dateTo) return false;
-    if (strategyId && strategyId !== 'all') {
+    const sk = getTradeStrategyKey(t);
+    if (hasPortfolioBlend) {
+      if (!weightMap.has(sk)) return false;
+    } else if (strategyId && strategyId !== 'all') {
       if (strategyId === 'unassigned') {
-        if (getTradeStrategyKey(t) !== 'unassigned') return false;
-      } else if (getTradeStrategyKey(t) !== String(strategyId)) {
+        if (sk !== 'unassigned') return false;
+      } else if (sk !== String(strategyId)) {
         return false;
       }
     }
@@ -169,6 +209,7 @@ export function normalizeTradePool(trades, options = {}) {
   const dayMap = new Map();
   let rExplicitCount = 0;
   let fallbackCount = 0;
+  const activeStratCount = Math.max(1, weightMap.size);
 
   for (const t of ordered) {
     const explicitR = getExplicitR(t);
@@ -198,6 +239,13 @@ export function normalizeTradePool(trades, options = {}) {
 
     if (unitValue === null || !Number.isFinite(unitValue)) continue;
 
+    if (hasPortfolioBlend) {
+      const sk = getTradeStrategyKey(t);
+      const w = weightMap.get(sk) || 0;
+      const relWeight = (w / weightSum) * activeStratCount;
+      unitValue *= relWeight;
+    }
+
     if (explicitR !== null && (normalization !== 'pct-equity')) {
       rExplicitCount += 1;
     } else {
@@ -213,6 +261,19 @@ export function normalizeTradePool(trades, options = {}) {
     const dStr = getTradeDateStr(t);
     if (!dayMap.has(dStr)) dayMap.set(dStr, []);
     dayMap.get(dStr).push(unitValue);
+  }
+
+  // Apply multi-strategy cross-correlation diversification scaling around pool mean
+  if (hasPortfolioBlend && units.length > 1 && varianceDampener < 0.999) {
+    const meanU = units.reduce((acc, v) => acc + v, 0) / units.length;
+    for (let i = 0; i < units.length; i++) {
+      units[i] = meanU + (units[i] - meanU) * varianceDampener;
+    }
+    for (const vals of dayMap.values()) {
+      for (let i = 0; i < vals.length; i++) {
+        vals[i] = meanU + (vals[i] - meanU) * varianceDampener;
+      }
+    }
   }
 
   const dayBlocks = [...dayMap.entries()]
@@ -588,6 +649,11 @@ export function simulateRiskTier({ pool, config, riskPct, seed, collectPaths = t
   let dailyBreachCount = 0;
   let maxDdBreachCount = 0;
   let horizonExpiredCount = 0;
+  let consistencyPassOnPassCount = 0;
+  let payoutCycleReadyCount = 0;
+  let totalPassDays = 0;
+  const consistencyLimitPct = Math.max(5, Math.min(100, Number(config?.propRules?.consistencyLimitPct) || 30));
+  const payoutFreqDays = Math.max(5, Math.min(60, Number(config?.propRules?.payoutFrequencyDays) || 14));
 
   const rng = createRng(seed);
   const riskFraction = Math.max(0.0001, Number(riskPct) / 100);
@@ -610,6 +676,7 @@ export function simulateRiskTier({ pool, config, riskPct, seed, collectPaths = t
       medianMaxLoseStreak: 0,
       p95MaxLoseStreak: 0,
       breachReasons: { dailyLossPct: 0, maxDrawdownPct: 0, horizonExpiredPct: 0 },
+      propPayoutStats: { payoutReadyPct: 0, consistencyPassPct: 0, avgDaysToPass: 0, consistencyLimitPct, payoutFreqDays },
       equityQuantileSeries: [],
       samplePaths: [],
       ddHistogram: [],
@@ -635,6 +702,9 @@ export function simulateRiskTier({ pool, config, riskPct, seed, collectPaths = t
     let phaseIntradayPeak = initialBalance;
     let phaseEodPeak = initialBalance;
     let phaseDaysTraded = 0;
+    let totalPropDays = 0;
+    let maxSingleDayGain = 0;
+    let totalGainForConsistency = 0;
     let propStatus = 'active'; // 'active' | 'passed' | 'daily-loss' | 'max-drawdown'
     let passedPhase1 = false;
 
@@ -741,7 +811,11 @@ export function simulateRiskTier({ pool, config, riskPct, seed, collectPaths = t
         }
 
         if (propStatus === 'active' && isDayEnd) {
+          const dayNet = phaseEquity - phaseDayStartEquity;
+          if (dayNet > maxSingleDayGain) maxSingleDayGain = dayNet;
+          totalGainForConsistency += dayNet;
           phaseDaysTraded += 1;
+          totalPropDays += 1;
           if (phaseEquity > phaseEodPeak) {
             phaseEodPeak = phaseEquity;
           }
@@ -784,8 +858,15 @@ export function simulateRiskTier({ pool, config, riskPct, seed, collectPaths = t
     if (passedPhase1 || propStatus === 'passed') propPhase1PassCount += 1;
 
     if (mode === 'prop') {
-      if (propStatus === 'passed') propPassedCount += 1;
-      else if (propStatus === 'daily-loss') dailyBreachCount += 1;
+      if (propStatus === 'passed') {
+        propPassedCount += 1;
+        totalPassDays += totalPropDays;
+        const maxDayShare =
+          totalGainForConsistency > 0 ? (maxSingleDayGain / totalGainForConsistency) * 100 : 100;
+        const meetsConsistency = maxDayShare <= consistencyLimitPct + 1e-6;
+        if (meetsConsistency) consistencyPassOnPassCount += 1;
+        if (meetsConsistency && totalPropDays >= payoutFreqDays) payoutCycleReadyCount += 1;
+      } else if (propStatus === 'daily-loss') dailyBreachCount += 1;
       else if (propStatus === 'max-drawdown') maxDdBreachCount += 1;
       else horizonExpiredCount += 1;
     }
@@ -847,6 +928,13 @@ export function simulateRiskTier({ pool, config, riskPct, seed, collectPaths = t
       dailyLossPct: +((dailyBreachCount / simulations) * 100).toFixed(1),
       maxDrawdownPct: +((maxDdBreachCount / simulations) * 100).toFixed(1),
       horizonExpiredPct: +((horizonExpiredCount / simulations) * 100).toFixed(1),
+    },
+    propPayoutStats: {
+      consistencyPassPct: propPassedCount > 0 ? +((consistencyPassOnPassCount / propPassedCount) * 100).toFixed(1) : 0,
+      payoutReadyPct: +((payoutCycleReadyCount / simulations) * 100).toFixed(1),
+      avgDaysToPass: propPassedCount > 0 ? Math.round(totalPassDays / propPassedCount) : 0,
+      consistencyLimitPct,
+      payoutFreqDays,
     },
     equityQuantileSeries,
     samplePaths,

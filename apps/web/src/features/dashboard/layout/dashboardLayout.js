@@ -1,5 +1,10 @@
 // Dashboard layout engine (v5 - Simplified).
 // Since layouts were wiped, we removed the complex legacy migration blocks.
+import {
+  DENSITY_ROW_SCALE_MAP,
+  getDensity,
+  normalizeDensity,
+} from '@/shared/appearance/appearance';
 
 export const GRID_COLS = 48;
 export const GRID_ROW_HEIGHT = 40;
@@ -36,12 +41,23 @@ const MOBILE_H = {
 // Panels that always take the full row on small tablets (16 cols).
 const FULL_ON_SM = new Set(['calendar', 'timeChart', 'categoryCharts', 'strategyBreakdown']);
 
-export function getResponsiveGridMetrics(viewportWidth) {
+export function getResponsiveGridMetrics(viewportWidth, density = getDensity()) {
   const w = viewportWidth ?? (typeof window !== 'undefined' ? window.innerWidth : 1280);
-  if (w >= 2560) return { rowHeight: 64, margin: 24 };
-  if (w >= 1920) return { rowHeight: 56, margin: 22 };
-  if (w >= 1440) return { rowHeight: 48, margin: 20 };
-  return { rowHeight: 40, margin: 16 };
+  const base =
+    w >= 2560
+      ? { rowHeight: 64, margin: 24 }
+      : w >= 1920
+        ? { rowHeight: 56, margin: 22 }
+        : w >= 1440
+          ? { rowHeight: 48, margin: 20 }
+          : { rowHeight: 40, margin: 16 };
+  if (normalizeDensity(density) === 'compact') {
+    return {
+      rowHeight: Math.round(base.rowHeight * DENSITY_ROW_SCALE_MAP.compact),
+      margin: Math.max(8, Math.round(base.margin * 0.75)),
+    };
+  }
+  return base;
 }
 
 const byPosition = (a, b) => a.y - b.y || a.x - b.x;

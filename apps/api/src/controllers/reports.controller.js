@@ -82,3 +82,57 @@ export async function getPublic(req, res, next) {
     next(e);
   }
 }
+
+export async function getPublicByHandle(req, res, next) {
+  try {
+    const data = await reportsService.getPublicTearSheetByHandle(req.params.handle);
+    res.json(data);
+  } catch (e) {
+    next(e);
+  }
+}
+
+export async function listPublicAnnotations(req, res, next) {
+  try {
+    const data = await reportsService.listPublicReportAnnotations(req.params.token);
+    res.json(data);
+  } catch (e) {
+    next(e);
+  }
+}
+
+export async function createPublicAnnotation(req, res, next) {
+  try {
+    const annotation = await reportsService.createPublicReportAnnotation(req.params.token, req.body);
+    res.status(201).json({ annotation });
+  } catch (e) {
+    next(e);
+  }
+}
+
+export async function listTradeAnnotations(req, res, next) {
+  try {
+    const annotations = await reportsService.listTradeAnnotationsForOwner(req.userId, req.params.tradeId);
+    res.json({ annotations });
+  } catch (e) {
+    next(e);
+  }
+}
+
+export async function createTradeAnnotation(req, res, next) {
+  try {
+    const annotation = await reportsService.createTradeAnnotationForOwner(req.userId, req.params.tradeId, req.body);
+    res.status(201).json({ annotation });
+  } catch (e) {
+    next(e);
+  }
+}
+
+export async function deleteTradeAnnotation(req, res, next) {
+  try {
+    const result = await reportsService.deleteTradeAnnotationForOwner(req.userId, req.params.id);
+    res.json(result);
+  } catch (e) {
+    next(e);
+  }
+}

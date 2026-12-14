@@ -7,6 +7,9 @@ import {
   Bug,
   Shield,
   Bell,
+  BellRing,
+  Calculator,
+  Wind,
 } from 'lucide-react';
 
 import { useAuth } from '@/app/providers/AuthProvider';
@@ -61,6 +64,9 @@ export default function HeaderBar({
   onSettingsClick,
   onReportBugClick,
   onNotificationsClick,
+  onAlertsClick,
+  onQuickSizerClick,
+  onCooldownClick,
   onLogout,
 }) {
   const { dispatch } = useAppContext();
@@ -180,6 +186,30 @@ export default function HeaderBar({
               <Shield size={16} />
             </Link>
           </HBTooltip>
+        )}
+
+        {onQuickSizerClick && (
+          <IconButton
+            icon={<Calculator size={16} />}
+            label="Quick Position Sizer (Alt+S)"
+            onClick={onQuickSizerClick}
+          />
+        )}
+
+        {onCooldownClick && (
+          <IconButton
+            icon={<Wind size={16} />}
+            label="Cool-Down Reset Timer (Alt+T)"
+            onClick={onCooldownClick}
+          />
+        )}
+
+        {onAlertsClick && (
+          <IconButton
+            icon={<BellRing size={16} />}
+            label="Price & Indicator Alerts"
+            onClick={onAlertsClick}
+          />
         )}
 
         <IconButton

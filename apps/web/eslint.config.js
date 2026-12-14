@@ -75,7 +75,7 @@ function featureBoundary(group) {
 }
 
 export default defineConfig([
-  globalIgnores(['dist']),
+  globalIgnores(['dist', 'dev-dist']),
 
   {
     files: ['**/*.{js,jsx}'],

@@ -1308,16 +1308,16 @@ export default function UploadModal({
                     <FaFileUpload />
                   </div>
                   <div className="upl-drop-title">
-                    {sourceData ? `Loaded: ${sourceData.fileName}` : 'Drop a CSV, TSV, or Excel file here, or click to browse'}
+                    {sourceData ? `Loaded: ${sourceData.fileName}` : 'Drop a CSV, TSV, Excel, or MT4/MT5 HTML file here'}
                   </div>
                   <div className="upl-drop-sub">
-                    Supports .csv, .tsv, .txt, and .xlsx exports from TradingView, MetaTrader 4/5, NinjaTrader, Tradovate, ThinkorSwim, Interactive Brokers, or custom spreadsheets (max 10 MB).
+                    Supports .csv, .tsv, .txt, .xlsx, and .htm/.html exports from TradingView, MetaTrader 4/5, NinjaTrader, Tradovate, Rithmic, Schwab, IBKR, Coinbase, Binance, or custom spreadsheets (max 10 MB).
                   </div>
                   <input
                     id="upl-universal-file"
                     ref={fileInputRef}
                     type="file"
-                    accept=".csv,.tsv,.txt,.xlsx,.xlsm"
+                    accept=".csv,.tsv,.txt,.xlsx,.xlsm,.htm,.html"
                     style={{ display: 'none' }}
                     onChange={(e) => {
                       const f = e.target.files?.[0];
@@ -1409,7 +1409,7 @@ export default function UploadModal({
                             ))}
                           </select>
                         </div>
-                      ) : (
+                      ) : sourceData.sheetNames?.length > 0 ? (
                         <div className="upl-field">
                           <label className="upl-label" htmlFor="upl-sheet">Worksheet</label>
                           <select
@@ -1424,6 +1424,13 @@ export default function UploadModal({
                               <option key={s} value={s}>{s}</option>
                             ))}
                           </select>
+                        </div>
+                      ) : (
+                        <div className="upl-field">
+                          <span className="upl-label">Statement Type</span>
+                          <div className="rounded-lg border border-white/10 bg-black/40 px-3 py-2 font-mono text-xs text-[#E4B45A]">
+                            MT4 / MT5 HTML Statement
+                          </div>
                         </div>
                       )}
                     </div>

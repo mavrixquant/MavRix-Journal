@@ -86,6 +86,12 @@ model User {
   cashEvents         AccountCashEvent[]
   periodicReviews    PeriodicReview[]
   chartDrawings      UserChartDrawing[]
+  alertRules         AlertRule[]
+  webhookEndpoints   UserWebhookEndpoint[]
+  autoTagRules       AutoTagRule[]
+  userKillzones      UserKillzone[]
+  cryptoConnections  CryptoExchangeConnection[]
+  tradeAnnotations   TradeAnnotation[]
 
   @@index([role])
   @@index([plan])
@@ -160,6 +166,7 @@ model Trade {
   account     Account           @relation(fields: [accountId], references: [id], onDelete: Cascade)
   strategy    Strategy?         @relation(fields: [strategyId], references: [id], onDelete: SetNull)
   attachments TradeAttachment[]
+  annotations TradeAnnotation[]
 
   @@unique([accountId, tradeId])
   @@index([accountId])
@@ -785,13 +792,18 @@ model SharedReport {
   includeNotes    Boolean   @default(false)
   snapshotOnly    Boolean   @default(false)
   snapshot        Json?
+  verifiedSeal    Boolean   @default(false)
+  mentorEnabled   Boolean   @default(false)
+  includeHeatmap  Boolean   @default(true)
+  expiresAt       DateTime?
   viewCount       Int       @default(0)
   revokedAt       DateTime?
   createdAt       DateTime  @default(now())
   updatedAt       DateTime  @updatedAt
 
-  user    User     @relation(fields: [userId], references: [id], onDelete: Cascade)
-  account Account? @relation(fields: [accountId], references: [id], onDelete: SetNull)
+  user        User              @relation(fields: [userId], references: [id], onDelete: Cascade)
+  account     Account?          @relation(fields: [accountId], references: [id], onDelete: SetNull)
+  annotations TradeAnnotation[]
 
   @@index([userId])
   @@index([token])
@@ -959,4 +971,127 @@ model UserChartDrawing {
   @@unique([userId, symbol])
   @@index([userId])
   @@map("user_chart_drawings")
+}
+
+// ---------------------------------------------------------------------------
+// Trader Tools Expansion: Alerts, Webhooks, Auto-Tags, Killzones, Crypto, Mentor
+// ---------------------------------------------------------------------------
+model AlertRule {
+  id              String    @id @default(cuid())
+  userId          String
+  name            String
+  symbol          String    @default("")
+  conditionType   String
+  threshold       Float
+  tolerance       Float?
+  channelInApp    Boolean   @default(true)
+  channelPush     Boolean   @default(false)
+  channelWebhook  Boolean   @default(false)
+  enabled         Boolean   @default(true)
+  lastTriggeredAt DateTime?
+  triggerCount    Int       @default(0)
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, enabled])
+  @@map("alert_rules")
+}
+
+model UserWebhookEndpoint {
+  id           String    @id @default(cuid())
+  userId       String
+  provider     String    // discord | slack | telegram | custom
+  label        String
+  encryptedUrl String
+  urlIv        String
+  urlTag       String
+  urlMask      String    @default("")
+  enabled      Boolean   @default(true)
+  lastSentAt   DateTime?
+  lastError    String?
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@map("user_webhook_endpoints")
+}
+
+model AutoTagRule {
+  id                String   @id @default(cuid())
+  userId            String
+  name              String
+  conditionType     String
+  thresholdValue    String
+  assignBehaviorTag String?
+  assignCustomTagId String?
+  assignStrategyId  String?
+  enabled           Boolean  @default(true)
+  createdAt         DateTime @default(now())
+  updatedAt         DateTime @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, enabled])
+  @@map("auto_tag_rules")
+}
+
+model UserKillzone {
+  id        String   @id @default(cuid())
+  userId    String
+  name      String
+  startMin  Int
+  endMin    Int
+  category  String   @default("custom")
+  note      String   @default("")
+  createdAt DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@map("user_killzones")
+}
+
+model CryptoExchangeConnection {
+  id                   String    @id @default(cuid())
+  userId               String
+  exchange             String    // bybit | binance | kraken | coinbase
+  label                String
+  accountId            String?
+  encryptedCredentials String
+  credentialsIv        String
+  credentialsTag       String
+  keyPrefix            String    @default("")
+  status               String    @default("active")
+  lastSyncedAt         DateTime?
+  lastError            String?
+  createdAt            DateTime  @default(now())
+  updatedAt            DateTime  @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@map("crypto_exchange_connections")
+}
+
+model TradeAnnotation {
+  id             String   @id @default(cuid())
+  tradeId        String
+  sharedReportId String?
+  userId         String?
+  authorName     String
+  comment        String
+  pinTimestamp   String?
+  createdAt      DateTime @default(now())
+
+  trade        Trade         @relation(fields: [tradeId], references: [id], onDelete: Cascade)
+  sharedReport SharedReport? @relation(fields: [sharedReportId], references: [id], onDelete: Cascade)
+  user         User?         @relation(fields: [userId], references: [id], onDelete: SetNull)
+
+  @@index([tradeId])
+  @@index([sharedReportId])
+  @@map("trade_annotations")
 }

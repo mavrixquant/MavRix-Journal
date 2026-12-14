@@ -11,6 +11,7 @@ import {
   Eye,
   X,
   ListChecks,
+  Download,
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { buildReportCardPayload } from '@mavrix/shared';
@@ -59,6 +60,115 @@ function defaultTitleFor(shareType, pickedTrades) {
 }
 
 const EMPTY_LIST = Object.freeze([]);
+
+function exportPrivacyPngCard(report) {
+  if (!report || typeof document === 'undefined') return false;
+  const m = report.metrics || {};
+  const trader = report.trader || {};
+  const meta = report.meta || {};
+  const curve = report.equityCurve || [];
+
+  const canvas = document.createElement('canvas');
+  canvas.width = 1200;
+  canvas.height = 630;
+  const ctx = canvas.getContext('2d');
+  if (!ctx) return false;
+
+  // Obsidian background
+  ctx.fillStyle = '#07080B';
+  ctx.fillRect(0, 0, 1200, 630);
+  ctx.strokeStyle = 'rgba(228, 180, 90, 0.32)';
+  ctx.lineWidth = 2;
+  ctx.strokeRect(20, 20, 1160, 590);
+
+  // Header
+  ctx.fillStyle = '#E4B45A';
+  ctx.font = 'bold 16px ui-monospace, SFMono-Regular, monospace';
+  const seal = report?.tearSheet?.verifiedSeal || report?.share?.verifiedSeal
+    ? 'MAVRIX JOURNAL · BROKER-VERIFIED PRIVACY CARD (ZERO USD)'
+    : 'MAVRIX JOURNAL · PRIVACY PERFORMANCE CARD (ZERO USD)';
+  ctx.fillText(seal, 56, 68);
+
+  ctx.fillStyle = '#F2F4F8';
+  ctx.font = 'bold 38px system-ui, -apple-system, sans-serif';
+  ctx.fillText(trader.displayName || 'Trader', 56, 118);
+
+  ctx.fillStyle = '#9098A9';
+  ctx.font = '18px ui-monospace, SFMono-Regular, monospace';
+  ctx.fillText(
+    `${trader.username ? `@${trader.username} · ` : ''}${meta.periodLabel || 'All Time'} · ${m.tradeCount ?? 0} Trades`,
+    56,
+    150
+  );
+
+  // KPI cards (Zero USD: % and ratios only)
+  const netPct = m.netPct != null ? `${Number(m.netPct) >= 0 ? '+' : ''}${Number(m.netPct).toFixed(2)}%` : `${Number(m.winRate ?? 0).toFixed(1)}% WR`;
+  const pf = m.isInfinitePF ? '∞' : m.profitFactor != null ? Number(m.profitFactor).toFixed(2) : '—';
+  const expPct = m.expectancyPct != null ? `${Number(m.expectancyPct) >= 0 ? '+' : ''}${Number(m.expectancyPct).toFixed(2)}%` : `${m.payoffRatio != null ? Number(m.payoffRatio).toFixed(2) : '—'}x`;
+  const ddPct = m.maxDrawdownPct != null ? `${Number(m.maxDrawdownPct).toFixed(2)}%` : '0.00%';
+
+  const kpis = [
+    { label: 'NET RETURN %', value: netPct, color: (m.netPct ?? 0) >= 0 ? '#18D49E' : '#F45866' },
+    { label: 'WIN RATE', value: `${Number(m.winRate ?? 0).toFixed(1)}%`, color: '#4DA6FF' },
+    { label: 'PROFIT FACTOR', value: pf, color: '#E4B45A' },
+    { label: 'EXPECTANCY / DD%', value: `${expPct} / ${ddPct}`, color: '#F2F4F8' },
+  ];
+
+  kpis.forEach((k, idx) => {
+    const x = 56 + idx * 275;
+    ctx.fillStyle = '#101217';
+    ctx.fillRect(x, 185, 255, 108);
+    ctx.strokeStyle = 'rgba(255,255,255,0.08)';
+    ctx.strokeRect(x, 185, 255, 108);
+    ctx.fillStyle = '#9098A9';
+    ctx.font = 'bold 12px ui-monospace, SFMono-Regular, monospace';
+    ctx.fillText(k.label, x + 18, 215);
+    ctx.fillStyle = k.color;
+    ctx.font = 'bold 28px ui-monospace, SFMono-Regular, monospace';
+    ctx.fillText(k.value, x + 18, 260);
+  });
+
+  // Normalized % Equity Curve
+  ctx.fillStyle = '#101217';
+  ctx.fillRect(56, 318, 1088, 240);
+  ctx.strokeStyle = 'rgba(255,255,255,0.08)';
+  ctx.strokeRect(56, 318, 1088, 240);
+
+  if (curve.length > 1) {
+    const vals = curve.map((p, i) => (Number.isFinite(Number(p.pct)) ? Number(p.pct) : i));
+    const minV = Math.min(0, ...vals);
+    const maxV = Math.max(0, ...vals);
+    const span = maxV - minV || 1;
+    const isUp = vals[vals.length - 1] >= 0;
+
+    ctx.beginPath();
+    vals.forEach((v, i) => {
+      const px = 86 + (i / (vals.length - 1)) * 1028;
+      const py = 528 - ((v - minV) / span) * 175;
+      if (i === 0) ctx.moveTo(px, py);
+      else ctx.lineTo(px, py);
+    });
+    ctx.strokeStyle = isUp ? '#18D49E' : '#F45866';
+    ctx.lineWidth = 3.5;
+    ctx.stroke();
+  } else {
+    ctx.fillStyle = '#9098A9';
+    ctx.font = '16px ui-monospace, SFMono-Regular, monospace';
+    ctx.fillText('Normalized Return % Equity Curve', 420, 442);
+  }
+
+  ctx.fillStyle = '#596173';
+  ctx.font = '13px ui-monospace, SFMono-Regular, monospace';
+  ctx.fillText('mavrix.trade · Privacy Mode Export (No USD Figures)', 56, 588);
+
+  const link = document.createElement('a');
+  link.download = `mavrix-privacy-card-${Date.now().toString(36)}.png`;
+  link.href = canvas.toDataURL('image/png');
+  document.body.appendChild(link);
+  link.click();
+  link.remove();
+  return true;
+}
 
 export default function ShareModal({
   isOpen,
@@ -112,6 +222,9 @@ export default function ShareModal({
   const [showAccountName, setShowAccountName] = useState(true);
   const [includeTrades, setIncludeTrades] = useState(false);
   const [includeNotes, setIncludeNotes] = useState(false);
+  const [includeHeatmap, setIncludeHeatmap] = useState(true);
+  const [mentorEnabled, setMentorEnabled] = useState(false);
+  const [expiresInDays, setExpiresInDays] = useState('');
   const [snapshotOnly, setSnapshotOnly] = useState(initialIsPick);
   const [title, setTitle] = useState(() =>
     defaultTitleFor(
@@ -125,6 +238,7 @@ export default function ShareModal({
   );
   const [copiedId, setCopiedId] = useState(null);
   const [extraTradesById, setExtraTradesById] = useState({});
+  const isPro = Boolean(user?.plan === 'pro' || user?.role === 'admin' || user?.role === 'superadmin');
 
   const titleEditedRef = useRef(false);
   const linkModeEditedRef = useRef(false);
@@ -465,6 +579,9 @@ export default function ShareModal({
               ? false
               : includeTrades,
         includeNotes,
+        includeHeatmap,
+        mentorEnabled: isPro ? mentorEnabled : false,
+        expiresInDays: expiresInDays ? Number(expiresInDays) : null,
         snapshotOnly,
         title: title.trim(),
       });
@@ -512,6 +629,21 @@ export default function ShareModal({
             onChange: setHideAmounts,
           },
           {
+            id: 'includeHeatmap',
+            label: 'Monthly return heatmap',
+            description: 'Show verified monthly breakdown tiles on tearsheet',
+            checked: includeHeatmap,
+            onChange: setIncludeHeatmap,
+          },
+          {
+            id: 'mentorEnabled',
+            label: `Mentor annotations ${!isPro ? '(Pro)' : ''}`,
+            description: 'Allow coaches with the link to leave feedback notes',
+            checked: mentorEnabled,
+            disabled: !isPro,
+            onChange: setMentorEnabled,
+          },
+          {
             id: 'showAccountName',
             label: 'Display account name',
             description: 'Show portfolio name instead of generic account type',
@@ -540,6 +672,14 @@ export default function ShareModal({
             description: 'Attach written trade notes to the shared view',
             checked: includeNotes,
             onChange: setIncludeNotes,
+          },
+          {
+            id: 'mentorEnabled',
+            label: `Mentor annotations ${!isPro ? '(Pro)' : ''}`,
+            description: 'Allow coaches with the link to leave feedback notes',
+            checked: mentorEnabled,
+            disabled: !isPro,
+            onChange: setMentorEnabled,
           },
         ];
 
@@ -733,9 +873,40 @@ export default function ShareModal({
                           className="rc-text-input"
                         />
                       </div>
+                      <div className="rc-control-group">
+                        <label htmlFor="rc-modal-expiry" className="rc-control-label">
+                          Link Expiry
+                        </label>
+                        <select
+                          id="rc-modal-expiry"
+                          value={expiresInDays}
+                          onChange={(e) => setExpiresInDays(e.target.value)}
+                          className="rc-text-input"
+                        >
+                          <option value="">Permanent</option>
+                          <option value="7">7 Days</option>
+                          <option value="30">30 Days</option>
+                          <option value="90">90 Days</option>
+                        </select>
+                      </div>
                     </div>
 
                     <div className="rc-controls-actions">
+                      <button
+                        type="button"
+                        className="rc-action-btn"
+                        disabled={isPickEmpty || !activeReport}
+                        onClick={() => {
+                          if (exportPrivacyPngCard(activeReport)) {
+                            toast.success('Privacy PNG downloaded (zero USD amounts)');
+                          } else {
+                            toast.error('Could not render PNG card');
+                          }
+                        }}
+                      >
+                        <Download size={15} />
+                        <span>Privacy PNG</span>
+                      </button>
                       <button
                         type="button"
                         className="rc-action-btn"
@@ -756,6 +927,29 @@ export default function ShareModal({
                       </button>
                     </div>
                   </div>
+
+                  {user?.username && (
+                    <div className="mt-2 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-white/[0.06] bg-black/30 px-3 py-1.5 text-[11px] text-[#9098A9]">
+                      <span>
+                        Public Tearsheet Profile URL:{' '}
+                        <code className="font-mono text-[#E4B45A]">
+                          {shareOrigin}/u/{user.username}/tear-sheet
+                        </code>
+                      </span>
+                      <button
+                        type="button"
+                        className="font-mono text-[10.5px] font-semibold text-[#C7CEDB] hover:text-white"
+                        onClick={async () => {
+                          try {
+                            await navigator.clipboard.writeText(`${shareOrigin}/u/${user.username}/tear-sheet`);
+                            toast.success('Profile tearsheet URL copied');
+                          } catch {}
+                        }}
+                      >
+                        Copy Profile URL
+                      </button>
+                    </div>
+                  )}
 
                   {modeChoice === 'pick' && (
                     <TradePickerPanel
@@ -778,11 +972,12 @@ export default function ShareModal({
                     {cardOptions.map((opt) => (
                       <label
                         key={opt.id}
-                        className={`rc-opt-card${opt.checked ? ' is-checked' : ''}`}
+                        className={`rc-opt-card${opt.checked ? ' is-checked' : ''}${opt.disabled ? ' opacity-50' : ''}`}
                       >
                         <input
                           type="checkbox"
                           checked={opt.checked}
+                          disabled={opt.disabled}
                           onChange={(e) => opt.onChange(e.target.checked)}
                           className="rc-opt-input"
                         />

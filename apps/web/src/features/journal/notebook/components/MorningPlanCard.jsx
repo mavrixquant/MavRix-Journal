@@ -15,6 +15,23 @@ const BIAS_OPTIONS = [
   { id: 'range', label: 'Range', Icon: MoveHorizontal },
 ];
 
+const REGIME_OPTIONS = [
+  'Trend · High Vol',
+  'Trend · Low Vol',
+  'Range · High Vol',
+  'Range · Low Vol',
+];
+
+const REGIME_RE = /^\[Regime:\s*([^\]]+)\]\n?/;
+
+function parseMorningPlanRegime(text = '') {
+  const m = String(text || '').match(REGIME_RE);
+  return {
+    regime: m ? m[1].trim() : '',
+    body: m ? String(text || '').replace(REGIME_RE, '') : String(text || ''),
+  };
+}
+
 function makeId() {
   if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
     return crypto.randomUUID().slice(0, 12);
@@ -35,6 +52,19 @@ export default function MorningPlanCard({
   const [draftPrice, setDraftPrice] = useState('');
   const [draftNote, setDraftNote] = useState('');
   const [levelError, setLevelError] = useState('');
+
+  const { regime: activeRegime, body: planBody } = parseMorningPlanRegime(morningPlan);
+
+  const handleSelectRegime = (label) => {
+    const nextRegime = activeRegime === label ? '' : label;
+    const prefix = nextRegime ? `[Regime: ${nextRegime}]\n` : '';
+    onChange({ morningPlan: `${prefix}${planBody}` });
+  };
+
+  const handlePlanBodyChange = (nextBody) => {
+    const prefix = activeRegime ? `[Regime: ${activeRegime}]\n` : '';
+    onChange({ morningPlan: `${prefix}${nextBody}` });
+  };
 
   const handleAddTicker = (e) => {
     e.preventDefault();
@@ -91,7 +121,7 @@ export default function MorningPlanCard({
       <div className="nb-card-head">
         <div className="nb-card-title-group">
           <h2 className="nb-card-title">Morning Plan</h2>
-          <span className="nb-card-sub">Bias, focus symbols &amp; key price levels</span>
+          <span className="nb-card-sub">Bias, market regime, focus symbols &amp; key price levels</span>
         </div>
       </div>
 
@@ -122,6 +152,37 @@ export default function MorningPlanCard({
                 >
                   <Icon size={14} />
                   <span>{label}</span>
+                </button>
+              );
+            })}
+          </div>
+        </div>
+
+        <div className="nb-field-group">
+          <div className="nb-label-row">
+            <span className="nb-label">Daily Market Regime</span>
+            {activeRegime && (
+              <button
+                type="button"
+                className="nb-ghost-btn"
+                onClick={() => handleSelectRegime(activeRegime)}
+              >
+                Clear
+              </button>
+            )}
+          </div>
+          <div className="nb-bias-grid" role="group" aria-label="Daily market regime">
+            {REGIME_OPTIONS.map((reg) => {
+              const active = activeRegime === reg;
+              return (
+                <button
+                  key={reg}
+                  type="button"
+                  aria-pressed={active}
+                  className={`nb-bias-btn${active ? ' is-range' : ''}`}
+                  onClick={() => handleSelectRegime(reg)}
+                >
+                  <span>{reg}</span>
                 </button>
               );
             })}
@@ -296,8 +357,8 @@ export default function MorningPlanCard({
             id="nb-morning-plan"
             className="nb-textarea"
             rows={4}
-            value={morningPlan}
-            onChange={(e) => onChange({ morningPlan: e.target.value })}
+            value={planBody}
+            onChange={(e) => handlePlanBodyChange(e.target.value)}
             placeholder="Outline your primary thesis, A+ setup criteria, liquidity targets, and what invalidates the bias..."
             maxLength={10000}
           />

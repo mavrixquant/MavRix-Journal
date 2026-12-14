@@ -133,4 +133,139 @@ export const leverageCalculators = [
       };
     },
   },
+  {
+    id: 'crypto-dca-ladder',
+    category: 'leverage',
+    title: 'Crypto DCA & Martingale Ladder',
+    desc: 'Weighted average entry, total margin & blended liquidation price across scaled safety orders.',
+    keywords: ['dca', 'ladder', 'martingale', 'safety orders', 'crypto', 'liquidation', 'scaling'],
+    fields: [
+      sideField('long'),
+      { key: 'entry', label: 'Base order price', default: '65000', step: 50, min: 0 },
+      { key: 'baseSize', label: 'Base order USD', prefix: '$', default: '1000', step: 100, min: 0 },
+      { key: 'safetySize', label: 'First safety order USD', prefix: '$', default: '1500', step: 100, min: 0 },
+      { key: 'maxOrders', label: 'Safety orders count', default: '4', step: 1, min: 1 },
+      { key: 'stepPct', label: 'Price step between orders', suffix: '%', default: '2.5', step: 0.25, min: 0.1 },
+      { key: 'volScale', label: 'Volume scale factor', suffix: '×', default: '1.5', step: 0.1, min: 1 },
+      { key: 'lev', label: 'Leverage', suffix: '×', default: '5', step: 1, min: 1 },
+    ],
+    compute(p) {
+      const { entry, baseSize, safetySize, maxOrders, stepPct, volScale, lev } = p;
+      if (!ok(entry, baseSize, safetySize, maxOrders, stepPct, volScale, lev) || entry <= 0 || baseSize <= 0 || lev < 1) return null;
+      const isLong = p.side === 'long';
+      const count = Math.min(Math.max(1, Math.round(maxOrders)), 12);
+      const rows = [];
+      let totalUsd = baseSize;
+      let totalQty = baseSize / entry;
+      rows.push({
+        order: 'Base #0',
+        price: entry,
+        usd: baseSize,
+        avg: entry,
+        cumUsd: totalUsd,
+      });
+      for (let i = 1; i <= count; i++) {
+        const move = (stepPct * i) / 100;
+        const px = isLong ? entry * (1 - move) : entry * (1 + move);
+        if (px <= 0) break;
+        const usd = safetySize * Math.pow(volScale, i - 1);
+        totalUsd += usd;
+        totalQty += usd / px;
+        rows.push({
+          order: `SO #${i}`,
+          price: px,
+          usd,
+          avg: totalUsd / totalQty,
+          cumUsd: totalUsd,
+        });
+      }
+      const blendedAvg = totalUsd / totalQty;
+      const marginUsed = totalUsd / lev;
+      const mmr = 0.005;
+      const estLiq = isLong
+        ? blendedAvg * (1 - 1 / lev + mmr)
+        : blendedAvg * (1 + 1 / lev - mmr);
+      const bounceNeededPct = Math.abs(blendedAvg - (rows[rows.length - 1]?.price || entry)) / (rows[rows.length - 1]?.price || entry) * 100;
+      return {
+        tiles: [
+          tile('Blended Avg Entry', blendedAvg, 'price', { primary: true, sub: `${rows.length} total fills` }),
+          tile('Total Position Size', totalUsd, 'money'),
+          tile('Margin Committed', marginUsed, 'money', { sub: `${lev}× leverage` }),
+          tile('Est. Blended Liq', Math.max(0, estLiq), 'price', { tone: 'bad' }),
+          tile('Rebound to Breakeven', bounceNeededPct, 'pct', { decimals: 2, sub: 'From deepest fill' }),
+        ],
+        table: {
+          title: 'Safety Order Ladder',
+          columns: [
+            { key: 'order', label: 'Order', kind: 'text' },
+            { key: 'price', label: 'Fill Price', kind: 'price' },
+            { key: 'usd', label: 'Order USD', kind: 'money' },
+            { key: 'cumUsd', label: 'Cum. Size', kind: 'money' },
+            { key: 'avg', label: 'New Avg', kind: 'price' },
+          ],
+          rows,
+        },
+      };
+    },
+  },
+  {
+    id: 'fee-comparator',
+    category: 'leverage',
+    title: 'Multi-Exchange Fee Comparator',
+    desc: 'Compare maker/taker round-trip cost, rebate net & slippage across CME Futures, Binance, Bybit, and Topstep.',
+    keywords: ['fees', 'commission', 'binance', 'bybit', 'cme', 'topstep', 'maker', 'taker', 'comparator'],
+    fields: [
+      { key: 'notional', label: 'Notional trade size', prefix: '$', default: '50000', step: 1000, min: 0 },
+      { key: 'tradesPerMonth', label: 'Trades per month', default: '60', step: 5, min: 1 },
+      { key: 'makerShare', label: 'Limit (maker) %', suffix: '%', default: '40', step: 5, min: 0 },
+      { key: 'slippageBps', label: 'Avg slippage per side (bps)', default: '0.5', step: 0.1, min: 0 },
+    ],
+    compute(p) {
+      const { notional, tradesPerMonth, makerShare, slippageBps } = p;
+      if (!ok(notional, tradesPerMonth, makerShare, slippageBps) || notional <= 0 || tradesPerMonth <= 0) return null;
+      const mkRatio = Math.min(1, Math.max(0, makerShare / 100));
+      const tkRatio = 1 - mkRatio;
+      const venues = [
+        { venue: 'Binance VIP0 Perps', makerBps: 2.0, takerBps: 5.0 },
+        { venue: 'Bybit VIP0 Perps', makerBps: 2.0, takerBps: 5.5 },
+        { venue: 'Coinbase Adv. Perps', makerBps: 0.0, takerBps: 3.0 },
+        { venue: 'CME Micro Futures (MNQ/MES)', makerBps: 0.45, takerBps: 0.65 },
+        { venue: 'TopstepX (NQ all-in)', makerBps: 0.35, takerBps: 0.35 },
+      ];
+      const rows = venues.map((v) => {
+        const effFeeBps = (v.makerBps * mkRatio + v.takerBps * tkRatio) * 2;
+        const totalBps = effFeeBps + slippageBps * 2;
+        const perTrade = (notional * totalBps) / 10_000;
+        const monthly = perTrade * tradesPerMonth;
+        return {
+          venue: v.venue,
+          effFeeBps,
+          perTrade,
+          monthly,
+          annual: monthly * 12,
+        };
+      }).sort((a, b) => a.monthly - b.monthly);
+      const best = rows[0];
+      const worst = rows[rows.length - 1];
+      return {
+        tiles: [
+          tile('Lowest Monthly Drag', best.monthly, 'money', { primary: true, tone: 'good', sub: best.venue }),
+          tile('Highest Monthly Drag', worst.monthly, 'money', { tone: 'bad', sub: worst.venue }),
+          tile('Annual Savings', (worst.monthly - best.monthly) * 12, 'money', { tone: 'accent', sub: 'Best vs worst venue' }),
+        ],
+        table: {
+          title: 'Venue Cost Comparison (Round-Trip + Slippage)',
+          columns: [
+            { key: 'venue', label: 'Venue', kind: 'text' },
+            { key: 'effFeeBps', label: 'Fee (bps)', kind: 'num', decimals: 2 },
+            { key: 'perTrade', label: 'Per Trade', kind: 'money' },
+            { key: 'monthly', label: 'Monthly', kind: 'money' },
+            { key: 'annual', label: 'Annual', kind: 'money' },
+          ],
+          rows,
+        },
+      };
+    },
+  },
 ];
+

@@ -22,6 +22,9 @@ import {
   useDeleteTradeAttachment,
   useTradeAttachments,
   useTradeChartBars,
+  useTradeAnnotations,
+  useCreateTradeAnnotation,
+  useDeleteTradeAnnotation,
 } from '@/shared/api/proFeatures';
 import CandlestickChart from '@/shared/charts/CandlestickChart';
 import { CSS as CHART_CSS } from '@/shared/charts/chartStyles';
@@ -319,11 +322,13 @@ export default function TradeReviewDrawer({
   const [notes, setNotes] = useState('');
   const [shareOpen, setShareOpen] = useState(false);
 
-  // Screenshots state
+  // Screenshots & Mentor annotations state
   const [shotTag, setShotTag] = useState('setup');
   const [shotCaption, setShotCaption] = useState('');
   const [isDrag, setIsDrag] = useState(false);
   const [lightboxShot, setLightboxShot] = useState(null);
+  const [mentorComment, setMentorComment] = useState('');
+  const [mentorPinTime, setMentorPinTime] = useState('');
   const fileInputRef = useRef(null);
 
   const { data: attachments = [], isLoading: shotsLoading } = useTradeAttachments(trade?.id, {
@@ -331,6 +336,12 @@ export default function TradeReviewDrawer({
   });
   const addShotM = useAddTradeAttachment();
   const deleteShotM = useDeleteTradeAttachment();
+  const { data: annotationsData } = useTradeAnnotations(trade?.id, {
+    enabled: Boolean(isOpen && trade?.id),
+  });
+  const createAnnM = useCreateTradeAnnotation();
+  const deleteAnnM = useDeleteTradeAnnotation();
+  const tradeAnnotations = annotationsData?.annotations || [];
 
   const { data: chartData, isLoading: chartLoading } = useTradeChartBars(trade?.id, replayInterval, {
     enabled: Boolean(isOpen && trade?.id && tab === 'replay'),
@@ -744,6 +755,88 @@ export default function TradeReviewDrawer({
                     onChange={(e) => setNotes(e.target.value)}
                     placeholder="What happened, execution quality, key takeaway..."
                   />
+                </div>
+
+                <div className="trd-field">
+                  <div className="trd-label-row">
+                    <span className="trd-label">Mentor &amp; Execution Annotations ({tradeAnnotations.length})</span>
+                  </div>
+                  {tradeAnnotations.length > 0 && (
+                    <div className="space-y-1.5">
+                      {tradeAnnotations.map((ann) => (
+                        <div
+                          key={ann.id}
+                          className="flex items-start justify-between gap-2 rounded-lg border border-white/10 bg-[#07080B] px-3 py-2 text-xs"
+                        >
+                          <div className="min-w-0">
+                            <div className="flex items-center gap-2">
+                              <strong className="text-[#E4B45A]">{ann.authorName}</strong>
+                              {ann.pinTimestamp && (
+                                <span className="rounded bg-white/[0.06] px-1.5 py-0.5 font-mono text-[10px] text-[#9098A9]">
+                                  @{ann.pinTimestamp}
+                                </span>
+                              )}
+                            </div>
+                            <p className="mt-0.5 text-[#C7CEDB]">{ann.comment}</p>
+                          </div>
+                          <button
+                            type="button"
+                            onClick={() => deleteAnnM.mutate({ id: ann.id })}
+                            disabled={deleteAnnM.isPending}
+                            className="shrink-0 text-[#9098A9] hover:text-[#F45866]"
+                            aria-label="Delete annotation"
+                          >
+                            <FaTrash size={10} />
+                          </button>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                  <div className="flex gap-2">
+                    <input
+                      type="text"
+                      className="trd-input"
+                      style={{ width: 92, flexShrink: 0 }}
+                      value={mentorPinTime}
+                      onChange={(e) => setMentorPinTime(e.target.value)}
+                      placeholder="09:42"
+                      maxLength={32}
+                      aria-label="Timestamp pin"
+                    />
+                    <input
+                      type="text"
+                      className="trd-input"
+                      value={mentorComment}
+                      onChange={(e) => setMentorComment(e.target.value)}
+                      placeholder="Add timestamped mentor feedback or coach note..."
+                      maxLength={1000}
+                    />
+                    <button
+                      type="button"
+                      className="trd-icon-btn"
+                      disabled={createAnnM.isPending || !mentorComment.trim()}
+                      onClick={async () => {
+                        try {
+                          await createAnnM.mutateAsync({
+                            tradeId: trade.id,
+                            payload: {
+                              tradeId: trade.id,
+                              authorName: user?.displayName || user?.username || 'Trader',
+                              comment: mentorComment.trim(),
+                              pinTimestamp: mentorPinTime.trim() || null,
+                            },
+                          });
+                          setMentorComment('');
+                          setMentorPinTime('');
+                          toast.success('Annotation added');
+                        } catch (err) {
+                          toast.error(err?.message || 'Failed to add annotation');
+                        }
+                      }}
+                    >
+                      Add
+                    </button>
+                  </div>
                 </div>
               </>
             )}

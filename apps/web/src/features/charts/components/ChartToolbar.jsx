@@ -2,6 +2,7 @@ import { useState } from 'react';
 import {
   Calendar as CalendarIcon, Camera, Check, ChevronDown, Keyboard, LayoutGrid, Maximize2, Minimize2,
   PanelRightClose, PanelRightOpen, RefreshCw, Undo2, Link2, BookMarked,
+  BellPlus, BarChart2, Layers, Clock, Crosshair,
 } from 'lucide-react';
 
 import { Popover, PopoverContent, PopoverTrigger } from '@/shared/ui/popover';
@@ -24,6 +25,12 @@ export default function ChartToolbar({
   panelOpen, onTogglePanel,
   indicatorsOpen, onIndicatorsOpenChange,
   showNotebookLevels = true, onToggleNotebookLevels, notebookLevelCount = 0,
+  showVpvr = false, onToggleVpvr,
+  showTpo = false, onToggleTpo,
+  showSessionLevels = false, onToggleSessionLevels,
+  showKillzones = false, onToggleKillzones,
+  anchoredVwapActive = false, anchoredVwapArming = false, onToggleAvwap,
+  onCreateAlert,
   gridMode = '1x1', onGridModeChange,
   syncCrosshair = true, onSyncCrosshair,
   syncSymbol = false, onSyncSymbol,
@@ -33,6 +40,7 @@ export default function ChartToolbar({
   const [typeOpen, setTypeOpen] = useState(false);
   const [gridOpen, setGridOpen] = useState(false);
   const [syncOpen, setSyncOpen] = useState(false);
+  const [quantOpen, setQuantOpen] = useState(false);
   const indOpen = !!indicatorsOpen;
   const setIndOpen = (v) => onIndicatorsOpenChange?.(v);
   const isMultigrid = gridMode !== '1x1';
@@ -40,6 +48,7 @@ export default function ChartToolbar({
   const short = (v) => new Date(v).toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
   const rangeLabel = from && to ? `${short(from)} – ${short(to)}` : 'Custom range';
   const currentType = CHART_TYPES.find((t) => t.id === chartType) || CHART_TYPES[0];
+  const quantCount = [showVpvr, showTpo, showSessionLevels, showKillzones, anchoredVwapActive].filter(Boolean).length;
 
   return (
     <div className="mk-toolbar" role="toolbar" aria-label="Chart controls">
@@ -73,6 +82,45 @@ export default function ChartToolbar({
             interval={interval} open={indOpen} onOpenChange={setIndOpen}
           />
 
+          <Popover open={quantOpen} onOpenChange={setQuantOpen}>
+            <PopoverTrigger asChild>
+              <button type="button" className={`mk-btn${quantCount > 0 || anchoredVwapArming ? ' is-on' : ''}`} title="Pro Volume Profile, TPO, Anchored VWAP, ORB & Killzones">
+                <Layers size={12} />
+                Pro Overlays
+                {quantCount > 0 && <span className="mk-n">{quantCount}</span>}
+                <ChevronDown size={11} />
+              </button>
+            </PopoverTrigger>
+            <PopoverContent align="start" sideOffset={8} className="mk-pop mk-pop-md" style={{ padding: 6 }}>
+              <div className="mk-menu-head">Institutional Overlays</div>
+              <button type="button" className="mk-menu-item" onClick={() => { onToggleAvwap?.(); setQuantOpen(false); }}>
+                <Crosshair size={13} />
+                <span>{anchoredVwapActive ? 'Clear Anchored VWAP' : anchoredVwapArming ? 'Click any candle to anchor...' : 'Anchored VWAP (Click Bar)'}</span>
+                {anchoredVwapActive && <Check size={12} className="mk-check" />}
+              </button>
+              <button type="button" className="mk-menu-item" onClick={onToggleVpvr}>
+                <BarChart2 size={13} />
+                <span>Visible Volume Profile (VPVR)</span>
+                {showVpvr && <Check size={12} className="mk-check" />}
+              </button>
+              <button type="button" className="mk-menu-item" onClick={onToggleTpo}>
+                <BarChart2 size={13} />
+                <span>Market Profile (30m TPO)</span>
+                {showTpo && <Check size={12} className="mk-check" />}
+              </button>
+              <button type="button" className="mk-menu-item" onClick={onToggleSessionLevels}>
+                <Layers size={13} />
+                <span>Auto ORB / IB / ONH-ONL / PDH-PDL</span>
+                {showSessionLevels && <Check size={12} className="mk-check" />}
+              </button>
+              <button type="button" className="mk-menu-item" onClick={onToggleKillzones}>
+                <Clock size={13} />
+                <span>ICT Killzone Vertical Shading</span>
+                {showKillzones && <Check size={12} className="mk-check" />}
+              </button>
+            </PopoverContent>
+          </Popover>
+
           {onToggleNotebookLevels && (
             <button
               type="button"
@@ -84,6 +132,18 @@ export default function ChartToolbar({
               <BookMarked size={12} />
               Levels
               {notebookLevelCount > 0 && <span className="mk-n">{notebookLevelCount}</span>}
+            </button>
+          )}
+
+          {onCreateAlert && (
+            <button
+              type="button"
+              className="mk-btn"
+              onClick={onCreateAlert}
+              title="Create price / indicator alert at current price"
+            >
+              <BellPlus size={12} />
+              Alert
             </button>
           )}
 

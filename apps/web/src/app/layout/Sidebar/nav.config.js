@@ -17,6 +17,7 @@ import {
   FaCalculator,
   FaClipboardList,
   FaDiceD20,
+  FaGlobe,
 } from 'react-icons/fa';
 
 export const SIDEBAR_GROUPS = [
@@ -39,6 +40,7 @@ export const SIDEBAR_GROUPS = [
     items: [
       { to: '/utilities/sessions',    label: 'Sessions',          icon: FaClock                   },
       { to: '/utilities/calendar',    label: 'Economic Calendar', icon: FaCalendarAlt             },
+      { to: '/utilities/macro',       label: 'Currency & Macro',  icon: FaGlobe                   },
       { to: '/utilities/gex',         label: 'GEX Levels',        icon: FaLayerGroup,    pro: true},
       { to: '/utilities/calculators', label: 'Calculators',       icon: FaCalculator              },
       { to: '/utilities/chart',       label: 'Chart',             icon: FaChartBar,      pro: true},

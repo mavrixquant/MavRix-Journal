@@ -177,6 +177,70 @@ export const BROKER_PRESETS = [
       direction: ['buy/sell', 'side'],
     },
   },
+  {
+    id: 'rithmic',
+    name: 'Rithmic / Quantower',
+    description: 'R Trader Pro & Quantower execution performance CSV exports.',
+    dateFormat: 'auto',
+    aliases: {
+      symbol: ['symbol', 'contract', 'instrument'],
+      direction: ['side', 'buy/sell', 'direction', 'bs'],
+      quantity: ['qty', 'filled qty', 'volume', 'quantity'],
+      entryDateTime: ['entry time', 'open time', 'fill time', 'time'],
+      exitDateTime: ['exit time', 'close time'],
+      entryPrice: ['entry price', 'avg fill price', 'open price', 'price'],
+      exitPrice: ['exit price', 'close price'],
+      pnl: ['gross p&l', 'realized pnl', 'net p&l', 'pnl', 'profit'],
+      commission: ['commission', 'fees', 'exchange fee'],
+    },
+  },
+  {
+    id: 'schwab',
+    name: 'Charles Schwab',
+    description: 'Schwab & StreetSmart realized gain/loss and transaction CSV exports.',
+    dateFormat: 'mdy',
+    aliases: {
+      symbol: ['symbol'],
+      direction: ['action', 'side'],
+      quantity: ['quantity', 'qty'],
+      date: ['date', 'trade date', 'closed date'],
+      entryPrice: ['price', 'cost per share', 'open price'],
+      exitPrice: ['proceeds per share', 'close price'],
+      pnl: ['gain/loss ($)', 'realized gain/loss', 'gain/loss', 'amount'],
+      commission: ['fees & comm', 'commission', 'fees'],
+      notes: ['description'],
+    },
+  },
+  {
+    id: 'coinbase',
+    name: 'Coinbase',
+    description: 'Coinbase Advanced Trade / Pro fills & statement CSV exports.',
+    dateFormat: 'auto',
+    aliases: {
+      symbol: ['product', 'market', 'asset', 'symbol'],
+      direction: ['side', 'transaction type', 'type'],
+      quantity: ['size', 'quantity transacted', 'amount', 'qty'],
+      entryDateTime: ['created at', 'timestamp', 'time'],
+      entryPrice: ['price', 'spot price at transaction', 'fill price'],
+      pnl: ['total', 'realized pnl', 'pnl'],
+      commission: ['fee', 'fees and/or spread'],
+    },
+  },
+  {
+    id: 'binance',
+    name: 'Binance',
+    description: 'Binance Futures & Spot trade history CSV/XLSX exports.',
+    dateFormat: 'auto',
+    aliases: {
+      symbol: ['symbol', 'market', 'pair'],
+      direction: ['side', 'direction'],
+      quantity: ['executed', 'qty', 'amount', 'quantity'],
+      entryDateTime: ['date(utc)', 'time', 'create time'],
+      entryPrice: ['price', 'avgprice', 'entry price'],
+      pnl: ['realized profit', 'realized pnl', 'pnl'],
+      commission: ['fee', 'commission'],
+    },
+  },
 ];
 
 const GENERAL_SYNONYMS = {
@@ -380,6 +444,107 @@ function unwrapExcelCell(value) {
   return value;
 }
 
+export function parseMtHtmlStatement(htmlText) {
+  if (typeof DOMParser === 'undefined') {
+    throw new Error('HTML statement parsing requires a browser DOM parser.');
+  }
+  const doc = new DOMParser().parseFromString(String(htmlText || ''), 'text/html');
+  const tables = [...doc.querySelectorAll('table')];
+  if (tables.length === 0) {
+    throw new Error('No trade tables found in this HTML statement.');
+  }
+
+  let bestHeaders = [];
+  let bestRows = [];
+
+  for (const table of tables) {
+    const trList = [...table.querySelectorAll('tr')];
+    if (trList.length < 2) continue;
+
+    let headerRowIdx = -1;
+    let rawHeaders = [];
+    for (let i = 0; i < trList.length; i++) {
+      const cells = [...trList[i].querySelectorAll('th, td')].map((c) =>
+        String(c.textContent || '').replace(/\s+/g, ' ').trim()
+      );
+      if (cells.length < 5) continue;
+      const joined = cells.join(' ').toLowerCase();
+      const hasSymbol = joined.includes('symbol') || joined.includes('item');
+      const hasType = joined.includes('type');
+      const hasProfit = joined.includes('profit') || joined.includes('pnl');
+      if (hasSymbol && (hasType || hasProfit)) {
+        headerRowIdx = i;
+        rawHeaders = cells;
+        break;
+      }
+    }
+
+    if (headerRowIdx === -1) continue;
+
+    // MT4/MT5 statements repeat "Time" and "Price" for open & close columns
+    let timeCount = 0;
+    let priceCount = 0;
+    const seen = new Map();
+    const headers = rawHeaders.map((raw, idx) => {
+      let base = raw || `Column ${idx + 1}`;
+      const lower = base.toLowerCase();
+      if (lower === 'time') {
+        timeCount += 1;
+        base = timeCount === 1 ? 'Open Time' : timeCount === 2 ? 'Close Time' : `Time (${timeCount})`;
+      } else if (lower === 'price') {
+        priceCount += 1;
+        base = priceCount === 1 ? 'Open Price' : priceCount === 2 ? 'Close Price' : `Price (${priceCount})`;
+      }
+      if (UNSAFE_OBJECT_KEYS.has(base)) base = `Column_${base}`;
+      const cnt = (seen.get(base) || 0) + 1;
+      seen.set(base, cnt);
+      return cnt === 1 ? base : `${base} (${cnt})`;
+    });
+
+    const parsedRows = [];
+    for (let r = headerRowIdx + 1; r < trList.length; r++) {
+      const cells = [...trList[r].querySelectorAll('td, th')].map((c) =>
+        String(c.textContent || '').replace(/\s+/g, ' ').trim()
+      );
+      if (cells.length < Math.min(5, headers.length)) continue;
+      const firstLower = String(cells[0] || '').toLowerCase();
+      if (
+        firstLower.includes('open positions') ||
+        firstLower.includes('working orders') ||
+        firstLower.includes('summary') ||
+        firstLower.includes('total') ||
+        firstLower.includes('closed transactions')
+      ) {
+        if (parsedRows.length > 0 && (firstLower.includes('open positions') || firstLower.includes('summary'))) {
+          break;
+        }
+        continue;
+      }
+
+      const obj = {};
+      headers.forEach((h, i) => {
+        obj[h] = cells[i] ?? '';
+      });
+
+      const typeVal = String(obj.Type || obj.type || obj.Direction || '').toLowerCase();
+      if (typeVal === 'balance' || typeVal === 'credit' || typeVal === 'deposit' || typeVal === 'withdrawal') {
+        continue;
+      }
+      const symVal = String(obj.Symbol || obj.Item || '').trim();
+      if (!symVal && !typeVal) continue;
+
+      parsedRows.push(obj);
+    }
+
+    if (parsedRows.length > bestRows.length) {
+      bestHeaders = headers;
+      bestRows = parsedRows;
+    }
+  }
+
+  return { headers: bestHeaders, rows: bestRows };
+}
+
 export async function parseSourceFile(file, { delimiter = 'auto', sheetName = null } = {}) {
   if (!file) throw new Error('No file selected.');
   if (typeof file.size === 'number' && file.size > MAX_IMPORT_FILE_BYTES) {
@@ -391,11 +556,29 @@ export async function parseSourceFile(file, { delimiter = 'auto', sheetName = nu
     throw new Error('Legacy .xls and .ods formats are not supported. Please save as .xlsx or .csv.');
   }
 
+  const isHtml = /\.(html|htm)$/i.test(name);
   const isExcel = /\.(xlsx|xlsm)$/i.test(name);
   const isDelimited = /\.(csv|tsv|txt)$/i.test(name);
 
-  if (!isExcel && !isDelimited) {
-    throw new Error('Unsupported file format. Choose .csv, .tsv, .txt, or .xlsx.');
+  if (!isExcel && !isDelimited && !isHtml) {
+    throw new Error('Unsupported file format. Choose .csv, .tsv, .txt, .xlsx, or .html/.htm statement.');
+  }
+
+  if (isHtml) {
+    const html = await file.text();
+    const { headers, rows } = parseMtHtmlStatement(html);
+    if (headers.length === 0 || rows.length === 0) {
+      throw new Error('No closed trades found in this HTML statement.');
+    }
+    return {
+      kind: 'html',
+      fileName: name,
+      detectedDelimiter: null,
+      sheetNames: [],
+      activeSheet: null,
+      headers,
+      rows,
+    };
   }
 
   if (isDelimited) {
@@ -510,6 +693,10 @@ export function detectBestPreset(headers) {
   if (lower.has('s / l') || lower.has('t / p') || lower.has('open time')) return 'mt45';
   if (lower.has('exec time') && lower.has('net p/l')) return 'thinkorswim';
   if (lower.has('t. price') || lower.has('realized p/l')) return 'ibkr';
+  if (lower.has('filled qty') || (lower.has('gross p&l') && lower.has('exchange fee'))) return 'rithmic';
+  if (lower.has('fees & comm') || lower.has('gain/loss ($)')) return 'schwab';
+  if (lower.has('quantity transacted') || lower.has('fees and/or spread')) return 'coinbase';
+  if (lower.has('date(utc)') || lower.has('realized profit')) return 'binance';
   if (lower.has('sl (points)') || lower.has('execution score (1-5)')) return 'mavrix';
   if (lower.has('contracts') && lower.has('profit usd')) return 'tradingview';
   return 'auto';

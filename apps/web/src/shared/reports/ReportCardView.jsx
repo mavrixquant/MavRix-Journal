@@ -581,7 +581,11 @@ export default function ReportCardView({ report }) {
                 <ShieldCheck size={14} aria-hidden="true" />
                 {meta.title || 'Trading Report Card'}
               </span>
-              <span className="rc-tag-badge is-verified">Verified Ledger</span>
+              <span className="rc-tag-badge is-verified">
+                {report?.tearSheet?.verifiedSeal || report?.share?.verifiedSeal
+                  ? 'Broker-Verified Ledger'
+                  : 'Verified Ledger'}
+              </span>
               {meta.accountName && (
                 <span className="rc-tag-badge">{meta.accountName}</span>
               )}
@@ -589,6 +593,11 @@ export default function ReportCardView({ report }) {
                 <span className="rc-tag-badge is-privacy">
                   <Lock size={11} aria-hidden="true" />
                   Amounts Hidden
+                </span>
+              )}
+              {report?.share?.expiresAt && (
+                <span className="rc-tag-badge">
+                  Expires {new Date(report.share.expiresAt).toLocaleDateString()}
                 </span>
               )}
             </div>
@@ -900,6 +909,37 @@ export default function ReportCardView({ report }) {
               </div>
             </div>
           </section>
+
+          {Array.isArray(report?.tearSheet?.monthlyHeatmap) && report.tearSheet.monthlyHeatmap.length > 0 && (
+            <section className="rc-panel" aria-label="Monthly Return Heatmap">
+              <div className="rc-panel-head">
+                <h2 className="rc-panel-title">Monthly Performance Heatmap</h2>
+                <span className="rc-panel-note">
+                  {report.tearSheet.brokerSyncedCount ?? 0}/{report.tearSheet.totalCount ?? 0} broker-synced trades
+                </span>
+              </div>
+              <div className="grid grid-cols-2 gap-2 sm:grid-cols-4 md:grid-cols-6">
+                {report.tearSheet.monthlyHeatmap.map((cell) => (
+                  <div
+                    key={cell.ym}
+                    className={`rounded-lg border p-2.5 text-xs ${
+                      cell.positive
+                        ? 'border-[#18D49E]/30 bg-[#18D49E]/10'
+                        : 'border-[#F45866]/30 bg-[#F45866]/10'
+                    }`}
+                  >
+                    <div className="font-mono text-[10.5px] text-[#9098A9]">{fmtMonthLabel(cell.ym)}</div>
+                    <div className={`mt-1 font-mono font-bold ${cell.positive ? 'text-[#18D49E]' : 'text-[#F45866]'}`}>
+                      {hideAmounts || cell.netPnl == null
+                        ? `${cell.winRatePct ?? 0}% WR`
+                        : fmtMoney(cell.netPnl, currency)}
+                    </div>
+                    <div className="mt-0.5 font-mono text-[10px] text-[#9098A9]">{cell.trades} trades</div>
+                  </div>
+                ))}
+              </div>
+            </section>
+          )}
 
           {(meta.includeTrades || (report.trades && report.trades.length > 0)) && (
             <TradesTakenSection

@@ -6,6 +6,7 @@ import { toast } from 'sonner';
 import { useAuth } from '@/app/providers/AuthProvider';
 import { useDashboardAccount } from '@/app/providers/useDashboardAccount';
 import { usePageHeader } from '@/app/layout/PageHeaderProvider';
+import { isProUser } from '@/features/plan/PlanGate';
 import { useEnrichedTrades } from '@/features/dashboard/hooks/useEnrichedTrades';
 import { useStrategies } from '@/shared/api/strategies';
 import { useAccounts } from '@/shared/api/accounts';
@@ -364,6 +365,7 @@ export default function MonteCarloPage() {
               onRerollSeed={handleRerollSeed}
               running={running}
               isCustomProp={isCustomProp}
+              isPro={isProUser(user)}
             />
 
             <main className="mc-main">
@@ -442,6 +444,37 @@ export default function MonteCarloPage() {
                       </span>
                     </div>
                   </section>
+
+                  {config.mode === 'prop' && activeTier.propPayoutStats && (
+                    <section className="ax-card mc-card" aria-label="Prop payout cycle and consistency">
+                      <div className="ax-card-body grid gap-3 py-3 sm:grid-cols-3">
+                        <div className="rounded-lg border border-white/10 bg-[#0B0D12] px-3 py-2">
+                          <div className="font-mono text-[10px] uppercase tracking-wider text-slate-400">
+                            Consistency Rule Pass ({activeTier.propPayoutStats.consistencyLimitPct}% cap)
+                          </div>
+                          <div className="mt-0.5 font-mono text-base font-bold text-[#18D49E]">
+                            {activeTier.propPayoutStats.consistencyPassPct.toFixed(1)}% of passing paths
+                          </div>
+                        </div>
+                        <div className="rounded-lg border border-white/10 bg-[#0B0D12] px-3 py-2">
+                          <div className="font-mono text-[10px] uppercase tracking-wider text-slate-400">
+                            Payout Cycle Readiness ({activeTier.propPayoutStats.payoutFreqDays}d)
+                          </div>
+                          <div className="mt-0.5 font-mono text-base font-bold text-[#E4B45A]">
+                            {activeTier.propPayoutStats.payoutReadyPct.toFixed(1)}% all-in odds
+                          </div>
+                        </div>
+                        <div className="rounded-lg border border-white/10 bg-[#0B0D12] px-3 py-2">
+                          <div className="font-mono text-[10px] uppercase tracking-wider text-slate-400">
+                            Avg Trading Days to Pass
+                          </div>
+                          <div className="mt-0.5 font-mono text-base font-bold text-[#EEF0F5]">
+                            {activeTier.propPayoutStats.avgDaysToPass || '—'} days
+                          </div>
+                        </div>
+                      </div>
+                    </section>
+                  )}
 
                   {/* Equity Fan Chart */}
                   <section className="ax-card mc-card">

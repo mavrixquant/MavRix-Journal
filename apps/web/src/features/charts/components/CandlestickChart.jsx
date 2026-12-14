@@ -16,6 +16,7 @@ import { ColorPopover } from './settings/ColorPalette';
 import {
   DrawingsPrimitive, TradesPrimitive, TOOL_BY_ID, TOOL_HINTS, DRAW_COLORS, buildIndex, newId, rrNormalize,
 } from '../lib/drawings';
+import { QuantOverlaysPrimitive, computeAnchoredVwap } from '../lib/quantOverlays';
 
 // Small polish for the indicator legend chips (hide / settings / remove buttons).
 const LEGEND_CSS = `
@@ -86,6 +87,13 @@ const CandlestickChart = forwardRef(function CandlestickChart({
   gexLevels = [],
   notebookLevels = [],
   showNotebookLevels = true,
+  showVpvr = false,
+  showTpo = false,
+  showKillzones = false,
+  showSessionLevels = false,
+  sessionLevels = null,
+  anchoredVwapTime = null,
+  onAnchoredVwapChange = null,
 }, ref) {
   const containerRef = useRef(null);
   const chartRef = useRef(null);
@@ -96,6 +104,9 @@ const CandlestickChart = forwardRef(function CandlestickChart({
   const structRef = useRef('');
   const gexLinesRef = useRef([]);
   const nbLinesRef = useRef([]);
+  const sessionLinesRef = useRef([]);
+  const avwapSeriesRef = useRef(null);
+  const rawBarsRef = useRef([]);
   const ohlcRef = useRef([]);
   const indexRef = useRef({ length: 0 });
   const draftRef = useRef(null);
@@ -109,6 +120,7 @@ const CandlestickChart = forwardRef(function CandlestickChart({
   propsRef.current = {
     tool, magnet, drawings, selectedId, drawColor, displayOffset, precision, trades, showTrades, showTradeLabels,
     onToolChange, onDrawingsChange, onSelect, onSelectTrade, onAtEdgeChange, interval, onOhlcChange, onSLTPChange,
+    showVpvr, showTpo, showKillzones, onAnchoredVwapChange,
   };
 
   // Live preview of a drawing being edited in the settings dialog (committed on OK).
@@ -143,6 +155,18 @@ const CandlestickChart = forwardRef(function CandlestickChart({
       labels: propsRef.current.showTradeLabels,
       precision: propsRef.current.precision,
       editable: !!propsRef.current.onSLTPChange,
+    }));
+  }
+  const quantPrimRef = useRef(null);
+  if (quantPrimRef.current === null) {
+    quantPrimRef.current = new QuantOverlaysPrimitive(() => ({
+      bars: rawBarsRef.current,
+      showVpvr: propsRef.current.showVpvr,
+      showTpo: propsRef.current.showTpo,
+      showKillzones: propsRef.current.showKillzones,
+      displayOffset: propsRef.current.displayOffset,
+      interval: propsRef.current.interval,
+      precision: propsRef.current.precision,
     }));
   }
 
@@ -258,6 +282,16 @@ const CandlestickChart = forwardRef(function CandlestickChart({
         propsRef.current.onSelect?.(null);
         return;
       }
+      if (tl === 'avwap') {
+        const logical = chart.timeScale().coordinateToLogical(p.point.x);
+        const listBars = rawBarsRef.current;
+        if (logical != null && listBars.length > 0) {
+          const idx = Math.max(0, Math.min(listBars.length - 1, Math.round(logical)));
+          propsRef.current.onAnchoredVwapChange?.(listBars[idx].time);
+          propsRef.current.onToolChange?.('cursor');
+        }
+        return;
+      }
       const pt = resolvePoint(p.point);
       if (!pt) return;
 
@@ -319,6 +353,7 @@ const CandlestickChart = forwardRef(function CandlestickChart({
       if (!r) return;
       const edge = r.to >= ohlcRef.current.length - 5;
       setAtEdge((prev) => (prev === edge ? prev : edge));
+      quantPrimRef.current?.redraw();
     };
 
     /* ----- dragging drawings (move whole drawing, or drag an anchor handle) ----- */
@@ -522,11 +557,16 @@ const CandlestickChart = forwardRef(function CandlestickChart({
     let plugin = null;
     try { plugin = createSeriesMarkers(s, []); } catch { /* optional */ }
     markersRef.current = plugin;
+    s.attachPrimitive(quantPrimRef.current);
     s.attachPrimitive(tradePrimRef.current);
     s.attachPrimitive(drawPrimRef.current);
     return () => {
       try { plugin?.detach?.(); } catch { /* */ }
-      try { s.detachPrimitive(drawPrimRef.current); s.detachPrimitive(tradePrimRef.current); } catch { /* */ }
+      try {
+        s.detachPrimitive(drawPrimRef.current);
+        s.detachPrimitive(tradePrimRef.current);
+        s.detachPrimitive(quantPrimRef.current);
+      } catch { /* */ }
       try { chart.removeSeries(s); } catch { /* chart already removed */ }
       if (mainRef.current === s) mainRef.current = null;
       markersRef.current = null;
@@ -540,6 +580,7 @@ const CandlestickChart = forwardRef(function CandlestickChart({
     const s = mainRef.current, chart = chartRef.current;
     if (!s || !chart) return;
     const safe = Array.isArray(bars) ? bars : [];
+    rawBarsRef.current = safe;
     const base = safe.map((b) => ({ time: b.time, open: num(b.open), high: num(b.high), low: num(b.low), close: num(b.close) }));
     const ohlcData = chartType === 'ha' ? heikinAshi(safe) : base;
     ohlcRef.current = ohlcData;
@@ -552,7 +593,7 @@ const CandlestickChart = forwardRef(function CandlestickChart({
     const prevFirst = firstTimeRef.current;
     s.setData(data);
 
-    if (data.length === 0) { firstTimeRef.current = null; setOhlc(null); drawPrimRef.current.redraw(); return; }
+    if (data.length === 0) { firstTimeRef.current = null; setOhlc(null); drawPrimRef.current.redraw(); quantPrimRef.current?.redraw(); return; }
 
     if (prevRange && prevFirst != null && data[0].time !== prevFirst) {
       const shift = data.findIndex((d) => d.time === prevFirst);
@@ -568,6 +609,7 @@ const CandlestickChart = forwardRef(function CandlestickChart({
     const last = ohlcData[ohlcData.length - 1];
     setOhlc({ open: last.open, high: last.high, low: last.low, close: last.close, volume: safe[safe.length - 1]?.volume });
     drawPrimRef.current.redraw();
+    quantPrimRef.current?.redraw();
   }, [bars, chartType, precision, fitKey, fitMode, interval]);
 
   /* ----- indicators (always computed on raw bars) ----- */
@@ -733,6 +775,87 @@ const CandlestickChart = forwardRef(function CandlestickChart({
     return removeLines;
   }, [notebookLevels, showNotebookLevels, chartType, precision]);
 
+  // Auto Session Levels overlay (ORB, Initial Balance, Overnight High/Low, PDH/PDL, Midnight Open).
+  useEffect(() => {
+    const main = mainRef.current;
+    if (!main) return undefined;
+
+    const removeLines = () => {
+      sessionLinesRef.current.forEach((line) => {
+        try { main.removePriceLine(line); } catch { /* */ }
+      });
+      sessionLinesRef.current = [];
+    };
+
+    removeLines();
+    if (showSessionLevels && sessionLevels) {
+      const defs = [
+        { price: sessionLevels.orbHigh, color: '#18D49E', style: LineStyle.Dashed, title: 'ORB High' },
+        { price: sessionLevels.orbLow, color: '#F45866', style: LineStyle.Dashed, title: 'ORB Low' },
+        { price: sessionLevels.ibHigh, color: '#E4B45A', style: LineStyle.Dotted, title: 'IB High' },
+        { price: sessionLevels.ibLow, color: '#E4B45A', style: LineStyle.Dotted, title: 'IB Low' },
+        { price: sessionLevels.onHigh, color: '#4DA6FF', style: LineStyle.Dotted, title: 'ONH' },
+        { price: sessionLevels.onLow, color: '#4DA6FF', style: LineStyle.Dotted, title: 'ONL' },
+        { price: sessionLevels.pdh, color: '#EEF0F5', style: LineStyle.Dashed, title: 'PDH' },
+        { price: sessionLevels.pdl, color: '#EEF0F5', style: LineStyle.Dashed, title: 'PDL' },
+        { price: sessionLevels.midnightOpen, color: '#B388FF', style: LineStyle.Dotted, title: '00:00 Open' },
+      ];
+      for (const d of defs) {
+        const p = Number(d.price);
+        if (!Number.isFinite(p) || p <= 0) continue;
+        sessionLinesRef.current.push(main.createPriceLine({
+          price: p,
+          color: d.color,
+          lineWidth: 1,
+          lineStyle: d.style,
+          axisLabelVisible: true,
+          title: d.title,
+        }));
+      }
+    }
+
+    return removeLines;
+  }, [showSessionLevels, sessionLevels, chartType, precision]);
+
+  // Anchored VWAP dynamic series on main pane (pane 0).
+  useEffect(() => {
+    const chart = chartRef.current;
+    if (!chart) return undefined;
+
+    if (avwapSeriesRef.current) {
+      try { chart.removeSeries(avwapSeriesRef.current); } catch { /* */ }
+      avwapSeriesRef.current = null;
+    }
+
+    if (anchoredVwapTime != null && Array.isArray(bars) && bars.length > 0) {
+      const avwapData = computeAnchoredVwap(bars, anchoredVwapTime);
+      if (avwapData.length > 0) {
+        const s = chart.addSeries(LineSeries, {
+          color: '#B388FF',
+          lineWidth: 2,
+          priceFormat: { type: 'price', precision, minMove: 1 / 10 ** precision },
+          priceLineVisible: true,
+          lastValueVisible: true,
+          title: 'AVWAP',
+        }, 0);
+        s.setData(avwapData);
+        avwapSeriesRef.current = s;
+      }
+    }
+
+    return () => {
+      if (avwapSeriesRef.current && chartRef.current) {
+        try { chartRef.current.removeSeries(avwapSeriesRef.current); } catch { /* */ }
+        avwapSeriesRef.current = null;
+      }
+    };
+  }, [anchoredVwapTime, bars, precision, chartType]);
+
+  // Redraw QuantOverlaysPrimitive when overlay toggles or scale change.
+  useEffect(() => {
+    quantPrimRef.current?.redraw();
+  }, [showVpvr, showTpo, showKillzones, displayOffset, interval, chartType, precision]);
+
   /* ----- scale mode, markers, redraw triggers, focus ----- */
   useEffect(() => { chartRef.current?.priceScale('right').applyOptions({ mode: logScale ? PriceScaleMode.Logarithmic : PriceScaleMode.Normal }); }, [logScale]);
   useEffect(() => {
@@ -811,7 +934,7 @@ const CandlestickChart = forwardRef(function CandlestickChart({
   const showEmptyState = empty && !loading;
   const selected = drawings.find((d) => d.id === selectedId) || null;
   const activeInds = enabledIndicators.map(resolveIndicator).filter((i) => i && !(i.intradayOnly && interval === '1d'));
-  const hint = TOOL_HINTS[tool];
+  const hint = tool === 'avwap' ? 'Click any candle to anchor VWAP.' : TOOL_HINTS[tool];
 
   const recolor = (color) => onDrawingsChange?.(drawings.map((d) => (d.id === selectedId ? { ...d, color } : d)));
   const removeSelected = () => { onDrawingsChange?.(drawings.filter((d) => d.id !== selectedId)); onSelect?.(null); };

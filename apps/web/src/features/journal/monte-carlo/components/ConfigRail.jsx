@@ -22,6 +22,7 @@ export default function ConfigRail({
   onRerollSeed,
   running,
   isCustomProp,
+  isPro = false,
 }) {
   const [presetName, setPresetName] = useState('');
   const [selectedPresetId, setSelectedPresetId] = useState('');
@@ -155,22 +156,98 @@ export default function ConfigRail({
           <span className="mc-head-num">{poolStats.eligibleCount} trades</span>
         </div>
 
-        <label className="mc-field">
-          <span>Strategy Scope</span>
-          <select
-            className="mc-select"
-            value={config.strategyId}
-            onChange={(e) => onPatchConfig({ strategyId: e.target.value })}
-          >
-            <option value="all">All account trades</option>
-            {strategies.map((s) => (
-              <option key={s.id} value={String(s.id)}>
-                {s.name}
-              </option>
-            ))}
-            <option value="unassigned">Unassigned trades</option>
-          </select>
-        </label>
+        {!config.multiStrategyEnabled && (
+          <label className="mc-field">
+            <span>Strategy Scope</span>
+            <select
+              className="mc-select"
+              value={config.strategyId}
+              onChange={(e) => onPatchConfig({ strategyId: e.target.value })}
+            >
+              <option value="all">All account trades</option>
+              {strategies.map((s) => (
+                <option key={s.id} value={String(s.id)}>
+                  {s.name}
+                </option>
+              ))}
+              <option value="unassigned">Unassigned trades</option>
+            </select>
+          </label>
+        )}
+
+        {strategies.length > 0 && (
+          <div className="rounded-lg border border-white/10 bg-[#0B0D12] p-2.5">
+            <div className="flex items-center justify-between gap-2">
+              <span className="font-mono text-[11px] font-semibold text-slate-300">
+                Multi-Strategy Portfolio {!isPro && <span className="text-[#E4B45A]">(PRO)</span>}
+              </span>
+              <input
+                type="checkbox"
+                checked={Boolean(config.multiStrategyEnabled)}
+                disabled={!isPro}
+                onChange={(e) => {
+                  const checked = e.target.checked;
+                  const defaultWeights =
+                    config.strategyWeights?.length > 0
+                      ? config.strategyWeights
+                      : strategies.slice(0, 4).map((s) => ({
+                          strategyId: String(s.id),
+                          weightPct: Math.round(100 / Math.min(4, strategies.length)),
+                        }));
+                  onPatchConfig({
+                    multiStrategyEnabled: checked,
+                    strategyWeights: defaultWeights,
+                  });
+                }}
+                title={isPro ? 'Blend multiple strategies with correlation dampening' : 'Upgrade to PRO for multi-strategy correlation modeling'}
+              />
+            </div>
+
+            {config.multiStrategyEnabled && isPro && (
+              <div className="mt-2 space-y-2 border-t border-white/10 pt-2">
+                {strategies.map((s) => {
+                  const entry = (config.strategyWeights || []).find(
+                    (w) => String(w.strategyId) === String(s.id)
+                  );
+                  const weight = entry?.weightPct ?? 0;
+                  return (
+                    <div key={s.id} className="flex items-center justify-between gap-2 text-[11px]">
+                      <span className="truncate font-mono text-slate-300">{s.name}</span>
+                      <div className="flex items-center gap-1">
+                        <input
+                          type="number"
+                          min="0"
+                          max="100"
+                          step="5"
+                          value={weight}
+                          onChange={(e) => {
+                            const val = Math.max(0, Math.min(100, Number(e.target.value) || 0));
+                            const next = [...(config.strategyWeights || []).filter((w) => String(w.strategyId) !== String(s.id))];
+                            if (val > 0) next.push({ strategyId: String(s.id), weightPct: val });
+                            onPatchConfig({ strategyWeights: next });
+                          }}
+                          className="mc-input w-14 py-0.5 text-right text-[11px]"
+                        />
+                        <span className="font-mono text-[10px] text-slate-500">%</span>
+                      </div>
+                    </div>
+                  );
+                })}
+                <label className="mc-field pt-1">
+                  <span>Cross-Strategy Correlation ({Number(config.crossCorrelation ?? 0.25).toFixed(2)})</span>
+                  <input
+                    type="range"
+                    min="0"
+                    max="1"
+                    step="0.05"
+                    value={config.crossCorrelation ?? 0.25}
+                    onChange={(e) => onPatchConfig({ crossCorrelation: Number(e.target.value) })}
+                  />
+                </label>
+              </div>
+            )}
+          </div>
+        )}
 
         <div className="mc-grid-2">
           <label className="mc-field">
@@ -601,6 +678,38 @@ export default function ConfigRail({
                 value={config.propRules.minDaysPerPhase}
                 onChange={(e) =>
                   onPatchPropRules({ minDaysPerPhase: Math.max(0, Math.round(Number(e.target.value) || 0)) })
+                }
+              />
+            </label>
+          </div>
+
+          <div className="mc-grid-2">
+            <label className="mc-field">
+              <span>Consistency Cap %</span>
+              <input
+                type="number"
+                min="10"
+                max="100"
+                step="5"
+                className="mc-input"
+                value={config.propRules.consistencyLimitPct ?? 30}
+                onChange={(e) =>
+                  onPatchPropRules({ consistencyLimitPct: Math.max(10, Math.min(100, Number(e.target.value) || 30)) })
+                }
+              />
+            </label>
+
+            <label className="mc-field">
+              <span>Payout Cycle (Days)</span>
+              <input
+                type="number"
+                min="5"
+                max="60"
+                step="1"
+                className="mc-input"
+                value={config.propRules.payoutFrequencyDays ?? 14}
+                onChange={(e) =>
+                  onPatchPropRules({ payoutFrequencyDays: Math.max(5, Math.min(60, Math.round(Number(e.target.value) || 14))) })
                 }
               />
             </label>

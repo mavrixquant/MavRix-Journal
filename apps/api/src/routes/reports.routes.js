@@ -33,6 +33,9 @@ const createShareSchema = z
     includeTrades: z.boolean().default(false),
     includeNotes: z.boolean().default(false),
     snapshotOnly: z.boolean().optional(),
+    mentorEnabled: z.boolean().optional().default(false),
+    includeHeatmap: z.boolean().optional().default(true),
+    expiresInDays: z.number().int().min(1).max(365).nullable().optional(),
     title: z.string().trim().max(80).default(''),
   })
   .refine(
@@ -44,6 +47,13 @@ const createShareSchema = z
     { message: 'Select at least one trade to share', path: ['tradeIds'] }
   );
 
+const annotationSchema = z.object({
+  tradeId: z.string().trim().min(1).max(64),
+  authorName: z.string().trim().min(1).max(60),
+  comment: z.string().trim().min(1).max(1000),
+  pinTimestamp: z.string().trim().max(32).nullable().optional(),
+});
+
 const validate = (schema) => (req, _res, next) => {
   try {
     req.body = schema.parse(req.body);
@@ -53,11 +63,17 @@ const validate = (schema) => (req, _res, next) => {
   }
 };
 
-// Public read-only endpoint — NO login required.
+// Public read-only endpoints — NO login required.
 reportsRoutes.get('/public/:token', publicReadLimiter, reportsController.getPublic);
+reportsRoutes.get('/public/handle/:handle/tear-sheet', publicReadLimiter, reportsController.getPublicByHandle);
+reportsRoutes.get('/public/:token/annotations', publicReadLimiter, reportsController.listPublicAnnotations);
+reportsRoutes.post('/public/:token/annotations', shareCreateLimiter, validate(annotationSchema), reportsController.createPublicAnnotation);
 
 // Owner-authenticated endpoints.
 reportsRoutes.get('/preview', requireAuth, requireVerified, reportsController.preview);
 reportsRoutes.get('/shares', requireAuth, requireVerified, reportsController.listShares);
 reportsRoutes.post('/shares', requireAuth, requireVerified, shareCreateLimiter, validate(createShareSchema), reportsController.createShare);
 reportsRoutes.delete('/shares/:id', requireAuth, requireVerified, reportsController.revokeShare);
+reportsRoutes.get('/trades/:tradeId/annotations', requireAuth, requireVerified, reportsController.listTradeAnnotations);
+reportsRoutes.post('/trades/:tradeId/annotations', requireAuth, requireVerified, shareCreateLimiter, validate(annotationSchema), reportsController.createTradeAnnotation);
+reportsRoutes.delete('/annotations/:id', requireAuth, requireVerified, reportsController.deleteTradeAnnotation);

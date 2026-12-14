@@ -1,7 +1,9 @@
 import { useState, useEffect, useMemo, Suspense } from 'react';
-import { Outlet, useLocation } from 'react-router-dom';
+import { Link, Outlet, useLocation } from 'react-router-dom';
+import { BellRing, BookOpen, Calculator, ClipboardList } from 'lucide-react';
 
 import { useAuth } from '@/app/providers/AuthProvider';
+import { useDashboardAccount } from '@/app/providers/useDashboardAccount';
 import Sidebar, { SidebarContent } from './Sidebar/Sidebar';
 import HeaderBar from './HeaderBar/HeaderBar';
 import TopStrip from './TopStrip';
@@ -17,6 +19,9 @@ import BugReportModal from '@/features/bug-report/BugReportModal';
 import NotificationsSidebar from '@/app/layout/Notifications/NotificationsSidebar';
 import ChangelogModal from '@/features/changelog/ChangelogModal';
 import { useSystemStatus } from '@/shared/api/systemStatus';
+import TraderQuickToolsModal from '@/shared/components/TraderQuickToolsModal';
+import AlertsCenterModal from '@/features/alerts/AlertsCenterModal';
+import OfflineIndicator from '@/shared/components/OfflineIndicator';
 
 const STORAGE_KEY = 'mavrix:sidebar:collapsed';
 const LAST_PATH_KEY = 'mavrix:lastPath';
@@ -31,6 +36,7 @@ const STORABLE_PREFIXES = [
 
 export default function AppLayout() {
   const { user, logout } = useAuth();
+  const { accountId } = useDashboardAccount();
   const location = useLocation();
   const { data: status } = useSystemStatus();
   const banner = status?.announcementBanner;
@@ -44,6 +50,8 @@ export default function AppLayout() {
   const [settings, setSettings] = useState({ open: false, tab: 'account' });
   const [bugReportOpen, setBugReportOpen] = useState(false);
   const [notificationsOpen, setNotificationsOpen] = useState(false);
+  const [quickToolMode, setQuickToolMode] = useState(null);
+  const [alertsModal, setAlertsModal] = useState({ open: false, symbol: '', threshold: null });
   const [bannerDismissed, setBannerDismissed] = useState(true);
 
   const bannerId = useMemo(() => {
@@ -91,6 +99,21 @@ export default function AppLayout() {
   }, [location.pathname, user]);
 
   useHotkey('mod+b', () => setCollapsed((v) => !v));
+  useHotkey('alt+s', () => setQuickToolMode((m) => (m === 'sizer' ? null : 'sizer')));
+  useHotkey('alt+t', () => setQuickToolMode((m) => (m === 'cooldown' ? null : 'cooldown')));
+
+  useEffect(() => {
+    const onOpenAlert = (e) => {
+      const detail = e?.detail || {};
+      setAlertsModal({
+        open: true,
+        symbol: detail.symbol || '',
+        threshold: detail.threshold ?? null,
+      });
+    };
+    window.addEventListener('mavrix:open-alert', onOpenAlert);
+    return () => window.removeEventListener('mavrix:open-alert', onOpenAlert);
+  }, []);
 
   useSSEBridge({ enabled: !!user, currentUserId: user?.id });
 
@@ -156,13 +179,57 @@ export default function AppLayout() {
               onSettingsClick={() => openSettings('preferences')}
               onReportBugClick={openBugReport}
               onNotificationsClick={openNotifications}
+              onAlertsClick={() => setAlertsModal({ open: true, symbol: '', threshold: null })}
+              onQuickSizerClick={() => setQuickToolMode('sizer')}
+              onCooldownClick={() => setQuickToolMode('cooldown')}
               onLogout={handleLogout}
             />
 
-            <main className="app-shell-content box-border w-full px-4 py-5 lg:px-7 lg:py-6">
+            <main className="app-shell-content box-border w-full px-4 py-5 pb-20 lg:px-7 lg:py-6 lg:pb-6">
               <Suspense key={location.pathname} fallback={<PageSkeleton />}><div className="page-fade-in"><Outlet /></div></Suspense>
             </main>
           </div>
+
+          {/* Sticky Mobile Pocket Desk */}
+          <nav
+            aria-label="Mobile Pocket Desk"
+            className="fixed bottom-0 left-0 right-0 z-40 grid grid-cols-4 border-t border-white/10 bg-[#0B0D12]/95 px-2 py-1.5 backdrop-blur-md lg:hidden"
+          >
+            <Link
+              to="/journal/logs"
+              className={`flex flex-col items-center justify-center gap-0.5 rounded-lg py-1 text-[10px] font-semibold ${
+                location.pathname.startsWith('/journal/logs') ? 'text-[#E4B45A]' : 'text-[#9098A9]'
+              }`}
+            >
+              <ClipboardList size={15} />
+              <span>Logs</span>
+            </Link>
+            <button
+              type="button"
+              onClick={() => setQuickToolMode('sizer')}
+              className="flex flex-col items-center justify-center gap-0.5 rounded-lg py-1 text-[10px] font-semibold text-[#9098A9] active:text-[#E4B45A]"
+            >
+              <Calculator size={15} />
+              <span>Sizer</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => setAlertsModal({ open: true, symbol: '', threshold: null })}
+              className="flex flex-col items-center justify-center gap-0.5 rounded-lg py-1 text-[10px] font-semibold text-[#9098A9] active:text-[#E4B45A]"
+            >
+              <BellRing size={15} />
+              <span>Alerts</span>
+            </button>
+            <Link
+              to="/journal/notebook"
+              className={`flex flex-col items-center justify-center gap-0.5 rounded-lg py-1 text-[10px] font-semibold ${
+                location.pathname.startsWith('/journal/notebook') ? 'text-[#E4B45A]' : 'text-[#9098A9]'
+              }`}
+            >
+              <BookOpen size={15} />
+              <span>Notebook</span>
+            </Link>
+          </nav>
 
           <SettingsModal
             isOpen={settings.open}
@@ -179,6 +246,23 @@ export default function AppLayout() {
             isOpen={notificationsOpen}
             onClose={closeNotifications}
           />
+
+          <TraderQuickToolsModal
+            mode={quickToolMode}
+            accountId={accountId}
+            onClose={() => setQuickToolMode(null)}
+            onSwitchMode={setQuickToolMode}
+          />
+
+          <AlertsCenterModal
+            isOpen={alertsModal.open}
+            onClose={() => setAlertsModal((prev) => ({ ...prev, open: false }))}
+            initialSymbol={alertsModal.symbol}
+            initialThreshold={alertsModal.threshold}
+            user={user}
+          />
+
+          <OfflineIndicator />
 
           <ChangelogModal />
         </PageHeaderProvider>

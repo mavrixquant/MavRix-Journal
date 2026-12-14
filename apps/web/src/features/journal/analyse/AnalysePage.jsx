@@ -7,6 +7,7 @@ import { useAuth } from '@/app/providers/AuthProvider';
 import { actions, useAppContext } from '@/app/providers/AppProvider';
 import { useDashboardAccount } from '@/app/providers/useDashboardAccount';
 import { usePageHeader } from '@/app/layout/PageHeaderProvider';
+import { isProUser } from '@/features/plan/PlanGate';
 import { useEnrichedTrades } from '@/features/dashboard/hooks/useEnrichedTrades';
 import { useStats } from '@/features/dashboard/hooks/useStats';
 import { useFilterUrlSync } from '@/features/dashboard/hooks/useFilterUrlSync';
@@ -25,6 +26,7 @@ import AnalyseFilters from './AnalyseFilters';
 import { Seg } from './components/Card';
 import { InsightGrid, KpiStrip } from './components/Summary';
 import { ExecutionTab, ExplorerTab, OverviewTab, RiskTab, TimeTab, TradesTab } from './components/Tabs';
+import QuantLabTab from './components/QuantLabTab';
 import { buildBehavior, buildDimensions, buildInsights } from './lib/analysis';
 
 const TABS = [
@@ -33,6 +35,7 @@ const TABS = [
   { value: 'explorer', label: 'Edge explorer' },
   { value: 'risk', label: 'Risk and behavior' },
   { value: 'execution', label: 'Execution' },
+  { value: 'quant', label: 'Quant Lab' },
   { value: 'trades', label: 'Trades' },
 ];
 
@@ -239,6 +242,9 @@ export default function AnalysePage() {
             {tab === 'explorer' && <ExplorerTab outcomes={outcomes} dims={dims} fmt={fmt} />}
             {tab === 'risk' && <RiskTab stats={stats} behavior={behavior} fmt={fmt} />}
             {tab === 'execution' && <ExecutionTab outcomes={outcomes} fmt={fmt} />}
+            {tab === 'quant' && (
+              <QuantLabTab accountId={accountId} isPro={isProUser(user)} fmt={fmt} />
+            )}
             {tab === 'trades' && (
               <TradesTab
                 outcomes={outcomes}

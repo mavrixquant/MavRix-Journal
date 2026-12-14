@@ -220,4 +220,17 @@ export const optionsCalculators = [
       };
     },
   },
+  {
+    id: 'options-strategy-builder',
+    category: 'options',
+    title: 'Multi-Leg Strategy Payoff Builder',
+    desc: 'Interactive options spread & iron condor payoff diagram with T+0 Black-Scholes curves and Portfolio Greeks.',
+    keywords: ['options', 'spread', 'iron condor', 'butterfly', 'straddle', 'payoff', 'greeks', 'builder'],
+    customComponent: 'OptionsStrategyBuilder',
+    fields: [],
+    compute() {
+      return null;
+    },
+  },
 ];
+

@@ -6,6 +6,7 @@ import navLogo from '@/assets/navLOGO.png';
 import { SIDEBAR_GROUPS } from './nav.config';
 import { ExpandedGroup } from './ExpandedGroup';
 import { CollapsedGroupTile } from './CollapsedGroupTile';
+import PWAInstallButton from '@/shared/components/PWAInstallButton';
 
 import './Sidebar.css';
 
@@ -72,6 +73,10 @@ export function SidebarContent({
           )
         )}
       </nav>
+
+      <div className="px-2 pb-3 pt-1">
+        <PWAInstallButton compact={collapsed} />
+      </div>
     </div>
   );
 }

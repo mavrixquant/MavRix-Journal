@@ -51,6 +51,14 @@ export const CALC_ICONS = {
   'pivot-points': Layers,
   fibonacci: Ruler,
   'atr-stop': Anchor,
+  'orb-levels': Crosshair,
+  'value-area': Layers,
+  'copy-risk-splitter': Scale,
+  'consistency-payout': Flag,
+  'fx-swap-gap': Globe,
+  'crypto-dca-ladder': Coins,
+  'fee-comparator': Receipt,
+  'options-strategy-builder': Activity,
 };
 
 export const FALLBACK_ICON = Calculator;

@@ -17,6 +17,7 @@ import { PageSkeleton } from '@/shared/ui/page-skeleton';
 import { usePageHeader } from '@/app/layout/PageHeaderProvider';
 
 import StrategyFormModal from '@/shared/strategies/StrategyFormModal';
+import AutoTagRulesPanel from './components/AutoTagRulesPanel';
 import { Sparkline } from './components/charts';
 import { Stat, Segmented, ScopeBar, StatusPill, Menu } from './components/ui';
 import { STRATEGY_TEMPLATES } from './lib/templates';
@@ -285,6 +286,8 @@ export default function StrategiesPage() {
           </table>
         </div>
       )}
+
+      <AutoTagRulesPanel strategies={strategies} />
 
       {templateOpen && (
         <Portal>

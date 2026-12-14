@@ -71,6 +71,7 @@ function JournalStrategyLegacyRedirect() {
 
 const GexPage = lazy(() => import('@/features/utilities/gex/GexPage'));
 const SessionsPage = lazy(() => import('@/features/utilities/sessions/SessionsPage'));
+const MacroCorrelationsPage = lazy(() => import('@/features/utilities/macro/MacroCorrelationsPage'));
 const CalculatorsHubPage = lazy(() => import('@/features/utilities/calculators/CalculatorsHubPage'));
 const CalculatorPage = lazy(() => import('@/features/utilities/calculators/CalculatorPage'));
 
@@ -182,6 +183,15 @@ export function AppRoutes() {
         }
       />
 
+      <Route
+        path="/u/:handle/tear-sheet"
+        element={
+          <Suspense fallback={<BootLoader label="Loading verified tearsheet" />}>
+            <PublicReportCardPage />
+          </Suspense>
+        }
+      />
+
       <Route path="/login" element={<RequireGuest><Login /></RequireGuest>} />
       <Route path="/signup" element={<RequireGuest><Signup /></RequireGuest>} />
       <Route path="/forgot-password" element={<RequireGuest><ForgotPassword /></RequireGuest>} />
@@ -259,6 +269,7 @@ export function AppRoutes() {
         <Route path="/manage/strategies/:id" element={<StrategyDetailPage />} />
 
         <Route path="/utilities/gex" element={<PlanGate feature="GEX Levels"><GexPage /></PlanGate>} />
+        <Route path="/utilities/macro" element={<MacroCorrelationsPage />} />
 
         <Route path="/personal/chats" element={<ChatsPage />} />
       </Route>

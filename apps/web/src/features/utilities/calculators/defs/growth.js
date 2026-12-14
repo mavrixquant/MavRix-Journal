@@ -187,4 +187,46 @@ export const growthCalculators = [
       return { tiles };
     },
   },
+  {
+    id: 'consistency-payout',
+    category: 'growth',
+    title: 'Consistency & Payout Planner',
+    desc: 'Check prop-firm single-day consistency caps (15%–40%), extra profit needed to qualify, and take-home split.',
+    keywords: ['consistency', 'payout', 'prop', 'split', 'best day', 'funded'],
+    fields: [
+      { key: 'totalProfit', label: 'Current net profit', prefix: '$', default: '4200', step: 100 },
+      { key: 'bestDay', label: 'Largest winning day', prefix: '$', default: '1850', step: 50 },
+      { key: 'capPct', label: 'Max single-day consistency rule', suffix: '%', default: '30', step: 5, min: 5 },
+      { key: 'splitPct', label: 'Trader payout split', suffix: '%', default: '90', step: 5, min: 1 },
+      { key: 'avgDay', label: 'Expected avg green day', prefix: '$', default: '450', step: 50, optional: true },
+    ],
+    compute(p) {
+      const { totalProfit, bestDay, capPct, splitPct, avgDay } = p;
+      if (!ok(totalProfit, bestDay, capPct, splitPct) || capPct <= 0 || splitPct <= 0) return null;
+      const curPct = totalProfit > 0 ? (bestDay / totalProfit) * 100 : 100;
+      const reqTotal = bestDay / (capPct / 100);
+      const extraNeeded = Math.max(0, reqTotal - totalProfit);
+      const compliant = totalProfit > 0 && curPct <= capPct;
+      const takeHome = Math.max(0, totalProfit) * (splitPct / 100);
+      const tiles = [
+        tile('Current Best Day %', curPct, 'pct', {
+          primary: true,
+          tone: compliant ? 'good' : 'bad',
+          sub: compliant ? `Compliant (≤ ${capPct}%)` : `Exceeds ${capPct}% rule`,
+        }),
+        tile('Required Total Profit', reqTotal, 'money'),
+        tile('Extra Profit Needed', extraNeeded, 'money', { tone: extraNeeded > 0 ? 'accent' : 'good' }),
+        tile('Est. Take-Home Payout', takeHome, 'money', { tone: 'good', sub: `${splitPct}% split` }),
+      ];
+      if (ok(avgDay) && avgDay > 0 && extraNeeded > 0) {
+        tiles.push(tile('Est. Trading Days Needed', Math.ceil(extraNeeded / avgDay), 'int'));
+      }
+      return {
+        tiles,
+        warning: !compliant
+          ? `Your best day ($${bestDay.toFixed(0)}) is ${curPct.toFixed(1)}% of total profit. Generate $${extraNeeded.toFixed(0)} more without beating your best day to pass.`
+          : null,
+      };
+    },
+  },
 ];

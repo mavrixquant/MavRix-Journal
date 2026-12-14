@@ -341,11 +341,28 @@ export function useSSEBridge({ enabled = true, currentUserId = null } = {}) {
         queryClient.invalidateQueries({ queryKey: ['chat'] });
       });
 
-      // Market-data import job updates — invalidate admin queries on every
-      // job state change. Invalidate the stats query only on terminal states
-      // (cheap — no point refetching coverage mid-run).
-            es.addEventListener('notification:new', () => {
+      es.addEventListener('notification:new', (e) => {
         queryClient.invalidateQueries({ queryKey: ['notifications'] });
+        try {
+          const payload = JSON.parse(e.data);
+          if (payload?.type === 'price_alert') {
+            queryClient.invalidateQueries({ queryKey: ['alerts'] });
+            toast.info(payload.title || 'Alert Triggered', {
+              description: payload.body || '',
+              duration: 7000,
+            });
+            if (
+              payload?.data?.pushBrowser &&
+              typeof Notification !== 'undefined' &&
+              Notification.permission === 'granted'
+            ) {
+              new Notification(payload.title || 'MavRix Alert', {
+                body: payload.body || '',
+                icon: '/pwa-192x192.png',
+              });
+            }
+          }
+        } catch {}
       });
 
       es.addEventListener('market-data:job:update', (e) => {

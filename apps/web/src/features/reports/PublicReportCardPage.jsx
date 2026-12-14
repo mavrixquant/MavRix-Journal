@@ -1,8 +1,13 @@
 import { useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
-import { Check, Copy, Printer, ArrowLeft, ShieldAlert } from 'lucide-react';
+import { Check, Copy, Printer, ArrowLeft, ShieldAlert, MessageSquarePlus } from 'lucide-react';
 import { toast } from 'sonner';
-import { usePublicReportCard } from '@/shared/api/reports';
+import {
+  usePublicReportCard,
+  usePublicTearSheetByHandle,
+  usePublicAnnotations,
+  useCreatePublicAnnotation,
+} from '@/shared/api/reports';
 import ReportCardView from '@/shared/reports/ReportCardView';
 import '@/shared/reports/ReportCardView.css';
 
@@ -31,9 +36,32 @@ function PublicReportSkeleton() {
 }
 
 export default function PublicReportCardPage() {
-  const { token } = useParams();
-  const { data: report, isLoading, isError, error, refetch, isFetching } = usePublicReportCard(token);
+  const { token, handle } = useParams();
+  const byToken = usePublicReportCard(token);
+  const byHandle = usePublicTearSheetByHandle(handle);
+
+  const activeQuery = handle ? byHandle : byToken;
+  const { data: report, isLoading, isError, error, refetch, isFetching } = activeQuery;
+
+  const resolvedToken = report?.share?.token || token || '';
+  const mentorEnabled = Boolean(report?.share?.mentorEnabled || report?.tearSheet?.mentorEnabled);
+
+  const { data: annotationsData } = usePublicAnnotations(resolvedToken, {
+    enabled: Boolean(resolvedToken && mentorEnabled),
+  });
+  const createAnnotation = useCreatePublicAnnotation(resolvedToken);
+
   const [copied, setCopied] = useState(false);
+  const [mentorName, setMentorName] = useState('');
+  const [mentorComment, setMentorComment] = useState('');
+  const [mentorTradeId, setMentorTradeId] = useState('');
+
+  const tradeChoices = [
+    ...(report?.singleTrade?.id ? [report.singleTrade] : []),
+    ...((report?.trades || []).filter((t) => t?.id)),
+  ];
+  const selectedTradeId = mentorTradeId || tradeChoices[0]?.id || '';
+  const annotations = annotationsData?.annotations || [];
 
   const handleCopy = async () => {
     try {
@@ -43,6 +71,29 @@ export default function PublicReportCardPage() {
       setTimeout(() => setCopied(false), 1800);
     } catch {
       toast.error('Unable to copy link');
+    }
+  };
+
+  const handlePostAnnotation = async (e) => {
+    e.preventDefault();
+    if (!selectedTradeId) {
+      toast.error('Include trades on the tearsheet to attach a trade annotation');
+      return;
+    }
+    if (!mentorName.trim() || !mentorComment.trim()) {
+      toast.error('Enter your name and feedback comment');
+      return;
+    }
+    try {
+      await createAnnotation.mutateAsync({
+        tradeId: selectedTradeId,
+        authorName: mentorName.trim(),
+        comment: mentorComment.trim(),
+      });
+      setMentorComment('');
+      toast.success('Mentor annotation posted');
+    } catch (err) {
+      toast.error(err?.message || 'Could not post annotation');
     }
   };
 
@@ -56,11 +107,13 @@ export default function PublicReportCardPage() {
               MavRix Journal
             </span>
             <span className="font-mono text-[10px] uppercase tracking-widest text-[#9098A9]">
-              {report?.meta?.shareType === 'trade'
-                ? 'Public Trade Breakdown · No Login Required'
-                : report?.meta?.shareType === 'trades'
-                  ? 'Public Trades Report · No Login Required'
-                  : 'Public Performance Report · No Login Required'}
+              {handle
+                ? `@${handle} Verified Tearsheet · No Login Required`
+                : report?.meta?.shareType === 'trade'
+                  ? 'Public Trade Breakdown · No Login Required'
+                  : report?.meta?.shareType === 'trades'
+                    ? 'Public Trades Report · No Login Required'
+                    : 'Public Performance Report · No Login Required'}
             </span>
           </div>
         </Link>
@@ -103,7 +156,7 @@ export default function PublicReportCardPage() {
             </h1>
             <p className="max-w-md text-sm text-[#9098A9]">
               {error?.status === 404
-                ? 'This shared report link is invalid or has been revoked by its owner.'
+                ? 'This shared report link is invalid, expired, or has been revoked by its owner.'
                 : error?.status === 503
                   ? 'Scheduled maintenance is currently underway. Please try again in a moment.'
                   : error?.message || 'Unable to load this report card right now.'}
@@ -126,7 +179,80 @@ export default function PublicReportCardPage() {
             </div>
           </div>
         ) : (
-          <ReportCardView report={report} />
+          <div className="space-y-6">
+            <ReportCardView report={report} />
+
+            {mentorEnabled && (
+              <section className="rc-panel no-print" aria-label="Mentor Annotations">
+                <div className="rc-panel-head">
+                  <div className="flex items-center gap-2">
+                    <MessageSquarePlus size={16} color="#E4B45A" />
+                    <h2 className="rc-panel-title">Mentor &amp; Review Annotations</h2>
+                  </div>
+                  <span className="rc-panel-note">{annotations.length} note{annotations.length === 1 ? '' : 's'}</span>
+                </div>
+
+                {annotations.length > 0 && (
+                  <div className="mb-4 space-y-2">
+                    {annotations.map((ann) => (
+                      <div key={ann.id} className="rounded-lg border border-white/[0.07] bg-[#0B0D12] p-3">
+                        <div className="flex items-center justify-between text-xs">
+                          <strong className="text-[#E4B45A]">{ann.authorName}</strong>
+                          <span className="font-mono text-[10px] text-[#9098A9]">
+                            {new Date(ann.createdAt).toLocaleString()}
+                          </span>
+                        </div>
+                        <p className="mt-1 text-xs text-[#C7CEDB]">{ann.comment}</p>
+                      </div>
+                    ))}
+                  </div>
+                )}
+
+                {tradeChoices.length > 0 ? (
+                  <form onSubmit={handlePostAnnotation} className="grid grid-cols-1 gap-2 sm:grid-cols-4">
+                    <select
+                      value={selectedTradeId}
+                      onChange={(e) => setMentorTradeId(e.target.value)}
+                      className="rounded-lg border border-white/10 bg-[#07080B] px-3 py-2 text-xs text-white"
+                    >
+                      {tradeChoices.map((t) => (
+                        <option key={t.id} value={t.id}>
+                          {t.date} · {t.symbol} ({t.direction})
+                        </option>
+                      ))}
+                    </select>
+                    <input
+                      type="text"
+                      value={mentorName}
+                      onChange={(e) => setMentorName(e.target.value)}
+                      placeholder="Coach / Mentor name"
+                      maxLength={60}
+                      className="rounded-lg border border-white/10 bg-[#07080B] px-3 py-2 text-xs text-white"
+                    />
+                    <input
+                      type="text"
+                      value={mentorComment}
+                      onChange={(e) => setMentorComment(e.target.value)}
+                      placeholder="Leave execution feedback..."
+                      maxLength={1000}
+                      className="rounded-lg border border-white/10 bg-[#07080B] px-3 py-2 text-xs text-white sm:col-span-1"
+                    />
+                    <button
+                      type="submit"
+                      disabled={createAnnotation.isPending}
+                      className="rc-action-btn is-primary justify-center"
+                    >
+                      {createAnnotation.isPending ? 'Posting...' : 'Post Annotation'}
+                    </button>
+                  </form>
+                ) : (
+                  <p className="rc-panel-note">
+                    Enable &quot;Include all trades taken&quot; on this tearsheet to let mentors attach feedback to specific trades.
+                  </p>
+                )}
+              </section>
+            )}
+          </div>
         )}
       </main>
     </div>

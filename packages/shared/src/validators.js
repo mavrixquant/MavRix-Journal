@@ -791,3 +791,94 @@ export const tradeGroupLegsSchema = z.object({
 export const chartDrawingsUpsertSchema = z.object({
   drawings: z.array(z.record(z.any())).max(500),
 });
+
+// ---------------------------------------------------------------------------
+// Trader Tools Expansion Schemas (Alerts, Auto-Tags, Killzones, Crypto, Mentor)
+// ---------------------------------------------------------------------------
+export const ALERT_CONDITION_TYPES = [
+  'price_above',
+  'price_below',
+  'price_cross_above',
+  'price_cross_below',
+  'rsi_above',
+  'rsi_below',
+  'vwap_cross_above',
+  'vwap_cross_below',
+  'gex_touch',
+  'daily_loss_pct_gte',
+  'news_blackout_mins_lte',
+];
+
+export const alertRuleCreateSchema = z.object({
+  name: z.string().trim().min(1).max(80),
+  symbol: z.string().trim().max(30).optional().default(''),
+  conditionType: z.enum(ALERT_CONDITION_TYPES),
+  threshold: z.number().finite(),
+  tolerance: z.number().finite().positive().max(1000).nullable().optional(),
+  channelInApp: z.boolean().optional().default(true),
+  channelPush: z.boolean().optional().default(false),
+  channelWebhook: z.boolean().optional().default(false),
+  enabled: z.boolean().optional().default(true),
+});
+
+export const alertRuleUpdateSchema = alertRuleCreateSchema.partial().refine(
+  (d) => Object.keys(d).length > 0,
+  { message: 'At least one field is required' }
+);
+
+export const webhookEndpointCreateSchema = z.object({
+  provider: z.enum(['discord', 'slack', 'telegram', 'custom']),
+  label: z.string().trim().min(1).max(80),
+  url: z.string().trim().url().max(600),
+  enabled: z.boolean().optional().default(true),
+});
+
+export const autoTagConditionEnum = z.enum([
+  'loss_streak_gte',
+  'reentry_within_min',
+  'qty_gt_median_mult',
+  'entry_after_hhmm',
+  'entry_before_hhmm',
+  'hold_minutes_lt',
+  'mae_gt_mfe',
+  'symbol_equals',
+]);
+
+export const autoTagRuleCreateSchema = z.object({
+  name: z.string().trim().min(1).max(80),
+  conditionType: autoTagConditionEnum,
+  thresholdValue: z.string().trim().min(1).max(40),
+  assignBehaviorTag: z.enum(TRADE_BEHAVIOR_TAG_IDS).nullable().optional(),
+  assignCustomTagId: z.string().trim().min(1).max(64).nullable().optional(),
+  assignStrategyId: z.string().trim().min(1).max(64).nullable().optional(),
+  enabled: z.boolean().optional().default(true),
+});
+
+export const autoTagRuleUpdateSchema = autoTagRuleCreateSchema.partial().refine(
+  (d) => Object.keys(d).length > 0,
+  { message: 'At least one field is required' }
+);
+
+export const userKillzoneCreateSchema = z.object({
+  name: z.string().trim().min(1).max(60),
+  startMin: z.number().int().min(0).max(1439),
+  endMin: z.number().int().min(1).max(1440),
+  category: z.enum(['killzone', 'caution', 'power', 'custom']).optional().default('custom'),
+  note: z.string().trim().max(160).optional().default(''),
+});
+
+export const cryptoExchangeCreateSchema = z.object({
+  exchange: z.enum(['bybit', 'binance', 'kraken', 'coinbase']),
+  label: z.string().trim().min(1).max(80),
+  apiKey: z.string().trim().min(8).max(256),
+  apiSecret: z.string().trim().min(8).max(512),
+  passphrase: z.string().trim().max(128).optional().default(''),
+  accountId: z.string().trim().min(1).max(64).nullable().optional(),
+});
+
+export const tradeAnnotationCreateSchema = z.object({
+  tradeId: z.string().trim().min(1).max(64),
+  authorName: z.string().trim().min(1).max(60),
+  comment: z.string().trim().min(1).max(1000),
+  pinTimestamp: z.string().trim().max(32).nullable().optional(),
+});

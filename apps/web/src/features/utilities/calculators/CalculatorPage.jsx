@@ -9,6 +9,7 @@ import CalculatorCard from './components/CalculatorCard';
 import CalculatorEngine from './components/CalculatorEngine';
 import CalculatorShell from './components/CalculatorShell';
 import CalculatorSwitcher from './components/CalculatorSwitcher';
+import OptionsStrategyBuilder from './components/OptionsStrategyBuilder';
 import { HUB_PATH, calculatorsIn, categoryPath, findCalculator, getCategory } from './registry';
 import { usePinned } from './lib/usePinned.js';
 
@@ -92,7 +93,11 @@ export default function CalculatorPage() {
           </>
         }
       >
-        <CalculatorEngine key={calc.id} calc={calc} />
+        {calc.customComponent === 'OptionsStrategyBuilder' ? (
+          <OptionsStrategyBuilder key={calc.id} />
+        ) : (
+          <CalculatorEngine key={calc.id} calc={calc} />
+        )}
 
         {related.length > 0 && (
           <section aria-label={`More ${cat.label} calculators`} className="cx-related">

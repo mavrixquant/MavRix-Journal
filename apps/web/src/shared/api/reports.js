@@ -8,6 +8,8 @@ export const reportsKeys = {
   preview: (params) => ['reports', 'preview', params],
   shares: () => ['reports', 'shares'],
   publicCard: (token) => ['reports', 'public', token],
+  publicHandle: (handle) => ['reports', 'public-handle', handle],
+  publicAnnotations: (token) => ['reports', 'public-annotations', token],
 };
 
 export async function getReportPreview(params = {}) {
@@ -90,6 +92,69 @@ export async function fetchPublicReportCard(token) {
   return body?.report;
 }
 
+export async function fetchPublicTearSheetByHandle(handle) {
+  if (!handle) {
+    const err = new Error('Missing trader handle');
+    err.status = 404;
+    throw err;
+  }
+  const res = await fetch(
+    `${BASE_URL}/api/reports/public/handle/${encodeURIComponent(handle)}/tear-sheet`,
+    {
+      method: 'GET',
+      credentials: 'omit',
+      headers: { Accept: 'application/json' },
+    }
+  );
+  const text = await res.text();
+  let body = null;
+  if (text) {
+    try {
+      body = JSON.parse(text);
+    } catch {
+      body = { raw: text };
+    }
+  }
+  if (!res.ok) {
+    const err = new Error(body?.error || `HTTP ${res.status}`);
+    err.status = res.status;
+    err.body = body;
+    throw err;
+  }
+  return body?.report;
+}
+
+export async function fetchPublicAnnotations(token) {
+  if (!token) return { annotations: [], mentorEnabled: false };
+  const res = await fetch(
+    `${BASE_URL}/api/reports/public/${encodeURIComponent(token)}/annotations`,
+    {
+      method: 'GET',
+      credentials: 'omit',
+      headers: { Accept: 'application/json' },
+    }
+  );
+  if (!res.ok) return { annotations: [], mentorEnabled: false };
+  return res.json();
+}
+
+export async function postPublicAnnotation(token, payload) {
+  const res = await fetch(
+    `${BASE_URL}/api/reports/public/${encodeURIComponent(token)}/annotations`,
+    {
+      method: 'POST',
+      credentials: 'omit',
+      headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+      body: JSON.stringify(payload),
+    }
+  );
+  const body = await res.json().catch(() => ({}));
+  if (!res.ok) {
+    throw new Error(body?.error || `HTTP ${res.status}`);
+  }
+  return body?.annotation;
+}
+
 export function useReportPreview(params, { enabled = true } = {}) {
   return useQuery({
     queryKey: reportsKeys.preview(params),
@@ -136,5 +201,34 @@ export function usePublicReportCard(token) {
     retry: (failureCount, err) => err?.status !== 404 && failureCount < 2,
     retryDelay: (n) => Math.min(1000 * 2 ** n, 4000),
     staleTime: 60_000,
+  });
+}
+
+export function usePublicTearSheetByHandle(handle) {
+  return useQuery({
+    queryKey: reportsKeys.publicHandle(handle),
+    queryFn: () => fetchPublicTearSheetByHandle(handle),
+    enabled: !!handle,
+    retry: (failureCount, err) => err?.status !== 404 && failureCount < 2,
+    staleTime: 60_000,
+  });
+}
+
+export function usePublicAnnotations(token, { enabled = true } = {}) {
+  return useQuery({
+    queryKey: reportsKeys.publicAnnotations(token),
+    queryFn: () => fetchPublicAnnotations(token),
+    enabled: Boolean(enabled && token),
+    staleTime: 20_000,
+  });
+}
+
+export function useCreatePublicAnnotation(token) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (payload) => postPublicAnnotation(token, payload),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: reportsKeys.publicAnnotations(token) });
+    },
   });
 }

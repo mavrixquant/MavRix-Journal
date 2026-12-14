@@ -270,4 +270,69 @@ export const riskCalculators = [
       };
     },
   },
+  {
+    id: 'copy-risk-splitter',
+    category: 'risk',
+    title: 'Prop Copy-Risk Splitter',
+    desc: 'Allocate contract size cleanly across multiple funded/eval accounts weighted by drawdown buffer.',
+    keywords: ['prop', 'copy trade', 'splitter', 'accounts', 'apex', 'topstep', 'allocation', 'buffer'],
+    fields: [
+      ...FUT_FIELDS,
+      { key: 'stopDist', label: 'Stop distance (points)', default: '20', step: 0.5, min: 0.25 },
+      { key: 'riskPct', label: 'Risk % of buffer per account', suffix: '%', default: '10', step: 1, min: 1 },
+      { key: 'bufA', label: 'Account A buffer remaining', prefix: '$', default: '2500', step: 100, min: 0 },
+      { key: 'bufB', label: 'Account B buffer remaining', prefix: '$', default: '1800', step: 100, min: 0 },
+      { key: 'bufC', label: 'Account C buffer (Pro)', prefix: '$', default: '', step: 100, min: 0, optional: true },
+      { key: 'bufD', label: 'Account D buffer (Pro)', prefix: '$', default: '', step: 100, min: 0, optional: true },
+    ],
+    compute(p) {
+      const f = getFut(p);
+      const { stopDist, riskPct, bufA, bufB, bufC, bufD } = p;
+      if (!f || !ok(stopDist, riskPct, bufA, bufB) || stopDist <= 0 || riskPct <= 0) return null;
+      const riskPerContract = stopDist * f.pv;
+      const list = [
+        { name: 'Account A', buffer: bufA },
+        { name: 'Account B', buffer: bufB },
+        ...(ok(bufC) && bufC > 0 ? [{ name: 'Account C', buffer: bufC }] : []),
+        ...(ok(bufD) && bufD > 0 ? [{ name: 'Account D', buffer: bufD }] : []),
+      ];
+      const rows = list.map((acc) => {
+        const dollarCap = (acc.buffer * riskPct) / 100;
+        const contracts = Math.max(0, Math.floor(dollarCap / riskPerContract + 1e-9));
+        const usedRisk = contracts * riskPerContract;
+        return {
+          account: acc.name,
+          buffer: acc.buffer,
+          contracts,
+          usedRisk,
+          pctBuf: acc.buffer > 0 ? (usedRisk / acc.buffer) * 100 : 0,
+        };
+      });
+      const totalContracts = rows.reduce((s, r) => s + r.contracts, 0);
+      const totalRisk = rows.reduce((s, r) => s + r.usedRisk, 0);
+      return {
+        tiles: [
+          tile('Total Contracts', totalContracts, 'int', { primary: true, sub: `${rows.length} accounts · ${f.label}` }),
+          tile('Combined Risk ($)', totalRisk, 'money', { tone: 'bad' }),
+          tile('Risk / Contract', riskPerContract, 'money'),
+        ],
+        table: {
+          title: 'Buffer-Weighted Account Allocation',
+          columns: [
+            { key: 'account', label: 'Account', kind: 'text' },
+            { key: 'buffer', label: 'DD Buffer', kind: 'money' },
+            { key: 'contracts', label: 'Contracts', kind: 'int' },
+            { key: 'usedRisk', label: '$ Risked', kind: 'money' },
+            { key: 'pctBuf', label: '% of Buffer', kind: 'pct', decimals: 1 },
+          ],
+          rows,
+        },
+        csvExport: {
+          filename: 'mavrix-copy-risk-split.csv',
+          rows: rows.map((r) => [r.account, r.buffer, r.contracts, r.usedRisk.toFixed(2), `${r.pctBuf.toFixed(1)}%`]),
+          headers: ['Account', 'Drawdown Buffer', 'Contracts', 'Risk USD', 'Buffer %'],
+        },
+      };
+    },
+  },
 ];
