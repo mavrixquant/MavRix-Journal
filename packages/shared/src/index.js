@@ -8,3 +8,4 @@ export * from './reportCard.js';
 export * from './brokers.js';
 export * from './proRisk.js';
 export * from './traderTools.js';
+export * from './pageControls.js';

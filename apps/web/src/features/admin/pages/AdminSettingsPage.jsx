@@ -1,5 +1,6 @@
 import { useState, useEffect, useMemo } from 'react';
-import { Save, Lock, Settings2 } from 'lucide-react';
+import { Link } from 'react-router-dom';
+import { Save, Lock, Settings2, SlidersHorizontal, ArrowUpRight } from 'lucide-react';
 import { toast } from 'sonner';
 
 import { useAuth } from '@/app/providers/AuthProvider';
@@ -324,17 +325,21 @@ export default function AdminSettingsPage() {
 
             <div className="asg-row">
               <div className="asg-row-text">
-                <span className="asg-row-label">maintenanceMode</span>
+                <span className="asg-row-label">Maintenance &amp; page visibility</span>
                 <span className="asg-row-desc">
-                  Show a maintenance banner site-wide. Read-only users are
-                  blocked; admins keep access.
+                  Site-wide emergency maintenance and per-page visibility controls
+                  now live in Page Controls.
                 </span>
               </div>
-              <Toggle
-                value={!!form.maintenanceMode}
-                onChange={(v) => setField('maintenanceMode', v)}
-                disabled={disabled}
-              />
+              <Link
+                to="/admin/page-controls"
+                className="asg-btn"
+                style={{ textDecoration: 'none', color: 'var(--accent)' }}
+              >
+                <SlidersHorizontal size={12} />
+                Open Page Controls
+                <ArrowUpRight size={12} />
+              </Link>
             </div>
           </div>
         </div>
@@ -358,6 +363,23 @@ export default function AdminSettingsPage() {
                 disabled={disabled}
                 min={1}
                 max={1000}
+              />
+            </div>
+
+            <div className="asg-row">
+              <div className="asg-row-text">
+                <span className="asg-row-label">maxSyncedAccountsPro</span>
+                <span className="asg-row-desc">
+                  Maximum broker &amp; exchange auto-sync connections for PRO users.
+                  Default: 25.
+                </span>
+              </div>
+              <NumberField
+                value={form.maxSyncedAccountsPro ?? 25}
+                onChange={(v) => setField('maxSyncedAccountsPro', v)}
+                disabled={disabled}
+                min={1}
+                max={200}
               />
             </div>
 

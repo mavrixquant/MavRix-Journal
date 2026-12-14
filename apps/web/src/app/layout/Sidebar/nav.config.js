@@ -25,10 +25,10 @@ export const SIDEBAR_GROUPS = [
     label: 'Journal',
     icon: FaBook,
     items: [
-      { to: '/journal',          label: 'Dashboard',  icon: FaThLarge,       end: true },
-      { to: '/journal/logs',     label: 'Trade Logs', icon: FaBook },
-      { to: '/journal/analyse',  label: 'Analyse',    icon: FaChartPie },
-      { to: '/journal/notebook', label: 'Notebook',   icon: FaClipboardList },
+      { to: '/journal',          pageKey: 'journal.dashboard', label: 'Dashboard',  icon: FaThLarge,       end: true },
+      { to: '/journal/logs',     pageKey: 'journal.logs',      label: 'Trade Logs', icon: FaBook },
+      { to: '/journal/analyse',  pageKey: 'journal.analyse',   label: 'Analyse',    icon: FaChartPie },
+      { to: '/journal/notebook', pageKey: 'journal.notebook',  label: 'Notebook',   icon: FaClipboardList },
     ],
   },
   {
@@ -36,10 +36,10 @@ export const SIDEBAR_GROUPS = [
     label: 'Markets',
     icon: FaCompass,
     items: [
-      { to: '/utilities/chart',    label: 'Chart',             icon: FaChartBar,    pro: true },
-      { to: '/utilities/sessions', label: 'Sessions',          icon: FaClock },
-      { to: '/utilities/calendar', label: 'Economic Calendar', icon: FaCalendarAlt },
-      { to: '/utilities/macro',    label: 'Currency & Macro',  icon: FaGlobe },
+      { to: '/utilities/chart',    pageKey: 'markets.chart',    label: 'Chart',             icon: FaChartBar,    pro: true },
+      { to: '/utilities/sessions', pageKey: 'markets.sessions', label: 'Sessions',          icon: FaClock },
+      { to: '/utilities/calendar', pageKey: 'markets.calendar', label: 'Economic Calendar', icon: FaCalendarAlt },
+      { to: '/utilities/macro',    pageKey: 'markets.macro',    label: 'Currency & Macro',  icon: FaGlobe },
     ],
   },
   {
@@ -47,10 +47,10 @@ export const SIDEBAR_GROUPS = [
     label: 'Quant & Tools',
     icon: FaFlask,
     items: [
-      { to: '/backtester',            label: 'Backtester',  icon: FaChartLine,  pro: true },
-      { to: '/journal/monte-carlo',   label: 'Monte Carlo', icon: FaDiceD20,    pro: true },
-      { to: '/utilities/gex',         label: 'GEX Levels',  icon: FaLayerGroup, pro: true },
-      { to: '/utilities/calculators', label: 'Calculators', icon: FaCalculator },
+      { to: '/backtester',            pageKey: 'quant.backtester',  label: 'Backtester',  icon: FaChartLine,  pro: true },
+      { to: '/journal/monte-carlo',   pageKey: 'quant.monteCarlo',  label: 'Monte Carlo', icon: FaDiceD20,    pro: true },
+      { to: '/utilities/gex',         pageKey: 'quant.gex',         label: 'GEX Levels',  icon: FaLayerGroup, pro: true },
+      { to: '/utilities/calculators', pageKey: 'quant.calculators', label: 'Calculators', icon: FaCalculator },
     ],
   },
   {
@@ -58,9 +58,9 @@ export const SIDEBAR_GROUPS = [
     label: 'Workspace',
     icon: FaBriefcase,
     items: [
-      { to: '/manage/accounts',   label: 'Accounts',  icon: FaWallet },
-      { to: '/manage/strategies', label: 'Playbooks', icon: FaBrain },
-      { to: '/personal/chats',    label: 'Chats',     icon: FaCommentDots },
+      { to: '/manage/accounts',   pageKey: 'workspace.accounts',   label: 'Accounts',  icon: FaWallet },
+      { to: '/manage/strategies', pageKey: 'workspace.strategies', label: 'Playbooks', icon: FaBrain },
+      { to: '/personal/chats',    pageKey: 'workspace.chats',      label: 'Chats',     icon: FaCommentDots },
     ],
   },
 ];

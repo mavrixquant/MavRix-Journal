@@ -19,8 +19,10 @@ export const adminKeys = {
   strategy:   (id) => ['admin', 'strategy', id],
   audit:      (filters) => ['admin', 'audit', filters],
   sessions:   ['admin', 'sessions'],
-  settings:   ['admin', 'settings'],
-  calLogs:    ['admin', 'calendar', 'logs'],
+  settings:       ['admin', 'settings'],
+  pageControls:   ['admin', 'page-controls'],
+  userPageAccess: (id) => ['admin', 'user-page-access', id],
+  calLogs:        ['admin', 'calendar', 'logs'],
 };
 
 
@@ -320,6 +322,62 @@ export function useAdminUpdateSettings() {
       }),
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: adminKeys.settings });
+      qc.invalidateQueries({ queryKey: adminKeys.pageControls });
+      qc.invalidateQueries({ queryKey: ['system-status'] });
+      qc.invalidateQueries({ queryKey: ['admin', 'audit'] });
+    },
+  });
+}
+
+export function useAdminPageControls() {
+  return useQuery({
+    queryKey: adminKeys.pageControls,
+    queryFn: () => apiJson('/api/admin/page-controls'),
+    staleTime: 10_000,
+  });
+}
+
+export function useAdminUpdatePageControls() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (payload) =>
+      apiJson('/api/admin/page-controls', {
+        method: 'PUT',
+        body: JSON.stringify(payload),
+      }),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: adminKeys.pageControls });
+      qc.invalidateQueries({ queryKey: adminKeys.settings });
+      qc.invalidateQueries({ queryKey: ['admin', 'user-page-access'] });
+      qc.invalidateQueries({ queryKey: ['system-status'] });
+      qc.invalidateQueries({ queryKey: ['admin', 'audit'] });
+    },
+  });
+}
+
+export function useAdminUserPageAccess(userId) {
+  return useQuery({
+    queryKey: adminKeys.userPageAccess(userId),
+    queryFn: () => apiJson(`/api/admin/users/${encodeURIComponent(userId)}/page-access`),
+    enabled: !!userId,
+    staleTime: 10_000,
+  });
+}
+
+export function useAdminUpdateUserPageOverride() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ userId, payload }) =>
+      apiJson(`/api/admin/users/${encodeURIComponent(userId)}/page-access`, {
+        method: 'POST',
+        body: JSON.stringify(payload),
+      }),
+    onSuccess: (_res, vars) => {
+      if (vars?.userId) {
+        qc.invalidateQueries({ queryKey: adminKeys.userPageAccess(vars.userId) });
+      }
+      qc.invalidateQueries({ queryKey: adminKeys.pageControls });
+      qc.invalidateQueries({ queryKey: ['system-status'] });
       qc.invalidateQueries({ queryKey: ['admin', 'audit'] });
     },
   });

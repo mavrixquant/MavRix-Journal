@@ -1,4 +1,5 @@
 import { useMemo, useEffect } from 'react';
+import { Link } from 'react-router-dom';
 import {
   Users,
   UserCheck,
@@ -6,9 +7,16 @@ import {
   Wallet,
   TrendingUp,
   AlertTriangle,
+  SlidersHorizontal,
 } from 'lucide-react';
 
-import { useAdminMe, useAdminStats, useAdminHealth, useApiVersion } from '../api';
+import {
+  useAdminMe,
+  useAdminStats,
+  useAdminHealth,
+  useApiVersion,
+  useAdminPageControls,
+} from '../api';
 import { useAdminPageHeader } from '../AdminPageHeader';
 import StatCard from '../components/StatCard';
 
@@ -185,11 +193,13 @@ export default function AdminDashboardPage() {
   const statsQuery  = useAdminStats();
   const healthQuery = useAdminHealth();
   const apiVersionQuery = useApiVersion();
+  const pageControlsQuery = useAdminPageControls();
 
   const me     = meQuery.data;
   const stats  = statsQuery.data;
   const health = healthQuery.data;
   const apiVersion = apiVersionQuery.data;
+  const pageGovernance = pageControlsQuery.data;
   const statsLoading = statsQuery.isLoading;
 
   useAdminPageHeader({
@@ -219,6 +229,80 @@ export default function AdminDashboardPage() {
     <>
       <style>{CSS}</style>
       <div className="admin-dash-root">
+        {(() => {
+          const siteOn = !!pageGovernance?.siteMaintenance?.enabled;
+          const lockedPages = Object.entries(pageGovernance?.pageControls || {}).filter(
+            ([, rule]) => rule?.status && rule.status !== 'live'
+          );
+          const restrictedVisibility = Object.entries(pageGovernance?.pageControls || {}).filter(
+            ([, rule]) => rule?.visibility === 'admin' || rule?.visibility === 'allowlist'
+          );
+          if (!siteOn && lockedPages.length === 0 && restrictedVisibility.length === 0) {
+            return null;
+          }
+          return (
+            <div
+              style={{
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+                gap: 12,
+                flexWrap: 'wrap',
+                padding: '12px 16px',
+                borderRadius: 12,
+                background: siteOn
+                  ? 'rgba(244,88,102,.08)'
+                  : 'color-mix(in srgb, var(--accent) 8%, rgba(16,18,23,.9))',
+                border: siteOn
+                  ? '1px solid rgba(244,88,102,.32)'
+                  : '1px solid color-mix(in srgb, var(--accent) 30%, transparent)',
+              }}
+            >
+              <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+                <SlidersHorizontal
+                  size={16}
+                  style={{ color: siteOn ? '#F45866' : 'var(--accent)', flexShrink: 0 }}
+                />
+                <div
+                  style={{
+                    fontFamily: "'JetBrains Mono', monospace",
+                    fontSize: 11.5,
+                    color: '#EEF0F5',
+                  }}
+                >
+                  {siteOn ? (
+                    <span>
+                      <strong>Emergency Site Maintenance is ACTIVE</strong>
+                      {lockedPages.length > 0
+                        ? ` · ${lockedPages.length} page rule(s) non-live`
+                        : ''}
+                    </span>
+                  ) : (
+                    <span>
+                      <strong>{lockedPages.length}</strong> locked / in-dev page(s)
+                      {restrictedVisibility.length > 0
+                        ? ` · ${restrictedVisibility.length} audience-restricted`
+                        : ''}
+                    </span>
+                  )}
+                </div>
+              </div>
+              <Link
+                to="/admin/page-controls"
+                style={{
+                  fontFamily: "'JetBrains Mono', monospace",
+                  fontSize: 11,
+                  fontWeight: 700,
+                  color: siteOn ? '#FF8A95' : 'var(--accent)',
+                  textDecoration: 'none',
+                }}
+              >
+                Manage Page Controls →
+              </Link>
+            </div>
+          );
+        })()}
+
         {statsQuery.isError && (
           <div className="admin-dash-error">
             <AlertTriangle size={18} />

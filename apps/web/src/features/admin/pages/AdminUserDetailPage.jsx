@@ -17,11 +17,14 @@ import {
   useAdminUnbanUser,
   useAdminForceLogout,
   useAdminDeleteUser,
+  useAdminUserPageAccess,
+  useAdminUpdateUserPageOverride,
 } from '../api';
 import { useAdminPageHeader } from '../AdminPageHeader';
 import RoleBadge from '../components/RoleBadge';
 import ConfirmDangerModal from '../components/ConfirmDangerModal';
 import BanUserModal from '../components/BanUserModal';
+import { SlidersHorizontal } from 'lucide-react';
 
 const CSS = `
   .aud-root { display: flex; flex-direction: column; gap: 20px; }
@@ -256,9 +259,12 @@ export default function AdminUserDetailPage() {
   const unbanUser        = useAdminUnbanUser();
   const forceLogout      = useAdminForceLogout();
   const deleteUser       = useAdminDeleteUser();
+  const pageAccessQuery  = useAdminUserPageAccess(id);
+  const updatePageAccess = useAdminUpdateUserPageOverride();
 
   const [showBanModal, setShowBanModal] = useState(false);
   const [showDeleteModal, setShowDeleteModal] = useState(false);
+  const [pageSearch, setPageSearch] = useState('');
 
   if (isLoading) return <div className="aud-loading">Loading user…</div>;
   if (isError)   return <div className="aud-loading">Error: {error?.message}</div>;
@@ -546,6 +552,176 @@ export default function AdminUserDetailPage() {
                       <Ban size={12} /> Ban user
                     </button>
                   </div>
+                )}
+              </div>
+            </div>
+
+            <div className="aud-card">
+              <div className="aud-card-head">
+                <SlidersHorizontal size={14} style={{ color: 'var(--accent)' }} />
+                <span className="aud-card-title">Page Access Overrides</span>
+                {!isSuper && <span className="aud-card-note">superadmin only</span>}
+              </div>
+              <div className="aud-card-body">
+                {pageAccessQuery.isLoading ? (
+                  <div style={{ fontSize: 11.5, color: '#949CAB' }}>Loading access rules…</div>
+                ) : !pageAccessQuery.data ? (
+                  <div style={{ fontSize: 11.5, color: '#949CAB' }}>Unavailable</div>
+                ) : (
+                  <>
+                    <div
+                      style={{
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'space-between',
+                        gap: 10,
+                        padding: '8px 10px',
+                        borderRadius: 8,
+                        background: 'rgba(255,255,255,.02)',
+                        border: '1px solid rgba(255,255,255,.05)',
+                      }}
+                    >
+                      <div>
+                        <div style={{ fontSize: 12, fontWeight: 600, color: '#EEF0F5' }}>
+                          Emergency Maintenance Bypass
+                        </div>
+                        <div style={{ fontSize: 10.5, color: '#949CAB' }}>
+                          Allows access when site-wide maintenance is active
+                        </div>
+                      </div>
+                      <button
+                        type="button"
+                        className={`aud-btn ${pageAccessQuery.data.siteEmergencyAllowed ? 'win' : ''}`}
+                        disabled={!isSuper || updatePageAccess.isPending}
+                        onClick={() =>
+                          wrap(
+                            () =>
+                              updatePageAccess.mutateAsync({
+                                userId: user.id,
+                                payload: {
+                                  siteEmergencyAllowed: !pageAccessQuery.data.siteEmergencyAllowed,
+                                },
+                              }),
+                            pageAccessQuery.data.siteEmergencyAllowed
+                              ? 'Emergency bypass removed'
+                              : 'Emergency bypass granted'
+                          )()
+                        }
+                      >
+                        {pageAccessQuery.data.siteEmergencyAllowed ? 'Allowed' : 'Default'}
+                      </button>
+                    </div>
+
+                    <input
+                      type="text"
+                      className="aud-input"
+                      placeholder="Filter pages…"
+                      value={pageSearch}
+                      onChange={(e) => setPageSearch(e.target.value)}
+                    />
+
+                    <div
+                      style={{
+                        display: 'flex',
+                        flexDirection: 'column',
+                        gap: 6,
+                        maxHeight: 280,
+                        overflowY: 'auto',
+                        paddingRight: 2,
+                      }}
+                    >
+                      {(pageAccessQuery.data.registry || [])
+                        .filter((def) => {
+                          if (!pageSearch.trim()) return true;
+                          const q = pageSearch.trim().toLowerCase();
+                          return (
+                            def.label.toLowerCase().includes(q) ||
+                            def.path.toLowerCase().includes(q)
+                          );
+                        })
+                        .map((def) => {
+                          const mode = pageAccessQuery.data.overrides?.[def.key] || 'default';
+                          const eff = pageAccessQuery.data.effectivePages?.[def.key];
+                          return (
+                            <div
+                              key={def.key}
+                              style={{
+                                display: 'flex',
+                                alignItems: 'center',
+                                justifyContent: 'space-between',
+                                gap: 8,
+                                padding: '7px 10px',
+                                borderRadius: 8,
+                                background: 'rgba(255,255,255,.02)',
+                                border: '1px solid rgba(255,255,255,.05)',
+                              }}
+                            >
+                              <div style={{ minWidth: 0 }}>
+                                <div style={{ fontSize: 12, fontWeight: 600, color: '#EEF0F5' }}>
+                                  {def.label}
+                                </div>
+                                <div
+                                  style={{
+                                    fontFamily: "'JetBrains Mono', monospace",
+                                    fontSize: 10,
+                                    color: '#5B6474',
+                                  }}
+                                >
+                                  {def.path} · effective: {eff?.state || 'accessible'}
+                                </div>
+                              </div>
+                              <div style={{ display: 'inline-flex', gap: 4, flexShrink: 0 }}>
+                                {['default', 'allow', 'block'].map((opt) => (
+                                  <button
+                                    key={opt}
+                                    type="button"
+                                    disabled={!isSuper || updatePageAccess.isPending}
+                                    onClick={() =>
+                                      wrap(
+                                        () =>
+                                          updatePageAccess.mutateAsync({
+                                            userId: user.id,
+                                            payload: { pageKey: def.key, mode: opt },
+                                          }),
+                                        `${def.label} override set to ${opt}`
+                                      )()
+                                    }
+                                    style={{
+                                      padding: '4px 8px',
+                                      borderRadius: 6,
+                                      border: '1px solid rgba(255,255,255,.1)',
+                                      background:
+                                        mode === opt
+                                          ? opt === 'allow'
+                                            ? 'rgba(24,212,158,.16)'
+                                            : opt === 'block'
+                                              ? 'rgba(244,88,102,.16)'
+                                              : 'rgba(255,255,255,.08)'
+                                          : 'transparent',
+                                      color:
+                                        mode === opt
+                                          ? opt === 'allow'
+                                            ? '#18D49E'
+                                            : opt === 'block'
+                                              ? '#F45866'
+                                              : '#EEF0F5'
+                                          : '#949CAB',
+                                      fontFamily: "'JetBrains Mono', monospace",
+                                      fontSize: 10,
+                                      fontWeight: 600,
+                                      cursor: isSuper ? 'pointer' : 'not-allowed',
+                                      textTransform: 'capitalize',
+                                    }}
+                                  >
+                                    {opt}
+                                  </button>
+                                ))}
+                              </div>
+                            </div>
+                          );
+                        })}
+                    </div>
+                  </>
                 )}
               </div>
             </div>

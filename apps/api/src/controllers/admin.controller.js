@@ -1,4 +1,5 @@
 import * as adminService from '../services/admin.service.js';
+import * as pageControlsService from '../services/pageControls.service.js';
 import { getSettings, updateSettings } from '../lib/settings.js';
 import { writeAudit } from '../lib/audit.js';
 import { broadcastToAll } from '../lib/broadcaster.js';
@@ -110,6 +111,7 @@ export async function updateSettingsCtrl(req, res, next) {
 
     if (before.maintenanceMode !== data.maintenanceMode) {
       try {
+        broadcastToAll('page-controls:update', { ts: Date.now() });
         broadcastToAll('maintenance:update', {
           active: !!data.maintenanceMode,
           message: data.maintenanceMessage || '',
@@ -130,5 +132,38 @@ export async function updateSettingsCtrl(req, res, next) {
     });
 
     res.json(data);
+  } catch (e) { next(e); }
+}
+
+export async function getPageControlsCtrl(_req, res, next) {
+  try {
+    res.json(await pageControlsService.getPageControlsConfig());
+  } catch (e) { next(e); }
+}
+
+export async function updatePageControlsCtrl(req, res, next) {
+  try {
+    const actor = await buildActor(req);
+    res.json(await pageControlsService.updatePageControlsConfig(actor, req.body, req));
+  } catch (e) { next(e); }
+}
+
+export async function getUserPageAccessCtrl(req, res, next) {
+  try {
+    res.json(await pageControlsService.getUserPageAccess(req.params.id));
+  } catch (e) { next(e); }
+}
+
+export async function updateUserPageOverrideCtrl(req, res, next) {
+  try {
+    const actor = await buildActor(req);
+    res.json(
+      await pageControlsService.updateUserPageOverride(
+        actor,
+        req.params.id,
+        req.body,
+        req
+      )
+    );
   } catch (e) { next(e); }
 }

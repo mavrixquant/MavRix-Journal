@@ -1,4 +1,8 @@
-
+import {
+  DEFAULT_SITE_MAINTENANCE,
+  normalizePageControls,
+  normalizeSiteMaintenance,
+} from '@mavrix/shared';
 import { prisma } from './prisma.js';
 
 const CACHE_TTL_MS = 15_000;
@@ -8,6 +12,8 @@ export const DEFAULTS = Object.freeze({
   requireEmailVerification: true,
   maintenanceMode: false,
   maintenanceMessage: 'We are performing scheduled maintenance. Back shortly.',
+  siteMaintenance: DEFAULT_SITE_MAINTENANCE,
+  pageControls: normalizePageControls({}),
   maxAccountsPerUser: 10,
   maxSyncedAccountsPro: 25,
   maxTradesPerAccount: 10_000,
@@ -17,6 +23,22 @@ export const DEFAULTS = Object.freeze({
 let cache = null;
 let seedingPromise = null;
 
+function hydrateSettings(rawMap) {
+  const merged = { ...DEFAULTS, ...rawMap };
+  const siteMaintenance = normalizeSiteMaintenance(merged.siteMaintenance, {
+    maintenanceMode: merged.maintenanceMode,
+    maintenanceMessage: merged.maintenanceMessage,
+  });
+  const pageControls = normalizePageControls(merged.pageControls);
+  return {
+    ...merged,
+    siteMaintenance,
+    pageControls,
+    maintenanceMode: siteMaintenance.enabled,
+    maintenanceMessage: siteMaintenance.message,
+  };
+}
+
 async function loadAll() {
   const rows = await prisma.siteSetting.findMany();
   const map = {};
@@ -24,19 +46,28 @@ async function loadAll() {
 
   const missing = Object.keys(DEFAULTS).filter((k) => !(k in map));
   if (missing.length > 0) {
+    const initialSiteMaint = normalizeSiteMaintenance(map.siteMaintenance, {
+      maintenanceMode: map.maintenanceMode,
+      maintenanceMessage: map.maintenanceMessage,
+    });
     await prisma.$transaction(
-      missing.map((key) =>
-        prisma.siteSetting.upsert({
+      missing.map((key) => {
+        const val =
+          key === 'siteMaintenance' ? initialSiteMaint : DEFAULTS[key];
+        return prisma.siteSetting.upsert({
           where: { key },
-          create: { key, value: DEFAULTS[key] },
+          create: { key, value: val },
           update: {},
-        })
-      )
+        });
+      })
     );
-    for (const key of missing) map[key] = DEFAULTS[key];
+    for (const key of missing) {
+      map[key] =
+        key === 'siteMaintenance' ? initialSiteMaint : DEFAULTS[key];
+    }
   }
 
-  return { ...DEFAULTS, ...map };
+  return hydrateSettings(map);
 }
 
 export async function getSettings() {
@@ -56,11 +87,44 @@ export async function getSettings() {
 }
 
 export async function updateSettings(partial, updatedBy = null) {
+  const current = await getSettings();
+  const nextPartial = { ...(partial || {}) };
+
+  // Keep siteMaintenance <-> legacy maintenanceMode/maintenanceMessage synchronized
+  if ('siteMaintenance' in nextPartial) {
+    const norm = normalizeSiteMaintenance(nextPartial.siteMaintenance);
+    nextPartial.siteMaintenance = norm;
+    nextPartial.maintenanceMode = norm.enabled;
+    nextPartial.maintenanceMessage = norm.message;
+  } else if (
+    'maintenanceMode' in nextPartial ||
+    'maintenanceMessage' in nextPartial
+  ) {
+    const norm = normalizeSiteMaintenance({
+      ...current.siteMaintenance,
+      enabled:
+        'maintenanceMode' in nextPartial
+          ? Boolean(nextPartial.maintenanceMode)
+          : current.siteMaintenance.enabled,
+      message:
+        'maintenanceMessage' in nextPartial
+          ? nextPartial.maintenanceMessage
+          : current.siteMaintenance.message,
+    });
+    nextPartial.siteMaintenance = norm;
+    nextPartial.maintenanceMode = norm.enabled;
+    nextPartial.maintenanceMessage = norm.message;
+  }
+
+  if ('pageControls' in nextPartial) {
+    nextPartial.pageControls = normalizePageControls(nextPartial.pageControls);
+  }
+
   const allowed = Object.keys(DEFAULTS);
-  const entries = Object.entries(partial || {}).filter(([k]) =>
+  const entries = Object.entries(nextPartial).filter(([k]) =>
     allowed.includes(k)
   );
-  if (entries.length === 0) return getSettings();
+  if (entries.length === 0) return current;
 
   await prisma.$transaction(
     entries.map(([key, value]) =>

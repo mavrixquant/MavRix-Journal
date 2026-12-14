@@ -1,12 +1,24 @@
 import { NavLink } from 'react-router-dom';
 import { Lock } from 'lucide-react';
 import { groupHasActive } from './nav.config';
-import { useAuth } from '@/app/providers/AuthProvider';
+import { usePageAccess } from '@/app/providers/usePageAccess';
+
+function tagColor(navTag) {
+  if (navTag === 'Maint' || navTag === 'Off') return '#F45866';
+  if (navTag === 'In Dev' || navTag === 'Beta') return '#F5B441';
+  return '#949CAB';
+}
 
 export function ExpandedGroup({ group, onNavigate, pathname }) {
-  const { user } = useAuth();
-  const isPro = user?.plan === 'pro' || user?.role === 'admin' || user?.role === 'superadmin';
-  const hasActive = groupHasActive(pathname, group);
+  const { getPageAccess } = usePageAccess();
+
+  const visibleItems = group.items.filter(
+    (item) => getPageAccess(item.pageKey).showInNav !== false
+  );
+
+  if (visibleItems.length === 0) return null;
+
+  const hasActive = groupHasActive(pathname, { ...group, items: visibleItems });
 
   return (
     <div className={`sb-group${hasActive ? ' has-active' : ''}`}>
@@ -16,8 +28,9 @@ export function ExpandedGroup({ group, onNavigate, pathname }) {
 
       <div className="sb-group-items-wrap">
         <div className="sb-group-items">
-          {group.items.map((item) => {
+          {visibleItems.map((item) => {
             const Icon = item.icon;
+            const access = getPageAccess(item.pageKey);
             return (
               <NavLink
                 key={item.to}
@@ -30,10 +43,25 @@ export function ExpandedGroup({ group, onNavigate, pathname }) {
                   <Icon size={13} />
                 </span>
                 <span className="sb-label">{item.label}</span>
-                {item.pro && !isPro && (
-                  <span className="sb-pro-lock" title="PRO feature">
-                    <Lock size={10} strokeWidth={2.5} />
+                {access.navTag ? (
+                  <span
+                    style={{
+                      marginLeft: 'auto',
+                      fontFamily: "'JetBrains Mono', monospace",
+                      fontSize: 9.5,
+                      fontWeight: 700,
+                      letterSpacing: '0.04em',
+                      color: tagColor(access.navTag),
+                    }}
+                  >
+                    {access.navTag}
                   </span>
+                ) : (
+                  access.lockedPro && (
+                    <span className="sb-pro-lock" title="PRO feature">
+                      <Lock size={10} strokeWidth={2.5} />
+                    </span>
+                  )
                 )}
               </NavLink>
             );

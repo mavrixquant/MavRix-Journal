@@ -407,6 +407,12 @@ export function useSSEBridge({ enabled = true, currentUserId = null } = {}) {
         // ~1 frame instead of waiting for the 30s poll.
         queryClient.invalidateQueries({ queryKey: ['system-status'] });
       });
+
+      es.addEventListener('page-controls:update', () => {
+        queryClient.invalidateQueries({ queryKey: ['system-status'] });
+        queryClient.invalidateQueries({ queryKey: ['admin', 'page-controls'] });
+        queryClient.invalidateQueries({ queryKey: ['admin', 'user-page-access'] });
+      });
     };
 
     const scheduleReconnect = () => {

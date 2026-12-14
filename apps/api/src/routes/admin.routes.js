@@ -7,7 +7,7 @@ import {
   groupMemberAddSchema,
   groupMemberRoleSchema,
 } from '@mavrix/shared/validators';
-import { GEX_SYMBOLS } from '@mavrix/shared';
+import { GEX_SYMBOLS, PAGE_STATUSES, PAGE_VISIBILITIES } from '@mavrix/shared';
 import { requireAuth } from '../middleware/auth.js';
 import { requireAdmin, requireSuperadmin } from '../middleware/admin.js';
 import { HttpError } from '../middleware/error.js';
@@ -77,8 +77,37 @@ const settingsSchema = z.object({
   maintenanceMode: z.boolean().optional(),
   maintenanceMessage: z.string().trim().max(500).optional(),
   maxAccountsPerUser: z.number().int().min(1).max(100).optional(),
+  maxSyncedAccountsPro: z.number().int().min(1).max(200).optional(),
   maxTradesPerAccount: z.number().int().min(1).max(1_000_000).optional(),
   announcementBanner: z.string().max(500).optional(),
+});
+
+const pageRuleSchema = z.object({
+  status: z.enum(PAGE_STATUSES).optional(),
+  visibility: z.enum(PAGE_VISIBILITIES).optional(),
+  allowUserIds: z.array(z.string().trim().min(1).max(64)).max(500).optional(),
+  blockUserIds: z.array(z.string().trim().min(1).max(64)).max(500).optional(),
+  message: z.string().max(500).optional(),
+  eta: z.string().max(64).nullable().optional(),
+  showTeaserInNav: z.boolean().optional(),
+});
+
+const pageControlsSchema = z.object({
+  siteMaintenance: z
+    .object({
+      enabled: z.boolean().optional(),
+      message: z.string().max(500).optional(),
+      eta: z.string().max(64).nullable().optional(),
+      allowUserIds: z.array(z.string().trim().min(1).max(64)).max(500).optional(),
+    })
+    .optional(),
+  pageControls: z.record(z.string().min(1).max(64), pageRuleSchema).optional(),
+});
+
+const userPageOverrideSchema = z.object({
+  pageKey: z.string().trim().min(1).max(64).optional(),
+  mode: z.enum(['default', 'allow', 'block']).optional(),
+  siteEmergencyAllowed: z.boolean().optional(),
 });
 
 const accountUpdateSchema = z.object({
@@ -176,8 +205,26 @@ adminRoutes.get('/sessions', ctrl.sessions);
 adminRoutes.get('/sessions/:id', ctrl.userSessions);
 adminRoutes.post('/sessions/:id/disconnect', sensitive, opsCtrl.kickSession);
 
+adminRoutes.get('/users/:id/page-access', ctrl.getUserPageAccessCtrl);
+adminRoutes.post(
+  '/users/:id/page-access',
+  requireSuperadmin,
+  writeLimiter,
+  validate(userPageOverrideSchema),
+  ctrl.updateUserPageOverrideCtrl
+);
+
 adminRoutes.get('/settings', ctrl.getSettingsCtrl);
 adminRoutes.put('/settings', requireSuperadmin, validate(settingsSchema), ctrl.updateSettingsCtrl);
+
+adminRoutes.get('/page-controls', ctrl.getPageControlsCtrl);
+adminRoutes.put(
+  '/page-controls',
+  requireSuperadmin,
+  writeLimiter,
+  validate(pageControlsSchema),
+  ctrl.updatePageControlsCtrl
+);
 
 adminRoutes.get('/accounts', accCtrl.list);
 adminRoutes.get('/accounts/:id', accCtrl.get);

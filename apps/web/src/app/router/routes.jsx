@@ -6,7 +6,7 @@ import { RequireAuth, RequireVerified, RequireGuest, RequireTwoFactor } from './
 import { useAuth } from '@/app/providers/AuthProvider';
 import { useSettings } from '@/app/layout/Settings/SettingsProvider';
 import { RequireAdmin, RequireSuperadmin } from '@/features/admin/guards';
-import PlanGate from '@/features/plan/PlanGate';
+import PageAccessGate from './PageAccessGate';
 import { BootLoader } from '@/shared/ui/boot-loader';
 import { useSystemStatus } from '@/shared/api/systemStatus';
 
@@ -23,9 +23,12 @@ function MaintenanceGuard({ children }) {
   // Wait for both auth and status to be ready (same pattern as other guards)
   if (loading || statusLoading) return <BootLoader label="Checking access" />;
 
-  // Only redirect admins during maintenance mode
   const statusKnown = !isError && status && typeof status === 'object';
-  const maintenanceOn = statusKnown ? !!status.maintenanceMode : true;
+  const maintenanceOn = statusKnown
+    ? typeof status.siteMaintenanceActiveForUser === 'boolean'
+      ? status.siteMaintenanceActiveForUser
+      : !!status.maintenanceMode
+    : true;
 
   if (maintenanceOn && (user?.role === 'admin' || user?.role === 'superadmin')) {
     return <Navigate to="/admin" replace />;
@@ -89,6 +92,7 @@ const AdminAuditPage        = lazy(() => import('@/features/admin/pages/AdminAud
 const AdminSessionsPage     = lazy(() => import('@/features/admin/pages/AdminSessionsPage'));
 const AdminSystemPage       = lazy(() => import('@/features/admin/pages/AdminSystemPage'));
 const AdminCalendarPage     = lazy(() => import('@/features/admin/pages/AdminCalendarPage'));
+const AdminPageControlsPage = lazy(() => import('@/features/admin/pages/AdminPageControlsPage'));
 const AdminSettingsPage     = lazy(() => import('@/features/admin/pages/AdminSettingsPage'));
 const AdminBroadcastPage    = lazy(() => import('@/features/admin/pages/AdminBroadcastPage'));
 const AdminReleasesPage     = lazy(() => import('@/features/admin/pages/AdminReleasesPage'));
@@ -111,10 +115,14 @@ function HomeRoute() {
   // "Back to landing page" button on /maintenance doesn't loop through
   // /journal -> /maintenance. Fail-closed: unknown status counts as ON.
   const statusKnown = !isError && status && typeof status === 'object';
-  const maintenanceOn = statusKnown ? !!status.maintenanceMode : true;
-  const isSuperadmin = user?.role === 'superadmin';
+  const maintenanceOn = statusKnown
+    ? typeof status.siteMaintenanceActiveForUser === 'boolean'
+      ? status.siteMaintenanceActiveForUser
+      : !!status.maintenanceMode
+    : true;
+  const isAdminRole = user?.role === 'admin' || user?.role === 'superadmin';
 
-  if (!user || (maintenanceOn && !isSuperadmin)) {
+  if (!user || (maintenanceOn && !isAdminRole)) {
     return (
       <Suspense fallback={<BootLoader label="Loading" />}>
         <LandingPage />
@@ -168,32 +176,47 @@ export function AppRoutes() {
       <Route
         path="/share/:token"
         element={
-          <Suspense fallback={<BootLoader label="Loading shared report" />}>
-            <PublicReportCardPage />
-          </Suspense>
+          <PageAccessGate pageKey="public.reports" feature="Shared Reports" backTo="/">
+            <Suspense fallback={<BootLoader label="Loading shared report" />}>
+              <PublicReportCardPage />
+            </Suspense>
+          </PageAccessGate>
         }
       />
 
       <Route
         path="/report/:token"
         element={
-          <Suspense fallback={<BootLoader label="Loading report card" />}>
-            <PublicReportCardPage />
-          </Suspense>
+          <PageAccessGate pageKey="public.reports" feature="Shared Reports" backTo="/">
+            <Suspense fallback={<BootLoader label="Loading report card" />}>
+              <PublicReportCardPage />
+            </Suspense>
+          </PageAccessGate>
         }
       />
 
       <Route
         path="/u/:handle/tear-sheet"
         element={
-          <Suspense fallback={<BootLoader label="Loading verified tearsheet" />}>
-            <PublicReportCardPage />
-          </Suspense>
+          <PageAccessGate pageKey="public.reports" feature="Shared Reports" backTo="/">
+            <Suspense fallback={<BootLoader label="Loading verified tearsheet" />}>
+              <PublicReportCardPage />
+            </Suspense>
+          </PageAccessGate>
         }
       />
 
       <Route path="/login" element={<RequireGuest><Login /></RequireGuest>} />
-      <Route path="/signup" element={<RequireGuest><Signup /></RequireGuest>} />
+      <Route
+        path="/signup"
+        element={
+          <RequireGuest>
+            <PageAccessGate pageKey="public.signup" feature="User Registration" backTo="/">
+              <Signup />
+            </PageAccessGate>
+          </RequireGuest>
+        }
+      />
       <Route path="/forgot-password" element={<RequireGuest><ForgotPassword /></RequireGuest>} />
       <Route path="/reset-password" element={<Navigate to="/forgot-password" replace />} />
 
@@ -225,11 +248,12 @@ export function AppRoutes() {
         <Route path="market-data" element={<AdminMarketDataPage />} />
         <Route path="sessions"  element={<AdminSessionsPage />} />
         <Route path="system"    element={<AdminSystemPage />} />
-        <Route path="calendar"  element={<AdminCalendarPage />} />
-        <Route path="gex"       element={<AdminGexPage />} />
-        <Route path="settings"  element={<AdminSettingsPage />} />
-        <Route path="broadcast" element={<AdminBroadcastPage />} />
-        <Route path="releases" element={<AdminReleasesPage />} />
+        <Route path="calendar"      element={<AdminCalendarPage />} />
+        <Route path="gex"           element={<AdminGexPage />} />
+        <Route path="page-controls" element={<AdminPageControlsPage />} />
+        <Route path="settings"      element={<AdminSettingsPage />} />
+        <Route path="broadcast"     element={<AdminBroadcastPage />} />
+        <Route path="releases"      element={<AdminReleasesPage />} />
         <Route
           path="health-check"
           element={<RequireSuperadmin><AdminHealthCheckPage /></RequireSuperadmin>}
@@ -237,41 +261,174 @@ export function AppRoutes() {
       </Route>
 
       <Route element={<RequireVerified><AppLayout /></RequireVerified>}>
-        <Route path="/journal" element={<DashboardPage />} />
-        <Route path="/journal/analyse" element={<AnalysePage />} />
+        <Route
+          path="/journal"
+          element={
+            <PageAccessGate pageKey="journal.dashboard" feature="Dashboard" backTo="/">
+              <DashboardPage />
+            </PageAccessGate>
+          }
+        />
+        <Route
+          path="/journal/analyse"
+          element={
+            <PageAccessGate pageKey="journal.analyse" feature="Analyse">
+              <AnalysePage />
+            </PageAccessGate>
+          }
+        />
         <Route
           path="/journal/monte-carlo"
           element={
-            <PlanGate feature="Monte Carlo Simulator">
+            <PageAccessGate pageKey="quant.monteCarlo" feature="Monte Carlo Simulator">
               <MonteCarloPage />
-            </PlanGate>
+            </PageAccessGate>
           }
         />
-        <Route path="/journal/logs" element={<TradeLogsPage />} />
-        <Route path="/journal/notebook" element={<NotebookPage />} />
+        <Route
+          path="/journal/logs"
+          element={
+            <PageAccessGate pageKey="journal.logs" feature="Trade Logs">
+              <TradeLogsPage />
+            </PageAccessGate>
+          }
+        />
+        <Route
+          path="/journal/notebook"
+          element={
+            <PageAccessGate pageKey="journal.notebook" feature="Notebook">
+              <NotebookPage />
+            </PageAccessGate>
+          }
+        />
         <Route path="/journal/report-card" element={<Navigate to="/journal/logs?share=1" replace />} />
         <Route path="/journal/strategies" element={<Navigate to="/manage/strategies" replace />} />
         <Route path="/journal/strategies/:id" element={<JournalStrategyLegacyRedirect />} />
-        <Route path="/utilities/calendar" element={<EconomicCalendarPage />} />
-        <Route path="/utilities/sessions" element={<SessionsPage />} />
+        <Route
+          path="/utilities/calendar"
+          element={
+            <PageAccessGate pageKey="markets.calendar" feature="Economic Calendar">
+              <EconomicCalendarPage />
+            </PageAccessGate>
+          }
+        />
+        <Route
+          path="/utilities/sessions"
+          element={
+            <PageAccessGate pageKey="markets.sessions" feature="Sessions">
+              <SessionsPage />
+            </PageAccessGate>
+          }
+        />
 
-        <Route path="/backtester" element={<PlanGate feature="Backtester"><SessionListPage /></PlanGate>} />
-        <Route path="/backtester/:sessionId" element={<PlanGate feature="Backtester"><BacktesterDashboardPage /></PlanGate>} />
-        <Route path="/backtester/:sessionId/replay" element={<PlanGate feature="Backtester"><ReplayChartPage /></PlanGate>} />
-        <Route path="/utilities/chart" element={<PlanGate feature="Chart"><MarketChartPage /></PlanGate>} />
+        <Route
+          path="/backtester"
+          element={
+            <PageAccessGate pageKey="quant.backtester" feature="Backtester">
+              <SessionListPage />
+            </PageAccessGate>
+          }
+        />
+        <Route
+          path="/backtester/:sessionId"
+          element={
+            <PageAccessGate pageKey="quant.backtester" feature="Backtester">
+              <BacktesterDashboardPage />
+            </PageAccessGate>
+          }
+        />
+        <Route
+          path="/backtester/:sessionId/replay"
+          element={
+            <PageAccessGate pageKey="quant.backtester" feature="Backtester">
+              <ReplayChartPage />
+            </PageAccessGate>
+          }
+        />
+        <Route
+          path="/utilities/chart"
+          element={
+            <PageAccessGate pageKey="markets.chart" feature="Chart">
+              <MarketChartPage />
+            </PageAccessGate>
+          }
+        />
 
-        <Route path="/utilities/calculators" element={<CalculatorsHubPage />} />
-        <Route path="/utilities/calculators/:calcId" element={<CalculatorPage />} />
-        <Route path="/utilities/calculators/:category/:calcId" element={<CalculatorPage />} />
+        <Route
+          path="/utilities/calculators"
+          element={
+            <PageAccessGate pageKey="quant.calculators" feature="Calculators">
+              <CalculatorsHubPage />
+            </PageAccessGate>
+          }
+        />
+        <Route
+          path="/utilities/calculators/:calcId"
+          element={
+            <PageAccessGate pageKey="quant.calculators" feature="Calculators">
+              <CalculatorPage />
+            </PageAccessGate>
+          }
+        />
+        <Route
+          path="/utilities/calculators/:category/:calcId"
+          element={
+            <PageAccessGate pageKey="quant.calculators" feature="Calculators">
+              <CalculatorPage />
+            </PageAccessGate>
+          }
+        />
 
-        <Route path="/manage/accounts" element={<AccountsPage />} />
-        <Route path="/manage/strategies" element={<StrategiesPage />} />
-        <Route path="/manage/strategies/:id" element={<StrategyDetailPage />} />
+        <Route
+          path="/manage/accounts"
+          element={
+            <PageAccessGate pageKey="workspace.accounts" feature="Accounts">
+              <AccountsPage />
+            </PageAccessGate>
+          }
+        />
+        <Route
+          path="/manage/strategies"
+          element={
+            <PageAccessGate pageKey="workspace.strategies" feature="Playbooks">
+              <StrategiesPage />
+            </PageAccessGate>
+          }
+        />
+        <Route
+          path="/manage/strategies/:id"
+          element={
+            <PageAccessGate pageKey="workspace.strategies" feature="Playbooks">
+              <StrategyDetailPage />
+            </PageAccessGate>
+          }
+        />
 
-        <Route path="/utilities/gex" element={<PlanGate feature="GEX Levels"><GexPage /></PlanGate>} />
-        <Route path="/utilities/macro" element={<MacroCorrelationsPage />} />
+        <Route
+          path="/utilities/gex"
+          element={
+            <PageAccessGate pageKey="quant.gex" feature="GEX Levels">
+              <GexPage />
+            </PageAccessGate>
+          }
+        />
+        <Route
+          path="/utilities/macro"
+          element={
+            <PageAccessGate pageKey="markets.macro" feature="Currency & Macro">
+              <MacroCorrelationsPage />
+            </PageAccessGate>
+          }
+        />
 
-        <Route path="/personal/chats" element={<ChatsPage />} />
+        <Route
+          path="/personal/chats"
+          element={
+            <PageAccessGate pageKey="workspace.chats" feature="Chats">
+              <ChatsPage />
+            </PageAccessGate>
+          }
+        />
       </Route>
 
       <Route path="*" element={<Navigate to="/" replace />} />

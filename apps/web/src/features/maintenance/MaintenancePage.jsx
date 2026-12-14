@@ -31,6 +31,18 @@ export default function MaintenancePage() {
     ? Math.max(0, Math.floor((now - data.ts) / 1000))
     : null;
 
+  const etaLabel = useMemo(() => {
+    if (!data?.maintenanceEta) return null;
+    const d = new Date(data.maintenanceEta);
+    if (Number.isNaN(d.getTime())) return null;
+    return d.toLocaleString('en-US', {
+      month: 'short',
+      day: 'numeric',
+      hour: '2-digit',
+      minute: '2-digit',
+    });
+  }, [data?.maintenanceEta]);
+
   async function handleLogout() {
     setLoggingOut(true);
     try {
@@ -80,8 +92,12 @@ export default function MaintenancePage() {
             </b>
           </div>
           <div className="mx-cell">
-            <span>Support</span>
-            <b><a href="mailto:support@mavrix.trade">support@mavrix.trade</a></b>
+            <span>{etaLabel ? 'Est. Return' : 'Support'}</span>
+            <b>
+              {etaLabel || (
+                <a href="mailto:support@mavrix.trade">support@mavrix.trade</a>
+              )}
+            </b>
           </div>
         </div>
 

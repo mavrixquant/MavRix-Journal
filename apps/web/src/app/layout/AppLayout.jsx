@@ -19,6 +19,7 @@ import BugReportModal from '@/features/bug-report/BugReportModal';
 import NotificationsSidebar from '@/app/layout/Notifications/NotificationsSidebar';
 import ChangelogModal from '@/features/changelog/ChangelogModal';
 import { useSystemStatus } from '@/shared/api/systemStatus';
+import { usePageAccess } from '@/app/providers/usePageAccess';
 import TraderQuickToolsModal from '@/shared/components/TraderQuickToolsModal';
 import AlertsCenterModal from '@/features/alerts/AlertsCenterModal';
 import OfflineIndicator from '@/shared/components/OfflineIndicator';
@@ -39,7 +40,12 @@ export default function AppLayout() {
   const { accountId } = useDashboardAccount();
   const location = useLocation();
   const { data: status } = useSystemStatus();
+  const { getPageAccess } = usePageAccess();
   const banner = status?.announcementBanner;
+  const showMobileLogs = getPageAccess('journal.logs').showInNav !== false;
+  const showMobileNotebook = getPageAccess('journal.notebook').showInNav !== false;
+  const mobilePocketCols =
+    2 + (showMobileLogs ? 1 : 0) + (showMobileNotebook ? 1 : 0);
 
   const [collapsed, setCollapsed] = useState(() => {
     if (typeof window === 'undefined') return false;
@@ -195,17 +201,25 @@ export default function AppLayout() {
           {/* Sticky Mobile Pocket Desk */}
           <nav
             aria-label="Mobile Pocket Desk"
-            className="fixed bottom-0 left-0 right-0 z-40 grid grid-cols-4 border-t border-white/10 bg-[#0B0D12]/95 px-2 py-1.5 backdrop-blur-md lg:hidden"
+            className={`fixed bottom-0 left-0 right-0 z-40 grid border-t border-white/10 bg-[#0B0D12]/95 px-2 py-1.5 backdrop-blur-md lg:hidden ${
+              mobilePocketCols === 4
+                ? 'grid-cols-4'
+                : mobilePocketCols === 3
+                  ? 'grid-cols-3'
+                  : 'grid-cols-2'
+            }`}
           >
-            <Link
-              to="/journal/logs"
-              className={`flex flex-col items-center justify-center gap-0.5 rounded-lg py-1 text-[10px] font-semibold ${
-                location.pathname.startsWith('/journal/logs') ? 'text-[#E4B45A]' : 'text-[#9098A9]'
-              }`}
-            >
-              <ClipboardList size={15} />
-              <span>Logs</span>
-            </Link>
+            {showMobileLogs && (
+              <Link
+                to="/journal/logs"
+                className={`flex flex-col items-center justify-center gap-0.5 rounded-lg py-1 text-[10px] font-semibold ${
+                  location.pathname.startsWith('/journal/logs') ? 'text-[#E4B45A]' : 'text-[#9098A9]'
+                }`}
+              >
+                <ClipboardList size={15} />
+                <span>Logs</span>
+              </Link>
+            )}
             <button
               type="button"
               onClick={() => setQuickToolMode('sizer')}
@@ -222,15 +236,17 @@ export default function AppLayout() {
               <BellRing size={15} />
               <span>Alerts</span>
             </button>
-            <Link
-              to="/journal/notebook"
-              className={`flex flex-col items-center justify-center gap-0.5 rounded-lg py-1 text-[10px] font-semibold ${
-                location.pathname.startsWith('/journal/notebook') ? 'text-[#E4B45A]' : 'text-[#9098A9]'
-              }`}
-            >
-              <BookOpen size={15} />
-              <span>Notebook</span>
-            </Link>
+            {showMobileNotebook && (
+              <Link
+                to="/journal/notebook"
+                className={`flex flex-col items-center justify-center gap-0.5 rounded-lg py-1 text-[10px] font-semibold ${
+                  location.pathname.startsWith('/journal/notebook') ? 'text-[#E4B45A]' : 'text-[#9098A9]'
+                }`}
+              >
+                <BookOpen size={15} />
+                <span>Notebook</span>
+              </Link>
+            )}
           </nav>
 
           <SettingsModal

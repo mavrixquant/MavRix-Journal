@@ -26,6 +26,7 @@ import { addUserToDefaultChannels } from './channelBootstrap.js';
 import { signTwoFactorSession } from '../lib/jwt.js';
 import { enabledMethods } from './twoFactor.service.js';
 import { env } from '../config/env.js';
+import { resolveEffectivePageAccess } from '@mavrix/shared';
 
 // FIXED 2026-11-15 — new users now get a default "Main" Demo account at
 // signup time. Values are constants so tests and support can rely on them;
@@ -83,11 +84,34 @@ function scheduleDefaultChannelsForUser(userId) {
   });
 }
 
-export async function signup({ email, password, firstName, lastName }) {
-  const settings = await getSettings();
+function assertSignupAllowed(settings) {
   if (!settings.signupsEnabled) {
     throw new HttpError(403, 'New account registrations are currently closed.');
   }
+  const access = resolveEffectivePageAccess({
+    pageKey: 'public.signup',
+    pageControls: settings.pageControls,
+    siteMaintenance: settings.siteMaintenance,
+    user: null,
+  });
+  if (!access.canVisit) {
+    if (access.state === 'maintenance' || access.state === 'in_development') {
+      throw new HttpError(
+        503,
+        access.message ||
+          'Account registration is temporarily unavailable while updates are in progress.'
+      );
+    }
+    throw new HttpError(
+      403,
+      access.message || 'New account registrations are currently closed.'
+    );
+  }
+}
+
+export async function signup({ email, password, firstName, lastName }) {
+  const settings = await getSettings();
+  assertSignupAllowed(settings);
 
   const existing = await prisma.user.findUnique({ where: { email } });
   if (existing) throw new HttpError(409, 'Email already registered');
@@ -317,9 +341,7 @@ export async function loginWithGoogle(accessToken) {
   }
 
   const settings = await getSettings();
-  if (!settings.signupsEnabled) {
-    throw new HttpError(403, 'New account registrations are currently closed.');
-  }
+  assertSignupAllowed(settings);
 
   // FIXED 2026-11-15 — first-time Google signup also gets the default
   // "Main" account, atomically, matching email signup behaviour.

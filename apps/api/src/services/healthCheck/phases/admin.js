@@ -382,6 +382,14 @@ export async function run(ctx) {
     ctx.assertStatus(res, 200);
   });
 
+  await test('admin.pageControls.read · returns registry and rules', async () => {
+    const res = await ctx.fetch('/api/admin/page-controls', { token: admin });
+    ctx.assertStatus(res, 200);
+    ctx.expect(Array.isArray(res.body.registry), 'registry missing');
+    ctx.expect(typeof res.body.pageControls === 'object', 'pageControls missing');
+    ctx.expect(typeof res.body.siteMaintenance === 'object', 'siteMaintenance missing');
+  });
+
 
   await test('admin.trades.deleteByAccount · wipes user A trades on Backtest', async () => {
     if (!ids.accountBacktest) { ctx.skip('admin.trades.deleteByAccount', 'no account'); return; }
