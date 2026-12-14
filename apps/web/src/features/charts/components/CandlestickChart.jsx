@@ -84,6 +84,8 @@ const CandlestickChart = forwardRef(function CandlestickChart({
   loading = false,
   onOhlcChange, onSLTPChange, // onSLTPChange(tradeId, { sl } | { tp }) => Promise — return the promise so the dropped line stays put while saving
   gexLevels = [],
+  notebookLevels = [],
+  showNotebookLevels = true,
 }, ref) {
   const containerRef = useRef(null);
   const chartRef = useRef(null);
@@ -93,6 +95,7 @@ const CandlestickChart = forwardRef(function CandlestickChart({
   const indLastRef = useRef({});
   const structRef = useRef('');
   const gexLinesRef = useRef([]);
+  const nbLinesRef = useRef([]);
   const ohlcRef = useRef([]);
   const indexRef = useRef({ length: 0 });
   const draftRef = useRef(null);
@@ -698,6 +701,37 @@ const CandlestickChart = forwardRef(function CandlestickChart({
 
     return removeLines;
   }, [enabledIndicators, gexLevels, settingsVersion, chartType, precision]);
+
+  // Daily Notebook Key Levels overlay on main price series.
+  useEffect(() => {
+    const main = mainRef.current;
+    if (!main) return undefined;
+
+    const removeLines = () => {
+      nbLinesRef.current.forEach((line) => {
+        try { main.removePriceLine(line); } catch { /* series may already be removed */ }
+      });
+      nbLinesRef.current = [];
+    };
+
+    removeLines();
+    if (showNotebookLevels && Array.isArray(notebookLevels) && notebookLevels.length > 0) {
+      notebookLevels.forEach(({ price, label }) => {
+        const p = Number(price);
+        if (!Number.isFinite(p)) return;
+        nbLinesRef.current.push(main.createPriceLine({
+          price: p,
+          color: '#4DA6FF',
+          lineWidth: 1,
+          lineStyle: LineStyle.Dashed,
+          axisLabelVisible: true,
+          title: label ? `NB: ${label}` : 'Key Level',
+        }));
+      });
+    }
+
+    return removeLines;
+  }, [notebookLevels, showNotebookLevels, chartType, precision]);
 
   /* ----- scale mode, markers, redraw triggers, focus ----- */
   useEffect(() => { chartRef.current?.priceScale('right').applyOptions({ mode: logScale ? PriceScaleMode.Logarithmic : PriceScaleMode.Normal }); }, [logScale]);

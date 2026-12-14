@@ -24,7 +24,7 @@ import './analyse.css';
 import AnalyseFilters from './AnalyseFilters';
 import { Seg } from './components/Card';
 import { InsightGrid, KpiStrip } from './components/Summary';
-import { ExplorerTab, OverviewTab, RiskTab, TimeTab, TradesTab } from './components/Tabs';
+import { ExecutionTab, ExplorerTab, OverviewTab, RiskTab, TimeTab, TradesTab } from './components/Tabs';
 import { buildBehavior, buildDimensions, buildInsights } from './lib/analysis';
 
 const TABS = [
@@ -32,6 +32,7 @@ const TABS = [
   { value: 'time', label: 'Time' },
   { value: 'explorer', label: 'Edge explorer' },
   { value: 'risk', label: 'Risk and behavior' },
+  { value: 'execution', label: 'Execution' },
   { value: 'trades', label: 'Trades' },
 ];
 
@@ -137,8 +138,9 @@ export default function AnalysePage() {
   const isFiltered = totalCount > 0 && filteredCount !== totalCount;
 
   let subText;
-  if (totalCount === 0) subText = 'No trades recorded for this account yet';
+  if (totalCount === 0) subText = account?.isPortfolio ? 'No trades recorded across this portfolio yet' : 'No trades recorded for this account yet';
   else if (isFiltered) subText = `${filteredCount} of ${totalCount} trades match your filters`;
+  else if (account?.isPortfolio) subText = `${totalCount} ${totalCount === 1 ? 'trade' : 'trades'} across ${account.memberCount} accounts`;
   else subText = `${totalCount} ${totalCount === 1 ? 'trade' : 'trades'} across this account`;
 
   const badgeVariant =
@@ -146,7 +148,7 @@ export default function AnalysePage() {
 
   usePageHeader({
     title: 'Analyse',
-    badge: account?.type,
+    badge: account?.isPortfolio ? `Portfolio · ${account.type}` : account?.type,
     badgeVariant,
     subtitle: subText,
   });
@@ -236,6 +238,7 @@ export default function AnalysePage() {
             {tab === 'time' && <TimeTab outcomes={outcomes} isMoney={isMoney} fmt={fmt} />}
             {tab === 'explorer' && <ExplorerTab outcomes={outcomes} dims={dims} fmt={fmt} />}
             {tab === 'risk' && <RiskTab stats={stats} behavior={behavior} fmt={fmt} />}
+            {tab === 'execution' && <ExecutionTab outcomes={outcomes} fmt={fmt} />}
             {tab === 'trades' && (
               <TradesTab
                 outcomes={outcomes}

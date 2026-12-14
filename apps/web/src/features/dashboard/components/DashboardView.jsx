@@ -11,6 +11,8 @@ import { useTags } from '@/shared/api/tags';
 import EmptyState from '@/shared/components/EmptyState';
 import Portal from '@/shared/components/Portal';
 import ShareModal from '@/shared/reports/ShareModal';
+import RiskGuardianStrip from '@/shared/components/RiskGuardianStrip';
+import { resolveActiveAccount } from '@/shared/trading/portfolio';
 
 import { useEnrichedTrades } from '@/features/dashboard/hooks/useEnrichedTrades';
 import { useUserLayouts } from '@/features/dashboard/hooks/useUserLayouts';
@@ -63,7 +65,10 @@ export default function DashboardView({ kind, header = null }) {
       ),
     [state.accounts, isBacktest]
   );
-  const account = compatibleAccounts.find((a) => a.id === accountId) || null;
+  const account = useMemo(
+    () => resolveActiveAccount(compatibleAccounts, accountId),
+    [compatibleAccounts, accountId]
+  );
   const accountIdValid = !!account;
 
   const enriched = useEnrichedTrades(accountIdValid ? accountId : null);
@@ -82,7 +87,10 @@ export default function DashboardView({ kind, header = null }) {
   usePageHeader(
     isBacktest
       ? { title: 'Backtester Dashboard', badge: account?.type, badgeVariant: 'is-backtest' }
-      : { title: 'Journal Dashboard', badge: account?.type }
+      : {
+          title: 'Journal Dashboard',
+          badge: account?.isPortfolio ? `Portfolio · ${account?.type}` : account?.type,
+        }
   );
 
   useEffect(() => {
@@ -138,6 +146,13 @@ export default function DashboardView({ kind, header = null }) {
   return (
     <div className="dash-root">
       {header}
+      {!isBacktest && (
+        <RiskGuardianStrip
+          account={account}
+          trades={enriched.enrichedTrades}
+          accounts={compatibleAccounts}
+        />
+      )}
       <DashboardGrid editor={editor} layouts={layouts} activeId={activeId} gridMetrics={gridMetrics} />
 
       {!editor.editMode && (

@@ -1,5 +1,6 @@
 import { useMemo } from 'react';
 import { useQueries } from '@tanstack/react-query';
+import { getPortfolioAccountType, isPortfolioAccountId } from '@mavrix/shared';
 import { useAccounts } from './accounts';
 import { getTrades, tradesKeys } from './trades';
 
@@ -16,7 +17,12 @@ export function useJournalTrades({ accountId = null } = {}) {
 
   const journalAccounts = useMemo(() => {
     const all = accounts.filter((a) => a.type === 'Live' || a.type === 'Demo');
-    return accountId ? all.filter((a) => a.id === accountId) : all;
+    if (!accountId) return all;
+    if (isPortfolioAccountId(accountId)) {
+      const targetType = getPortfolioAccountType(accountId);
+      return all.filter((a) => a.type === targetType);
+    }
+    return all.filter((a) => a.id === accountId);
   }, [accounts, accountId]);
 
   const results = useQueries({

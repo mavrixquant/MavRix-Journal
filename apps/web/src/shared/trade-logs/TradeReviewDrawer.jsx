@@ -1,7 +1,8 @@
-import { useEffect, useMemo, useState } from 'react';
-import { FaTimes, FaCheck, FaEdit, FaShareAlt } from 'react-icons/fa';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { FaTimes, FaCheck, FaEdit, FaShareAlt, FaChartLine, FaCamera, FaClipboardList, FaTrash, FaExpand } from 'react-icons/fa';
 import { toast } from 'sonner';
 import {
+  ATTACHMENT_TAGS,
   EXECUTION_SCORES,
   EXECUTION_SCORE_LABELS,
   normalizeBehaviorTags,
@@ -9,12 +10,23 @@ import {
   normalizeExecutionScore,
   normalizePlaybookChecks,
   computeRealizedR,
+  computeTradeManagementMetrics,
 } from '@mavrix/shared';
 import Portal from '@/shared/components/Portal';
 import { useAccounts } from '@/shared/api/accounts';
 import { useStrategies } from '@/shared/api/strategies';
 import { useTags } from '@/shared/api/tags';
 import { useUpdateTrade } from '@/shared/api/trades';
+import {
+  useAddTradeAttachment,
+  useDeleteTradeAttachment,
+  useTradeAttachments,
+  useTradeChartBars,
+} from '@/shared/api/proFeatures';
+import CandlestickChart from '@/shared/charts/CandlestickChart';
+import { CSS as CHART_CSS } from '@/shared/charts/chartStyles';
+import { getTimezoneOffsetSeconds } from '@/shared/trading/tradeTime';
+import { resolveTimezone } from '@/shared/format/datetime';
 import ShareModal from '@/shared/reports/ShareModal';
 import UnifiedTagPicker from './UnifiedTagPicker';
 import PlaybookChecklistField from './PlaybookChecklistField';
@@ -30,7 +42,7 @@ const CSS = `
     --line: rgba(255,255,255,.09);
     --line-soft: rgba(255,255,255,.05);
     --ink-1: #EEF0F5; --ink-2: #949CAB; --ink-3: #6C7686;
-    width: 100%; max-width: 520px; height: 100vh; height: 100dvh;
+    width: 100%; max-width: 580px; height: 100vh; height: 100dvh;
     background: linear-gradient(180deg, #151820, #0B0D12);
     border-left: 1px solid var(--line);
     box-shadow: -24px 0 80px rgba(0,0,0,.75);
@@ -40,7 +52,7 @@ const CSS = `
     animation: trdSlide .2s var(--ease-out, cubic-bezier(0.16, 1, 0.3, 1));
   }
   .trd-head {
-    padding: 18px 20px 14px;
+    padding: 18px 20px 12px;
     border-bottom: 1px solid var(--line-soft);
     display: flex; align-items: flex-start; justify-content: space-between; gap: 12px;
   }
@@ -65,6 +77,22 @@ const CSS = `
   }
   .trd-icon-btn:hover:not(:disabled) {
     color: var(--ink-1); border-color: rgba(255,255,255,.22); background: rgba(255,255,255,.06);
+  }
+  .trd-tabs {
+    display: flex; gap: 4px; padding: 8px 20px; border-bottom: 1px solid var(--line-soft);
+    background: rgba(0,0,0,.18);
+  }
+  .trd-tab {
+    display: inline-flex; align-items: center; gap: 6px; height: 30px; padding: 0 12px;
+    border-radius: 8px; border: 1px solid transparent; background: transparent;
+    color: var(--ink-2); font-family: 'JetBrains Mono', ui-monospace, monospace;
+    font-size: calc(11px * var(--font-scale, 1)); font-weight: 700; cursor: pointer;
+  }
+  .trd-tab:hover { color: var(--ink-1); background: rgba(255,255,255,.04); }
+  .trd-tab.is-active {
+    color: var(--accent, #E4B45A);
+    background: color-mix(in srgb, var(--accent, #E4B45A) 11%, transparent);
+    border-color: color-mix(in srgb, var(--accent, #E4B45A) 32%, transparent);
   }
   .trd-body {
     flex: 1; overflow-y: auto; padding: 18px 20px;
@@ -96,13 +124,13 @@ const CSS = `
     font-size: calc(10px * var(--font-scale, 1)); font-weight: 700; letter-spacing: .12em; text-transform: uppercase;
     color: var(--ink-3);
   }
-  .trd-select, .trd-textarea {
+  .trd-select, .trd-textarea, .trd-input {
     width: 100%; padding: 9px 12px; border-radius: 10px;
     background: rgba(6,7,9,.72); border: 1px solid rgba(255,255,255,.1);
     color: var(--ink-1); font-size: calc(13px * var(--font-scale, 1)); outline: none; box-sizing: border-box;
     transition: border-color .15s;
   }
-  .trd-select {
+  .trd-select, .trd-input {
     font-family: 'JetBrains Mono', ui-monospace, monospace;
   }
   .trd-textarea {
@@ -110,7 +138,7 @@ const CSS = `
     font-family: var(--font-sans, 'Plus Jakarta Sans', system-ui, sans-serif);
     line-height: 1.5;
   }
-  .trd-select:focus, .trd-textarea:focus { border-color: var(--accent, #E4B45A); }
+  .trd-select:focus, .trd-textarea:focus, .trd-input:focus { border-color: var(--accent, #E4B45A); }
   .trd-score-row {
     display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 6px;
   }
@@ -135,6 +163,53 @@ const CSS = `
   .trd-score-btn.is-active.is-high {
     background: rgba(24,212,158,.14); border-color: rgba(24,212,158,.65); color: #18D49E;
   }
+  .trd-replay-bar {
+    display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap;
+  }
+  .trd-tf-row {
+    display: inline-flex; gap: 3px; padding: 3px; border-radius: 8px;
+    background: rgba(0,0,0,.35); border: 1px solid rgba(255,255,255,.07);
+  }
+  .trd-tf-btn {
+    padding: 4px 9px; border-radius: 5px; border: none; background: transparent;
+    color: var(--ink-2); font-family: 'JetBrains Mono', ui-monospace, monospace;
+    font-size: calc(11px * var(--font-scale, 1)); font-weight: 700; cursor: pointer;
+  }
+  .trd-tf-btn.is-active { background: var(--accent, #E4B45A); color: #060709; }
+  .trd-chart-box {
+    position: relative; width: 100%; height: 340px; border-radius: 12px;
+    border: 1px solid var(--line); background: #090B0F; overflow: hidden;
+  }
+  .trd-dropzone {
+    border: 1px dashed rgba(255,255,255,.18); border-radius: 12px;
+    padding: 14px; background: rgba(255,255,255,.02);
+    display: flex; flex-direction: column; gap: 10px;
+  }
+  .trd-dropzone.is-drag {
+    border-color: var(--accent, #E4B45A);
+    background: color-mix(in srgb, var(--accent, #E4B45A) 7%, transparent);
+  }
+  .trd-upload-row {
+    display: grid; grid-template-columns: 120px 1fr auto; gap: 8px; align-items: center;
+  }
+  .trd-gallery {
+    display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px;
+  }
+  .trd-shot {
+    border-radius: 10px; border: 1px solid var(--line); background: #090B0F; overflow: hidden;
+    display: flex; flex-direction: column;
+  }
+  .trd-shot-img-wrap { position: relative; aspect-ratio: 16 / 10; cursor: pointer; overflow: hidden; }
+  .trd-shot-img-wrap img { width: 100%; height: 100%; object-fit: cover; display: block; }
+  .trd-shot-meta {
+    padding: 8px 10px; display: flex; align-items: center; justify-content: space-between; gap: 6px;
+    font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 10.5px; color: var(--ink-2);
+  }
+  .trd-lightbox {
+    position: fixed; inset: 0; z-index: 1200; background: rgba(4,5,8,.9);
+    display: flex; align-items: center; justify-content: center; padding: 24px;
+  }
+  .trd-lightbox img { max-width: 94vw; max-height: 88vh; border-radius: 12px; border: 1px solid rgba(255,255,255,.16); }
   .trd-foot {
     padding: 14px 20px; border-top: 1px solid var(--line-soft);
     display: flex; align-items: center; justify-content: space-between; gap: 10px;
@@ -168,14 +243,6 @@ const CSS = `
   :root[data-density="compact"] .trd-score-btn { min-height: 32px; }
   :root[data-density="compact"] .trd-foot { padding: 10px 16px; }
   :root[data-density="compact"] .trd-btn { height: 34px; padding: 0 13px; }
-  :root[data-motion="reduced"] .trd-overlay,
-  :root[data-motion="reduced"] .trd-drawer { animation: none !important; }
-  :root[data-motion="reduced"] .trd-drawer * { transition: none !important; }
-  @media (prefers-reduced-motion: reduce) {
-    :root:not([data-reduce-motion="off"]) .trd-overlay,
-    :root:not([data-reduce-motion="off"]) .trd-drawer { animation: none !important; }
-    :root:not([data-reduce-motion="off"]) .trd-drawer * { transition: none !important; }
-  }
 `;
 
 function fmtMoney(v) {
@@ -187,6 +254,46 @@ function fmtMoney(v) {
 function fmtNum(v) {
   if (v == null || Number.isNaN(Number(v))) return '—';
   return String(Number(v));
+}
+
+function snapBarSec(bars, targetSec) {
+  if (!bars?.length || targetSec == null) return null;
+  let best = bars[0].time;
+  let minD = Math.abs(best - targetSec);
+  for (const b of bars) {
+    if (typeof b.time !== 'number') continue;
+    const d = Math.abs(b.time - targetSec);
+    if (d < minD) {
+      minD = d;
+      best = b.time;
+    }
+  }
+  return best;
+}
+
+async function compressImageToWebP(file, maxDim = 1600, quality = 0.84) {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onerror = () => reject(new Error('Failed to read image file'));
+    reader.onload = () => {
+      const img = new Image();
+      img.onerror = () => reject(new Error('Unsupported image format'));
+      img.onload = () => {
+        const scale = Math.min(1, maxDim / Math.max(img.width || 1, img.height || 1));
+        const width = Math.max(1, Math.round((img.width || 800) * scale));
+        const height = Math.max(1, Math.round((img.height || 600) * scale));
+        const canvas = document.createElement('canvas');
+        canvas.width = width;
+        canvas.height = height;
+        const ctx = canvas.getContext('2d');
+        ctx.drawImage(img, 0, 0, width, height);
+        const dataUrl = canvas.toDataURL('image/webp', quality);
+        resolve({ dataUrl, mimeType: 'image/webp', width, height });
+      };
+      img.src = reader.result;
+    };
+    reader.readAsDataURL(file);
+  });
 }
 
 export default function TradeReviewDrawer({
@@ -202,6 +309,8 @@ export default function TradeReviewDrawer({
   const { data: userTags = [] } = useTags();
   const updateM = useUpdateTrade();
 
+  const [tab, setTab] = useState('review');
+  const [replayInterval, setReplayInterval] = useState('5m');
   const [strategyId, setStrategyId] = useState('');
   const [playbookChecks, setPlaybookChecks] = useState({});
   const [executionScore, setExecutionScore] = useState(null);
@@ -210,6 +319,23 @@ export default function TradeReviewDrawer({
   const [notes, setNotes] = useState('');
   const [shareOpen, setShareOpen] = useState(false);
 
+  // Screenshots state
+  const [shotTag, setShotTag] = useState('setup');
+  const [shotCaption, setShotCaption] = useState('');
+  const [isDrag, setIsDrag] = useState(false);
+  const [lightboxShot, setLightboxShot] = useState(null);
+  const fileInputRef = useRef(null);
+
+  const { data: attachments = [], isLoading: shotsLoading } = useTradeAttachments(trade?.id, {
+    enabled: Boolean(isOpen && trade?.id),
+  });
+  const addShotM = useAddTradeAttachment();
+  const deleteShotM = useDeleteTradeAttachment();
+
+  const { data: chartData, isLoading: chartLoading } = useTradeChartBars(trade?.id, replayInterval, {
+    enabled: Boolean(isOpen && trade?.id && tab === 'replay'),
+  });
+
   const userTagMap = useMemo(
     () => Object.fromEntries(userTags.map((t) => [t.id, t])),
     [userTags]
@@ -217,6 +343,7 @@ export default function TradeReviewDrawer({
 
   useEffect(() => {
     if (!isOpen || !trade) return;
+    setTab('review');
     setStrategyId(trade.strategyId || '');
     setPlaybookChecks(normalizePlaybookChecks(trade.playbookChecks));
     setExecutionScore(normalizeExecutionScore(trade.executionScore));
@@ -224,16 +351,62 @@ export default function TradeReviewDrawer({
     setCustomTagIds(normalizeCustomTagIds(trade.customTagIds));
     setNotes(trade.notes || '');
     setShareOpen(false);
+    setLightboxShot(null);
   }, [isOpen, trade]);
 
   useEffect(() => {
     if (!isOpen) return undefined;
     const onKey = (e) => {
-      if (e.key === 'Escape' && !updateM.isPending) onClose?.();
+      if (e.key === 'Escape') {
+        if (lightboxShot) setLightboxShot(null);
+        else if (!updateM.isPending) onClose?.();
+      }
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [isOpen, updateM.isPending, onClose]);
+  }, [isOpen, updateM.isPending, onClose, lightboxShot]);
+
+  const handleUploadFile = useCallback(async (file) => {
+    if (!trade?.id || !file || !file.type?.startsWith('image/')) {
+      toast.error('Please select or paste an image file');
+      return;
+    }
+    try {
+      const compressed = await compressImageToWebP(file);
+      await addShotM.mutateAsync({
+        tradeId: trade.id,
+        payload: {
+          tag: shotTag,
+          caption: shotCaption.trim(),
+          ...compressed,
+        },
+      });
+      setShotCaption('');
+      toast.success('Screenshot attached');
+    } catch (err) {
+      toast.error(err?.message || 'Failed to upload screenshot');
+    }
+  }, [trade?.id, shotTag, shotCaption, addShotM]);
+
+  // Clipboard paste support while drawer is open on Screenshots tab
+  useEffect(() => {
+    if (!isOpen || tab !== 'shots') return undefined;
+    const onPaste = (e) => {
+      const items = e.clipboardData?.items || [];
+      for (const item of items) {
+        if (item.type?.startsWith('image/')) {
+          const f = item.getAsFile();
+          if (f) {
+            e.preventDefault();
+            handleUploadFile(f);
+            break;
+          }
+        }
+      }
+    };
+    window.addEventListener('paste', onPaste);
+    return () => window.removeEventListener('paste', onPaste);
+  }, [isOpen, tab, handleUploadFile]);
 
   const strategies = useMemo(() => {
     const list = allStrategies.filter(
@@ -247,6 +420,63 @@ export default function TradeReviewDrawer({
     [strategies, strategyId, trade?.strategy]
   );
 
+  // Format OHLC chart replay bars + trade entry/exit markers shifted into user's display timezone
+  const replayView = useMemo(() => {
+    const rawBars = chartData?.bars || [];
+    if (!rawBars.length || !chartData?.entryTs) {
+      return { bars: [], markers: [], boxes: [], focus: null };
+    }
+    const tz = resolveTimezone('auto');
+    const offsetSec = getTimezoneOffsetSeconds(tz, chartData.entryTs);
+    const shiftedBars = rawBars.map((b) =>
+      typeof b.time === 'number' ? { ...b, time: b.time + offsetSec } : b
+    );
+    const entrySec = snapBarSec(shiftedBars, chartData.entryTs + offsetSec);
+    const exitSec = snapBarSec(shiftedBars, (chartData.exitTs || chartData.entryTs) + offsetSec);
+    const dir = String(trade?.dir || trade?.direction || '').toLowerCase();
+    const isLong = dir === 'long' || dir === 'buy';
+    const net = Number(trade?.pnl || 0) - Math.max(0, Number(trade?.commission || 0));
+    const win = net >= 0;
+
+    const markers = [];
+    if (entrySec != null) {
+      markers.push({
+        time: entrySec,
+        position: isLong ? 'belowBar' : 'aboveBar',
+        shape: isLong ? 'arrowUp' : 'arrowDown',
+        color: '#E4B45A',
+        text: `ENTRY ${trade?.entryPrice ?? ''}`.trim(),
+      });
+    }
+    if (exitSec != null) {
+      markers.push({
+        time: exitSec,
+        position: isLong ? 'aboveBar' : 'belowBar',
+        shape: isLong ? 'arrowDown' : 'arrowUp',
+        color: win ? '#18D49E' : '#F45866',
+        text: `EXIT ${win ? '+' : ''}${net.toFixed(0)}`,
+      });
+    }
+    markers.sort((a, b) => a.time - b.time);
+
+    const boxes = entrySec != null && exitSec != null ? [{
+      entryTimeSec: entrySec,
+      exitTimeSec: Math.max(exitSec, entrySec),
+      entryPrice: Number(trade?.entryPrice) || null,
+      stopLoss: Number(trade?.stopLoss) || null,
+      takeProfit: Number(trade?.takeProfit) || null,
+      label: `${win ? '+' : ''}${net.toFixed(0)}`,
+      win,
+    }] : [];
+
+    return {
+      bars: shiftedBars,
+      markers,
+      boxes,
+      focus: entrySec != null ? { time: entrySec, nonce: `${trade?.id}-${replayInterval}` } : null,
+    };
+  }, [chartData, trade, replayInterval]);
+
   if (!isOpen || !trade) return null;
 
   const net =
@@ -257,6 +487,7 @@ export default function TradeReviewDrawer({
   const entryT = trade.entry || trade.entryTime || '';
   const exitT = trade.exit || trade.exitTime || '';
   const realizedR = computeRealizedR(trade);
+  const mgmt = computeTradeManagementMetrics(trade);
 
   const handleSave = async () => {
     try {
@@ -281,6 +512,7 @@ export default function TradeReviewDrawer({
   return (
     <Portal>
       <style>{CSS}</style>
+      {tab === 'replay' && <style>{CHART_CSS}</style>}
       <div
         className="trd-overlay"
         onClick={(e) => {
@@ -312,11 +544,8 @@ export default function TradeReviewDrawer({
                 className="trd-icon-btn"
                 disabled={updateM.isPending}
                 onClick={() => {
-                  if (onShare) {
-                    onShare(trade);
-                  } else {
-                    setShareOpen(true);
-                  }
+                  if (onShare) onShare(trade);
+                  else setShareOpen(true);
                 }}
                 title="Share trade breakdown"
               >
@@ -347,114 +576,327 @@ export default function TradeReviewDrawer({
             </div>
           </div>
 
+          <div className="trd-tabs" role="tablist" aria-label="Trade review sections">
+            <button
+              type="button"
+              role="tab"
+              aria-selected={tab === 'review'}
+              className={`trd-tab ${tab === 'review' ? 'is-active' : ''}`}
+              onClick={() => setTab('review')}
+            >
+              <FaClipboardList size={11} /> Review
+            </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={tab === 'replay'}
+              className={`trd-tab ${tab === 'replay' ? 'is-active' : ''}`}
+              onClick={() => setTab('replay')}
+            >
+              <FaChartLine size={11} /> Chart Replay
+            </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={tab === 'shots'}
+              className={`trd-tab ${tab === 'shots' ? 'is-active' : ''}`}
+              onClick={() => setTab('shots')}
+            >
+              <FaCamera size={11} /> Screenshots ({attachments.length})
+            </button>
+          </div>
+
           <div className="trd-body">
-            <div className="trd-metrics">
-              <div className="trd-metric">
-                <span className="trd-metric-k">Entry / Exit</span>
-                <span className="trd-metric-v">
-                  {fmtNum(trade.entryPrice)} / {fmtNum(trade.exitPrice)}
-                </span>
-              </div>
-              <div className="trd-metric">
-                <span className="trd-metric-k">SL / TP</span>
-                <span className="trd-metric-v">
-                  {fmtNum(trade.stopLoss)} / {fmtNum(trade.takeProfit)}
-                </span>
-              </div>
-              <div className="trd-metric">
-                <span className="trd-metric-k">Realized R</span>
-                <span
-                  className="trd-metric-v"
-                  style={{
-                    color: realizedR == null ? 'var(--ink-2)' : realizedR >= 0 ? '#18D49E' : '#FB7185',
-                  }}
-                >
-                  {realizedR == null ? '—' : `${realizedR >= 0 ? '+' : ''}${realizedR.toFixed(2)}R`}
-                </span>
-              </div>
-            </div>
+            {tab === 'review' && (
+              <>
+                <div className="trd-metrics">
+                  <div className="trd-metric">
+                    <span className="trd-metric-k">Entry / Exit</span>
+                    <span className="trd-metric-v">
+                      {fmtNum(trade.entryPrice)} / {fmtNum(trade.exitPrice)}
+                    </span>
+                  </div>
+                  <div className="trd-metric">
+                    <span className="trd-metric-k">SL / TP</span>
+                    <span className="trd-metric-v">
+                      {fmtNum(trade.stopLoss)} / {fmtNum(trade.takeProfit)}
+                    </span>
+                  </div>
+                  <div className="trd-metric">
+                    <span className="trd-metric-k">Realized R</span>
+                    <span
+                      className="trd-metric-v"
+                      style={{
+                        color: realizedR == null ? 'var(--ink-2)' : realizedR >= 0 ? '#18D49E' : '#FB7185',
+                      }}
+                    >
+                      {realizedR == null ? '—' : `${realizedR >= 0 ? '+' : ''}${realizedR.toFixed(2)}R`}
+                    </span>
+                  </div>
+                  <div className="trd-metric">
+                    <span className="trd-metric-k">MAE / MFE</span>
+                    <span className="trd-metric-v">
+                      {fmtNum(trade.mae)} / {fmtNum(trade.mfe)}
+                    </span>
+                  </div>
+                  <div className="trd-metric">
+                    <span className="trd-metric-k">Profit Capture</span>
+                    <span className="trd-metric-v">
+                      {mgmt.captureRatioPct == null ? '—' : `${mgmt.captureRatioPct.toFixed(0)}%`}
+                    </span>
+                  </div>
+                  <div className="trd-metric">
+                    <span className="trd-metric-k">Stop Drift</span>
+                    <span
+                      className="trd-metric-v"
+                      style={{
+                        color: !mgmt.stopMoved
+                          ? 'var(--ink-2)'
+                          : mgmt.stopDriftPoints > 0
+                            ? '#18D49E'
+                            : '#FB7185',
+                      }}
+                    >
+                      {!mgmt.stopMoved
+                        ? 'None'
+                        : `${mgmt.stopDriftPoints > 0 ? '+' : ''}${mgmt.stopDriftPoints} pts`}
+                    </span>
+                  </div>
+                </div>
 
-            <div className="trd-field">
-              <label className="trd-label" htmlFor="trd-strategy">Playbook / Strategy</label>
-              <select
-                id="trd-strategy"
-                className="trd-select"
-                value={strategyId}
-                disabled={updateM.isPending}
-                onChange={(e) => {
-                  const nextId = e.target.value;
-                  setStrategyId(nextId);
-                  if (!nextId) setPlaybookChecks({});
-                }}
-              >
-                <option value="">-- Untagged --</option>
-                {strategies.map((s) => (
-                  <option key={s.id} value={s.id}>
-                    {s.name}{s.status === 'paused' ? ' (paused)' : s.status === 'archived' ? ' (archived)' : ''}
-                  </option>
-                ))}
-              </select>
-            </div>
+                <div className="trd-field">
+                  <label className="trd-label" htmlFor="trd-strategy">Playbook / Strategy</label>
+                  <select
+                    id="trd-strategy"
+                    className="trd-select"
+                    value={strategyId}
+                    disabled={updateM.isPending}
+                    onChange={(e) => {
+                      const nextId = e.target.value;
+                      setStrategyId(nextId);
+                      if (!nextId) setPlaybookChecks({});
+                    }}
+                  >
+                    <option value="">-- Untagged --</option>
+                    {strategies.map((s) => (
+                      <option key={s.id} value={s.id}>
+                        {s.name}{s.status === 'paused' ? ' (paused)' : s.status === 'archived' ? ' (archived)' : ''}
+                      </option>
+                    ))}
+                  </select>
+                </div>
 
-            {selectedStrategy && (
-              <PlaybookChecklistField
-                strategy={selectedStrategy}
-                value={playbookChecks}
-                onChange={setPlaybookChecks}
-                disabled={updateM.isPending}
-              />
+                {selectedStrategy && (
+                  <PlaybookChecklistField
+                    strategy={selectedStrategy}
+                    value={playbookChecks}
+                    onChange={setPlaybookChecks}
+                    disabled={updateM.isPending}
+                  />
+                )}
+
+                <div className="trd-field">
+                  <div className="trd-label-row">
+                    <span className="trd-label">Execution Discipline Score</span>
+                    <span className="trd-sub" style={{ margin: 0 }}>
+                      {executionScore ? `${executionScore} / 5 · ${EXECUTION_SCORE_LABELS[executionScore]}` : 'Unrated'}
+                    </span>
+                  </div>
+                  <div className="trd-score-row" role="group" aria-label="Execution discipline score">
+                    {EXECUTION_SCORES.map((score) => {
+                      const active = executionScore === score;
+                      const tone = score <= 2 ? 'is-low' : score >= 4 ? 'is-high' : '';
+                      return (
+                        <button
+                          key={score}
+                          type="button"
+                          aria-pressed={active}
+                          disabled={updateM.isPending}
+                          className={`trd-score-btn${active ? ` is-active ${tone}` : ''}`}
+                          onClick={() => setExecutionScore(active ? null : score)}
+                          title={`${score} — ${EXECUTION_SCORE_LABELS[score]}`}
+                        >
+                          {score}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+
+                <div className="trd-field">
+                  <span className="trd-label">Tags &amp; Psychology</span>
+                  <UnifiedTagPicker
+                    behaviorTags={behaviorTags}
+                    customTagIds={customTagIds}
+                    onBehaviorChange={setBehaviorTags}
+                    onCustomChange={setCustomTagIds}
+                    disabled={updateM.isPending}
+                  />
+                </div>
+
+                <div className="trd-field">
+                  <label className="trd-label" htmlFor="trd-notes">Trade Notes</label>
+                  <textarea
+                    id="trd-notes"
+                    className="trd-textarea"
+                    value={notes}
+                    disabled={updateM.isPending}
+                    onChange={(e) => setNotes(e.target.value)}
+                    placeholder="What happened, execution quality, key takeaway..."
+                  />
+                </div>
+              </>
             )}
 
-            <div className="trd-field">
-              <div className="trd-label-row">
-                <span className="trd-label">Execution Discipline Score</span>
-                <span className="trd-sub" style={{ margin: 0 }}>
-                  {executionScore ? `${executionScore} / 5 · ${EXECUTION_SCORE_LABELS[executionScore]}` : 'Unrated'}
-                </span>
-              </div>
-              <div className="trd-score-row" role="group" aria-label="Execution discipline score">
-                {EXECUTION_SCORES.map((score) => {
-                  const active = executionScore === score;
-                  const tone = score <= 2 ? 'is-low' : score >= 4 ? 'is-high' : '';
-                  return (
-                    <button
-                      key={score}
-                      type="button"
-                      aria-pressed={active}
-                      disabled={updateM.isPending}
-                      className={`trd-score-btn${active ? ` is-active ${tone}` : ''}`}
-                      onClick={() => setExecutionScore(active ? null : score)}
-                      title={`${score} — ${EXECUTION_SCORE_LABELS[score]}`}
+            {tab === 'replay' && (
+              <>
+                <div className="trd-replay-bar">
+                  <div className="trd-tf-row" role="group" aria-label="Chart replay timeframe">
+                    {['1m', '5m', '15m', '1h'].map((tf) => (
+                      <button
+                        key={tf}
+                        type="button"
+                        className={`trd-tf-btn ${replayInterval === tf ? 'is-active' : ''}`}
+                        onClick={() => setReplayInterval(tf)}
+                      >
+                        {tf}
+                      </button>
+                    ))}
+                  </div>
+                  <span className="trd-sub" style={{ margin: 0 }}>
+                    {chartData?.usedSymbol ? `Feed: ${chartData.usedSymbol}` : trade.symbol}
+                  </span>
+                </div>
+
+                <div className="trd-chart-box">
+                  <CandlestickChart
+                    bars={replayView.bars}
+                    interval={chartData?.interval || replayInterval}
+                    symbol={chartData?.usedSymbol || trade.symbol}
+                    markers={replayView.markers}
+                    trades={replayView.boxes}
+                    showTrades
+                    showTradeLabels
+                    showVolume
+                    focus={replayView.focus}
+                    fitMode="all"
+                    loading={chartLoading}
+                  />
+                </div>
+
+                {!chartLoading && chartData && !chartData.hasData && (
+                  <p className="trd-sub" style={{ textAlign: 'center' }}>
+                    No OHLC market data imported for {trade.symbol} around {trade.date}. Ask an admin to import {trade.symbol} candles.
+                  </p>
+                )}
+              </>
+            )}
+
+            {tab === 'shots' && (
+              <>
+                <div
+                  className={`trd-dropzone${isDrag ? ' is-drag' : ''}`}
+                  onDragOver={(e) => { e.preventDefault(); setIsDrag(true); }}
+                  onDragLeave={() => setIsDrag(false)}
+                  onDrop={(e) => {
+                    e.preventDefault();
+                    setIsDrag(false);
+                    const file = e.dataTransfer?.files?.[0];
+                    if (file) handleUploadFile(file);
+                  }}
+                >
+                  <div className="trd-sub" style={{ margin: 0 }}>
+                    Drop image here, paste from clipboard (<b>Ctrl/Cmd+V</b>), or select a screenshot (max 6 per trade).
+                  </div>
+                  <div className="trd-upload-row">
+                    <select
+                      className="trd-select"
+                      value={shotTag}
+                      onChange={(e) => setShotTag(e.target.value)}
+                      disabled={addShotM.isPending}
+                      aria-label="Screenshot tag"
                     >
-                      {score}
+                      {ATTACHMENT_TAGS.map((tg) => (
+                        <option key={tg} value={tg}>{tg}</option>
+                      ))}
+                    </select>
+                    <input
+                      type="text"
+                      className="trd-input"
+                      placeholder="Caption (optional)..."
+                      value={shotCaption}
+                      onChange={(e) => setShotCaption(e.target.value)}
+                      disabled={addShotM.isPending}
+                    />
+                    <button
+                      type="button"
+                      className="trd-icon-btn"
+                      disabled={addShotM.isPending || attachments.length >= 6}
+                      onClick={() => fileInputRef.current?.click()}
+                    >
+                      <FaCamera size={11} /> {addShotM.isPending ? 'Saving...' : 'Upload'}
                     </button>
-                  );
-                })}
-              </div>
-            </div>
+                  </div>
+                  <input
+                    ref={fileInputRef}
+                    type="file"
+                    accept="image/*"
+                    style={{ display: 'none' }}
+                    onChange={(e) => {
+                      const f = e.target.files?.[0];
+                      if (f) handleUploadFile(f);
+                      e.target.value = '';
+                    }}
+                  />
+                </div>
 
-            <div className="trd-field">
-              <span className="trd-label">Tags &amp; Psychology</span>
-              <UnifiedTagPicker
-                behaviorTags={behaviorTags}
-                customTagIds={customTagIds}
-                onBehaviorChange={setBehaviorTags}
-                onCustomChange={setCustomTagIds}
-                disabled={updateM.isPending}
-              />
-            </div>
-
-            <div className="trd-field">
-              <label className="trd-label" htmlFor="trd-notes">Trade Notes</label>
-              <textarea
-                id="trd-notes"
-                className="trd-textarea"
-                value={notes}
-                disabled={updateM.isPending}
-                onChange={(e) => setNotes(e.target.value)}
-                placeholder="What happened, execution quality, key takeaway..."
-              />
-            </div>
+                {shotsLoading ? (
+                  <div className="trd-sub">Loading screenshots...</div>
+                ) : attachments.length === 0 ? (
+                  <div className="trd-sub" style={{ textAlign: 'center', padding: '20px 0' }}>
+                    No screenshots attached yet.
+                  </div>
+                ) : (
+                  <div className="trd-gallery">
+                    {attachments.map((shot) => (
+                      <div key={shot.id} className="trd-shot">
+                        <div className="trd-shot-img-wrap" onClick={() => setLightboxShot(shot)}>
+                          <img src={shot.dataUrl} alt={shot.caption || shot.tag} />
+                        </div>
+                        <div className="trd-shot-meta">
+                          <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                            <b>[{shot.tag}]</b> {shot.caption || 'Chart capture'}
+                          </span>
+                          <span style={{ display: 'inline-flex', gap: 6 }}>
+                            <button
+                              type="button"
+                              className="trd-icon-btn"
+                              style={{ height: 24, padding: '0 6px' }}
+                              onClick={() => setLightboxShot(shot)}
+                              title="Expand image"
+                            >
+                              <FaExpand size={10} />
+                            </button>
+                            <button
+                              type="button"
+                              className="trd-icon-btn"
+                              style={{ height: 24, padding: '0 6px', color: '#FB7185' }}
+                              disabled={deleteShotM.isPending}
+                              onClick={() =>
+                                deleteShotM.mutate({ tradeId: trade.id, attachmentId: shot.id })
+                              }
+                              title="Remove screenshot"
+                            >
+                              <FaTrash size={10} />
+                            </button>
+                          </span>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </>
+            )}
           </div>
 
           <div className="trd-foot">
@@ -478,6 +920,17 @@ export default function TradeReviewDrawer({
           </div>
         </aside>
       </div>
+      {lightboxShot && (
+        <div
+          className="trd-lightbox"
+          onClick={() => setLightboxShot(null)}
+          role="dialog"
+          aria-modal="true"
+          aria-label="Screenshot preview"
+        >
+          <img src={lightboxShot.dataUrl} alt={lightboxShot.caption || lightboxShot.tag} />
+        </div>
+      )}
       {!onShare && shareOpen && (
         <ShareModal
           isOpen={shareOpen}

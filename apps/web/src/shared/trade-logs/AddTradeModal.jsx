@@ -114,6 +114,9 @@ const EMPTY = {
   exitPrice: '',
   takeProfit: '',
   stopLoss: '',
+  initialStopLoss: '',
+  initialRiskAmount: '',
+  slippagePoints: '',
   pnl: '',
   quantity: '',
   commission: '',
@@ -125,9 +128,11 @@ const EMPTY = {
 };
 
 const RESERVED_TRADE_KEYS = new Set([
-  'id', 'accountId', 'tradeId', 'date', 'entryTime', 'exitTime', 'direction', 'symbol', 'strategyId',
+  'id', 'accountId', 'accountName', 'accountCurrency', 'tradeId', 'date', 'entryTime', 'exitTime', 'direction', 'symbol', 'strategyId',
   'strategy', 'mae', 'mfe', 'slPoints', 'entryPrice', 'exitPrice', 'takeProfit',
-  'stopLoss', 'pnl', 'quantity', 'commission', 'notes',
+  'stopLoss', 'initialStopLoss', 'initialRiskAmount', 'slippagePoints', 'mfeSource', 'maeSource',
+  'source', 'externalBrokerId', 'parentTradeGroupId', 'attachmentsCount',
+  'pnl', 'quantity', 'commission', 'notes',
   'behaviorTags', 'customTagIds', 'executionScore', 'playbookChecks', 'dynamic', 'createdAt', 'updatedAt',
 ]);
 
@@ -673,6 +678,9 @@ export default function AddTradeModal({ isOpen, onClose, account, trade = null, 
         exitPrice: trade.exitPrice != null ? String(trade.exitPrice) : '',
         takeProfit: trade.takeProfit != null ? String(trade.takeProfit) : '',
         stopLoss: trade.stopLoss != null ? String(trade.stopLoss) : '',
+        initialStopLoss: trade.initialStopLoss != null ? String(trade.initialStopLoss) : '',
+        initialRiskAmount: trade.initialRiskAmount != null ? String(trade.initialRiskAmount) : '',
+        slippagePoints: trade.slippagePoints != null ? String(trade.slippagePoints) : '',
         pnl: trade.pnl != null ? String(trade.pnl) : '',
         quantity: trade.quantity != null ? String(trade.quantity) : '',
         commission: trade.commission != null ? String(trade.commission) : '',
@@ -787,12 +795,15 @@ export default function AddTradeModal({ isOpen, onClose, account, trade = null, 
           pnl: 0,
           commission: commissionValue,
         }
-      : {
+        : {
           ...base,
           entryPrice: form.entryPrice === '' ? null : Number(form.entryPrice),
           exitPrice: form.exitPrice === '' ? null : Number(form.exitPrice),
           takeProfit: form.takeProfit === '' ? null : Number(form.takeProfit),
           stopLoss: form.stopLoss === '' ? null : Number(form.stopLoss),
+          initialStopLoss: form.initialStopLoss === '' ? null : Number(form.initialStopLoss),
+          initialRiskAmount: form.initialRiskAmount === '' ? null : Number(form.initialRiskAmount),
+          slippagePoints: form.slippagePoints === '' ? null : Number(form.slippagePoints),
           commission: commissionValue,
         };
 
@@ -1153,21 +1164,72 @@ export default function AddTradeModal({ isOpen, onClose, account, trade = null, 
                     </div>
 
 
-                    <div>
-                      <label className="at-label">
-                        Commission
-                        <span className="opt">optional</span>
-                      </label>
-                      <input
-                        type="number"
-                        step="0.01"
-                        min="0"
-                        className="at-input"
-                        placeholder="0.00"
-                        value={form.commission}
-                        onChange={(e) => set('commission', e.target.value)}
-                        disabled={saving}
-                      />
+                    <div className="at-grid-2">
+                      <div>
+                        <label className="at-label">
+                          Commission
+                          <span className="opt">optional</span>
+                        </label>
+                        <input
+                          type="number"
+                          step="0.01"
+                          min="0"
+                          className="at-input"
+                          placeholder="0.00"
+                          value={form.commission}
+                          onChange={(e) => set('commission', e.target.value)}
+                          disabled={saving}
+                        />
+                      </div>
+                      <div>
+                        <label className="at-label">
+                          Slippage (pts)
+                          <span className="opt">optional</span>
+                        </label>
+                        <input
+                          type="number"
+                          step="0.01"
+                          className="at-input"
+                          placeholder="0.00"
+                          value={form.slippagePoints}
+                          onChange={(e) => set('slippagePoints', e.target.value)}
+                          disabled={saving}
+                        />
+                      </div>
+                    </div>
+
+                    <div className="at-grid-2">
+                      <div>
+                        <label className="at-label">
+                          Planned Initial Stop Loss
+                          <span className="opt">stop-drift tracking</span>
+                        </label>
+                        <input
+                          type="number"
+                          step="any"
+                          className="at-input"
+                          placeholder="Original SL before move"
+                          value={form.initialStopLoss}
+                          onChange={(e) => set('initialStopLoss', e.target.value)}
+                          disabled={saving}
+                        />
+                      </div>
+                      <div>
+                        <label className="at-label">
+                          Initial Risk ($)
+                          <span className="opt">1R dollar plan</span>
+                        </label>
+                        <input
+                          type="number"
+                          step="0.01"
+                          min="0"
+                          className="at-input"
+                          placeholder="e.g. 250.00"
+                          value={form.initialRiskAmount}
+                          onChange={(e) => set('initialRiskAmount', e.target.value)}
+                          disabled={saving}
+                        />
+                      </div>
                     </div>
 
                     {liveRealizedR != null && (

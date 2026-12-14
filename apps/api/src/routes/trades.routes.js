@@ -8,9 +8,13 @@ import {
   renameCustomColumnSchema,
   renameColumnValueSchema,
   clearColumnValueSchema,
+  tradeAttachmentCreateSchema,
+  tradeEnrichMfeSchema,
+  tradeGroupLegsSchema,
 } from '@mavrix/shared/validators';
 import { requireAuth, requireVerified } from '../middleware/auth.js';
 import * as tradesController from '../controllers/trades.controller.js';
+import * as proController from '../controllers/proFeatures.controller.js';
 
 export const tradesRoutes = Router();
 
@@ -27,6 +31,8 @@ tradesRoutes.get('/', tradesController.list);
 tradesRoutes.post('/', validate(tradeCreateSchema), tradesController.create);
 tradesRoutes.post('/bulk', validate(tradeBatchSchema), tradesController.bulkCreate);
 tradesRoutes.patch('/bulk', validate(bulkTradeUpdateSchema), tradesController.bulkUpdate);
+tradesRoutes.post('/enrich-mfe', validate(tradeEnrichMfeSchema), proController.enrichMfeMae);
+tradesRoutes.post('/group-legs', validate(tradeGroupLegsSchema), proController.groupLegs);
 
 tradesRoutes.delete('/by-account/:accountId', tradesController.removeByAccount);
 tradesRoutes.post('/by-account/:accountId/columns', validate(addCustomColumnSchema), tradesController.addColumn);
@@ -43,6 +49,11 @@ tradesRoutes.post(
   validate(clearColumnValueSchema),
   tradesController.clearColumnValue
 );
+
+tradesRoutes.get('/:id/chart-bars', proController.getTradeChartBars);
+tradesRoutes.get('/:id/attachments', proController.listAttachments);
+tradesRoutes.post('/:id/attachments', validate(tradeAttachmentCreateSchema), proController.createAttachment);
+tradesRoutes.delete('/:id/attachments/:attachmentId', proController.deleteAttachment);
 
 tradesRoutes.get('/:id', tradesController.get);
 tradesRoutes.patch('/:id', validate(tradeUpdateSchema), tradesController.update);

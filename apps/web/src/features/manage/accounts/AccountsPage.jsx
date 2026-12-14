@@ -10,6 +10,7 @@ import {
   FaPlug,
   FaSyncAlt,
   FaHistory,
+  FaFileInvoiceDollar,
 } from 'react-icons/fa';
 import { useQueries } from '@tanstack/react-query';
 import { toast } from 'sonner';
@@ -29,6 +30,7 @@ import { queryClient } from '@/shared/api/queryClient';
 import BrokerConnectModal from '@/shared/brokers/BrokerConnectModal';
 import BrokerSyncDrawer from '@/shared/brokers/BrokerSyncDrawer';
 import AccountFormModal from './AccountFormModal';
+import CashLedgerDrawer from './CashLedgerDrawer';
 import './AccountsPage.css';
 
 const FILTERS = ['All', 'Live', 'Demo', 'Backtest'];
@@ -98,6 +100,7 @@ export default function AccountsPage() {
 
   const [brokerWizardOpen, setBrokerWizardOpen] = useState(false);
   const [syncDrawerAccountId, setSyncDrawerAccountId] = useState(null);
+  const [cashLedgerAccountId, setCashLedgerAccountId] = useState(null);
   const syncLinkMut = useSyncBrokerLink();
 
   const [deleteAlert, setDeleteAlert] = useState({ show: false, accountId: null, accountName: '', tradesCount: 0 });
@@ -108,6 +111,11 @@ export default function AccountsPage() {
   const syncDrawerAccount = useMemo(
     () => accounts.find((a) => a.id === syncDrawerAccountId) || null,
     [accounts, syncDrawerAccountId]
+  );
+
+  const cashLedgerAccount = useMemo(
+    () => accounts.find((a) => a.id === cashLedgerAccountId) || null,
+    [accounts, cashLedgerAccountId]
   );
 
   const handleQuickSync = async (acc) => {
@@ -420,6 +428,16 @@ export default function AccountsPage() {
                           <FaHistory size={10} /> Activity
                         </button>
                       )}
+                      {type !== 'Backtest' && (
+                        <button
+                          type="button"
+                          className="acc-icon-btn"
+                          onClick={() => setCashLedgerAccountId(acc.id)}
+                          title="Track prop fees, payouts & download CPA tax CSV"
+                        >
+                          <FaFileInvoiceDollar size={10} /> Ledger
+                        </button>
+                      )}
                       <button type="button" className="acc-icon-btn" onClick={() => openEdit(acc)}>
                         <FaEdit size={11} /> Edit
                       </button>
@@ -450,6 +468,10 @@ export default function AccountsPage() {
           account={syncDrawerAccount}
           user={user}
           onClose={() => setSyncDrawerAccountId(null)}
+        />
+        <CashLedgerDrawer
+          account={cashLedgerAccount}
+          onClose={() => setCashLedgerAccountId(null)}
         />
 
         <Alert

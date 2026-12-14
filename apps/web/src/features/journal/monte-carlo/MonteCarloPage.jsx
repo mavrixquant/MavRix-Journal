@@ -36,6 +36,8 @@ import EquityFanChart from './components/EquityFanChart';
 import RiskSweepTable from './components/RiskSweepTable';
 import DistributionCharts from './components/DistributionCharts';
 
+import { resolveActiveAccount } from '@/shared/trading/portfolio';
+
 function fmtMoney(val) {
   return (Number(val) || 0).toLocaleString('en-US', {
     style: 'currency',
@@ -51,7 +53,7 @@ export default function MonteCarloPage() {
 
   const { data: accounts = [] } = useAccounts();
   const account = useMemo(
-    () => accounts.find((a) => a.id === accountId) || null,
+    () => resolveActiveAccount(accounts, accountId),
     [accounts, accountId]
   );
 

@@ -11,6 +11,11 @@ import {
 } from './constants.js';
 import { IMPACT_LEVELS, MAX_CALENDAR_EVENTS_PER_REQUEST } from './calendar.js';
 import { GEX_SYMBOLS } from './gex.js';
+import {
+  DRAWDOWN_TYPES,
+  ATTACHMENT_TAGS,
+  CASH_EVENT_TYPES,
+} from './proRisk.js';
 
 
 export const signupSchema = z.object({
@@ -80,6 +85,18 @@ export const RESERVED_TRADE_FIELD_KEYS = new Set([
   'customTagIds',
   'executionScore',
   'playbookChecks',
+  'source',
+  'externalBrokerId',
+  'brokerConnectionId',
+  'parentTradeGroupId',
+  'initialStopLoss',
+  'initialRiskAmount',
+  'slippagePoints',
+  'mfeSource',
+  'maeSource',
+  'accountName',
+  'accountCurrency',
+  'attachmentsCount',
 ]);
 
 export function isUnsafeDynamicKey(key) {
@@ -119,12 +136,27 @@ const columnConfigsSchema = z
 
 const decimal = z.number().finite();
 
+export const accountRiskProfileSchema = z.object({
+  enabled: z.boolean().default(false),
+  firmLabel: z.string().trim().max(80).optional().default(''),
+  planName: z.string().trim().max(80).optional().default(''),
+  drawdownType: z.enum(DRAWDOWN_TYPES).optional().default('static'),
+  maxDrawdownAmount: z.number().finite().positive().nullable().optional(),
+  dailyLossLimit: z.number().finite().positive().nullable().optional(),
+  profitTarget: z.number().finite().positive().nullable().optional(),
+  consistencyMaxDayPct: z.number().finite().min(1).max(100).nullable().optional(),
+  maxTradesPerDay: z.number().int().min(1).max(500).nullable().optional(),
+  tiltLossStreak: z.number().int().min(1).max(50).nullable().optional(),
+  warningThresholdPct: z.number().finite().min(25).max(99).optional().default(75),
+});
+
 export const accountSchema = z.object({
   name: z.string().trim().min(1).max(120),
   balance: decimal.nonnegative(),
   currency: z.enum(CURRENCIES),
   type: z.enum(ACCOUNT_TYPES),
   columnConfigs: columnConfigsSchema,
+  riskProfile: accountRiskProfileSchema.nullable().optional(),
 });
 
 
@@ -249,6 +281,10 @@ const tradeBaseFields = {
   exitPrice: nullableFiniteNumber.optional(),
   takeProfit: nullableFiniteNumber.optional(),
   stopLoss: nullableFiniteNumber.optional(),
+  parentTradeGroupId: z.string().trim().min(1).max(64).nullable().optional(),
+  initialStopLoss: nullableFiniteNumber.optional(),
+  initialRiskAmount: nullableNonNegNumber.optional(),
+  slippagePoints: nullableFiniteNumber.optional(),
 
   pnl: z.number().finite().default(0),
   quantity: nullablePositiveNumber.optional(),
@@ -297,6 +333,10 @@ export const tradeUpdateSchema = z
     exitPrice: nullableFiniteNumber.optional(),
     takeProfit: nullableFiniteNumber.optional(),
     stopLoss: nullableFiniteNumber.optional(),
+    parentTradeGroupId: z.string().trim().min(1).max(64).nullable().optional(),
+    initialStopLoss: nullableFiniteNumber.optional(),
+    initialRiskAmount: nullableNonNegNumber.optional(),
+    slippagePoints: nullableFiniteNumber.optional(),
     pnl: z.number().finite().optional(),
     quantity: nullablePositiveNumber.optional(),
     commission: nullableNonNegNumber.optional(),
@@ -684,4 +724,70 @@ export const brokerWebhookPayloadSchema = z.object({
   trade: brokerWebhookTradeSchema.optional(),
 }).refine((d) => (Array.isArray(d.trades) && d.trades.length > 0) || !!d.trade, {
   message: 'Provide either "trade" or a non-empty "trades" array',
+});
+
+// ---------------------------------------------------------------------------
+// Pro Trader Suite Validators
+// ---------------------------------------------------------------------------
+export const tradeAttachmentCreateSchema = z.object({
+  tag: z.enum(ATTACHMENT_TAGS).optional().default('setup'),
+  caption: z.string().trim().max(300).optional().default(''),
+  mimeType: z.enum(['image/webp', 'image/png', 'image/jpeg']).optional().default('image/webp'),
+  width: z.number().int().positive().max(8000).nullable().optional(),
+  height: z.number().int().positive().max(8000).nullable().optional(),
+  dataUrl: z
+    .string()
+    .min(20)
+    .max(2_200_000, 'Screenshot exceeds 2MB encoded size')
+    .refine(
+      (s) => /^data:image\/(webp|png|jpeg);base64,[A-Za-z0-9+/=]+$/.test(s),
+      'Must be a valid base64 WebP, PNG, or JPEG image data URL'
+    ),
+});
+
+export const cashEventCreateSchema = z.object({
+  type: z.enum(CASH_EVENT_TYPES),
+  amount: z.number().finite().positive().max(10_000_000),
+  currency: z.enum(CURRENCIES).optional().default('USD'),
+  date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+  firmName: z.string().trim().max(80).optional().default(''),
+  splitPct: z.number().finite().min(1).max(100).nullable().optional(),
+  notes: z.string().trim().max(500).optional().default(''),
+});
+
+export const cashEventUpdateSchema = cashEventCreateSchema.partial().refine(
+  (d) => Object.keys(d).length > 0,
+  { message: 'At least one field is required' }
+);
+
+export const periodicReviewActionItemSchema = z.object({
+  id: z.string().trim().min(1).max(64),
+  text: z.string().trim().min(1).max(240),
+  done: z.boolean().default(false),
+});
+
+export const periodicReviewUpsertSchema = z.object({
+  periodType: z.enum(['weekly', 'monthly']),
+  periodKey: z.string().regex(/^(\d{4}-W\d{2}|\d{4}-\d{2})$/, 'Use YYYY-Www or YYYY-MM'),
+  accountId: z.string().trim().min(1).max(64).nullable().optional(),
+  summary: z.string().max(10000).optional().default(''),
+  winsHighlights: z.string().max(5000).optional().default(''),
+  mistakesToFix: z.string().max(5000).optional().default(''),
+  actionItems: z.array(periodicReviewActionItemSchema).max(30).optional().default([]),
+  processGrade: z.enum(['', 'A+', 'A', 'B', 'C', 'D']).optional().default(''),
+});
+
+export const tradeEnrichMfeSchema = z.object({
+  accountId: z.string().min(1).max(64),
+  tradeIds: z.array(z.string().min(1).max(64)).max(500).optional(),
+  overwriteManual: z.boolean().optional().default(false),
+});
+
+export const tradeGroupLegsSchema = z.object({
+  tradeIds: z.array(z.string().min(1).max(64)).min(1).max(50),
+  action: z.enum(['group', 'ungroup']).optional().default('group'),
+});
+
+export const chartDrawingsUpsertSchema = z.object({
+  drawings: z.array(z.record(z.any())).max(500),
 });

@@ -16,17 +16,24 @@ import {
   FaSyncAlt,
   FaPlug,
   FaHistory,
+  FaBolt,
+  FaLink,
+  FaUnlink,
+  FaCamera,
 } from 'react-icons/fa';
 import { toast } from 'sonner';
 
 import { useAccounts } from '@/shared/api/accounts';
 import { useTrades, useDeleteTrade, useBulkUpdateTrades } from '@/shared/api/trades';
 import { useSyncBrokerLink } from '@/shared/api/brokers';
+import { useEnrichMfeMae, useGroupTradeLegs } from '@/shared/api/proFeatures';
 import { useStrategies } from '@/shared/api/strategies';
 import { useTags } from '@/shared/api/tags';
 import { enrichTradesFromDB } from '@/shared/trading/enrich';
+import { resolveActiveAccount } from '@/shared/trading/portfolio';
 import { tradeTimeToUtcSeconds } from '@/shared/trading/tradeTime';
 import { resolveTimezone } from '@/shared/format/datetime';
+import RiskGuardianStrip from '@/shared/components/RiskGuardianStrip';
 import ShareModal from '@/shared/reports/ShareModal';
 import BrokerConnectModal from '@/shared/brokers/BrokerConnectModal';
 import BrokerSyncDrawer from '@/shared/brokers/BrokerSyncDrawer';
@@ -51,9 +58,10 @@ import {
 import './tradeLogsModals.css';
 
 const RESERVED_TRADE_FIELDS = new Set([
-  'id','accountId','tradeId','strategyId','date','entryTime','exitTime','direction','symbol',
-  'mae','mfe','slPoints','entryPrice','exitPrice','takeProfit','stopLoss',
-  'pnl','quantity','commission','notes','behaviorTags','customTagIds','executionScore','playbookChecks','dynamic','strategy','createdAt','updatedAt',
+  'id','accountId','accountName','accountCurrency','tradeId','strategyId','date','entryTime','exitTime','direction','symbol',
+  'mae','mfe','slPoints','entryPrice','exitPrice','takeProfit','stopLoss','initialStopLoss','initialRiskAmount','slippagePoints',
+  'mfeSource','maeSource','pnl','quantity','commission','notes','behaviorTags','customTagIds','executionScore','playbookChecks',
+  'source','externalBrokerId','parentTradeGroupId','attachmentsCount','netPnl','durationMinutes','dynamic','strategy','createdAt','updatedAt',
 ]);
 
 /* ────────────────────────────────────────────────────────────────
@@ -130,6 +138,23 @@ const CSS = `
   .jm-badge.is-live { color: #18D49E; background: rgba(24,212,158,.10); border-color: rgba(24,212,158,.35); }
   .jm-badge.is-demo { color: var(--accent); background: color-mix(in srgb, var(--accent) 10%, transparent); border-color: var(--accent-soft2); }
   .jm-badge.is-backtest { color: #4DA6FF; background: rgba(77,166,255,.10); border-color: rgba(77,166,255,.32); }
+  .jm-sym-cell { display: inline-flex; align-items: center; gap: 6px; min-width: 0; }
+  .jm-leg-badge {
+    display: inline-flex; align-items: center; gap: 4px;
+    padding: 1px 6px; border-radius: 5px;
+    border: 1px solid color-mix(in srgb, var(--accent) 42%, transparent);
+    background: color-mix(in srgb, var(--accent) 10%, transparent);
+    color: var(--accent);
+    font-family: 'JetBrains Mono', ui-monospace, monospace;
+    font-size: calc(9.5px * var(--font-scale, 1)); font-weight: 700;
+    white-space: nowrap;
+  }
+  .jm-att-badge {
+    display: inline-flex; align-items: center; gap: 3px;
+    color: var(--ink-3); font-size: calc(10px * var(--font-scale, 1));
+    font-family: 'JetBrains Mono', ui-monospace, monospace;
+  }
+  .jm-btn:disabled { opacity: .45; cursor: not-allowed; transform: none !important; }
 
   .jm-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
   .jm-btn {
@@ -614,6 +639,8 @@ function buildColumns(
   currency,
   isBacktest,
   {
+    isPortfolio,
+    groupSummaryMap,
     userTagMap,
     selectedIds,
     allVisibleSelected,
@@ -670,11 +697,54 @@ function buildColumns(
   };
 
   const common = [
+    ...(isPortfolio
+      ? [
+          {
+            id: 'accountName',
+            accessorKey: 'accountName',
+            header: 'Account',
+            meta: { label: 'Account' },
+            size: 140,
+            cell: (ctx) => ctx.getValue() || '—',
+          },
+        ]
+      : []),
     { id: 'date', accessorKey: 'date', header: 'Date', meta: { label: 'Date' }, size: 110, cell: (ctx) => ctx.getValue() || '—' },
     { id: 'entry', accessorKey: 'entry', header: 'Entry', meta: { label: 'Entry' }, size: 96, cell: (ctx) => formatTimeWithAMPM(ctx.getValue()) },
     { id: 'exit', accessorKey: 'exit', header: 'Exit', meta: { label: 'Exit' }, size: 96, cell: (ctx) => formatTimeWithAMPM(ctx.getValue()) },
     { id: 'dir', accessorKey: 'dir', header: 'Dir', meta: { label: 'Direction' }, size: 90, cell: (ctx) => <DirText value={ctx.getValue()} /> },
-    { id: 'symbol', accessorKey: 'symbol', header: 'Symbol', meta: { label: 'Symbol' }, size: 90, cell: (ctx) => ctx.getValue() || '—' },
+    {
+      id: 'symbol',
+      accessorKey: 'symbol',
+      header: 'Symbol',
+      meta: { label: 'Symbol' },
+      size: 150,
+      cell: (ctx) => {
+        const row = ctx.row.original;
+        const sym = ctx.getValue() || '—';
+        const grp = row.parentTradeGroupId ? groupSummaryMap?.get(row.parentTradeGroupId) : null;
+        return (
+          <span className="jm-sym-cell">
+            <span>{sym}</span>
+            {grp && (
+              <span
+                className="jm-leg-badge"
+                title={`Scale group (${grp.count} legs · Combined ${formatMoney(grp.netPnl, row.accountCurrency || currency)})`}
+              >
+                <FaLink size={8} />
+                {grp.count}L
+              </span>
+            )}
+            {row.attachmentsCount > 0 && (
+              <span className="jm-att-badge" title={`${row.attachmentsCount} screenshot(s)`}>
+                <FaCamera size={9} />
+                {row.attachmentsCount}
+              </span>
+            )}
+          </span>
+        );
+      },
+    },
     {
       id: 'strategy',
       accessorFn: (row) => row.strategy?.name || '',
@@ -883,12 +953,15 @@ export default function TradeLogsView({
   const deleteTrade = useDeleteTrade();
   const bulkUpdate = useBulkUpdateTrades();
   const syncBrokerLinkMut = useSyncBrokerLink();
+  const enrichMfeMut = useEnrichMfeMae();
+  const groupLegsMut = useGroupTradeLegs();
   const pendingTradeIds = usePendingDeleteIds('trade:');
 
   const selectedAccount = useMemo(
-    () => accounts.find((a) => a.id === accountId) || null,
+    () => resolveActiveAccount(accounts, accountId),
     [accounts, accountId]
   );
+  const isPortfolio = Boolean(selectedAccount?.isPortfolio);
   const isBacktest = selectedAccount?.type === 'Backtest';
 
   const { data: rawTrades = [], isLoading: tradesLoading } = useTrades(accountId);
@@ -934,6 +1007,34 @@ export default function TradeLogsView({
     () => enrichedTrades.filter((t) => selectedIds.has(t.id)),
     [enrichedTrades, selectedIds]
   );
+
+  const groupSummaryMap = useMemo(() => {
+    const map = new Map();
+    for (const t of enrichedTrades) {
+      if (!t.parentTradeGroupId) continue;
+      if (!map.has(t.parentTradeGroupId)) {
+        map.set(t.parentTradeGroupId, { count: 0, netPnl: 0, totalQty: 0 });
+      }
+      const g = map.get(t.parentTradeGroupId);
+      g.count += 1;
+      g.netPnl += Number(t.pnl) || 0;
+      g.totalQty += Number(t.quantity) || 0;
+    }
+    return map;
+  }, [enrichedTrades]);
+
+  const hasGroupedSelected = useMemo(
+    () => selectedTrades.some((t) => Boolean(t.parentTradeGroupId)),
+    [selectedTrades]
+  );
+
+  const editingAccount = useMemo(() => {
+    if (!isPortfolio) return selectedAccount;
+    if (editingTrade?.accountId) {
+      return accounts.find((a) => a.id === editingTrade.accountId) || selectedAccount;
+    }
+    return selectedAccount;
+  }, [isPortfolio, editingTrade, accounts, selectedAccount]);
 
   const symbolOptions = useMemo(() => {
     const s = new Set();
@@ -1174,9 +1275,47 @@ export default function TradeLogsView({
     setShareState({ mode: 'trade', singleTrade: row });
   }, []);
 
+  const handleEnrichMfe = useCallback(async () => {
+    if (!selectedAccount || isPortfolio || isBacktest) return;
+    try {
+      const payload = {
+        accountId: selectedAccount.id,
+        ...(selectedIds.size > 0 ? { tradeIds: [...selectedIds] } : {}),
+      };
+      const res = await enrichMfeMut.mutateAsync(payload);
+      toast.success(
+        `MFE/MAE enriched: ${res.updated || 0} updated, ${res.skipped || 0} skipped` +
+          (res.noMarketData ? ` (${res.noMarketData} without bar data)` : '')
+      );
+    } catch (err) {
+      toast.error(err?.message || 'Could not enrich MFE/MAE');
+    }
+  }, [selectedAccount, isPortfolio, isBacktest, selectedIds, enrichMfeMut]);
+
+  const handleGroupAction = useCallback(
+    async (action) => {
+      const ids = [...selectedIds];
+      if (ids.length === 0) return;
+      try {
+        await groupLegsMut.mutateAsync({ tradeIds: ids, action });
+        setSelectedIds(new Set());
+        toast.success(
+          action === 'group'
+            ? `Grouped ${ids.length} trade legs together`
+            : `Ungrouped selected trade legs`
+        );
+      } catch (err) {
+        toast.error(err?.message || `Could not ${action} trades`);
+      }
+    },
+    [selectedIds, groupLegsMut]
+  );
+
   const columns = useMemo(
     () =>
       buildColumns(dynamicKeys, currency, isBacktest, {
+        isPortfolio,
+        groupSummaryMap,
         userTagMap,
         selectedIds,
         allVisibleSelected,
@@ -1192,6 +1331,8 @@ export default function TradeLogsView({
       dynamicKeys,
       currency,
       isBacktest,
+      isPortfolio,
+      groupSummaryMap,
       userTagMap,
       selectedIds,
       allVisibleSelected,
@@ -1209,12 +1350,13 @@ export default function TradeLogsView({
 
   const searchableIds = useMemo(
     () => [
+      ...(isPortfolio ? ['accountName'] : []),
       'date', 'entry', 'exit', 'dir', 'symbol', 'strategy',
       'executionScore', 'behaviorTags', 'notes',
       'entryPrice', 'exitPrice', 'takeProfit', 'stopLoss',
       ...dynamicKeys.filter((k) => !RESERVED_TRADE_FIELDS.has(k)),
     ],
-    [dynamicKeys]
+    [dynamicKeys, isPortfolio]
   );
 
   if (loading) return <PageSkeleton />;
@@ -1260,11 +1402,17 @@ export default function TradeLogsView({
             <div className="jm-acct-meta">
               <span className="jm-acct-name" title={selectedAccount.name}>{selectedAccount.name}</span>
               <span className="jm-acct-sub">
-                <span className={`jm-badge ${badge}`}>{selectedAccount.type || 'Backtest'}</span>
+                <span className={`jm-badge ${badge}`}>
+                  {isPortfolio ? `Portfolio · ${selectedAccount.type}` : (selectedAccount.type || 'Backtest')}
+                </span>
                 <span>{currency}</span>
                 <span>·</span>
-                <span>{formatMoney(startBal, currency)} start</span>
-                {selectedAccount.brokerLink && (
+                <span>
+                  {isPortfolio
+                    ? `${selectedAccount.memberCount} accounts · ${formatMoney(startBal, currency)} capital`
+                    : `${formatMoney(startBal, currency)} start`}
+                </span>
+                {!isPortfolio && selectedAccount.brokerLink && (
                   <>
                     <span>·</span>
                     <span style={{ color: selectedAccount.brokerLink.connectionStatus === 'auth_error' ? '#F59E0B' : '#18D49E' }}>
@@ -1282,7 +1430,7 @@ export default function TradeLogsView({
           </div>
 
           <div className="jm-actions">
-            {!isBacktest && !selectedAccount.brokerLink && (
+            {!isBacktest && !isPortfolio && !selectedAccount.brokerLink && (
               <button
                 type="button"
                 className="jm-btn"
@@ -1292,7 +1440,7 @@ export default function TradeLogsView({
                 <FaPlug size={11} /> <span>Auto-Sync</span>
               </button>
             )}
-            {!isBacktest && selectedAccount.brokerLink && selectedAccount.brokerLink.provider !== 'webhook_bridge' && (
+            {!isBacktest && !isPortfolio && selectedAccount.brokerLink && selectedAccount.brokerLink.provider !== 'webhook_bridge' && (
               <button
                 type="button"
                 className="jm-btn"
@@ -1310,7 +1458,7 @@ export default function TradeLogsView({
                 <FaSyncAlt size={11} /> <span>{syncBrokerLinkMut.isPending ? 'Syncing…' : 'Sync Now'}</span>
               </button>
             )}
-            {!isBacktest && selectedAccount.brokerLink && (
+            {!isBacktest && !isPortfolio && selectedAccount.brokerLink && (
               <button
                 type="button"
                 className="jm-btn"
@@ -1320,15 +1468,30 @@ export default function TradeLogsView({
                 <FaHistory size={11} /> <span>Sync Info</span>
               </button>
             )}
-            <button type="button" className="jm-btn" onClick={() => downloadTradeTemplate({ account: selectedAccount }).catch((e) => toast.error(e?.message || 'Failed to download template'))} title="Download .xlsx template">
-              <FaDownload size={11} /> <span>Template</span>
-            </button>
-            <button type="button" className="jm-btn" onClick={() => setColumnsOpen(true)} title="Manage custom columns">
-              <FaColumns size={11} /> <span>Columns</span>
-            </button>
-            <button type="button" className="jm-btn" onClick={() => setUploadOpen(true)} title="Import trades from CSV, TSV, or Excel">
-              <FaFileUpload size={11} /> <span>Import</span>
-            </button>
+            {!isBacktest && !isPortfolio && (
+              <button
+                type="button"
+                className="jm-btn"
+                disabled={enrichMfeMut.isPending || enrichedTrades.length === 0}
+                onClick={handleEnrichMfe}
+                title="Compute MFE & MAE from historical price bars for trades with entry & exit timestamps"
+              >
+                <FaBolt size={11} /> <span>{enrichMfeMut.isPending ? 'Enriching…' : 'Enrich MFE/MAE'}</span>
+              </button>
+            )}
+            {!isPortfolio && (
+              <>
+                <button type="button" className="jm-btn" onClick={() => downloadTradeTemplate({ account: selectedAccount }).catch((e) => toast.error(e?.message || 'Failed to download template'))} title="Download .xlsx template">
+                  <FaDownload size={11} /> <span>Template</span>
+                </button>
+                <button type="button" className="jm-btn" onClick={() => setColumnsOpen(true)} title="Manage custom columns">
+                  <FaColumns size={11} /> <span>Columns</span>
+                </button>
+                <button type="button" className="jm-btn" onClick={() => setUploadOpen(true)} title="Import trades from CSV, TSV, or Excel">
+                  <FaFileUpload size={11} /> <span>Import</span>
+                </button>
+              </>
+            )}
             <button
               type="button"
               className="jm-btn"
@@ -1348,11 +1511,21 @@ export default function TradeLogsView({
                 <FaShareAlt size={11} /> <span>Share</span>
               </button>
             )}
-            <button type="button" className="jm-btn-primary" onClick={() => setAddTradeOpen(true)}>
-              <FaPlus size={11} /> Add {isBacktest ? 'Test' : 'Trade'}
-            </button>
+            {!isPortfolio && (
+              <button type="button" className="jm-btn-primary" onClick={() => setAddTradeOpen(true)}>
+                <FaPlus size={11} /> Add {isBacktest ? 'Test' : 'Trade'}
+              </button>
+            )}
           </div>
         </div>
+
+        {!isBacktest && (
+          <RiskGuardianStrip
+            account={selectedAccount}
+            trades={enrichedTrades}
+            accounts={accounts}
+          />
+        )}
 
         {/* Hero */}
         <section className="jm-hero" aria-label="Performance summary">
@@ -1614,6 +1787,26 @@ export default function TradeLogsView({
               </div>
 
               <div style={{ flex: 1 }} />
+              {selectedIds.size >= 2 && (
+                <button
+                  type="button"
+                  className="jm-bulk-apply"
+                  disabled={groupLegsMut.isPending}
+                  onClick={() => handleGroupAction('group')}
+                >
+                  <FaLink size={10} style={{ marginRight: 5 }} /> Group Legs
+                </button>
+              )}
+              {hasGroupedSelected && (
+                <button
+                  type="button"
+                  className="jm-filter-clear"
+                  disabled={groupLegsMut.isPending}
+                  onClick={() => handleGroupAction('ungroup')}
+                >
+                  <FaUnlink size={10} /> Ungroup
+                </button>
+              )}
               {!isBacktest && (
                 <button
                   type="button"
@@ -1662,15 +1855,20 @@ export default function TradeLogsView({
                 <EmptyState
                   icon={FaFileUpload}
                   eyebrow="Empty"
-                  title={`No ${isBacktest ? 'tests' : 'trades'} yet`}
+                  title={isPortfolio ? 'No portfolio trades yet' : `No ${isBacktest ? 'tests' : 'trades'} yet`}
                   description={
-                    `Add your first ${noun} manually, or bulk-import a CSV, TSV, or Excel log. ` +
-                    `You can also define custom columns to capture more context.`
+                    isPortfolio
+                      ? 'No trades logged across these accounts yet. Switch to a specific account in the header to add or import trades.'
+                      : `Add your first ${noun} manually, or bulk-import a CSV, TSV, or Excel log. You can also define custom columns to capture more context.`
                   }
-                  actions={[
-                    { label: `Add ${isBacktest ? 'Test' : 'Trade'}`, icon: FaPlus, variant: 'primary', onClick: () => setAddTradeOpen(true) },
-                    { label: 'Import CSV / Excel', icon: FaFileUpload, variant: 'ghost', onClick: () => setUploadOpen(true) },
-                  ]}
+                  actions={
+                    isPortfolio
+                      ? []
+                      : [
+                          { label: `Add ${isBacktest ? 'Test' : 'Trade'}`, icon: FaPlus, variant: 'primary', onClick: () => setAddTradeOpen(true) },
+                          { label: 'Import CSV / Excel', icon: FaFileUpload, variant: 'ghost', onClick: () => setUploadOpen(true) },
+                        ]
+                  }
                 />
               }
             />
@@ -1700,7 +1898,7 @@ export default function TradeLogsView({
         <AddTradeModal
           isOpen={addTradeOpen}
           onClose={handleAddModalClose}
-          account={selectedAccount}
+          account={editingAccount}
           trade={editingTrade}
           currentR={currentR}
         />

@@ -32,6 +32,7 @@ import DayNewsCard from './components/DayNewsCard';
 import MorningPlanCard from './components/MorningPlanCard';
 import PreTradeChecklistCard from './components/PreTradeChecklistCard';
 import DayReviewCard from './components/DayReviewCard';
+import PeriodicReviewPanel from './components/PeriodicReviewPanel';
 import './notebookStyles.css';
 
 const ISO_DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
@@ -88,11 +89,22 @@ export default function NotebookPage() {
 
   const rawDate = searchParams.get('date');
   const selectedDate = ISO_DATE_RE.test(rawDate || '') ? rawDate : today;
+  const viewParam = searchParams.get('view') === 'reviews' ? 'reviews' : 'daily';
+  const paramPeriodType = searchParams.get('periodType');
+  const paramPeriodKey = searchParams.get('periodKey');
 
   const [calendarMonth, setCalendarMonth] = useState(() => selectedDate.slice(0, 7));
   const [scope, setScope] = useState('live_demo');
   const [reviewingTrade, setReviewingTrade] = useState(null);
   const [editingTrade, setEditingTrade] = useState(null);
+
+  const setViewMode = (mode) => {
+    if (mode === 'reviews') {
+      setSearchParams({ view: 'reviews' }, { replace: false });
+    } else {
+      setSearchParams({ date: selectedDate }, { replace: false });
+    }
+  };
 
   useEffect(() => {
     setCalendarMonth(selectedDate.slice(0, 7));
@@ -371,7 +383,38 @@ export default function NotebookPage() {
 
   return (
     <div className="nb-root">
-      <div className="nb-bar">
+      <div className="nb-mode-row">
+        <div className="nb-seg" role="tablist" aria-label="Notebook mode">
+          <button
+            type="button"
+            role="tab"
+            aria-selected={viewParam === 'daily'}
+            className={`nb-seg-btn${viewParam === 'daily' ? ' is-active' : ''}`}
+            onClick={() => setViewMode('daily')}
+          >
+            Daily Plan &amp; Review
+          </button>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={viewParam === 'reviews'}
+            className={`nb-seg-btn${viewParam === 'reviews' ? ' is-active' : ''}`}
+            onClick={() => setViewMode('reviews')}
+          >
+            Weekly &amp; Monthly Reviews
+          </button>
+        </div>
+      </div>
+
+      {viewParam === 'reviews' ? (
+        <PeriodicReviewPanel
+          accounts={accountsQuery.data || []}
+          initialPeriodType={paramPeriodType}
+          initialPeriodKey={paramPeriodKey}
+        />
+      ) : (
+        <>
+          <div className="nb-bar">
         <div className="nb-date-nav">
           <button
             type="button"
@@ -572,6 +615,8 @@ export default function NotebookPage() {
           trade={normalizedEditTrade}
           onClose={() => setEditingTrade(null)}
         />
+      )}
+        </>
       )}
     </div>
   );

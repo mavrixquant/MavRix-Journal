@@ -11,9 +11,12 @@ import {
   normalizeCustomTagIds,
   normalizeExecutionScore,
   normalizePlaybookChecks,
+  isPortfolioAccountId,
+  getPortfolioAccountType,
 } from '@mavrix/shared';
 import { broadcastToUser } from '../lib/broadcaster.js';
 import { getSettings } from '../lib/settings.js';
+import { evaluateAndPushAccountRiskAlerts } from './proFeatures.service.js';
 
 const RESERVED = new Set([
   'date',
@@ -41,6 +44,12 @@ const RESERVED = new Set([
   'customTagIds',
   'executionScore',
   'playbookChecks',
+  'parentTradeGroupId',
+  'initialStopLoss',
+  'initialRiskAmount',
+  'slippagePoints',
+  'mfeSource',
+  'maeSource',
 ]);
 
 // Structural or legacy fields that must never be stored in custom dynamic JSON.
@@ -71,7 +80,8 @@ function splitTradePayload(rawPayload) {
 
   const NUMERIC_FIELDS = new Set([
     'pnl', 'quantity', 'commission', 'mae', 'mfe', 'slPoints',
-    'entryPrice', 'exitPrice', 'takeProfit', 'stopLoss'
+    'entryPrice', 'exitPrice', 'takeProfit', 'stopLoss',
+    'initialStopLoss', 'initialRiskAmount', 'slippagePoints'
   ]);
 
   Object.entries(payload).forEach(([k, v]) => {
@@ -160,6 +170,14 @@ function serialize(t) {
     playbookChecks: normalizePlaybookChecks(t.playbookChecks),
     source: t.source || 'manual',
     externalBrokerId: t.externalBrokerId || null,
+    parentTradeGroupId: t.parentTradeGroupId || null,
+    initialStopLoss: t.initialStopLoss ?? null,
+    initialRiskAmount: t.initialRiskAmount ?? null,
+    slippagePoints: t.slippagePoints ?? null,
+    mfeSource: t.mfeSource || 'manual',
+    maeSource: t.maeSource || 'manual',
+    attachmentsCount: t._count?.attachments ?? 0,
+    ...(t.account ? { accountName: t.account.name, accountCurrency: t.account.currency } : {}),
     createdAt: t.createdAt,
     updatedAt: t.updatedAt,
   };
@@ -179,7 +197,11 @@ async function assertAccountOwnership(userId, accountId) {
 async function assertTradeOwnership(userId, tradeId) {
   const trade = await prisma.trade.findFirst({
     where: { id: tradeId, account: { userId } },
-    include: { strategy: true },
+    include: {
+      strategy: true,
+      account: { select: { id: true, name: true, currency: true } },
+      _count: { select: { attachments: true } },
+    },
   });
   if (!trade) throw new HttpError(404, 'Trade not found');
   return trade;
@@ -198,8 +220,32 @@ export async function listTrades(userId, { accountId, strategyId } = {}) {
     throw new HttpError(400, 'accountId or strategyId query param required');
   }
 
-  if (accountId) await assertAccountOwnership(userId, accountId);
   if (strategyId) await assertStrategyOwnership(userId, strategyId);
+
+  if (accountId && isPortfolioAccountId(accountId)) {
+    const targetType = getPortfolioAccountType(accountId);
+    const ownedAccounts = await prisma.account.findMany({
+      where: { userId, type: targetType },
+      select: { id: true },
+    });
+    const ids = ownedAccounts.map((a) => a.id);
+    if (ids.length === 0) return [];
+    const trades = await prisma.trade.findMany({
+      where: {
+        accountId: { in: ids },
+        ...(strategyId ? { strategyId } : {}),
+      },
+      orderBy: [{ date: 'desc' }, { entryTime: 'desc' }],
+      include: {
+        strategy: true,
+        account: { select: { id: true, name: true, currency: true } },
+        _count: { select: { attachments: true } },
+      },
+    });
+    return trades.map(serialize);
+  }
+
+  if (accountId) await assertAccountOwnership(userId, accountId);
 
   const where = {};
   if (accountId) where.accountId = accountId;
@@ -208,7 +254,10 @@ export async function listTrades(userId, { accountId, strategyId } = {}) {
   const trades = await prisma.trade.findMany({
     where,
     orderBy: [{ date: 'desc' }, { entryTime: 'desc' }],
-    include: { strategy: true },
+    include: {
+      strategy: true,
+      _count: { select: { attachments: true } },
+    },
   });
   return trades.map(serialize);
 }
@@ -242,9 +291,10 @@ export async function createTrade(userId, payload) {
   try {
     const t = await prisma.trade.create({
       data: { accountId, tradeId, ...reserved, dynamic },
-      include: { strategy: true },
+      include: { strategy: true, _count: { select: { attachments: true } } },
     });
     notify(userId, [['trades', accountId], ['strategies'], ['notebook']]);
+    void evaluateAndPushAccountRiskAlerts(userId, accountId).catch(() => {});
     return serialize(t);
   } catch (err) {
     if (err.code === 'P2002') {
@@ -308,6 +358,7 @@ export async function bulkCreateTrades(userId, { accountId, trades, columnConfig
   });
 
   notify(userId, [['trades', accountId], ['accounts'], ['strategies'], ['notebook']]);
+  void evaluateAndPushAccountRiskAlerts(userId, accountId).catch(() => {});
   return { created: prepared.length };
 }
 
@@ -336,7 +387,7 @@ export async function updateTrade(userId, id, payload) {
     const t = await prisma.trade.update({
       where: { id },
       data: { ...reserved, tradeId, dynamic: nextDynamic },
-      include: { strategy: true },
+      include: { strategy: true, _count: { select: { attachments: true } } },
     });
     notify(userId, [['trades', existing.accountId], ['strategies'], ['notebook']]);
     return serialize(t);

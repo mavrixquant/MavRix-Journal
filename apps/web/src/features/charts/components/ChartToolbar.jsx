@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import {
   Calendar as CalendarIcon, Camera, Check, ChevronDown, Keyboard, LayoutGrid, Maximize2, Minimize2,
-  PanelRightClose, PanelRightOpen, RefreshCw, Undo2, Link2,
+  PanelRightClose, PanelRightOpen, RefreshCw, Undo2, Link2, BookMarked,
 } from 'lucide-react';
 
 import { Popover, PopoverContent, PopoverTrigger } from '@/shared/ui/popover';
@@ -23,6 +23,7 @@ export default function ChartToolbar({
   onRefresh, isRefreshing, onToggleFullscreen, isFullscreen, onHelp,
   panelOpen, onTogglePanel,
   indicatorsOpen, onIndicatorsOpenChange,
+  showNotebookLevels = true, onToggleNotebookLevels, notebookLevelCount = 0,
   gridMode = '1x1', onGridModeChange,
   syncCrosshair = true, onSyncCrosshair,
   syncSymbol = false, onSyncSymbol,
@@ -71,6 +72,20 @@ export default function ChartToolbar({
             enabledIndicators={enabledIndicators} onToggleIndicator={onToggleIndicator} onClearIndicators={onClearIndicators}
             interval={interval} open={indOpen} onOpenChange={setIndOpen}
           />
+
+          {onToggleNotebookLevels && (
+            <button
+              type="button"
+              className={`mk-btn${showNotebookLevels ? ' is-on' : ''}`}
+              aria-pressed={showNotebookLevels}
+              onClick={onToggleNotebookLevels}
+              title="Toggle today's Daily Notebook key levels overlay"
+            >
+              <BookMarked size={12} />
+              Levels
+              {notebookLevelCount > 0 && <span className="mk-n">{notebookLevelCount}</span>}
+            </button>
+          )}
 
           <span className="mk-vsep" />
         </>

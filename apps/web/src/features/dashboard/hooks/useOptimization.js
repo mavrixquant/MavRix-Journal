@@ -3,6 +3,7 @@ import { useAppContext, actions } from '@/app/providers/AppProvider';
 import { useDashboardAccount } from '@/app/providers/useDashboardAccount';
 import { runOptimization } from '@/shared/trading/optimization';
 import { getMetricMode } from '@/shared/trading/sl';
+import { resolveActiveAccount } from '@/shared/trading/portfolio';
 
 export function useOptimization() {
   const { state, dispatch } = useAppContext();
@@ -16,7 +17,7 @@ export function useOptimization() {
   const pageSize = 50;
 
   const selectedAccount = useMemo(
-    () => state.accounts.find(a => a.id === accountId) || null,
+    () => resolveActiveAccount(state.accounts, accountId),
     [state.accounts, accountId]
   );
 

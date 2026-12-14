@@ -82,6 +82,10 @@ model User {
   userTags           UserTag[]
   sharedReports      SharedReport[]
   brokerConnections  BrokerConnection[]
+  tradeAttachments   TradeAttachment[]
+  cashEvents         AccountCashEvent[]
+  periodicReviews    PeriodicReview[]
+  chartDrawings      UserChartDrawing[]
 
   @@index([role])
   @@index([plan])
@@ -98,6 +102,7 @@ model Account {
   currency      String   @default("USD")
   type          String   @default("Backtest")
   columnConfigs Json     @default("{}")
+  riskProfile   Json?
   createdAt     DateTime @default(now())
   updatedAt     DateTime @updatedAt
 
@@ -105,6 +110,7 @@ model Account {
   trades        Trade[]
   sharedReports SharedReport[]
   brokerLink    BrokerAccountLink?
+  cashEvents    AccountCashEvent[]
 
   @@index([userId])
   @@map("accounts")
@@ -139,19 +145,27 @@ model Trade {
   executionScore Int?
   playbookChecks Json     @default("{}")
   dynamic        Json     @default("{}")
-  source         String   @default("manual") // manual | csv | broker_sync
+  source             String   @default("manual") // manual | csv | broker_sync
   externalBrokerId   String?
   brokerConnectionId String?
-  createdAt      DateTime @default(now())
-  updatedAt      DateTime @updatedAt
+  parentTradeGroupId String?
+  initialStopLoss    Float?
+  initialRiskAmount  Float?
+  slippagePoints     Float?
+  mfeSource          String   @default("manual") // manual | ohlc_auto
+  maeSource          String   @default("manual") // manual | ohlc_auto
+  createdAt          DateTime @default(now())
+  updatedAt          DateTime @updatedAt
 
-  account  Account   @relation(fields: [accountId], references: [id], onDelete: Cascade)
-  strategy Strategy? @relation(fields: [strategyId], references: [id], onDelete: SetNull)
+  account     Account           @relation(fields: [accountId], references: [id], onDelete: Cascade)
+  strategy    Strategy?         @relation(fields: [strategyId], references: [id], onDelete: SetNull)
+  attachments TradeAttachment[]
 
   @@unique([accountId, tradeId])
   @@index([accountId])
   @@index([accountId, date])
   @@index([accountId, externalBrokerId])
+  @@index([parentTradeGroupId])
   @@index([strategyId])
   @@map("trades")
 }
@@ -864,4 +878,85 @@ model BrokerSyncRun {
   @@index([linkId, startedAt])
   @@index([status])
   @@map("broker_sync_runs")
+}
+
+// ---------------------------------------------------------------------------
+// Pro Trader Suite: Screenshots, Cash Ledger, Periodic Reviews & Chart Sync
+// ---------------------------------------------------------------------------
+model TradeAttachment {
+  id        String   @id @default(cuid())
+  tradeId   String
+  userId    String
+  tag       String   @default("setup") // setup | entry | exit | outcome | context
+  caption   String   @default("")
+  mimeType  String   @default("image/webp")
+  width     Int?
+  height    Int?
+  dataUrl   String
+  createdAt DateTime @default(now())
+
+  trade Trade @relation(fields: [tradeId], references: [id], onDelete: Cascade)
+  user  User  @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([tradeId])
+  @@index([userId])
+  @@map("trade_attachments")
+}
+
+model AccountCashEvent {
+  id         String   @id @default(cuid())
+  accountId  String
+  userId     String
+  type       String   // eval_fee | reset_fee | payout | deposit | withdrawal | fee_refund
+  amount     Float
+  currency   String   @default("USD")
+  date       String   // YYYY-MM-DD
+  firmName   String   @default("")
+  splitPct   Float?
+  notes      String   @default("")
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  account Account @relation(fields: [accountId], references: [id], onDelete: Cascade)
+  user    User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([accountId, date])
+  @@index([userId, date])
+  @@map("account_cash_events")
+}
+
+model PeriodicReview {
+  id               String   @id @default(cuid())
+  userId           String
+  periodType       String   // weekly | monthly
+  periodKey        String   // e.g. 2026-W50 or 2026-12
+  accountId        String?  // optional scope or null for all
+  summary          String   @default("")
+  winsHighlights   String   @default("")
+  mistakesToFix    String   @default("")
+  actionItems      Json     @default("[]")
+  processGrade     String   @default("") // A+ | A | B | C | D
+  statsSnapshot    Json     @default("{}")
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, periodType, periodKey])
+  @@index([userId, periodType])
+  @@map("periodic_reviews")
+}
+
+model UserChartDrawing {
+  id        String   @id @default(cuid())
+  userId    String
+  symbol    String
+  drawings  Json     @default("[]")
+  updatedAt DateTime @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, symbol])
+  @@index([userId])
+  @@map("user_chart_drawings")
 }

@@ -1,5 +1,5 @@
 import { Select as SelectPrimitive } from 'radix-ui';
-import { Wallet, ChevronDown, Check } from 'lucide-react';
+import { Wallet, ChevronDown, Check, Layers } from 'lucide-react';
 
 function accountTypeClass(type) {
   if (type === 'Live') return 'is-live';
@@ -16,6 +16,7 @@ function accountInitials(name) {
 
 export function AccountSelect({ accounts, value, onChange }) {
   const selected = accounts.find((a) => a.id === value) || null;
+  const realCount = accounts.filter((a) => !a.isPortfolio).length;
 
   return (
     <SelectPrimitive.Root
@@ -28,11 +29,13 @@ export function AccountSelect({ accounts, value, onChange }) {
         aria-label="Select trading account"
       >
         <span className="hb-account-icon" aria-hidden>
-          <Wallet size={15} />
+          {selected?.isPortfolio ? <Layers size={15} /> : <Wallet size={15} />}
         </span>
 
         <span className="hb-account-text">
-          <span className="hb-account-eyebrow">Active Account</span>
+          <span className="hb-account-eyebrow">
+            {selected?.isPortfolio ? 'Portfolio View' : 'Active Account'}
+          </span>
           <SelectPrimitive.Value placeholder="No accounts">
             <span className="hb-account-name">
               {selected ? selected.name : 'No accounts'}
@@ -57,7 +60,7 @@ export function AccountSelect({ accounts, value, onChange }) {
           <div className="hb-select-header">
             <span className="hb-select-header-label">Switch Account</span>
             <span className="hb-select-header-count">
-              {accounts.length} {accounts.length === 1 ? 'account' : 'accounts'}
+              {realCount} {realCount === 1 ? 'account' : 'accounts'}
             </span>
           </div>
 
@@ -72,7 +75,7 @@ export function AccountSelect({ accounts, value, onChange }) {
                   className="hb-select-item"
                 >
                   <span className="hb-select-item-icon" aria-hidden>
-                    {accountInitials(acc.name)}
+                    {acc.isPortfolio ? <Layers size={14} /> : accountInitials(acc.name)}
                   </span>
 
                   <span className="hb-select-item-body">
@@ -83,9 +86,13 @@ export function AccountSelect({ accounts, value, onChange }) {
                       <span
                         className={`hb-select-item-type ${accountTypeClass(acc.type)}`}
                       >
-                        {acc.type || 'Backtest'}
+                        {acc.isPortfolio ? `Portfolio · ${acc.type}` : acc.type || 'Backtest'}
                       </span>
-                      <span>{acc.currency || 'USD'}</span>
+                      <span>
+                        {acc.isPortfolio
+                          ? `${acc.memberCount} accounts`
+                          : acc.currency || 'USD'}
+                      </span>
                     </span>
                   </span>
 

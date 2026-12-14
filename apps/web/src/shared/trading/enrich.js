@@ -23,6 +23,8 @@ function computeDurationMinutes(entryStr, exitStr) {
 
 const STANDARD_KEYS = new Set([
   'accountId',
+  'accountName',
+  'accountCurrency',
   'tradeId',
   'strategyId',
   'strategy',
@@ -40,6 +42,11 @@ const STANDARD_KEYS = new Set([
   'exitPrice',
   'takeProfit',
   'stopLoss',
+  'initialStopLoss',
+  'initialRiskAmount',
+  'slippagePoints',
+  'mfeSource',
+  'maeSource',
 
   'pnl',
   'quantity',
@@ -49,6 +56,11 @@ const STANDARD_KEYS = new Set([
   'customTagIds',
   'executionScore',
   'playbookChecks',
+
+  'source',
+  'externalBrokerId',
+  'parentTradeGroupId',
+  'attachmentsCount',
 
   'netPnl',
   'durationMinutes',
@@ -110,6 +122,15 @@ export function enrichTradesFromDB(rawTrades) {
     const stopLoss = trade.stopLoss !== undefined && trade.stopLoss !== null && trade.stopLoss !== ''
       ? Number(trade.stopLoss)
       : null;
+    const initialStopLoss = trade.initialStopLoss !== undefined && trade.initialStopLoss !== null && trade.initialStopLoss !== ''
+      ? Number(trade.initialStopLoss)
+      : null;
+    const initialRiskAmount = trade.initialRiskAmount !== undefined && trade.initialRiskAmount !== null && trade.initialRiskAmount !== ''
+      ? Number(trade.initialRiskAmount)
+      : null;
+    const slippagePoints = trade.slippagePoints !== undefined && trade.slippagePoints !== null && trade.slippagePoints !== ''
+      ? Number(trade.slippagePoints)
+      : null;
 
     const strategyId = trade.strategyId ?? null;
     const strategy = trade.strategy ?? null;
@@ -121,6 +142,13 @@ export function enrichTradesFromDB(rawTrades) {
 
     return {
       id: trade.id || index,
+      accountId: trade.accountId ?? null,
+      accountName: trade.accountName ?? null,
+      accountCurrency: trade.accountCurrency ?? null,
+      source: trade.source ?? 'manual',
+      externalBrokerId: trade.externalBrokerId ?? null,
+      parentTradeGroupId: trade.parentTradeGroupId ?? null,
+      attachmentsCount: trade.attachmentsCount ?? 0,
       strategyId,
       strategy,
       date: dateStr,
@@ -145,12 +173,17 @@ export function enrichTradesFromDB(rawTrades) {
 
       mae,
       mfe,
+      mfeSource: trade.mfeSource ?? 'manual',
+      maeSource: trade.maeSource ?? 'manual',
       slPoints,
 
       entryPrice,
       exitPrice,
       takeProfit,
       stopLoss,
+      initialStopLoss,
+      initialRiskAmount,
+      slippagePoints,
 
       quantity,
       commission,

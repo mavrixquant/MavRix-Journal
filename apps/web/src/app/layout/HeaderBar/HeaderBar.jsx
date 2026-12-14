@@ -19,6 +19,8 @@ import { usePageHeaderContext } from '../PageHeaderProvider';
 import { useUnreadNotificationCount } from '@/shared/api/notifications';
 import GlobalSearch from './GlobalSearch';
 
+import { buildAccountSelectOptions, resolveActiveAccount } from '@/shared/trading/portfolio';
+
 import './HeaderBar.css';
 
 export const HEADER_HEIGHT = 68;
@@ -86,6 +88,11 @@ export default function HeaderBar({
     return accounts.filter((a) => allowedTypes.includes(a.type || 'Backtest'));
   }, [accounts, allowedTypes]);
 
+  const accountOptions = useMemo(
+    () => buildAccountSelectOptions(accounts, allowedTypes),
+    [accounts, allowedTypes]
+  );
+
   useEffect(() => {
     if (!showAccountSelect) return;
 
@@ -96,11 +103,13 @@ export default function HeaderBar({
       return;
     }
 
-    const currentValid = filteredAccounts.some((a) => a.id === accountId);
+    const currentValid =
+      accountOptions.some((a) => a.id === accountId) ||
+      Boolean(resolveActiveAccount(filteredAccounts, accountId));
     if (!currentValid) {
       setAccountId(filteredAccounts[0].id);
     }
-  }, [filteredAccounts, accountId, showAccountSelect, setAccountId]);
+  }, [filteredAccounts, accountOptions, accountId, showAccountSelect, setAccountId]);
 
   const displayName = useMemo(() => {
     if (!user) return 'User';
@@ -148,7 +157,7 @@ export default function HeaderBar({
         {showAccountSelect && (
           <div className="hb-account-root">
             <AccountSelect
-              accounts={filteredAccounts}
+              accounts={accountOptions}
               value={accountId}
               onChange={handleAccountChange}
             />

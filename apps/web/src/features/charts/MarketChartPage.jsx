@@ -6,9 +6,11 @@ import { useMarketCatalog, useMarketBars } from '@/shared/api/marketData';
 import { queryClient } from '@/shared/api/queryClient';
 import { useJournalTrades } from '@/shared/api/journalTrades';
 import { useGexDay, useGexDays } from '@/shared/api/gex';
+import { useNotebookEntry } from '@/shared/api/notebook';
+import { getUserChartDrawings, saveUserChartDrawings } from '@/shared/api/proFeatures';
 import { GEX_SYMBOLS, parseGexString } from '@mavrix/shared';
 import { getTimezoneOffsetSeconds, toDisplaySeconds, tradeTimeToUtcSeconds } from '@/shared/trading/tradeTime';
-import { resolveTimezone } from '@/shared/format/datetime';
+import { dayKey, resolveTimezone } from '@/shared/format/datetime';
 import { useSettings } from '@/app/layout/Settings/SettingsProvider';
 import { useDashboardAccount } from '@/app/providers/useDashboardAccount';
 import { usePageHeader } from '@/app/layout/PageHeaderProvider';
@@ -142,13 +144,17 @@ export default function MarketChartPage() {
   const [drawColor, setDrawColor] = useState(prefs.drawColor || DRAW_COLORS[0]);
   const [showTrades, setShowTrades] = useState(prefs.showTrades !== false);
   const [showLabels, setShowLabels] = useState(!!prefs.showLabels);
+  const [showNotebookLevels, setShowNotebookLevels] = useState(prefs.showNotebookLevels !== false);
   // Multi-chart sync preferences
   const [syncCrosshair, setSyncCrosshair] = useState(true);
   const [syncSymbol, setSyncSymbol] = useState(false);
   const [syncInterval, setSyncInterval] = useState(false);
   useEffect(() => {
-    writeJson(PREF_KEY, { chartType, log: logScale, magnet, gridMode, indicators, panelOpen, panelTab, drawColor, showTrades, showLabels });
-  }, [chartType, logScale, magnet, gridMode, indicators, panelOpen, panelTab, drawColor, showTrades, showLabels]);
+    writeJson(PREF_KEY, {
+      chartType, log: logScale, magnet, gridMode, indicators, panelOpen, panelTab,
+      drawColor, showTrades, showLabels, showNotebookLevels,
+    });
+  }, [chartType, logScale, magnet, gridMode, indicators, panelOpen, panelTab, drawColor, showTrades, showLabels, showNotebookLevels]);
 
   /* ----------------------------------- UI state ----------------------------------- */
   const [drawer, setDrawer] = useState(false);
@@ -165,40 +171,94 @@ export default function MarketChartPage() {
   const fullRef = useRef(false);
   fullRef.current = full;
 
-  /* ----------------------------------- drawings ----------------------------------- */
+  /* ----------------------------------- drawings (local + cross-device sync) ----------------------------------- */
   const [drawings, setDrawingsState] = useState(() => loadDrawings(symbol));
   const historyRef = useRef([]);
   const [canUndo, setCanUndo] = useState(false);
   const symbolRef = useRef(symbol);
   const drawingsRef = useRef(drawings);
   drawingsRef.current = drawings;
+  const dirtyLocalRef = useRef(false);
+  const saveTimerRef = useRef(null);
+  const pendingSaveRef = useRef(null);
+
+  const flushPendingSave = useCallback(() => {
+    if (saveTimerRef.current) {
+      clearTimeout(saveTimerRef.current);
+      saveTimerRef.current = null;
+    }
+    const pending = pendingSaveRef.current;
+    pendingSaveRef.current = null;
+    if (pending) {
+      saveUserChartDrawings(pending.symbol, pending.drawings).catch(() => {});
+    }
+  }, []);
+
+  const scheduleRemoteSave = useCallback((sym, nextDrawings) => {
+    pendingSaveRef.current = { symbol: sym, drawings: nextDrawings };
+    if (saveTimerRef.current) clearTimeout(saveTimerRef.current);
+    saveTimerRef.current = setTimeout(() => {
+      saveTimerRef.current = null;
+      const pending = pendingSaveRef.current;
+      pendingSaveRef.current = null;
+      if (pending) {
+        saveUserChartDrawings(pending.symbol, pending.drawings).catch(() => {});
+      }
+    }, 700);
+  }, []);
+
+  useEffect(() => () => flushPendingSave(), [flushPendingSave]);
 
   useEffect(() => {
+    flushPendingSave();
     symbolRef.current = symbol;
-    setDrawingsState(loadDrawings(symbol));
+    dirtyLocalRef.current = false;
+    const local = loadDrawings(symbol);
+    setDrawingsState(local);
     historyRef.current = [];
     setCanUndo(false);
     setSelectedId(null);
     setTool('cursor');
     setFocus(null);
     setActiveTradeId(null);
-  }, [symbol]);
+
+    let cancelled = false;
+    getUserChartDrawings(symbol)
+      .then((res) => {
+        if (cancelled || symbolRef.current !== symbol || dirtyLocalRef.current) return;
+        const remote = Array.isArray(res?.drawings) ? res.drawings : [];
+        if (remote.length > 0) {
+          setDrawingsState(remote);
+          writeJson(drawKey(symbol), remote);
+        } else if (local.length > 0) {
+          // One-time migration of existing localStorage drawings to server storage
+          saveUserChartDrawings(symbol, local).catch(() => {});
+        }
+      })
+      .catch(() => { /* keep local drawings if offline */ });
+
+    return () => { cancelled = true; };
+  }, [symbol, flushPendingSave]);
 
   const setDrawings = useCallback((next) => {
+    dirtyLocalRef.current = true;
     historyRef.current = [...historyRef.current.slice(-39), drawingsRef.current];
     setCanUndo(true);
     setDrawingsState(next);
     writeJson(drawKey(symbolRef.current), next);
-  }, []);
+    scheduleRemoteSave(symbolRef.current, next);
+  }, [scheduleRemoteSave]);
 
   const undo = useCallback(() => {
     const prev = historyRef.current.pop();
     if (!prev) return;
+    dirtyLocalRef.current = true;
     setCanUndo(historyRef.current.length > 0);
     setDrawingsState(prev);
     writeJson(drawKey(symbolRef.current), prev);
+    scheduleRemoteSave(symbolRef.current, prev);
     setSelectedId(null);
-  }, []);
+  }, [scheduleRemoteSave]);
 
   const removeDrawing = useCallback((id) => {
     setDrawings(drawingsRef.current.filter((d) => d.id !== id));
@@ -345,6 +405,22 @@ export default function MarketChartPage() {
         .filter((level) => Number.isFinite(level.price))
       : [];
   }, [gexDay]);
+
+  /* ---------------------------- Daily Notebook Key Levels ---------------------------- */
+  const todayIso = useMemo(() => dayKey(new Date().toISOString(), displayTz), [displayTz]);
+  const { data: todayNotebook } = useNotebookEntry(todayIso, 'live_demo');
+  const notebookLevels = useMemo(() => {
+    const raw = todayNotebook?.entry?.keyLevels;
+    if (!Array.isArray(raw)) return [];
+    return raw
+      .map((lvl) => {
+        const sym = String(lvl?.symbol || '').trim().toUpperCase().replace(/^\//, '');
+        const price = Number(String(lvl?.price ?? '').replace(/,/g, '').trim());
+        const label = String(lvl?.label || lvl?.note || '').trim();
+        return { symbol: sym, price, label };
+      })
+      .filter((lvl) => Number.isFinite(lvl.price) && lvl.price > 0 && (!lvl.symbol || lvl.symbol === symbol));
+  }, [todayNotebook, symbol]);
 
   /* ------------------------ journal trades -> boxes, markers, list ------------------------ */
   const journalResult = useJournalTrades({ accountId });
@@ -533,6 +609,9 @@ export default function MarketChartPage() {
             chartType={chartType} onChartType={setChartType}
             enabledIndicators={indicators} onToggleIndicator={toggleIndicator} onClearIndicators={() => setIndicators([])}
             indicatorsOpen={indOpen} onIndicatorsOpenChange={setIndOpen}
+            showNotebookLevels={showNotebookLevels}
+            onToggleNotebookLevels={() => setShowNotebookLevels((v) => !v)}
+            notebookLevelCount={notebookLevels.length}
             from={fromParam} to={toParam} presets={PRESETS} activePreset={activePreset} onPreset={applyPreset} onRangeChange={handleRangeChange}
             canUndo={canUndo} onUndo={undo} onScreenshot={() => chartRef.current?.screenshot()}
             onRefresh={handleRefresh} isRefreshing={barsQuery.isFetching && !barsQuery.isFetchingNextPage}
@@ -583,6 +662,8 @@ export default function MarketChartPage() {
                     hasMoreOlder={hasMoreOlder} onRequestOlder={handleLoadOlder} displayOffset={displayOffset} loading={barsQuery.isLoading}
                     onOhlcChange={setCrosshairOhlc}
                     gexLevels={gexLevels}
+                    notebookLevels={notebookLevels}
+                    showNotebookLevels={showNotebookLevels}
                   />
                   {barsQuery.isLoading && bars.length === 0 && <div className="mk-skel" aria-hidden />}
                   {barsQuery.isError && bars.length === 0 && (

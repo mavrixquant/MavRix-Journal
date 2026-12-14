@@ -1,9 +1,10 @@
 import { Router } from 'express';
 import { z } from 'zod';
-import { layoutSchema } from '@mavrix/shared/validators';
+import { layoutSchema, chartDrawingsUpsertSchema } from '@mavrix/shared/validators';
 import { requireAuth, requireVerified } from '../middleware/auth.js';
 import * as usersController from '../controllers/users.controller.js';
 import * as preferencesController from '../controllers/preferences.controller.js';
+import * as proController from '../controllers/proFeatures.controller.js';
 
 export const usersRoutes = Router();
 
@@ -48,3 +49,7 @@ usersRoutes.post('/layouts', validate(layoutSchema), usersController.createLayou
 usersRoutes.patch('/layouts/:id', validate(layoutUpdateSchema), usersController.updateLayout);
 usersRoutes.delete('/layouts/:id', usersController.deleteLayout);
 usersRoutes.post('/layouts/:id/activate', usersController.activateLayout);
+
+usersRoutes.get('/search-journal', proController.searchJournal);
+usersRoutes.get('/chart-drawings/:symbol', proController.getChartDrawings);
+usersRoutes.put('/chart-drawings/:symbol', validate(chartDrawingsUpsertSchema), proController.upsertChartDrawings);

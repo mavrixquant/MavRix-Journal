@@ -1,8 +1,14 @@
 import { Router } from 'express';
 import { z } from 'zod';
-import { DANGEROUS_OBJECT_KEYS, accountSchema } from '@mavrix/shared/validators';
+import {
+  DANGEROUS_OBJECT_KEYS,
+  accountSchema,
+  cashEventCreateSchema,
+  cashEventUpdateSchema,
+} from '@mavrix/shared/validators';
 import { requireAuth, requireVerified } from '../middleware/auth.js';
 import * as accountsController from '../controllers/accounts.controller.js';
+import * as proController from '../controllers/proFeatures.controller.js';
 
 export const accountsRoutes = Router();
 
@@ -40,4 +46,9 @@ accountsRoutes.post('/', validate(accountSchema), accountsController.create);
 accountsRoutes.get('/:id', accountsController.get);
 accountsRoutes.patch('/:id', validate(accountSchema.partial()), accountsController.update);
 accountsRoutes.patch('/:id/column-configs', validate(columnConfigsSchema), accountsController.updateColumnConfigs);
+accountsRoutes.get('/:id/cash-events', proController.listCashEvents);
+accountsRoutes.post('/:id/cash-events', validate(cashEventCreateSchema), proController.createCashEvent);
+accountsRoutes.patch('/:id/cash-events/:eventId', validate(cashEventUpdateSchema), proController.updateCashEvent);
+accountsRoutes.delete('/:id/cash-events/:eventId', proController.deleteCashEvent);
+accountsRoutes.get('/:id/tax-summary', proController.getTaxSummary);
 accountsRoutes.delete('/:id', accountsController.remove);

@@ -4,9 +4,11 @@ import {
   checklistItemCreateSchema,
   checklistItemUpdateSchema,
   checklistReorderSchema,
+  periodicReviewUpsertSchema,
 } from '@mavrix/shared/validators';
 import { requireAuth, requireVerified } from '../middleware/auth.js';
 import * as ctrl from '../controllers/notebook.controller.js';
+import * as proCtrl from '../controllers/proFeatures.controller.js';
 
 export const notebookRoutes = Router();
 
@@ -31,3 +33,7 @@ notebookRoutes.put('/checklist/reorder', validate(checklistReorderSchema), ctrl.
 notebookRoutes.post('/checklist/reset', ctrl.resetChecklist);
 notebookRoutes.patch('/checklist/:id', validate(checklistItemUpdateSchema), ctrl.updateChecklistItem);
 notebookRoutes.delete('/checklist/:id', ctrl.deleteChecklistItem);
+
+notebookRoutes.get('/reviews/list', proCtrl.listPeriodicReviews);
+notebookRoutes.get('/reviews', proCtrl.getPeriodicReview);
+notebookRoutes.put('/reviews', validate(periodicReviewUpsertSchema), proCtrl.upsertPeriodicReview);

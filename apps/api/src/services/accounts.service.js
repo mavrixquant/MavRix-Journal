@@ -3,6 +3,7 @@ import { HttpError } from '../middleware/error.js';
 import { broadcastToUser } from '../lib/broadcaster.js';
 import { getSettings } from '../lib/settings.js';
 import { isUnsafeDynamicKey } from '@mavrix/shared/validators';
+import { normalizeRiskProfile } from '@mavrix/shared';
 
 const stripReservedColumnNames = (configs) => {
   if (!configs || typeof configs !== 'object') return {};
@@ -20,6 +21,7 @@ const serialize = (a) => ({
   currency: a.currency,
   type: a.type,
   columnConfigs: a.columnConfigs ?? {},
+  riskProfile: a.riskProfile ? normalizeRiskProfile(a.riskProfile) : null,
   brokerLink: a.brokerLink
     ? {
         id: a.brokerLink.id,
@@ -89,6 +91,9 @@ export async function createAccount(userId, data) {
   if (payload.columnConfigs) {
     payload.columnConfigs = stripReservedColumnNames(payload.columnConfigs);
   }
+  if (payload.riskProfile !== undefined) {
+    payload.riskProfile = payload.riskProfile ? normalizeRiskProfile(payload.riskProfile) : null;
+  }
   const account = await prisma.account.create({ data: { userId, ...payload } });
   notify(userId, [['accounts']]);
   return serialize(account);
@@ -102,6 +107,9 @@ export async function updateAccount(userId, accountId, data) {
   const payload = { ...data };
   if (payload.columnConfigs) {
     payload.columnConfigs = stripReservedColumnNames(payload.columnConfigs);
+  }
+  if (payload.riskProfile !== undefined) {
+    payload.riskProfile = payload.riskProfile ? normalizeRiskProfile(payload.riskProfile) : null;
   }
   const account = await prisma.account.update({
     where: { id: accountId },

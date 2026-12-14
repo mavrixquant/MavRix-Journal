@@ -157,6 +157,46 @@
 }
 @media (max-width: 560px) {
   .afm-types { grid-template-columns: 1fr; }
-  .afm-grid-2 { grid-template-columns: 1fr; }
+  .afm-grid-2, .afm-grid-2-eq, .afm-grid-3-sm { grid-template-columns: 1fr; }
   .afm-head, .afm-body, .afm-foot { padding-left: 18px; padding-right: 18px; }
 }
+
+.afm-risk-box {
+  padding: 14px;
+  border-radius: 12px;
+  border: 1px solid rgba(255,255,255,.08);
+  background: rgba(255,255,255,.02);
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.afm-risk-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+.afm-risk-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  font-family: var(--font-mono);
+  font-size: calc(10.5px * var(--font-scale, 1));
+  font-weight: 700;
+  letter-spacing: .12em;
+  text-transform: uppercase;
+  color: var(--accent);
+}
+.afm-switch {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  cursor: pointer;
+  font-family: var(--font-mono);
+  font-size: calc(11px * var(--font-scale, 1));
+  color: var(--ink-2);
+}
+.afm-switch input { accent-color: var(--accent); cursor: pointer; }
+.afm-risk-fields { display: flex; flex-direction: column; gap: 12px; }
+.afm-grid-2-eq { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.afm-grid-3-sm { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }

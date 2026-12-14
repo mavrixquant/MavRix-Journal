@@ -8,12 +8,13 @@ import {
   DOW_ORDER,
   SESSION_ORDER,
   buildDaily,
+  buildExecutionDiagnostics,
   buildHeatmap,
   buildHistogram,
   groupRows,
   hourLabel,
 } from '../lib/analysis';
-import { Card, Seg } from './Card';
+import { Card, Empty, Seg } from './Card';
 import { EdgeExplorer, Histogram, HourHeatmap } from './Explore';
 import {
   BehaviorPanel,
@@ -203,6 +204,222 @@ export function TradesTab({ outcomes, fmt, strategyName, strategyById, customTag
         customTagById={customTagById}
       />
     </Card>
+  );
+}
+
+const fmtUsd = (v) => {
+  const n = Number(v || 0);
+  const abs = Math.abs(n).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  return `${n < 0 ? '-' : n > 0 ? '+' : ''}$${abs}`;
+};
+
+export function ExecutionTab({ outcomes, fmt }) {
+  const diag = useMemo(() => buildExecutionDiagnostics(outcomes), [outcomes]);
+  const { capture, stopTightness, stopDrift, commissions } = diag;
+
+  const captureMax = Math.max(1e-9, ...capture.buckets.map((r) => Math.abs(r.total)));
+  const maeMax = Math.max(1e-9, ...stopTightness.buckets.map((r) => Math.abs(r.total)));
+  const driftRows = [stopDrift.unchanged, stopDrift.tightened, stopDrift.widened].filter((r) => r.n > 0);
+  const driftMax = Math.max(1e-9, ...driftRows.map((r) => Math.abs(r.total)));
+
+  return (
+    <div className="ax-stack">
+      <div className="ax-grid c2">
+        <Card
+          title="Profit capture efficiency"
+          note="Realized price move ÷ MFE"
+        >
+          {capture.count === 0 ? (
+            <Empty title="No MFE capture data yet">
+              Run &quot;Enrich MFE/MAE&quot; in Trade Logs or log entry/exit prices with MFE to measure how much peak move you keep.
+            </Empty>
+          ) : (
+            <div className="ax-behavior">
+              <div className="ax-pair" style={{ marginBottom: 14 }}>
+                <div className="ax-sample-box">
+                  <span className="ax-sample-label">Avg MFE capture</span>
+                  <b>{capture.avgCapturePct != null ? `${capture.avgCapturePct.toFixed(1)}%` : '—'}</b>
+                  <em>Across {capture.count} trades with MFE</em>
+                </div>
+                <div className="ax-sample-box">
+                  <span className="ax-sample-label">Winners MFE capture</span>
+                  <b>{capture.winnersCapturePct != null ? `${capture.winnersCapturePct.toFixed(1)}%` : '—'}</b>
+                  <em>Higher = leaving less profit on the table</em>
+                </div>
+              </div>
+              <div className="ax-bars">
+                {capture.buckets.map((r) => (
+                  <div key={r.key} className="ax-bar-row is-wide">
+                    <span className="ax-bar-name">{r.key}</span>
+                    <i className="ax-bar-track">
+                      <b
+                        className={r.total >= 0 ? 'pos' : 'neg'}
+                        style={{ width: `${Math.max(2, (Math.abs(r.total) / captureMax) * 100)}%` }}
+                      />
+                    </i>
+                    <span className={`ax-bar-val ${r.total >= 0 ? 'pos' : 'neg'}`}>{fmt(r.total)}</span>
+                    <span className="ax-bar-pct">{Math.round(r.winRate)}%</span>
+                    <span className="ax-bar-n">{r.n}</span>
+                  </div>
+                ))}
+                <p className="ax-foot">Net result, win rate, and count grouped by % of maximum favorable excursion captured.</p>
+              </div>
+            </div>
+          )}
+        </Card>
+
+        <Card
+          title="Stop tightness & drawdown heat"
+          note="MAE ÷ Initial Risk"
+        >
+          {stopTightness.count === 0 ? (
+            <Empty title="No MAE/Risk tightness data yet">
+              Log Stop Loss (or SL points) alongside MAE—or run &quot;Enrich MFE/MAE&quot;—to diagnose stopped-out trades vs entry heat.
+            </Empty>
+          ) : (
+            <div className="ax-behavior">
+              <div className="ax-pair" style={{ marginBottom: 14 }}>
+                <div className="ax-sample-box">
+                  <span className="ax-sample-label">Avg MAE / Risk</span>
+                  <b>{stopTightness.avgMaeToRiskPct != null ? `${stopTightness.avgMaeToRiskPct.toFixed(1)}%` : '—'}</b>
+                  <em>Across {stopTightness.count} risk-tracked trades</em>
+                </div>
+                <div className="ax-sample-box">
+                  <span className="ax-sample-label">Slippage sample</span>
+                  <b>
+                    {commissions.avgSlippagePoints != null
+                      ? `${commissions.avgSlippagePoints.toFixed(2)} pts`
+                      : 'Not logged'}
+                  </b>
+                  <em>{commissions.slippageCount} trades with slippage points</em>
+                </div>
+              </div>
+              <div className="ax-bars">
+                {stopTightness.buckets.map((r) => (
+                  <div key={r.key} className="ax-bar-row is-wide">
+                    <span className="ax-bar-name">{r.key}</span>
+                    <i className="ax-bar-track">
+                      <b
+                        className={r.total >= 0 ? 'pos' : 'neg'}
+                        style={{ width: `${Math.max(2, (Math.abs(r.total) / maeMax) * 100)}%` }}
+                      />
+                    </i>
+                    <span className={`ax-bar-val ${r.total >= 0 ? 'pos' : 'neg'}`}>{fmt(r.total)}</span>
+                    <span className="ax-bar-pct">{Math.round(r.winRate)}%</span>
+                    <span className="ax-bar-n">{r.n}</span>
+                  </div>
+                ))}
+                <p className="ax-foot">High &quot;Tight / Heat (&gt;75%)&quot; win rates show entries pulling near your stop before running.</p>
+              </div>
+            </div>
+          )}
+        </Card>
+      </div>
+
+      <div className="ax-grid c2">
+        <Card
+          title="Stop drift audit"
+          note="Initial Stop Loss vs Final Stop Loss"
+        >
+          {stopDrift.trackedCount === 0 ? (
+            <Empty title="No stop drift data yet">
+              Record both &quot;Initial Stop Loss&quot; and final &quot;Stop Loss&quot; in Trade Logs to measure the cost of widening or tightening stops mid-trade.
+            </Empty>
+          ) : (
+            <div className="ax-behavior">
+              <div className="ax-pair" style={{ marginBottom: 14 }}>
+                <div className="ax-sample-box">
+                  <span className="ax-sample-label">Tracked trades</span>
+                  <b>{stopDrift.trackedCount}</b>
+                  <em>{stopDrift.movedCount} had stop moved after entry</em>
+                </div>
+                <div className="ax-sample-box">
+                  <span className="ax-sample-label">Widened stops</span>
+                  <b className={stopDrift.widened.n > 0 ? 'neg' : ''}>{stopDrift.widened.n}</b>
+                  <em>
+                    {stopDrift.widened.n > 0
+                      ? `${fmt(stopDrift.widened.total)} net impact`
+                      : 'Zero widened stops'}
+                  </em>
+                </div>
+              </div>
+              <div className="ax-bars">
+                {driftRows.map((r) => (
+                  <div key={r.key} className="ax-bar-row is-wide">
+                    <span className="ax-bar-name">{r.key}</span>
+                    <i className="ax-bar-track">
+                      <b
+                        className={r.total >= 0 ? 'pos' : 'neg'}
+                        style={{ width: `${Math.max(2, (Math.abs(r.total) / driftMax) * 100)}%` }}
+                      />
+                    </i>
+                    <span className={`ax-bar-val ${r.total >= 0 ? 'pos' : 'neg'}`}>{fmt(r.total)}</span>
+                    <span className="ax-bar-pct">{Math.round(r.winRate)}%</span>
+                    <span className="ax-bar-n">{r.n}</span>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+        </Card>
+
+        <Card
+          title="Gross P&L vs commission drag"
+          note="Fee impact across all filtered trades"
+        >
+          <div className="ax-kvlist">
+            <div className="ax-kv">
+              <span>Gross P&amp;L</span>
+              <b className={commissions.totalGross >= 0 ? 'pos' : 'neg'}>{fmtUsd(commissions.totalGross)}</b>
+            </div>
+            <div className="ax-kv">
+              <span>Total commissions &amp; fees</span>
+              <b className={commissions.totalCommission > 0 ? 'neg' : ''}>
+                {commissions.totalCommission > 0 ? `-$${commissions.totalCommission.toFixed(2)}` : '$0.00'}
+              </b>
+            </div>
+            <div className="ax-kv">
+              <span>True Net P&amp;L (after fees)</span>
+              <b className={commissions.totalNet >= 0 ? 'pos' : 'neg'}>{fmtUsd(commissions.totalNet)}</b>
+            </div>
+            <div className="ax-kv">
+              <span>Fee drag % of gross</span>
+              <b>{commissions.dragPct.toFixed(1)}%</b>
+            </div>
+          </div>
+
+          {commissions.bySymbol.length > 0 && (
+            <>
+              <h4 className="ax-sub">Commission drag by symbol</h4>
+              <div className="ax-table-wrap">
+                <table className="ax-table" style={{ minWidth: 420 }}>
+                  <thead>
+                    <tr>
+                      <th>Symbol</th>
+                      <th className="ax-r">Trades</th>
+                      <th className="ax-r">Gross</th>
+                      <th className="ax-r">Fees</th>
+                      <th className="ax-r">Net</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {commissions.bySymbol.slice(0, 8).map((r) => (
+                      <tr key={r.key}>
+                        <td>{r.key}</td>
+                        <td className="ax-r">{r.n}</td>
+                        <td className={`ax-r ${r.grossPnl >= 0 ? 'pos' : 'neg'}`}>{fmtUsd(r.grossPnl)}</td>
+                        <td className="ax-r">-${r.commission.toFixed(2)}</td>
+                        <td className={`ax-r ${r.netPnl >= 0 ? 'pos' : 'neg'}`}>{fmtUsd(r.netPnl)}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </>
+          )}
+        </Card>
+      </div>
+    </div>
   );
 }
 

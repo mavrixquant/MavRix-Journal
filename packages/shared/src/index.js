@@ -6,3 +6,4 @@ export * from './strategyStats.js';
 export * from './backtester.js';
 export * from './reportCard.js';
 export * from './brokers.js';
+export * from './proRisk.js';

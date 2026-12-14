@@ -4,6 +4,7 @@ import {
   EXECUTION_SCORES,
   EXECUTION_SCORE_LABELS,
   computePlaybookAdherence,
+  computeTradeManagementMetrics,
   getBehaviorTagMeta,
 } from '@mavrix/shared';
 
@@ -504,3 +505,156 @@ export function buildInsights({ outcomes, stats, dims, fmt }) {
 
   return cards.slice(0, 6);
 }
+
+/**
+ * Execution quality diagnostics: Profit Capture Efficiency, Stop Tightness (MAE/Risk),
+ * Stop Drift (initialStopLoss vs final stopLoss), and Gross P&L vs Commission Drag.
+ */
+export function buildExecutionDiagnostics(outcomes) {
+  const list = Array.isArray(outcomes) ? outcomes : [];
+  const captureBuckets = new Map([
+    ['<25%', []],
+    ['25–50%', []],
+    ['50–75%', []],
+    ['>75%', []],
+  ]);
+  const maeBuckets = new Map([
+    ['Clean (<35%)', []],
+    ['Balanced (35–75%)', []],
+    ['Tight / Heat (>75%)', []],
+  ]);
+
+  let captureSum = 0;
+  let captureCount = 0;
+  let winCaptureSum = 0;
+  let winCaptureCount = 0;
+
+  let maeRiskSum = 0;
+  let maeRiskCount = 0;
+
+  let stopTrackedCount = 0;
+  let widenedTrades = [];
+  let tightenedTrades = [];
+  let unchangedStopTrades = [];
+
+  let totalGross = 0;
+  let totalCommission = 0;
+  let totalNet = 0;
+  let slippageSum = 0;
+  let slippageCount = 0;
+
+  const symMap = new Map();
+  const sessMap = new Map();
+
+  for (const o of list) {
+    const m = computeTradeManagementMetrics(o);
+    totalGross += m.grossPnl;
+    totalCommission += m.commission;
+    totalNet += m.netPnl;
+
+    if (o.slippagePoints != null && Number.isFinite(Number(o.slippagePoints))) {
+      slippageSum += Number(o.slippagePoints);
+      slippageCount += 1;
+    }
+
+    if (m.captureRatioPct != null) {
+      captureSum += m.captureRatioPct;
+      captureCount += 1;
+      if (o.result === 'win') {
+        winCaptureSum += m.captureRatioPct;
+        winCaptureCount += 1;
+      }
+      if (m.captureRatioPct < 25) captureBuckets.get('<25%').push(o);
+      else if (m.captureRatioPct < 50) captureBuckets.get('25–50%').push(o);
+      else if (m.captureRatioPct < 75) captureBuckets.get('50–75%').push(o);
+      else captureBuckets.get('>75%').push(o);
+    }
+
+    if (m.maeToRiskPct != null) {
+      maeRiskSum += m.maeToRiskPct;
+      maeRiskCount += 1;
+      if (m.maeToRiskPct < 35) maeBuckets.get('Clean (<35%)').push(o);
+      else if (m.maeToRiskPct <= 75) maeBuckets.get('Balanced (35–75%)').push(o);
+      else maeBuckets.get('Tight / Heat (>75%)').push(o);
+    }
+
+    if (o.initialStopLoss != null && o.stopLoss != null) {
+      stopTrackedCount += 1;
+      if (m.stopMoved && m.stopDriftPoints != null) {
+        if (m.stopDriftPoints < 0) widenedTrades.push(o);
+        else if (m.stopDriftPoints > 0) tightenedTrades.push(o);
+        else unchangedStopTrades.push(o);
+      } else {
+        unchangedStopTrades.push(o);
+      }
+    }
+
+    const sym = o.symbol && !isBlank(o.symbol) ? String(o.symbol) : 'Unknown';
+    if (!symMap.has(sym)) symMap.set(sym, { key: sym, n: 0, grossPnl: 0, commission: 0, netPnl: 0 });
+    const sr = symMap.get(sym);
+    sr.n += 1;
+    sr.grossPnl += m.grossPnl;
+    sr.commission += m.commission;
+    sr.netPnl += m.netPnl;
+
+    const sess = o.session && !isBlank(o.session) ? String(o.session) : 'Other';
+    if (!sessMap.has(sess)) sessMap.set(sess, { key: sess, n: 0, grossPnl: 0, commission: 0, netPnl: 0 });
+    const ssr = sessMap.get(sess);
+    ssr.n += 1;
+    ssr.grossPnl += m.grossPnl;
+    ssr.commission += m.commission;
+    ssr.netPnl += m.netPnl;
+  }
+
+  const finalizeFeeRows = (rows) =>
+    rows.map((r) => ({
+      ...r,
+      dragPct: Math.abs(r.grossPnl) > 0 ? (r.commission / Math.abs(r.grossPnl)) * 100 : r.commission > 0 ? 100 : 0,
+    }));
+
+  const bySymbol = finalizeFeeRows([...symMap.values()]).sort((a, b) => b.commission - a.commission || b.n - a.n);
+  const bySession = finalizeFeeRows([...sessMap.values()]).sort((a, b) => {
+    const ia = SESSION_ORDER.indexOf(a.key);
+    const ib = SESSION_ORDER.indexOf(b.key);
+    return (ia === -1 ? 999 : ia) - (ib === -1 ? 999 : ib);
+  });
+
+  return {
+    totalTrades: list.length,
+    capture: {
+      count: captureCount,
+      avgCapturePct: captureCount > 0 ? captureSum / captureCount : null,
+      winnersCapturePct: winCaptureCount > 0 ? winCaptureSum / winCaptureCount : null,
+      buckets: [...captureBuckets.entries()].map(([key, arr]) => ({
+        key,
+        ...summarizeGroup(arr),
+      })),
+    },
+    stopTightness: {
+      count: maeRiskCount,
+      avgMaeToRiskPct: maeRiskCount > 0 ? maeRiskSum / maeRiskCount : null,
+      buckets: [...maeBuckets.entries()].map(([key, arr]) => ({
+        key,
+        ...summarizeGroup(arr),
+      })),
+    },
+    stopDrift: {
+      trackedCount: stopTrackedCount,
+      movedCount: widenedTrades.length + tightenedTrades.length,
+      tightened: { key: 'Tightened Stop', ...summarizeGroup(tightenedTrades) },
+      widened: { key: 'Widened Stop', ...summarizeGroup(widenedTrades) },
+      unchanged: { key: 'Held Original Stop', ...summarizeGroup(unchangedStopTrades) },
+    },
+    commissions: {
+      totalGross,
+      totalCommission,
+      totalNet,
+      dragPct: Math.abs(totalGross) > 0 ? (totalCommission / Math.abs(totalGross)) * 100 : 0,
+      avgSlippagePoints: slippageCount > 0 ? slippageSum / slippageCount : null,
+      slippageCount,
+      bySymbol,
+      bySession,
+    },
+  };
+}
+

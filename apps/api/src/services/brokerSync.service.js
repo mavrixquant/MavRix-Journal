@@ -23,6 +23,7 @@ import {
   buildFuzzyReconcileSignature,
 } from '../lib/brokers/executionPairing.js';
 import { pushNotification } from './notifications.service.js';
+import { evaluateAndPushAccountRiskAlerts } from './proFeatures.service.js';
 
 const MANUAL_COOLDOWN_MS = 30_000;
 const LOCK_LEASE_MS = 90_000;
@@ -627,6 +628,9 @@ export async function syncLinkById(
     broadcastToUser(ownerId, 'invalidate', {
       keys: [['broker', 'connections'], ['broker', 'runs', linkId], ['accounts']],
     });
+    if (reconcile.created > 0) {
+      void evaluateAndPushAccountRiskAlerts(ownerId, link.accountId).catch(() => {});
+    }
 
     return {
       ok: true,
@@ -770,6 +774,9 @@ export async function ingestWebhookTrades(rawToken, payload) {
   broadcastToUser(link.connection.userId, 'invalidate', {
     keys: [['broker', 'connections'], ['broker', 'runs', link.id], ['accounts']],
   });
+  if (reconcile.created > 0) {
+    void evaluateAndPushAccountRiskAlerts(link.connection.userId, link.accountId).catch(() => {});
+  }
 
   return {
     ok: true,
