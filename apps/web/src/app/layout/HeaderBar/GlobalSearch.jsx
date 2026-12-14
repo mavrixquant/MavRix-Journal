@@ -10,19 +10,20 @@ import { tradeNetAmount } from '@mavrix/shared';
 
 const PAGE_INDEX = [
   { id: '/journal', title: 'Dashboard', category: 'Journal', path: '/journal', description: 'Track open positions, daily P&L and recent performance' },
+  { id: '/journal/logs', title: 'Trade Logs', category: 'Journal', path: '/journal/logs', description: 'View and manage your trade history' },
   { id: '/journal/analyse', title: 'Analyse', category: 'Journal', path: '/journal/analyse', description: 'Analyze trading performance with detailed metrics and reports' },
-  { id: '/journal/monte-carlo', title: 'Monte Carlo', category: 'Journal', path: '/journal/monte-carlo', description: 'Simulate 1,000+ trade sequences for Risk of Ruin, drawdowns and prop challenge odds' },
-  { id: '/journal/logs', title: 'Trade logs', category: 'Journal', path: '/journal/logs', description: 'View and manage your trade history' },
   { id: '/journal/notebook', title: 'Notebook', category: 'Journal', path: '/journal/notebook', description: 'Daily pre-market plan, checklists and EOD review' },
-  { id: '/utilities/sessions', title: 'Sessions', category: 'Utilities', path: '/utilities/sessions', description: 'View market trading hours and session times' },
-  { id: '/utilities/calendar', title: 'Economic Calendar', category: 'Utilities', path: '/utilities/calendar', description: 'Economic releases and high-impact news' },
-  { id: '/utilities/gex', title: 'GEX Levels', category: 'Utilities', path: '/utilities/gex', description: 'Gamma exposure levels and market maker positioning' },
-  { id: '/utilities/calculators', title: 'Calculators', category: 'Utilities', path: '/utilities/calculators', description: 'Access all trading calculators and tools' },
-  { id: '/utilities/chart', title: 'Chart', category: 'Utilities', path: '/utilities/chart', description: 'Real-time market chart with technical analysis' },
-  { id: '/manage/accounts', title: 'Accounts', category: 'Manage', path: '/manage/accounts', description: 'Manage trading accounts and balances' },
-  { id: '/manage/strategies', title: 'Playbooks & Strategies', category: 'Manage', path: '/manage/strategies', description: 'Create and manage trading playbooks and rule adherence' },
-  { id: '/backtester', title: 'Backtester', category: 'Backtest', path: '/backtester', description: 'Replay market history, place simulated trades, and analyze sessions' },
-  { id: '/personal/chats', title: 'Chats', category: 'Personal Space', path: '/personal/chats', description: 'Direct messages, channels and discussions' },
+  { id: '/utilities/chart', title: 'Chart', category: 'Markets', path: '/utilities/chart', description: 'Real-time market chart with technical analysis' },
+  { id: '/utilities/sessions', title: 'Sessions', category: 'Markets', path: '/utilities/sessions', description: 'View market trading hours and session times' },
+  { id: '/utilities/calendar', title: 'Economic Calendar', category: 'Markets', path: '/utilities/calendar', description: 'Economic releases and high-impact news' },
+  { id: '/utilities/macro', title: 'Currency & Macro', category: 'Markets', path: '/utilities/macro', description: 'Automated 8-currency relative strength & cross-asset Pearson correlations' },
+  { id: '/backtester', title: 'Backtester', category: 'Quant & Tools', path: '/backtester', description: 'Replay market history, place simulated trades, and analyze sessions' },
+  { id: '/journal/monte-carlo', title: 'Monte Carlo', category: 'Quant & Tools', path: '/journal/monte-carlo', description: 'Simulate 1,000+ trade sequences for Risk of Ruin, drawdowns and prop challenge odds' },
+  { id: '/utilities/gex', title: 'GEX Levels', category: 'Quant & Tools', path: '/utilities/gex', description: 'Gamma exposure levels and market maker positioning' },
+  { id: '/utilities/calculators', title: 'Calculators', category: 'Quant & Tools', path: '/utilities/calculators', description: 'Access all trading calculators and tools' },
+  { id: '/manage/accounts', title: 'Accounts', category: 'Workspace', path: '/manage/accounts', description: 'Manage trading accounts and balances' },
+  { id: '/manage/strategies', title: 'Playbooks & Strategies', category: 'Workspace', path: '/manage/strategies', description: 'Create and manage trading playbooks and rule adherence' },
+  { id: '/personal/chats', title: 'Chats', category: 'Workspace', path: '/personal/chats', description: 'Direct messages, channels and discussions' },
 ];
 
 function snippet(text, maxLen = 88) {

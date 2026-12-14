@@ -72,11 +72,11 @@ export function SidebarContent({
             />
           )
         )}
-      </nav>
 
-      <div className="px-2 pb-3 pt-1">
-        <PWAInstallButton compact={collapsed} />
-      </div>
+        <div className="mt-auto w-full pt-2">
+          <PWAInstallButton compact={collapsed} />
+        </div>
+      </nav>
     </div>
   );
 }
