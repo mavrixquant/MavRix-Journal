@@ -182,6 +182,8 @@ export default function AppLayout() {
               onAlertsClick={() => setAlertsModal({ open: true, symbol: '', threshold: null })}
               onQuickSizerClick={() => setQuickToolMode('sizer')}
               onCooldownClick={() => setQuickToolMode('cooldown')}
+              activeQuickTool={quickToolMode}
+              alertsOpen={alertsModal.open}
               onLogout={handleLogout}
             />
 

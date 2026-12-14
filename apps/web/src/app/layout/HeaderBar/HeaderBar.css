@@ -350,6 +350,67 @@
 }
 
 
+.hb-desk-dock {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 3px;
+  margin-right: 4px;
+  border-radius: 10px;
+  border: 1px solid rgba(255, 255, 255, 0.085);
+  background: rgba(255, 255, 255, 0.025);
+  flex-shrink: 0;
+}
+
+.hb-dock-btn {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 30px;
+  height: 30px;
+  padding: 0;
+  border-radius: 7px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--ink-2);
+  cursor: pointer;
+  outline: none;
+  flex-shrink: 0;
+  transition: color .15s var(--ease-out), background-color .15s var(--ease-out), border-color .15s ease;
+}
+
+.hb-dock-btn:hover {
+  color: var(--ink-1);
+  background: rgba(255, 255, 255, 0.06);
+}
+
+.hb-dock-btn.is-sizer:hover,
+.hb-dock-btn.is-sizer.is-open {
+  color: var(--accent, #E4B45A);
+  background: color-mix(in srgb, var(--accent, #E4B45A) 13%, transparent);
+  border-color: color-mix(in srgb, var(--accent, #E4B45A) 32%, transparent);
+}
+
+.hb-dock-btn.is-cooldown:hover,
+.hb-dock-btn.is-cooldown.is-open {
+  color: #4DA6FF;
+  background: rgba(77, 166, 255, 0.13);
+  border-color: rgba(77, 166, 255, 0.34);
+}
+
+.hb-dock-btn.is-alerts:hover,
+.hb-dock-btn.is-alerts.is-open {
+  color: #18D49E;
+  background: rgba(24, 212, 158, 0.13);
+  border-color: rgba(24, 212, 158, 0.34);
+}
+
+.hb-dock-btn:focus-visible {
+  border-color: color-mix(in srgb, var(--accent) 55%, transparent);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent) 18%, transparent);
+}
+
 .hb-divider {
   display: inline-block;
   width: 1px;
@@ -867,6 +928,7 @@
 :root[data-motion="reduced"] .hb-account-trigger,
 :root[data-motion="reduced"] .hb-account-chevron,
 :root[data-motion="reduced"] .hb-icon-btn,
+:root[data-motion="reduced"] .hb-dock-btn,
 :root[data-motion="reduced"] .hb-icon-btn svg,
 :root[data-motion="reduced"] .hb-user-pill,
 :root[data-motion="reduced"] .gs-trigger,
@@ -882,6 +944,7 @@
   :root:not([data-reduce-motion="off"]) .hb-account-trigger,
   :root:not([data-reduce-motion="off"]) .hb-account-chevron,
   :root:not([data-reduce-motion="off"]) .hb-icon-btn,
+  :root:not([data-reduce-motion="off"]) .hb-dock-btn,
   :root:not([data-reduce-motion="off"]) .hb-icon-btn svg,
   :root:not([data-reduce-motion="off"]) .hb-user-pill { transition: none !important; }
   :root:not([data-reduce-motion="off"]) .hb-tip,
@@ -973,6 +1036,15 @@
   width: 30px;
   height: 30px;
   border-radius: 7px;
+}
+:root[data-density="compact"] .hb-desk-dock {
+  padding: 2px;
+  border-radius: 8px;
+}
+:root[data-density="compact"] .hb-dock-btn {
+  width: 26px;
+  height: 26px;
+  border-radius: 6px;
 }
 :root[data-density="compact"] .hb-user-pill {
   height: 32px;

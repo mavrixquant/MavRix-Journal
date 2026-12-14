@@ -7,9 +7,9 @@ import {
   Bug,
   Shield,
   Bell,
-  BellRing,
+  Radar,
   Calculator,
-  Wind,
+  Timer,
 } from 'lucide-react';
 
 import { useAuth } from '@/app/providers/AuthProvider';
@@ -67,6 +67,8 @@ export default function HeaderBar({
   onAlertsClick,
   onQuickSizerClick,
   onCooldownClick,
+  activeQuickTool = null,
+  alertsOpen = false,
   onLogout,
 }) {
   const { dispatch } = useAppContext();
@@ -188,28 +190,50 @@ export default function HeaderBar({
           </HBTooltip>
         )}
 
-        {onQuickSizerClick && (
-          <IconButton
-            icon={<Calculator size={16} />}
-            label="Quick Position Sizer (Alt+S)"
-            onClick={onQuickSizerClick}
-          />
-        )}
+        {(onQuickSizerClick || onCooldownClick || onAlertsClick) && (
+          <div className="hb-desk-dock" role="group" aria-label="Trader quick desk tools">
+            {onQuickSizerClick && (
+              <HBTooltip label="Quick Position Sizer (Alt+S)">
+                <button
+                  type="button"
+                  onClick={onQuickSizerClick}
+                  aria-label="Quick Position Sizer (Alt+S)"
+                  aria-pressed={activeQuickTool === 'sizer'}
+                  className={`hb-dock-btn is-sizer${activeQuickTool === 'sizer' ? ' is-open' : ''}`}
+                >
+                  <Calculator size={15} />
+                </button>
+              </HBTooltip>
+            )}
 
-        {onCooldownClick && (
-          <IconButton
-            icon={<Wind size={16} />}
-            label="Cool-Down Reset Timer (Alt+T)"
-            onClick={onCooldownClick}
-          />
-        )}
+            {onCooldownClick && (
+              <HBTooltip label="Cool-Down Reset Timer (Alt+T)">
+                <button
+                  type="button"
+                  onClick={onCooldownClick}
+                  aria-label="Cool-Down Reset Timer (Alt+T)"
+                  aria-pressed={activeQuickTool === 'cooldown'}
+                  className={`hb-dock-btn is-cooldown${activeQuickTool === 'cooldown' ? ' is-open' : ''}`}
+                >
+                  <Timer size={15} />
+                </button>
+              </HBTooltip>
+            )}
 
-        {onAlertsClick && (
-          <IconButton
-            icon={<BellRing size={16} />}
-            label="Price & Indicator Alerts"
-            onClick={onAlertsClick}
-          />
+            {onAlertsClick && (
+              <HBTooltip label="Price & Indicator Alerts">
+                <button
+                  type="button"
+                  onClick={onAlertsClick}
+                  aria-label="Price & Indicator Alerts"
+                  aria-pressed={alertsOpen}
+                  className={`hb-dock-btn is-alerts${alertsOpen ? ' is-open' : ''}`}
+                >
+                  <Radar size={15} />
+                </button>
+              </HBTooltip>
+            )}
+          </div>
         )}
 
         <IconButton

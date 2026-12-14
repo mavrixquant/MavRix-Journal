@@ -2,7 +2,11 @@
 @import "./tokens.css";
 
 @layer base {
-  *, *::before, *::after { box-sizing: border-box; }
+  *, *::before, *::after {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+  }
 
   html, body {
     margin: 0;
@@ -47,12 +51,6 @@
     --mono: var(--font-mono);
     --sans: var(--font-sans);
     --disp: var(--font-display);
-}
-
-*, *::before, *::after {
-    box-sizing: border-box;
-    margin: 0;
-    padding: 0;
 }
 
 html, body {
