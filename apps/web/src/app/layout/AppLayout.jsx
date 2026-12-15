@@ -23,6 +23,7 @@ import { usePageAccess } from '@/app/providers/usePageAccess';
 import TraderQuickToolsModal from '@/shared/components/TraderQuickToolsModal';
 import AlertsCenterModal from '@/features/alerts/AlertsCenterModal';
 import OfflineIndicator from '@/shared/components/OfflineIndicator';
+import MaveOverlay from '@/features/mave/MaveOverlay';
 
 const STORAGE_KEY = 'mavrix:sidebar:collapsed';
 const LAST_PATH_KEY = 'mavrix:lastPath';
@@ -139,6 +140,38 @@ export default function AppLayout() {
     await logout();
   };
 
+  const handleMaveOpenModal = (tool, args = {}) => {
+    switch (tool) {
+      case 'quick_sizer':
+        setQuickToolMode('sizer');
+        break;
+      case 'cooldown_timer':
+        setQuickToolMode('cooldown');
+        break;
+      case 'alerts_center':
+        setAlertsModal({
+          open: true,
+          symbol: args.symbol || '',
+          threshold: args.threshold ?? null,
+        });
+        break;
+      case 'notifications':
+        openNotifications();
+        break;
+      case 'settings':
+        openSettings(args.settingsTab || 'account');
+        break;
+      case 'global_search':
+        window.dispatchEvent(new CustomEvent('mavrix:open-global-search'));
+        break;
+      case 'bug_report':
+        openBugReport();
+        break;
+      default:
+        break;
+    }
+  };
+
   return (
     <TooltipProvider delayDuration={250}>
       <SettingsModalProvider
@@ -190,6 +223,7 @@ export default function AppLayout() {
               onCooldownClick={() => setQuickToolMode('cooldown')}
               activeQuickTool={quickToolMode}
               alertsOpen={alertsModal.open}
+              onMaveClick={() => window.dispatchEvent(new CustomEvent('mavrix:toggle-mave'))}
               onLogout={handleLogout}
             />
 
@@ -283,6 +317,8 @@ export default function AppLayout() {
           <OfflineIndicator />
 
           <ChangelogModal />
+
+          <MaveOverlay onOpenModal={handleMaveOpenModal} />
         </PageHeaderProvider>
       </SettingsModalProvider>
     </TooltipProvider>

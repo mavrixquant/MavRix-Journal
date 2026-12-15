@@ -47,7 +47,7 @@ export default defineConfig({
         maximumFileSizeToCacheInBytes: 5 * 1024 * 1024,
         runtimeCaching: [
           {
-            urlPattern: ({ url }) => url.pathname.startsWith('/api/'),
+            urlPattern: ({ url }) => url.pathname.startsWith('/api/') || url.pathname.startsWith('/nvidia-nim/'),
             handler: 'NetworkOnly',
           },
           {
@@ -104,6 +104,22 @@ export default defineConfig({
     allowedHosts: true,
     hmr: {
       overlay: false,
+    },
+    proxy: {
+      '/nvidia-nim': {
+        target: 'https://integrate.api.nvidia.com',
+        changeOrigin: true,
+        rewrite: (path) => path.replace(/^\/nvidia-nim/, ''),
+      },
+    },
+  },
+  preview: {
+    proxy: {
+      '/nvidia-nim': {
+        target: 'https://integrate.api.nvidia.com',
+        changeOrigin: true,
+        rewrite: (path) => path.replace(/^\/nvidia-nim/, ''),
+      },
     },
   },
 })

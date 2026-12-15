@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { ensureFreshAccessToken, apiJson } from './client';
+import { isOfflinePreviewActive } from './offlinePreviewBridge';
 import { setTypingState } from '@/shared/chat/chatStream';
 import { toast } from 'sonner';
 
@@ -112,7 +113,7 @@ export function useSSEBridge({ enabled = true, currentUserId = null } = {}) {
   }, [currentUserId]);
 
   useEffect(() => {
-    if (!enabled) return undefined;
+    if (!enabled || isOfflinePreviewActive()) return undefined;
 
     let cancelled = false;
 

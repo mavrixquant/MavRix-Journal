@@ -1,3 +1,8 @@
+import {
+  handleOfflinePreviewFetch,
+  isOfflinePreviewActive,
+} from './offlinePreviewBridge';
+
 export const API_BASE_URL = import.meta.env.VITE_API_URL || 'http://localhost:4000';
 const BASE_URL = API_BASE_URL;
 const REFRESH_TIMEOUT_MS = 10_000;
@@ -51,6 +56,14 @@ async function doRefresh() {
     const timeout = setTimeout(() => controller.abort(), REFRESH_TIMEOUT_MS);
 
     try {
+      if (isOfflinePreviewActive()) {
+        const previewRes = await handleOfflinePreviewFetch('/api/auth/refresh', { method: 'POST' });
+        if (previewRes) {
+          const previewData = await previewRes.json();
+          accessToken = previewData.accessToken ?? null;
+          return previewData;
+        }
+      }
       const res = await fetch(`${BASE_URL}/api/auth/refresh`, {
         method: 'POST',
         credentials: 'include',
@@ -77,6 +90,11 @@ async function doRefresh() {
 }
 
 export async function apiFetch(path, options = {}, allowRetry = true) {
+  if (isOfflinePreviewActive()) {
+    const previewRes = await handleOfflinePreviewFetch(path, options);
+    if (previewRes) return previewRes;
+  }
+
   const headers = { ...(options.headers || {}) };
   if (accessToken) headers.Authorization = `Bearer ${accessToken}`;
   if (options.body && !headers['Content-Type']) {

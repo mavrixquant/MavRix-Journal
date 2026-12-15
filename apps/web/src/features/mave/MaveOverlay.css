@@ -1,0 +1,1381 @@
+/* ============================================================================
+   Mave AI HUD Overlay — Institutional Jarvis Interface for MavRix Journal
+   ============================================================================ */
+
+.mave-launcher {
+  position: fixed;
+  right: 22px;
+  bottom: 22px;
+  z-index: 65;
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  padding: 6px 15px 6px 7px;
+  border-radius: 14px;
+  border: 1px solid color-mix(in srgb, var(--accent, #E4B45A) 32%, rgba(255, 255, 255, 0.1));
+  background: linear-gradient(135deg, rgba(16, 19, 27, 0.95), rgba(9, 11, 16, 0.97));
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
+  box-shadow:
+    0 18px 40px -12px rgba(0, 0, 0, 0.85),
+    0 0 0 1px rgba(255, 255, 255, 0.04),
+    inset 0 1px 0 rgba(255, 255, 255, 0.06);
+  color: #F2F4F8;
+  cursor: pointer;
+  transition: transform 0.18s cubic-bezier(0.16, 1, 0.3, 1), border-color 0.18s ease;
+}
+
+.mave-launcher:hover {
+  transform: translateY(-2px);
+  border-color: color-mix(in srgb, var(--accent, #E4B45A) 62%, rgba(255, 255, 255, 0.16));
+}
+
+.mave-launcher:focus-visible,
+.mave-panel button:focus-visible,
+.mave-panel input:focus-visible,
+.mave-panel select:focus-visible,
+.mave-panel textarea:focus-visible,
+.mave-orb-dock button:focus-visible {
+  outline: 2px solid color-mix(in srgb, var(--accent, #E4B45A) 85%, #FFFFFF);
+  outline-offset: 2px;
+}
+
+.mave-launcher-meta {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  line-height: 1.2;
+}
+
+.mave-launcher-title {
+  font-family: var(--font-display, 'Outfit', sans-serif);
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  color: #F2F4F8;
+  white-space: nowrap;
+}
+
+.mave-launcher-sub {
+  font-family: var(--font-mono, 'JetBrains Mono', monospace);
+  font-size: 10px;
+  color: #96A0B2;
+  letter-spacing: 0.01em;
+  white-space: nowrap;
+}
+
+@media (max-width: 1023px) {
+  .mave-launcher {
+    right: 14px;
+    bottom: 72px;
+  }
+}
+
+/* Compact Floating Orb Mode */
+.mave-orb-dock {
+  position: fixed;
+  right: 22px;
+  bottom: 22px;
+  z-index: 70;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  width: 210px;
+  padding: 16px 16px 14px;
+  border-radius: 18px;
+  border: 1px solid color-mix(in srgb, var(--accent, #E4B45A) 34%, rgba(255, 255, 255, 0.1));
+  background: linear-gradient(180deg, rgba(16, 19, 27, 0.95), rgba(8, 10, 14, 0.97));
+  backdrop-filter: blur(22px);
+  -webkit-backdrop-filter: blur(22px);
+  box-shadow: 0 24px 60px -16px rgba(0, 0, 0, 0.92);
+}
+
+@media (max-width: 1023px) {
+  .mave-orb-dock {
+    right: 12px;
+    bottom: 72px;
+  }
+}
+
+.mave-orb-status {
+  font-family: var(--font-mono, monospace);
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--accent, #E4B45A);
+  text-align: center;
+}
+
+.mave-orb-provider {
+  font-family: var(--font-mono, monospace);
+  font-size: 10px;
+  color: #8E97A8;
+  text-align: center;
+}
+
+.mave-orb-transcript {
+  width: 100%;
+  font-size: 11.5px;
+  color: #D7DCE6;
+  text-align: center;
+  line-height: 1.4;
+  max-height: 50px;
+  overflow: hidden;
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+}
+
+.mave-orb-actions {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  width: 100%;
+  margin-top: 2px;
+}
+
+/* Theater backdrop */
+.mave-theater-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 68;
+  background: rgba(5, 6, 9, 0.72);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  animation: maveFadeIn 0.18s ease-out;
+}
+
+/* Main Overlay Shell (Drawer & Theater) */
+.mave-panel {
+  position: fixed;
+  z-index: 70;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  border: 1px solid rgba(255, 255, 255, 0.095);
+  background: linear-gradient(180deg, rgba(16, 19, 26, 0.97) 0%, rgba(9, 11, 15, 0.98) 100%);
+  backdrop-filter: blur(24px);
+  -webkit-backdrop-filter: blur(24px);
+  color: #F2F4F8;
+  font-family: var(--font-sans, 'Plus Jakarta Sans', sans-serif);
+  box-shadow:
+    0 30px 90px -24px rgba(0, 0, 0, 0.95),
+    0 0 0 1px color-mix(in srgb, var(--accent, #E4B45A) 10%, transparent),
+    inset 0 1px 0 rgba(255, 255, 255, 0.06);
+}
+
+.mave-panel.is-drawer {
+  top: 14px;
+  right: 14px;
+  bottom: 14px;
+  width: min(490px, calc(100vw - 28px));
+  border-radius: 18px;
+  animation: maveDrawerIn 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.mave-panel.is-theater {
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  width: min(900px, calc(100vw - 32px));
+  height: min(86vh, 790px);
+  border-radius: 20px;
+  animation: maveTheaterIn 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+@media (max-width: 640px) {
+  .mave-panel.is-drawer,
+  .mave-panel.is-theater {
+    top: 8px;
+    left: 8px;
+    right: 8px;
+    bottom: 68px;
+    width: auto;
+    height: auto;
+    transform: none;
+    border-radius: 16px;
+  }
+}
+
+@keyframes maveFadeIn {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+@keyframes maveDrawerIn {
+  from { opacity: 0; transform: translateX(16px); }
+  to { opacity: 1; transform: translateX(0); }
+}
+
+@keyframes maveTheaterIn {
+  from { opacity: 0; transform: translate(-50%, -48%) scale(0.985); }
+  to { opacity: 1; transform: translate(-50%, -50%) scale(1); }
+}
+
+/* Header */
+.mave-hud-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 13px 16px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+  background: rgba(255, 255, 255, 0.015);
+  flex-shrink: 0;
+}
+
+.mave-hud-brand {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  min-width: 0;
+}
+
+.mave-hud-titles {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.mave-hud-name-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.mave-hud-name {
+  margin: 0;
+  font-family: var(--font-display, 'Outfit', sans-serif);
+  font-size: 15.5px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  color: #F2F4F8;
+  white-space: nowrap;
+}
+
+.mave-hud-state {
+  font-family: var(--font-mono, monospace);
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.07em;
+  text-transform: uppercase;
+  color: var(--accent, #E4B45A);
+  white-space: nowrap;
+}
+
+.mave-hud-state.is-listening { color: #2ED8E6; }
+.mave-hud-state.is-thinking { color: #B388FF; }
+.mave-hud-state.is-acting { color: #18D49E; }
+.mave-hud-state.is-error { color: #F45866; }
+
+.mave-hud-context {
+  font-family: var(--font-mono, monospace);
+  font-size: 10.5px;
+  color: #9098A9;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.mave-hud-controls {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex-shrink: 0;
+}
+
+.mave-icon-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 8px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: #949DB0;
+  cursor: pointer;
+  transition: color 0.15s ease, background-color 0.15s ease, border-color 0.15s ease;
+}
+
+.mave-icon-btn:hover {
+  color: #F2F4F8;
+  background: rgba(255, 255, 255, 0.06);
+}
+
+.mave-icon-btn.is-active {
+  color: var(--accent, #E4B45A);
+  background: color-mix(in srgb, var(--accent, #E4B45A) 13%, transparent);
+  border-color: color-mix(in srgb, var(--accent, #E4B45A) 32%, transparent);
+}
+
+/* Sub-toolbar (Context Ribbon + Mode / Setup Tabs) */
+.mave-subbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 9px 16px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+  background: rgba(7, 8, 11, 0.48);
+  flex-shrink: 0;
+}
+
+.mave-desk-summary {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  font-family: var(--font-mono, monospace);
+  font-size: 11px;
+  color: #9098A9;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.mave-desk-summary strong {
+  color: #F2F4F8;
+  font-weight: 600;
+}
+
+.mave-desk-summary .is-win { color: #18D49E; }
+.mave-desk-summary .is-loss { color: #F45866; }
+
+.mave-tab-switch {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 3px;
+  border-radius: 9px;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  background: rgba(255, 255, 255, 0.025);
+  flex-shrink: 0;
+}
+
+.mave-tab-switch button {
+  padding: 5px 11px;
+  border-radius: 6px;
+  border: none;
+  background: transparent;
+  color: #9098A9;
+  font-size: 11.5px;
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: color 0.14s ease, background-color 0.14s ease;
+}
+
+.mave-tab-switch button:hover {
+  color: #E7EBF3;
+}
+
+.mave-tab-switch button.is-active {
+  background: color-mix(in srgb, var(--accent, #E4B45A) 17%, transparent);
+  color: #F2F4F8;
+}
+
+/* Theater Split Stage */
+.mave-theater-hero {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  padding: 16px 18px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+  background: radial-gradient(circle at 12% 50%, color-mix(in srgb, var(--accent, #E4B45A) 8%, transparent), transparent 60%);
+  flex-shrink: 0;
+}
+
+.mave-theater-brief {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.mave-theater-kpis {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 10px;
+}
+
+@media (max-width: 640px) {
+  .mave-theater-hero {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+  .mave-theater-kpis {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    width: 100%;
+  }
+}
+
+.mave-kpi-cell {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  padding: 9px 11px;
+  border-radius: 10px;
+  border: 1px solid rgba(255, 255, 255, 0.07);
+  background: rgba(255, 255, 255, 0.025);
+}
+
+.mave-kpi-label {
+  font-family: var(--font-mono, monospace);
+  font-size: 9.5px;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: #828B9E;
+}
+
+.mave-kpi-val {
+  font-family: var(--font-mono, monospace);
+  font-size: 13.5px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  color: #F2F4F8;
+}
+
+.mave-kpi-val.is-win { color: #18D49E; }
+.mave-kpi-val.is-loss { color: #F45866; }
+
+/* Body Scroll */
+.mave-body {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.mave-body::-webkit-scrollbar { width: 6px; }
+.mave-body::-webkit-scrollbar-thumb {
+  background: rgba(255, 255, 255, 0.09);
+  border-radius: 99px;
+}
+
+/* Onboarding Banner when Key Missing */
+.mave-key-notice {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 16px;
+  border-radius: 12px;
+  border: 1px solid color-mix(in srgb, var(--accent, #E4B45A) 28%, rgba(255, 255, 255, 0.08));
+  background: color-mix(in srgb, var(--accent, #E4B45A) 7%, rgba(16, 18, 24, 0.92));
+}
+
+.mave-key-notice h4 {
+  margin: 0;
+  font-family: var(--font-display, 'Outfit', sans-serif);
+  font-size: 14.5px;
+  font-weight: 700;
+  color: #F2F4F8;
+}
+
+.mave-key-notice p {
+  margin: 0;
+  font-size: 12.5px;
+  line-height: 1.55;
+  color: #B4BCCB;
+}
+
+.mave-key-notice-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+/* Empty State Quick Prompts */
+.mave-quick-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.mave-quick-chip {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+  padding: 12px 13px;
+  border-radius: 11px;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  background: rgba(255, 255, 255, 0.025);
+  color: #E7EBF3;
+  text-align: left;
+  cursor: pointer;
+  transition: border-color 0.15s ease, background-color 0.15s ease;
+}
+
+.mave-quick-chip:hover {
+  border-color: color-mix(in srgb, var(--accent, #E4B45A) 45%, transparent);
+  background: rgba(255, 255, 255, 0.05);
+}
+
+.mave-quick-chip-title {
+  font-size: 12.5px;
+  font-weight: 600;
+  color: #F2F4F8;
+}
+
+.mave-quick-chip-sub {
+  font-size: 11.5px;
+  color: #8E97A8;
+  line-height: 1.4;
+}
+
+/* Messages */
+.mave-msg {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  max-width: 92%;
+}
+
+.mave-msg.is-user {
+  align-self: flex-end;
+  align-items: flex-end;
+}
+
+.mave-msg.is-assistant {
+  align-self: flex-start;
+  align-items: flex-start;
+}
+
+.mave-msg-meta {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-family: var(--font-mono, monospace);
+  font-size: 10.5px;
+  color: #828B9E;
+}
+
+.mave-msg-route {
+  color: #96A0B2;
+  max-width: 240px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.mave-speak-msg-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  border-radius: 6px;
+  border: none;
+  background: transparent;
+  color: #8E97A8;
+  cursor: pointer;
+}
+
+.mave-speak-msg-btn:hover {
+  color: #F2F4F8;
+  background: rgba(255, 255, 255, 0.08);
+}
+
+.mave-bubble {
+  padding: 11px 14px;
+  border-radius: 13px;
+  font-size: 13px;
+  line-height: 1.58;
+  color: #E8ECF4;
+  word-break: break-word;
+}
+
+.mave-msg.is-user .mave-bubble {
+  background: color-mix(in srgb, var(--accent, #E4B45A) 14%, #151923);
+  border: 1px solid color-mix(in srgb, var(--accent, #E4B45A) 30%, transparent);
+  border-bottom-right-radius: 4px;
+}
+
+.mave-msg.is-assistant .mave-bubble {
+  background: rgba(255, 255, 255, 0.032);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-bottom-left-radius: 4px;
+}
+
+.mave-bubble p {
+  margin: 0 0 7px;
+}
+
+.mave-bubble p:last-child {
+  margin-bottom: 0;
+}
+
+.mave-msg-heading {
+  margin: 4px 0 6px;
+  font-family: var(--font-display, 'Outfit', sans-serif);
+  font-size: 13.5px;
+  font-weight: 700;
+  color: #F2F4F8;
+}
+
+.mave-bubble ul,
+.mave-bubble ol {
+  margin: 4px 0 8px 18px;
+  padding: 0;
+}
+
+.mave-bubble li {
+  margin-bottom: 4px;
+}
+
+.mave-bubble code {
+  font-family: var(--font-mono, monospace);
+  font-size: 11.5px;
+  padding: 1px 5px;
+  border-radius: 4px;
+  background: rgba(255, 255, 255, 0.08);
+  color: #F6DA98;
+}
+
+/* Tool execution summary lines */
+.mave-actions-list {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  width: 100%;
+}
+
+.mave-action-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 10px;
+  border-radius: 8px;
+  border: 1px solid rgba(24, 212, 158, 0.25);
+  background: rgba(24, 212, 158, 0.075);
+  font-family: var(--font-mono, monospace);
+  font-size: 11px;
+  color: #C7F5E6;
+}
+
+.mave-action-item.is-err {
+  border-color: rgba(244, 88, 102, 0.32);
+  background: rgba(244, 88, 102, 0.085);
+  color: #FFC5CC;
+}
+
+/* Destructive confirmation card */
+.mave-confirm-card {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 14px;
+  border-radius: 12px;
+  border: 1px solid rgba(244, 88, 102, 0.36);
+  background: rgba(244, 88, 102, 0.09);
+}
+
+.mave-confirm-card p {
+  margin: 0;
+  font-size: 12.5px;
+  line-height: 1.5;
+  color: #FFE4E7;
+}
+
+.mave-confirm-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+/* Live transcript ribbon */
+.mave-transcript-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 16px;
+  border-top: 1px solid rgba(46, 216, 230, 0.24);
+  background: rgba(46, 216, 230, 0.075);
+  font-size: 12px;
+  color: #BFF8FC;
+  flex-shrink: 0;
+}
+
+/* Composer */
+.mave-composer {
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+  padding: 12px 16px 13px;
+  border-top: 1px solid rgba(255, 255, 255, 0.08);
+  background: rgba(11, 13, 18, 0.92);
+  flex-shrink: 0;
+}
+
+.mave-composer-box {
+  display: flex;
+  align-items: flex-end;
+  gap: 8px;
+  padding: 8px 9px 8px 13px;
+  border-radius: 12px;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  background: rgba(255, 255, 255, 0.03);
+  transition: border-color 0.16s ease;
+}
+
+.mave-composer-box:focus-within {
+  border-color: color-mix(in srgb, var(--accent, #E4B45A) 56%, transparent);
+}
+
+.mave-textarea {
+  flex: 1;
+  min-width: 0;
+  max-height: 112px;
+  resize: none;
+  border: none;
+  outline: none;
+  background: transparent;
+  color: #F2F4F8;
+  font-family: inherit;
+  font-size: 13px;
+  line-height: 1.48;
+  padding: 5px 0;
+}
+
+.mave-textarea::placeholder {
+  color: #747D90;
+}
+
+.mave-mic-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 9px;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  background: rgba(255, 255, 255, 0.04);
+  color: #B4BCCB;
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: all 0.15s ease;
+}
+
+.mave-mic-btn:hover {
+  color: #F2F4F8;
+  border-color: rgba(46, 216, 230, 0.48);
+}
+
+.mave-mic-btn.is-listening {
+  color: #07080B;
+  background: #2ED8E6;
+  border-color: #2ED8E6;
+}
+
+.mave-send-btn,
+.mave-stop-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  height: 36px;
+  padding: 0 14px;
+  border-radius: 9px;
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+  flex-shrink: 0;
+  white-space: nowrap;
+}
+
+.mave-send-btn {
+  border: none;
+  background: var(--accent, #E4B45A);
+  color: #090A0D;
+  transition: opacity 0.15s ease, transform 0.15s ease;
+}
+
+.mave-send-btn:disabled {
+  opacity: 0.42;
+  cursor: not-allowed;
+}
+
+.mave-composer-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-family: var(--font-mono, monospace);
+  font-size: 10.5px;
+  color: #828B9E;
+}
+
+.mave-foot-left {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.mave-foot-meta {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.mave-foot-configure-btn {
+  border: none;
+  background: transparent;
+  color: #98A2B3;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font: inherit;
+  padding: 3px 4px;
+  border-radius: 6px;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.mave-foot-configure-btn:hover {
+  color: #F2F4F8;
+  background: rgba(255, 255, 255, 0.06);
+}
+
+/* Setup Guide Styles */
+.mave-setup-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.mave-setup-section {
+  display: flex;
+  flex-direction: column;
+  gap: 13px;
+  padding: 16px;
+  border-radius: 12px;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  background: rgba(255, 255, 255, 0.02);
+}
+
+.mave-setup-divider {
+  height: 1px;
+  background: rgba(255, 255, 255, 0.07);
+}
+
+.mave-setup-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.mave-setup-title {
+  margin: 0;
+  font-family: var(--font-display, 'Outfit', sans-serif);
+  font-size: 14px;
+  font-weight: 700;
+  color: #F2F4F8;
+}
+
+.mave-setup-sub {
+  margin: 3px 0 0;
+  font-size: 12px;
+  line-height: 1.5;
+  color: #939CAD;
+}
+
+.mave-accent-icon {
+  color: var(--accent, #E4B45A);
+  flex-shrink: 0;
+  margin-top: 2px;
+}
+
+.mave-guide-steps {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  font-size: 12px;
+  line-height: 1.5;
+  color: #CCD2DF;
+}
+
+.mave-guide-steps li {
+  display: flex;
+  align-items: flex-start;
+  gap: 9px;
+}
+
+.mave-guide-steps a {
+  color: var(--accent, #E4B45A);
+  text-decoration: underline;
+}
+
+.mave-guide-steps code {
+  font-family: var(--font-mono, monospace);
+  font-size: 11px;
+  padding: 1px 5px;
+  border-radius: 4px;
+  background: rgba(255, 255, 255, 0.08);
+  color: #F6DA98;
+}
+
+.mave-step-num {
+  font-family: var(--font-mono, monospace);
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--accent, #E4B45A);
+  padding-top: 1px;
+  flex-shrink: 0;
+}
+
+.mave-key-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.mave-key-input-wrap {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+}
+
+.mave-key-icon {
+  position: absolute;
+  left: 11px;
+  color: #828B9E;
+  pointer-events: none;
+}
+
+.mave-input,
+.mave-select {
+  width: 100%;
+  height: 38px;
+  padding: 0 11px;
+  border-radius: 9px;
+  border: 1px solid rgba(255, 255, 255, 0.11);
+  background: rgba(7, 8, 11, 0.78);
+  color: #F2F4F8;
+  font-family: var(--font-mono, monospace);
+  font-size: 12px;
+  outline: none;
+}
+
+.mave-key-input-wrap .mave-input {
+  padding-left: 33px;
+  padding-right: 36px;
+}
+
+.mave-input:focus,
+.mave-select:focus {
+  border-color: color-mix(in srgb, var(--accent, #E4B45A) 58%, transparent);
+}
+
+.mave-icon-inline {
+  position: absolute;
+  right: 8px;
+  border: none;
+  background: transparent;
+  color: #8E97A8;
+  cursor: pointer;
+  display: inline-flex;
+  padding: 5px;
+  border-radius: 6px;
+}
+
+.mave-icon-inline:hover {
+  color: #F2F4F8;
+}
+
+.mave-clear-key-btn {
+  width: 38px;
+  height: 38px;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  background: rgba(255, 255, 255, 0.03);
+  flex-shrink: 0;
+}
+
+.mave-clear-key-btn:hover {
+  color: #FFC5CC;
+  border-color: rgba(244, 88, 102, 0.4);
+  background: rgba(244, 88, 102, 0.1);
+}
+
+.mave-auto-note {
+  margin: 0;
+  font-size: 11.5px;
+  line-height: 1.45;
+  color: #8E97A8;
+}
+
+.mave-btn-primary,
+.mave-btn-ghost,
+.mave-link-btn,
+.mave-btn-danger {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  height: 38px;
+  padding: 0 14px;
+  border-radius: 9px;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+  text-decoration: none;
+  flex-shrink: 0;
+  transition: border-color 0.15s ease, background-color 0.15s ease, opacity 0.15s ease;
+}
+
+.mave-btn-primary {
+  border: none;
+  background: var(--accent, #E4B45A);
+  color: #090A0D;
+  font-weight: 700;
+}
+
+.mave-btn-primary:hover:not(:disabled) {
+  filter: brightness(1.06);
+}
+
+.mave-btn-primary:disabled {
+  opacity: 0.65;
+  cursor: wait;
+}
+
+.mave-btn-ghost,
+.mave-link-btn {
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  background: rgba(255, 255, 255, 0.035);
+  color: #E6EAF2;
+}
+
+.mave-btn-ghost:hover,
+.mave-link-btn:hover {
+  border-color: color-mix(in srgb, var(--accent, #E4B45A) 48%, transparent);
+  background: rgba(255, 255, 255, 0.06);
+}
+
+.mave-btn-danger {
+  border: 1px solid rgba(244, 88, 102, 0.45);
+  background: rgba(244, 88, 102, 0.18);
+  color: #FFE4E7;
+}
+
+.mave-status-banner {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  font-size: 12px;
+  line-height: 1.45;
+}
+
+.mave-banner-icon {
+  flex-shrink: 0;
+}
+
+.mave-status-banner.is-ok {
+  border: 1px solid rgba(24, 212, 158, 0.3);
+  background: rgba(24, 212, 158, 0.09);
+  color: #B4F8E2;
+}
+
+.mave-status-banner.is-err {
+  border: 1px solid rgba(244, 88, 102, 0.35);
+  background: rgba(244, 88, 102, 0.1);
+  color: #FFC5CC;
+}
+
+.mave-error-box {
+  flex-direction: column;
+  align-items: stretch;
+  gap: 8px;
+}
+
+.mave-error-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+}
+
+.mave-error-row .mave-banner-icon {
+  margin-top: 2px;
+}
+
+.mave-error-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.mave-mini-action {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 5px 10px;
+  border-radius: 7px;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  background: rgba(0, 0, 0, 0.25);
+  color: #F2F4F8;
+  font-size: 11px;
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.mave-mini-action:hover {
+  border-color: rgba(255, 255, 255, 0.32);
+  background: rgba(255, 255, 255, 0.08);
+}
+
+.mave-inline-provider-select {
+  height: 26px;
+  padding: 0 8px;
+  border-radius: 6px;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  background: rgba(255, 255, 255, 0.045);
+  color: #E8ECF4;
+  font-family: var(--font-mono, monospace);
+  font-size: 10.5px;
+  outline: none;
+  cursor: pointer;
+}
+
+.mave-inline-provider-select:focus {
+  border-color: color-mix(in srgb, var(--accent, #E4B45A) 58%, transparent);
+}
+
+.mave-inline-provider-select option {
+  background: #10131A;
+  color: #F2F4F8;
+}
+
+/* Provider Selection Cards */
+.mave-provider-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.mave-provider-card {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 10px 11px;
+  border-radius: 10px;
+  border: 1px solid rgba(255, 255, 255, 0.09);
+  background: rgba(255, 255, 255, 0.025);
+  text-align: left;
+  cursor: pointer;
+  transition: border-color 0.15s ease, background-color 0.15s ease;
+}
+
+.mave-provider-card:hover {
+  border-color: color-mix(in srgb, var(--accent, #E4B45A) 45%, rgba(255, 255, 255, 0.16));
+  background: rgba(255, 255, 255, 0.045);
+}
+
+.mave-provider-card.is-active {
+  border-color: color-mix(in srgb, var(--accent, #E4B45A) 68%, transparent);
+  background: color-mix(in srgb, var(--accent, #E4B45A) 12%, rgba(255, 255, 255, 0.02));
+}
+
+.mave-provider-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+
+.mave-provider-name {
+  font-size: 12px;
+  font-weight: 700;
+  color: #F2F4F8;
+  white-space: nowrap;
+}
+
+.mave-provider-state {
+  font-family: var(--font-mono, monospace);
+  font-size: 9.5px;
+  color: #848D9F;
+  white-space: nowrap;
+}
+
+.mave-provider-state.is-ready {
+  color: #18D49E;
+}
+
+.mave-provider-sub {
+  font-family: var(--font-mono, monospace);
+  font-size: 10px;
+  color: #8E97A8;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+@media (max-width: 480px) {
+  .mave-provider-grid,
+  .mave-quick-grid {
+    grid-template-columns: 1fr;
+  }
+  .mave-key-row {
+    flex-wrap: wrap;
+  }
+}
+
+/* Segmented Controls & Switches */
+.mave-segmented-full {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 4px;
+  padding: 4px;
+  border-radius: 10px;
+  border: 1px solid rgba(255, 255, 255, 0.09);
+  background: rgba(7, 8, 11, 0.65);
+}
+
+.mave-segmented-full button {
+  border: none;
+  background: transparent;
+  color: #9098A9;
+  font-size: 12px;
+  font-weight: 600;
+  padding: 7px 10px;
+  border-radius: 7px;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: color 0.14s ease, background-color 0.14s ease;
+}
+
+.mave-segmented-full button:hover {
+  color: #E8ECF4;
+}
+
+.mave-segmented-full button.is-active {
+  background: color-mix(in srgb, var(--accent, #E4B45A) 18%, transparent);
+  color: #F2F4F8;
+}
+
+.mave-voice-grid {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.mave-toggle-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.mave-toggle-title {
+  display: block;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: #E8ECF4;
+}
+
+.mave-toggle-sub {
+  display: block;
+  font-size: 11px;
+  color: #848D9F;
+}
+
+.mave-switch {
+  position: relative;
+  width: 40px;
+  height: 22px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  background: rgba(255, 255, 255, 0.08);
+  cursor: pointer;
+  flex-shrink: 0;
+  padding: 0;
+  transition: background-color 0.16s ease, border-color 0.16s ease;
+}
+
+.mave-switch.is-on {
+  background: color-mix(in srgb, var(--accent, #E4B45A) 85%, #FFFFFF);
+  border-color: transparent;
+}
+
+.mave-switch-thumb {
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 16px;
+  height: 16px;
+  border-radius: 999px;
+  background: #FFFFFF;
+  transition: transform 0.16s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.mave-switch.is-on .mave-switch-thumb {
+  transform: translateX(18px);
+  background: #090A0D;
+}
+
+.mave-slider-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.mave-field-label {
+  font-size: 12px;
+  font-weight: 600;
+  color: #C7CEDB;
+  white-space: nowrap;
+}
+
+.mave-range {
+  width: 150px;
+  accent-color: var(--accent, #E4B45A);
+  cursor: pointer;
+}
+
+.mave-voice-select {
+  max-width: 230px;
+}
+
+.mave-setup-footer {
+  display: flex;
+  justify-content: flex-end;
+}
+
+.mave-spin {
+  animation: maveSpin 0.9s linear infinite;
+}
+
+@keyframes maveSpin {
+  to { transform: rotate(360deg); }
+}
+
+:root[data-motion="reduced"] .mave-panel,
+:root[data-motion="reduced"] .mave-theater-backdrop,
+:root[data-motion="reduced"] .mave-launcher,
+:root[data-motion="reduced"] .mave-switch-thumb {
+  animation: none !important;
+  transition: none !important;
+}

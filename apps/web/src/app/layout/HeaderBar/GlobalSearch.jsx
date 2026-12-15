@@ -273,6 +273,12 @@ export default function GlobalSearch() {
     setOpen((v) => !v);
   });
 
+  useEffect(() => {
+    const onOpen = () => setOpen(true);
+    window.addEventListener('mavrix:open-global-search', onOpen);
+    return () => window.removeEventListener('mavrix:open-global-search', onOpen);
+  }, []);
+
   return (
     <>
       <button

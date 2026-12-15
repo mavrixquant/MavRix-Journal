@@ -10,6 +10,7 @@ import {
   Radar,
   Calculator,
   Timer,
+  Sparkles,
 } from 'lucide-react';
 
 import { useAuth } from '@/app/providers/AuthProvider';
@@ -69,6 +70,7 @@ export default function HeaderBar({
   onCooldownClick,
   activeQuickTool = null,
   alertsOpen = false,
+  onMaveClick,
   onLogout,
 }) {
   const { dispatch } = useAppContext();
@@ -219,6 +221,17 @@ export default function HeaderBar({
                 </button>
               </HBTooltip>
             )}
+
+            <HBTooltip label="Mave AI Copilot (Alt+M)">
+              <button
+                type="button"
+                onClick={onMaveClick || (() => window.dispatchEvent(new CustomEvent('mavrix:toggle-mave')))}
+                aria-label="Mave AI Copilot (Alt+M)"
+                className="hb-dock-btn is-sizer"
+              >
+                <Sparkles size={15} />
+              </button>
+            </HBTooltip>
           </div>
         )}
 

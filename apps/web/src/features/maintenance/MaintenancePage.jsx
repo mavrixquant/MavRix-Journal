@@ -2,15 +2,18 @@ import { useMemo, useState, useEffect } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { Wrench, ArrowLeft, LogOut } from 'lucide-react';
 
+import { useQueryClient } from '@tanstack/react-query';
 import navLogo from '@/assets/navLOGO.png';
 import { useAuth } from '@/app/providers/AuthProvider';
 import { useSystemStatus } from '@/shared/api/systemStatus';
+import { enableOfflinePreview } from '@/shared/api/offlinePreviewBridge';
 
 import './MaintenancePage.css';
 
 export default function MaintenancePage() {
+  const queryClient = useQueryClient();
   const { data } = useSystemStatus();
-  const { user, logout } = useAuth();
+  const { user, logout, refreshUser } = useAuth();
   const navigate = useNavigate();
   const [now, setNow] = useState(() => Date.now());
   const [loggingOut, setLoggingOut] = useState(false);
@@ -52,6 +55,13 @@ export default function MaintenancePage() {
     } finally {
       navigate('/', { replace: true });
     }
+  }
+
+  async function handleEnterPreview() {
+    enableOfflinePreview();
+    await queryClient.invalidateQueries({ queryKey: ['system-status'] });
+    await refreshUser();
+    navigate('/journal', { replace: true });
   }
 
   return (
@@ -106,6 +116,13 @@ export default function MaintenancePage() {
             <ArrowLeft size={13} />
             Back to landing page
           </Link>
+          <button
+            type="button"
+            className="mx-btn"
+            onClick={handleEnterPreview}
+          >
+            Enter Local Trader Desk (Preview)
+          </button>
           {user && (
             <button
               type="button"

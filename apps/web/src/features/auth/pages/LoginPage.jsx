@@ -5,8 +5,10 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import { AtSign, Lock } from 'lucide-react';
 import { loginSchema } from '@mavrix/shared/validators';
 
+import { useQueryClient } from '@tanstack/react-query';
 import { useAuth } from '@/app/providers/AuthProvider';
 import * as google from '@/features/auth/google';
+import { enableOfflinePreview } from '@/shared/api/offlinePreviewBridge';
 import AuthLayout from '../components/AuthLayout';
 import AuthField from '../components/AuthField';
 import AuthButton from '../components/AuthButton';
@@ -33,9 +35,11 @@ function landingFor(user) {
 
 export default function Login() {
   const navigate = useNavigate();
-  const { login, googleLogin } = useAuth();
+  const queryClient = useQueryClient();
+  const { login, googleLogin, refreshUser } = useAuth();
   const [error, setError] = useState('');
   const [googleLoading, setGoogleLoading] = useState(false);
+  const [previewLoading, setPreviewLoading] = useState(false);
 
   const {
     register,
@@ -75,6 +79,21 @@ export default function Login() {
       setError(err.message || 'Google sign-in failed');
     } finally {
       setGoogleLoading(false);
+    }
+  };
+
+  const handleOfflinePreview = async () => {
+    setError('');
+    setPreviewLoading(true);
+    try {
+      enableOfflinePreview();
+      await queryClient.invalidateQueries({ queryKey: ['system-status'] });
+      await refreshUser();
+      navigate('/journal', { replace: true });
+    } catch (err) {
+      setError(err.message || 'Could not start preview desk.');
+    } finally {
+      setPreviewLoading(false);
     }
   };
 
@@ -139,6 +158,17 @@ export default function Login() {
         {!googleLoading && <GoogleIcon />}
         Continue with Google
       </AuthButton>
+
+      <div style={{ marginTop: 10 }}>
+        <AuthButton
+          type="button"
+          variant="ghost"
+          loading={previewLoading}
+          onClick={handleOfflinePreview}
+        >
+          Enter Local Trader Desk (Preview)
+        </AuthButton>
+      </div>
     </AuthLayout>
   );
 }
