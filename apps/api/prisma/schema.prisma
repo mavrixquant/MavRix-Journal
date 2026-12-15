@@ -267,8 +267,17 @@ model GexDay {
   gexCount   Int @default(0)
   otherCount Int @default(0)
 
-  sourceTimezone String @default("Asia/Kolkata")
+  sourceTimezone String    @default("Asia/Kolkata")
   uploadedBy     String
+  sourceProvider String    @default("cboe_delayed")
+  chainTimestamp DateTime?
+  spotPrice      Float?
+  futuresSpot    Float?
+  scaleRatio     Float?
+  summary        Json?
+  analytics      Json?
+  flowSignals    Json?
+  isLocked       Boolean   @default(false)
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt

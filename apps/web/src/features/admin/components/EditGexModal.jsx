@@ -238,10 +238,11 @@ export default function EditGexModal({ isOpen, onClose, gexDay, onSaved }) {
         levels: payloadLevels,
         converted,
         sourceTimezone: GEX_DEFAULT_TIMEZONE,
+        isLocked: true,
         overwrite: true,
       });
 
-      toast.success(`Updated ${symbol} GEX for ${formatDate(date)}`);
+      toast.success(`Updated & locked ${symbol} GEX for ${formatDate(date)}`);
       onSaved?.();
       onClose?.();
     } catch (err) {

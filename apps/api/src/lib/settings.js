@@ -1,5 +1,7 @@
 import {
+  DEFAULT_GEX_CONFIG,
   DEFAULT_SITE_MAINTENANCE,
+  normalizeGexConfig,
   normalizePageControls,
   normalizeSiteMaintenance,
 } from '@mavrix/shared';
@@ -14,6 +16,7 @@ export const DEFAULTS = Object.freeze({
   maintenanceMessage: 'We are performing scheduled maintenance. Back shortly.',
   siteMaintenance: DEFAULT_SITE_MAINTENANCE,
   pageControls: normalizePageControls({}),
+  gexConfig: DEFAULT_GEX_CONFIG,
   maxAccountsPerUser: 10,
   maxSyncedAccountsPro: 25,
   maxTradesPerAccount: 10_000,
@@ -30,10 +33,12 @@ function hydrateSettings(rawMap) {
     maintenanceMessage: merged.maintenanceMessage,
   });
   const pageControls = normalizePageControls(merged.pageControls);
+  const gexConfig = normalizeGexConfig(merged.gexConfig);
   return {
     ...merged,
     siteMaintenance,
     pageControls,
+    gexConfig,
     maintenanceMode: siteMaintenance.enabled,
     maintenanceMessage: siteMaintenance.message,
   };
@@ -118,6 +123,13 @@ export async function updateSettings(partial, updatedBy = null) {
 
   if ('pageControls' in nextPartial) {
     nextPartial.pageControls = normalizePageControls(nextPartial.pageControls);
+  }
+
+  if ('gexConfig' in nextPartial) {
+    nextPartial.gexConfig = normalizeGexConfig({
+      ...(current.gexConfig || DEFAULT_GEX_CONFIG),
+      ...(nextPartial.gexConfig || {}),
+    });
   }
 
   const allowed = Object.keys(DEFAULTS);

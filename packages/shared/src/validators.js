@@ -477,6 +477,17 @@ export const gexDaySchema = z.object({
   levels: z.array(gexLevelSchema).min(1).max(500),
   converted: z.string().min(1).max(20000),
   sourceTimezone: z.string().trim().min(1).max(64).optional(),
+  isLocked: z.boolean().optional(),
+});
+
+export const gexConfigSchema = z.object({
+  syncEnabled: z.boolean().optional(),
+  intervalMinutes: z.number().int().min(5).max(120).optional(),
+  marketHoursOnly: z.boolean().optional(),
+  maxDteDays: z.number().int().min(7).max(90).optional(),
+  strikeBandPct: z.number().int().min(5).max(30).optional(),
+  retentionDays: z.number().int().min(0).max(3650).optional(),
+  enabledSymbols: z.array(gexSymbolEnum).min(1).max(GEX_SYMBOLS.length).optional(),
 });
 
 

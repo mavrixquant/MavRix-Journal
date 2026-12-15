@@ -54,12 +54,14 @@ const { getDailySeries, getLatestFxQuote } = await import('./frankfurterProvider
 const {
   parseCboeOptionSymbol,
   computeOptionGamma,
+  computeOptionDelta,
   computeGammaLevelsFromChain,
 } = await import('../cboeGex.js');
 const {
   upsertAutoGexDay,
   fetchCboeChain,
   syncCboeGexNow,
+  requestUserGexRefresh,
 } = await import('../../services/cboeGexSync.service.js');
 const {
   stripHtmlAndDecode,
@@ -464,5 +466,81 @@ describe('free data providers & feeds', () => {
     });
     expect(syncRes.ok).toBe(true);
     expect(syncRes.results.every((r) => r.action === 'created')).toBe(true);
+  });
+
+  it('computes enriched DEX, Max Pain, 1D Expected Move, IV Skew, Delayed Flow, respects isLocked, and enforces 60s user refresh cooldown', async () => {
+    const deltaCall = computeOptionDelta({
+      spot: 600,
+      strike: 600,
+      timeYears: 7 / 365,
+      iv: 0.2,
+      cp: 'C',
+    });
+    expect(deltaCall).toBeGreaterThan(0.45);
+    expect(deltaCall).toBeLessThan(0.6);
+
+    const nowMs = Date.UTC(2026, 11, 10, 15, 0, 0);
+    const enrichedChain = {
+      source: 'cboe_delayed',
+      data: {
+        current_price: 600,
+        timestamp: '2026-12-10 15:00:00',
+        options: [
+          { option: 'SPY261211C00600000', open_interest: 3000, volume: 25000, bid: 3.0, ask: 3.2, iv: 0.18 },
+          { option: 'SPY261211P00600000', open_interest: 2500, volume: 12000, bid: 2.9, ask: 3.1, iv: 0.19 },
+          { option: 'SPY261218C00610000', open_interest: 65000, volume: 4200, bid: 1.5, ask: 1.7, iv: 0.17 },
+          { option: 'SPY261218P00590000', open_interest: 70000, volume: 5500, bid: 1.8, ask: 2.0, iv: 0.22 },
+          { option: 'SPY261218C00620000', open_interest: 12000, volume: 800, bid: 0.5, ask: 0.6, iv: 0.16 },
+        ],
+      },
+    };
+    const res = computeGammaLevelsFromChain(enrichedChain, {
+      symbol: 'SPY',
+      targetSymbol: 'SPY',
+      nowMs,
+    });
+    expect(res.ok).toBe(true);
+    expect(res.summary.callWall).toBe(610);
+    expect(res.summary.putWall).toBe(590);
+    expect(res.summary.maxPain).toBeGreaterThanOrEqual(590);
+    expect(res.summary.expectedMovePts).toBeGreaterThan(4);
+    expect(res.summary.totalCallVol).toBe(30000);
+    expect(res.analytics.buckets.zeroDte.length).toBeGreaterThan(0);
+    expect(res.analytics.ivSkew.length).toBeGreaterThan(0);
+    expect(res.flowSignals[0].volOiRatio).toBeGreaterThanOrEqual(2);
+    expect(res.flowSignals[0].notionalUsd).toBeGreaterThan(0);
+
+    // Locked auto row must also be preserved by upsertAutoGexDay
+    mockPrisma.gexDay.findUnique.mockResolvedValueOnce({
+      date: '2026-12-10',
+      symbol: 'SPY',
+      uploadedBy: 'auto:cboe',
+      isLocked: true,
+    });
+    const lockedRes = await upsertAutoGexDay({
+      date: '2026-12-10',
+      symbol: 'SPY',
+      levels: res.levels,
+      converted: res.converted,
+      prismaClient: mockPrisma,
+    });
+    expect(lockedRes.action).toBe('skipped_manual');
+
+    // User refresh cooldown test
+    mockPrisma.gexDay.findUnique.mockResolvedValue(null);
+    mockPrisma.gexDay.create.mockResolvedValue({});
+    const spyFetch = vi.fn(async () => ({
+      ok: true,
+      status: 200,
+      json: async () => enrichedChain,
+    }));
+    const first = await requestUserGexRefresh('SPY', { fetchImpl: spyFetch });
+    expect(first.synced).toBe(true);
+    expect(first.cooldownRemainingSec).toBe(60);
+
+    const second = await requestUserGexRefresh('SPY', { fetchImpl: spyFetch });
+    expect(second.synced).toBe(false);
+    expect(second.cooldownRemainingSec).toBeGreaterThan(0);
+    expect(spyFetch).toHaveBeenCalledTimes(1);
   });
 });

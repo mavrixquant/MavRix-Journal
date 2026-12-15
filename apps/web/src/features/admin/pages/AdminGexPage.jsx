@@ -1,46 +1,54 @@
-import { useState, useCallback, useMemo } from 'react';
+import { useState, useCallback, useMemo, useEffect } from 'react';
 import {
-  RefreshCw, Trash2, CheckCircle2, AlertTriangle,
-  Clipboard, ClipboardCheck, Layers, Save, Wand2,
-  Download, FileJson, FileText, FileSpreadsheet, X, Pencil,
+  Activity,
+  CheckCircle2,
+  Clock,
+  Database,
+  Download,
+  FileJson,
+  FileSpreadsheet,
+  FileText,
+  Layers,
+  Lock,
+  Pause,
+  Pencil,
+  Play,
+  RefreshCw,
+  Save,
+  Search,
+  Server,
+  ShieldAlert,
+  Trash2,
+  Unlock,
+  X,
 } from 'lucide-react';
 import { toast } from 'sonner';
 
 import { useAuth } from '@/app/providers/AuthProvider';
 import {
-  useAdminGexDays,
-  useAdminUpsertGex,
-  useAdminDeleteGex,
+  useAdminGexArchive,
+  useAdminGexConfig,
   useAdminGexStatus,
+  useAdminUpdateGexConfig,
   useAdminSyncGexNow,
+  useAdminRunGexDiagnostics,
+  useAdminToggleGexLock,
+  useAdminDeleteGex,
+  useAdminPurgeGex,
   downloadAdminGex,
 } from '@/shared/api/gex';
 import Portal from '@/shared/components/Portal';
+import Alert from '@/shared/components/Alert';
 import EditGexModal from '../components/EditGexModal';
 import { useAdminPageHeader } from '../AdminPageHeader';
-import Alert from '@/shared/components/Alert';
 import {
-  convertGexJson,
-  GEX_DEFAULT_TIMEZONE,
+  DEFAULT_GEX_CONFIG,
   GEX_SYMBOLS,
   GEX_SYMBOL_META,
-  DEFAULT_GEX_SYMBOL,
 } from '@mavrix/shared';
 
-function todayIST() {
-  const parts = new Intl.DateTimeFormat('en-GB', {
-    timeZone: GEX_DEFAULT_TIMEZONE,
-    year: 'numeric',
-    month: '2-digit',
-    day: '2-digit',
-  }).formatToParts(new Date());
-  const y = parts.find((p) => p.type === 'year')?.value;
-  const m = parts.find((p) => p.type === 'month')?.value;
-  const d = parts.find((p) => p.type === 'day')?.value;
-  return `${y}-${m}-${d}`;
-}
-
 function formatDate(isoDate) {
+  if (!isoDate) return '—';
   const [y, m, d] = isoDate.split('-').map(Number);
   return new Date(y, m - 1, d).toLocaleDateString('en-US', {
     month: 'short',
@@ -49,696 +57,483 @@ function formatDate(isoDate) {
   });
 }
 
-function relativeTime(iso) {
+function relativeTime(iso, nowMs) {
   if (!iso) return '—';
-  const delta = Date.now() - new Date(iso).getTime();
-  const sec = Math.floor(delta / 1000);
+  const sec = Math.max(0, Math.floor((nowMs - new Date(iso).getTime()) / 1000));
   if (sec < 60) return 'just now';
   const min = Math.floor(sec / 60);
   if (min < 60) return `${min}m ago`;
   const hr = Math.floor(min / 60);
   if (hr < 24) return `${hr}h ago`;
-  const days = Math.floor(hr / 24);
-  return `${days}d ago`;
+  return `${Math.floor(hr / 24)}d ago`;
 }
 
+function countdownStr(iso, nowMs) {
+  if (!iso) return '—';
+  const sec = Math.max(0, Math.floor((new Date(iso).getTime() - nowMs) / 1000));
+  if (sec <= 0) return 'due now';
+  const m = Math.floor(sec / 60);
+  const s = sec % 60;
+  return `${m}m ${String(s).padStart(2, '0')}s`;
+}
+
+const fmt = (n) =>
+  Number.isFinite(n)
+    ? Number(n).toLocaleString('en-US', { maximumFractionDigits: 2 })
+    : '—';
+
 const CSS = `
-  .gexp-root { display: flex; flex-direction: column; gap: 20px; }
+  .agx-root {
+    --line: rgba(255,255,255,.085);
+    --line-soft: rgba(255,255,255,.05);
+    --ink-1: #EEF0F5;
+    --ink-2: #949CAB;
+    --ink-3: #5B6474;
+    --panel: #101217;
+    --mono: 'JetBrains Mono', ui-monospace, monospace;
 
-  .gexp-symbar {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 10px;
-    padding: 6px;
-    border-radius: 14px;
-    background: rgba(0,0,0,.32);
-    border: 1px solid rgba(255,255,255,.06);
-  }
-  .gexp-sym {
-    flex: 1 1 145px;
-    min-width: 145px;
-    display: flex;
-    align-items: center;
-    gap: 12px;
-    padding: 12px 16px;
-    border-radius: 10px;
-    border: 1px solid transparent;
-    background: transparent;
-    color: #949CAB;
-    font-family: 'JetBrains Mono', ui-monospace, monospace;
-    font-size: calc(12px * var(--font-scale, 1));
-    font-weight: 600;
-    letter-spacing: .02em;
-    cursor: pointer;
-    transition: all .22s cubic-bezier(0.16, 1, 0.3, 1);
-    text-align: left;
-  }
-  .gexp-sym:hover:not(.is-active) {
-    color: #EEF0F5;
-    background: rgba(255,255,255,.04);
-  }
-  .gexp-sym.is-active {
-    background: color-mix(in srgb, var(--sym-color) 12%, transparent);
-    border-color: color-mix(in srgb, var(--sym-color) 45%, transparent);
-    color: #EEF0F5;
-    box-shadow: 0 0 26px -10px color-mix(in srgb, var(--sym-color) 60%, transparent);
-  }
-  .gexp-sym-dot {
-    width: 12px;
-    height: 12px;
-    border-radius: 3px;
-    background: var(--sym-color);
-    box-shadow: 0 0 10px var(--sym-color);
-    flex-shrink: 0;
-  }
-  .gexp-sym-code {
-    font-weight: 700;
-    font-size: calc(14px * var(--font-scale, 1));
-    letter-spacing: .04em;
-  }
-  .gexp-sym-name {
-    font-size: calc(11px * var(--font-scale, 1));
-    color: #5B6474;
-    font-weight: 500;
-    letter-spacing: .02em;
-  }
-  .gexp-sym.is-active .gexp-sym-name {
-    color: rgba(238,240,245,.62);
-  }
-
-  .gexp-top {
-    display: grid;
-    grid-template-columns: 1fr 1fr;
-    gap: 18px;
-    align-items: start;
-  }
-  @media (max-width: 1100px) { .gexp-top { grid-template-columns: 1fr; } }
-
-  .gexp-card {
-    border-radius: 14px;
-    background: linear-gradient(180deg, rgba(16,18,23,.86), rgba(11,13,18,.78));
-    border: 1px solid rgba(255,255,255,.08);
-    box-shadow: 0 20px 50px -30px rgba(0,0,0,.9), inset 0 1px 0 rgba(255,255,255,.06);
-    overflow: hidden;
     display: flex;
     flex-direction: column;
+    gap: 16px;
+    color: var(--ink-1);
+    font-family: var(--font-sans, 'Plus Jakarta Sans', system-ui, sans-serif);
   }
-  .gexp-card-head {
-    padding: 14px 18px 12px;
-    border-bottom: 1px solid rgba(255,255,255,.05);
-    display: flex; align-items: center; gap: 10px;
-    flex-shrink: 0;
-  }
-  .gexp-card-title { font-size: calc(13px * var(--font-scale, 1)); font-weight: 700; color: #EEF0F5; letter-spacing: -.005em; }
-  .gexp-card-sub {
-    margin-left: auto;
-    font-family: 'JetBrains Mono', ui-monospace, monospace;
-    font-size: calc(10px * var(--font-scale, 1)); font-weight: 600;
-    letter-spacing: .06em; text-transform: uppercase;
-    color: var(--accent); opacity: .85;
-  }
-  .gexp-card-body { padding: 18px; display: flex; flex-direction: column; gap: 16px; }
+  .agx-root *, .agx-root *::before, .agx-root *::after { box-sizing: border-box; }
+  .agx-mono { font-family: var(--mono); font-variant-numeric: tabular-nums; }
 
-  .gexp-field { display: flex; flex-direction: column; gap: 6px; }
-  .gexp-label {
+  .agx-card {
+    border-radius: 12px;
+    background: var(--panel);
+    border: 1px solid var(--line);
+    overflow: hidden;
+  }
+  .agx-card-head {
+    padding: 13px 16px;
+    border-bottom: 1px solid var(--line-soft);
+    display: flex; align-items: center; gap: 10px; flex-wrap: wrap;
+  }
+  .agx-card-title { font-size: 13.5px; font-weight: 700; color: var(--ink-1); }
+  .agx-card-sub {
+    font-family: var(--mono); font-size: 11px; color: var(--ink-2);
+  }
+  .agx-spacer { flex: 1; }
+  .agx-card-body { padding: 16px; display: flex; flex-direction: column; gap: 14px; }
+
+  /* Top KPI Bar */
+  .agx-kpis {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 12px;
+  }
+  .agx-kpi {
+    padding: 13px 15px;
+    border-radius: 12px;
+    background: var(--panel);
+    border: 1px solid var(--line);
+    display: flex; flex-direction: column; gap: 5px;
+  }
+  .agx-kpi-k {
     display: flex; align-items: center; justify-content: space-between;
-    font-family: 'JetBrains Mono', ui-monospace, monospace;
-    font-size: calc(10px * var(--font-scale, 1)); font-weight: 700; letter-spacing: .14em;
-    text-transform: uppercase; color: #5B6474;
+    font-family: var(--mono); font-size: 10px; font-weight: 700;
+    letter-spacing: .08em; text-transform: uppercase; color: var(--ink-3);
   }
-  .gexp-label-hint {
-    font-weight: 500; letter-spacing: .02em;
-    text-transform: none; color: #949CAB;
+  .agx-kpi-v {
+    font-family: var(--mono); font-size: 18px; font-weight: 700;
+    color: var(--ink-1); font-variant-numeric: tabular-nums;
   }
-  .gexp-label-hint.is-strong {
-    color: var(--accent);
-    font-weight: 700;
+  .agx-kpi-s {
+    font-family: var(--mono); font-size: 10.5px; color: var(--ink-2);
   }
 
-  .gexp-input {
-    width: 100%; padding: 9px 12px;
-    background: rgba(6,7,9,.65);
-    border: 1px solid rgba(255,255,255,.1);
-    border-radius: 10px; color: #EEF0F5;
-    font-family: 'JetBrains Mono', ui-monospace, monospace;
-    font-size: calc(13px * var(--font-scale, 1)); outline: none;
-    box-sizing: border-box; color-scheme: dark;
-    transition: all .18s;
-  }
-  .gexp-input:hover { border-color: rgba(255,255,255,.2); }
-  .gexp-input:focus {
-    border-color: var(--accent);
-    box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 15%, transparent);
-  }
-
-  .gexp-textarea {
-    width: 100%; min-height: 260px;
-    padding: 12px 14px;
-    background: rgba(6,7,9,.65);
-    border: 1px solid rgba(255,255,255,.1);
-    border-radius: 10px; color: #EEF0F5;
-    font-family: 'JetBrains Mono', ui-monospace, monospace;
-    font-size: calc(12px * var(--font-scale, 1)); line-height: 1.6;
-    outline: none; box-sizing: border-box;
-    resize: vertical; transition: all .18s;
-  }
-  .gexp-textarea:hover { border-color: rgba(255,255,255,.2); }
-  .gexp-textarea:focus {
-    border-color: var(--accent);
-    box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 15%, transparent);
-  }
-  .gexp-textarea::placeholder { color: #5B6474; }
-
-  .gexp-row { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
-  .gexp-row-end { justify-content: flex-end; }
-  .gexp-spacer { flex: 1; }
-
-  .gexp-btn {
+  /* Buttons */
+  .agx-btn {
     display: inline-flex; align-items: center; gap: 7px;
-    padding: 9px 14px; border-radius: 10px;
-    border: 1px solid rgba(255,255,255,.1);
-    background: rgba(255,255,255,.03); color: #949CAB;
-    font-family: 'JetBrains Mono', ui-monospace, monospace;
-    font-size: calc(11.5px * var(--font-scale, 1)); font-weight: 600; letter-spacing: .02em;
-    cursor: pointer; transition: all .22s cubic-bezier(0.16, 1, 0.3, 1);
+    height: 36px; padding: 0 13px; border-radius: 9px;
+    border: 1px solid var(--line); background: rgba(255,255,255,.03);
+    color: var(--ink-1); cursor: pointer;
+    font-family: var(--mono); font-size: 11px; font-weight: 600;
     white-space: nowrap;
+    transition: border-color .15s, background .15s, color .15s;
   }
-  .gexp-btn:hover:not(:disabled) {
-    color: #EEF0F5; background: rgba(255,255,255,.06);
-    border-color: rgba(255,255,255,.2); transform: translateY(-1px);
+  .agx-btn:hover:not(:disabled) {
+    border-color: rgba(255,255,255,.22); background: rgba(255,255,255,.06);
   }
-  .gexp-btn:active:not(:disabled) { transform: translateY(0) scale(.98); }
-  .gexp-btn:disabled { opacity: .4; cursor: not-allowed; transform: none; }
-
-  .gexp-btn-primary {
-    border: none;
+  .agx-btn:disabled { opacity: .45; cursor: not-allowed; }
+  .agx-btn-primary {
+    border: 0;
     background: linear-gradient(135deg, var(--accent), var(--accent-2));
     color: #060709; font-weight: 700;
-    box-shadow:
-      0 10px 30px -8px color-mix(in srgb, var(--accent) 55%, transparent),
-      inset 0 1px 0 rgba(255,255,255,.4);
   }
-  .gexp-btn-primary:hover:not(:disabled) {
-    transform: translateY(-2px);
-    box-shadow:
-      0 16px 42px -10px color-mix(in srgb, var(--accent) 70%, transparent),
-      inset 0 1px 0 rgba(255,255,255,.5);
+  .agx-btn-primary:hover:not(:disabled) { filter: brightness(1.07); }
+  .agx-btn-danger {
+    color: #FF8A95; border-color: rgba(244,88,102,.32); background: rgba(244,88,102,.08);
   }
-  .gexp-btn-primary:disabled {
-    background: linear-gradient(
-      135deg,
-      color-mix(in srgb, var(--accent) 32%, transparent),
-      color-mix(in srgb, var(--accent-2) 28%, transparent)
-    );
-    color: rgba(6,7,9,.55); box-shadow: none;
+  .agx-btn-danger:hover:not(:disabled) {
+    border-color: #F45866; background: rgba(244,88,102,.15);
   }
 
-  .gexp-empty-preview {
-    padding: 60px 20px; text-align: center;
-    border: 1px dashed rgba(255,255,255,.10);
-    border-radius: 12px;
-    background: rgba(255,255,255,.015);
-    color: #5B6474;
-    font-family: 'JetBrains Mono', ui-monospace, monospace;
-    font-size: calc(12px * var(--font-scale, 1)); line-height: 1.7;
-  }
-
-  .gexp-banner {
-    display: flex; gap: 10px;
-    padding: 11px 14px; border-radius: 10px;
-    font-family: 'JetBrains Mono', ui-monospace, monospace;
-    font-size: calc(11.5px * var(--font-scale, 1)); line-height: 1.6;
-    align-items: flex-start;
-  }
-  .gexp-banner.ok {
-    background: rgba(24,212,158,.08);
-    border: 1px solid rgba(24,212,158,.28);
-    color: #18D49E;
-  }
-  .gexp-banner.err {
-    background: rgba(244,88,102,.08);
-    border: 1px solid rgba(244,88,102,.28);
-    color: #FF8A95;
-  }
-  .gexp-banner svg { flex-shrink: 0; margin-top: 2px; }
-
-  .gexp-counts {
+  /* Controls & Form */
+  .agx-split {
     display: grid;
-    grid-template-columns: repeat(4, 1fr);
-    gap: 8px;
+    grid-template-columns: 380px minmax(0, 1fr);
+    gap: 16px;
+    align-items: start;
   }
-  .gexp-count {
-    padding: 10px 12px; border-radius: 10px;
-    background: rgba(255,255,255,.025);
-    border: 1px solid rgba(255,255,255,.05);
-    display: flex; flex-direction: column; gap: 2px;
+  .agx-form-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 12px;
   }
-  .gexp-count-label {
-    font-family: 'JetBrains Mono', ui-monospace, monospace;
-    font-size: calc(9.5px * var(--font-scale, 1)); font-weight: 700;
-    letter-spacing: .14em; text-transform: uppercase;
-    color: #5B6474;
+  .agx-field { display: flex; flex-direction: column; gap: 6px; }
+  .agx-field.is-full { grid-column: 1 / -1; }
+  .agx-label {
+    font-family: var(--mono); font-size: 10px; font-weight: 700;
+    letter-spacing: .08em; text-transform: uppercase; color: var(--ink-3);
   }
-  .gexp-count-value {
-    font-family: 'JetBrains Mono', ui-monospace, monospace;
-    font-variant-numeric: tabular-nums;
-    font-size: calc(18px * var(--font-scale, 1)); font-weight: 700;
-    color: #EEF0F5; letter-spacing: -.01em; line-height: 1.1;
+  .agx-select, .agx-input {
+    height: 36px; padding: 0 11px;
+    border-radius: 8px; border: 1px solid var(--line);
+    background: #08090D; color: var(--ink-1);
+    font-family: var(--mono); font-size: 11.5px; outline: none;
   }
-  .gexp-count-value.is-bl  { color: var(--accent); }
-  .gexp-count-value.is-gex { color: #4DA6FF; }
+  .agx-select:focus, .agx-input:focus { border-color: var(--accent); }
 
-  .gexp-output-wrap {
-    border-radius: 10px;
-    border: 1px solid rgba(255,255,255,.08);
-    background: rgba(6,7,9,.65);
-    overflow: hidden;
+  .agx-toggle-row {
+    display: flex; align-items: center; justify-content: space-between; gap: 10px;
+    padding: 10px 12px; border-radius: 9px;
+    background: #0B0D12; border: 1px solid var(--line-soft);
   }
-  .gexp-output-head {
-    display: flex; align-items: center; justify-content: space-between;
-    padding: 8px 12px;
-    background: rgba(0,0,0,.22);
-    border-bottom: 1px solid rgba(255,255,255,.05);
-    font-family: 'JetBrains Mono', ui-monospace, monospace;
-    font-size: calc(10px * var(--font-scale, 1)); font-weight: 700;
-    letter-spacing: .12em; text-transform: uppercase;
-    color: #5B6474;
-  }
-  .gexp-output-copy {
-    display: inline-flex; align-items: center; gap: 5px;
-    padding: 4px 9px; border-radius: 7px;
-    border: 1px solid rgba(255,255,255,.1);
-    background: rgba(255,255,255,.03); color: #949CAB;
-    font-family: 'JetBrains Mono', ui-monospace, monospace;
-    font-size: calc(10px * var(--font-scale, 1)); font-weight: 600; letter-spacing: .04em;
-    text-transform: uppercase; cursor: pointer;
-    transition: all .18s;
-  }
-  .gexp-output-copy:hover {
-    color: var(--accent);
-    border-color: color-mix(in srgb, var(--accent) 35%, transparent);
-    background: color-mix(in srgb, var(--accent) 6%, transparent);
-  }
-  .gexp-output-copy.is-copied {
-    color: #18D49E;
-    border-color: rgba(24,212,158,.35);
-    background: rgba(24,212,158,.06);
-  }
-  .gexp-output-body {
-    padding: 12px 14px; max-height: 220px;
-    overflow-y: auto;
-    font-family: 'JetBrains Mono', ui-monospace, monospace;
-    font-size: calc(11.5px * var(--font-scale, 1)); line-height: 1.65;
-    color: #EEF0F5; word-break: break-all;
-    white-space: pre-wrap;
-  }
-  .gexp-output-body::-webkit-scrollbar { width: 8px; }
-  .gexp-output-body::-webkit-scrollbar-thumb {
-    background: rgba(255,255,255,.08); border-radius: 4px;
-  }
+  .agx-toggle-text b { display: block; font-size: 12px; color: var(--ink-1); }
+  .agx-toggle-text span { display: block; font-size: 11px; color: var(--ink-2); margin-top: 2px; }
 
-  /* ---------- Download modal ---------- */
-  .gexp-dl-overlay {
-    position: fixed; inset: 0;
-    background: rgba(6,7,9,.80);
-    backdrop-filter: blur(10px);
-    -webkit-backdrop-filter: blur(10px);
-    display: flex; align-items: center; justify-content: center;
-    z-index: 3000; padding: 16px;
-    animation: gexpDlFade .16s ease;
+  .agx-switch {
+    position: relative; width: 42px; height: 22px; border-radius: 999px;
+    border: 1px solid var(--line); background: #1B202C;
+    cursor: pointer; flex-shrink: 0; transition: background .15s;
   }
-  .gexp-dl-modal {
-    width: 100%; max-width: 460px;
-    background: linear-gradient(180deg, #151820, #0B0D12);
-    border: 1px solid rgba(255,255,255,.10);
-    border-radius: 16px;
-    color: #EEF0F5;
-    font-family: var(--font-sans, 'Plus Jakarta Sans', ui-sans-serif, system-ui, -apple-system, sans-serif);
-    overflow: hidden;
-    position: relative;
-    animation: gexpDlIn .24s cubic-bezier(0.16, 1, 0.3, 1);
-    box-shadow: 0 40px 100px -30px rgba(0,0,0,.95), inset 0 1px 0 rgba(255,255,255,.06);
+  .agx-switch.is-on { background: #18D49E; border-color: #18D49E; }
+  .agx-switch::after {
+    content: ''; position: absolute; top: 2px; left: 2px;
+    width: 16px; height: 16px; border-radius: 50%; background: #fff;
+    transition: transform .15s;
   }
-  .gexp-dl-modal::before {
-    content: '';
-    position: absolute; left: 0; right: 0; top: 0; height: 2px;
-    background: linear-gradient(90deg, transparent, var(--accent), var(--accent-2), var(--accent), transparent);
-    background-size: 200% 100%;
-    animation: gexpDlGrad 4s linear infinite;
-  }
-  .gexp-dl-head {
-    padding: 20px 22px 10px;
-    display: flex; align-items: flex-start; gap: 12px;
-  }
-  .gexp-dl-icon { color: var(--accent); flex-shrink: 0; margin-top: 2px; }
-  .gexp-dl-title {
-    margin: 0; font-size: calc(16px * var(--font-scale, 1)); font-weight: 700;
-    letter-spacing: -.01em; color: #EEF0F5;
-  }
-  .gexp-dl-sub {
-    margin: 5px 0 0;
-    font-family: 'JetBrains Mono', ui-monospace, monospace;
-    font-size: calc(11px * var(--font-scale, 1)); line-height: 1.6; color: #949CAB;
-  }
-  .gexp-dl-close {
-    margin-left: auto;
-    width: 28px; height: 28px;
-    display: inline-flex; align-items: center; justify-content: center;
-    border-radius: 8px; border: 1px solid rgba(255,255,255,.09);
-    background: rgba(255,255,255,.025); color: #949CAB;
-    cursor: pointer; transition: all .18s;
-  }
-  .gexp-dl-close:hover { color: #EEF0F5; background: rgba(255,255,255,.06); }
+  .agx-switch.is-on::after { transform: translateX(20px); }
 
-  .gexp-dl-body {
-    padding: 6px 22px 18px;
-    display: flex; flex-direction: column; gap: 16px;
-  }
-  .gexp-dl-group { display: flex; flex-direction: column; gap: 8px; }
-  .gexp-dl-label {
-    font-family: 'JetBrains Mono', ui-monospace, monospace;
-    font-size: calc(10px * var(--font-scale, 1)); font-weight: 700;
-    letter-spacing: .14em; text-transform: uppercase; color: #5B6474;
-  }
-  .gexp-dl-options { display: grid; gap: 8px; }
-  .gexp-dl-options.is-2 { grid-template-columns: 1fr 1fr; }
-  .gexp-dl-opt {
-    display: flex; align-items: center; gap: 10px;
-    padding: 10px 12px; border-radius: 10px;
-    border: 1px solid rgba(255,255,255,.09);
-    background: rgba(255,255,255,.02);
-    color: #949CAB; cursor: pointer; text-align: left;
-    font-family: 'JetBrains Mono', ui-monospace, monospace;
-    font-size: calc(11.5px * var(--font-scale, 1)); font-weight: 600;
-    transition: all .16s;
-  }
-  .gexp-dl-opt:hover { color: #EEF0F5; border-color: rgba(255,255,255,.18); background: rgba(255,255,255,.04); }
-  .gexp-dl-opt.is-active {
-    color: #EEF0F5;
-    border-color: color-mix(in srgb, var(--accent) 50%, transparent);
-    background: color-mix(in srgb, var(--accent) 10%, transparent);
-    box-shadow: 0 0 22px -12px color-mix(in srgb, var(--accent) 60%, transparent);
-  }
-  .gexp-dl-opt svg { flex-shrink: 0; opacity: .7; }
-  .gexp-dl-opt.is-active svg { color: var(--accent); opacity: 1; }
-  .gexp-dl-opt-main { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
-  .gexp-dl-opt-name { font-weight: 700; letter-spacing: .02em; }
-  .gexp-dl-opt-desc {
-    font-size: calc(10px * var(--font-scale, 1)); font-weight: 500; color: #5B6474;
-    letter-spacing: 0; white-space: normal; line-height: 1.45;
-  }
-  .gexp-dl-opt.is-active .gexp-dl-opt-desc { color: rgba(238,240,245,.6); }
-
-  .gexp-dl-foot {
-    display: flex; justify-content: flex-end; gap: 10px;
-    padding: 14px 22px;
-    border-top: 1px solid rgba(255,255,255,.05);
-    background: rgba(0,0,0,.15);
-  }
-
-  @keyframes gexpDlFade { from { opacity: 0; } to { opacity: 1; } }
-  @keyframes gexpDlIn {
-    from { opacity: 0; transform: translateY(-10px) scale(.97); }
-    to   { opacity: 1; transform: none; }
-  }
-  @keyframes gexpDlGrad {
-    0%   { background-position: 0% 50%; }
-    100% { background-position: 200% 50%; }
-  }
-
-  .gexp-table {
+  /* Tables */
+  .agx-table {
     width: 100%; border-collapse: collapse;
-    font-family: 'JetBrains Mono', ui-monospace, monospace;
-    font-variant-numeric: tabular-nums;
-    font-size: calc(12px * var(--font-scale, 1));
+    font-family: var(--mono); font-size: 11.5px; font-variant-numeric: tabular-nums;
   }
-  .gexp-th {
-    padding: 11px 14px; text-align: left;
-    font-size: calc(10px * var(--font-scale, 1)); font-weight: 700;
-    letter-spacing: .08em; text-transform: uppercase;
-    color: #949CAB; background: rgba(0,0,0,.22);
-    border-bottom: 1px solid rgba(255,255,255,.08);
+  .agx-table th {
+    padding: 10px 12px; text-align: left;
+    font-size: 10px; font-weight: 700; letter-spacing: .07em;
+    text-transform: uppercase; color: var(--ink-3);
+    background: rgba(0,0,0,.22); border-bottom: 1px solid var(--line);
     white-space: nowrap;
   }
-  .gexp-th.right { text-align: right; }
-  .gexp-tr { transition: background-color .12s; }
-  .gexp-tr:hover { background: rgba(255,255,255,.025); }
-  .gexp-td {
-    padding: 11px 14px;
-    border-bottom: 1px solid rgba(255,255,255,.04);
-    color: #EEF0F5; vertical-align: middle;
+  .agx-table th.right, .agx-table td.right { text-align: right; }
+  .agx-table td {
+    padding: 10px 12px; border-bottom: 1px solid var(--line-soft);
+    color: var(--ink-1); vertical-align: middle; white-space: nowrap;
   }
-  .gexp-td.muted { color: #949CAB; }
-  .gexp-td.right { text-align: right; }
-  .gexp-td.date { font-weight: 700; }
+  .agx-table tr:hover td { background: rgba(255,255,255,.02); }
 
-  .gexp-pill {
-    display: inline-flex;
-    padding: 2px 8px; border-radius: 5px;
-    font-size: calc(10px * var(--font-scale, 1)); font-weight: 700;
-    letter-spacing: .04em; border: 1px solid;
+  .agx-pill {
+    display: inline-flex; align-items: center; gap: 5px;
+    padding: 2px 8px; border-radius: 5px; border: 1px solid;
+    font-family: var(--mono); font-size: 10px; font-weight: 700;
+    white-space: nowrap;
   }
-  .gexp-pill.bl {
-    color: var(--accent);
-    background: color-mix(in srgb, var(--accent) 8%, transparent);
-    border-color: color-mix(in srgb, var(--accent) 30%, transparent);
-  }
-  .gexp-pill.gex {
-    color: #4DA6FF;
-    background: rgba(77,166,255,.08);
-    border-color: rgba(77,166,255,.30);
-  }
-
-  .gexp-actions { display: inline-flex; align-items: center; gap: 6px; }
-  .gexp-btn-icon {
-    width: 26px; height: 26px; padding: 0;
+  .agx-icon-btn {
+    width: 28px; height: 28px; padding: 0;
     display: inline-flex; align-items: center; justify-content: center;
-    border-radius: 7px;
-    border: 1px solid rgba(255,255,255,.09);
-    background: rgba(255,255,255,.025);
-    color: #949CAB; cursor: pointer;
-    transition: all .18s;
+    border-radius: 7px; border: 1px solid var(--line);
+    background: rgba(255,255,255,.025); color: var(--ink-2);
+    cursor: pointer; transition: border-color .14s, color .14s, background .14s;
   }
-  .gexp-btn-icon:hover:not(:disabled) {
-    color: #F45866;
-    border-color: rgba(244,88,102,.42);
-    background: rgba(244,88,102,.08);
+  .agx-icon-btn:hover:not(:disabled) {
+    color: var(--accent); border-color: var(--accent); background: rgba(255,255,255,.05);
   }
-  .gexp-btn-icon.gexp-btn-edit:hover:not(:disabled) {
-    color: var(--accent);
-    border-color: color-mix(in srgb, var(--accent) 55%, transparent);
+  .agx-icon-btn.is-danger:hover:not(:disabled) {
+    color: #F45866; border-color: rgba(244,88,102,.5); background: rgba(244,88,102,.1);
+  }
+  .agx-icon-btn:disabled { opacity: .35; cursor: not-allowed; }
+
+  /* Diagnostics Grid */
+  .agx-diag-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+    gap: 10px;
+  }
+  .agx-diag-item {
+    padding: 11px 12px; border-radius: 9px;
+    background: #0B0D12; border: 1px solid var(--line-soft);
+    display: flex; flex-direction: column; gap: 4px;
+  }
+  .agx-diag-top {
+    display: flex; align-items: center; justify-content: space-between; gap: 8px;
+    font-size: 11.5px; font-weight: 700;
+  }
+  .agx-diag-detail {
+    font-family: var(--mono); font-size: 10.5px; color: var(--ink-2);
+  }
+
+  /* Filter Toolbar */
+  .agx-toolbar {
+    padding: 11px 16px; border-bottom: 1px solid var(--line-soft);
+    display: flex; align-items: center; gap: 10px; flex-wrap: wrap;
+    background: rgba(0,0,0,.18);
+  }
+  .agx-search {
+    display: flex; align-items: center; gap: 7px;
+    height: 34px; padding: 0 10px; border-radius: 8px;
+    border: 1px solid var(--line); background: #08090D; color: var(--ink-3);
+    min-width: 190px;
+  }
+  .agx-search input {
+    background: transparent; border: 0; outline: 0; color: var(--ink-1);
+    font-family: var(--mono); font-size: 11.5px; width: 100%;
+  }
+
+  /* Download Modal */
+  .agx-dl-overlay {
+    position: fixed; inset: 0; background: rgba(6,7,9,.80);
+    backdrop-filter: blur(8px); display: flex; align-items: center;
+    justify-content: center; z-index: 3000; padding: 16px;
+  }
+  .agx-dl-modal {
+    width: 100%; max-width: 450px; background: #12151C;
+    border: 1px solid var(--line); border-radius: 14px; overflow: hidden;
+    color: var(--ink-1);
+  }
+  .agx-dl-head {
+    padding: 16px 18px; border-bottom: 1px solid var(--line-soft);
+    display: flex; align-items: center; justify-content: space-between;
+  }
+  .agx-dl-body { padding: 16px 18px; display: flex; flex-direction: column; gap: 14px; }
+  .agx-dl-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .agx-dl-opt {
+    display: flex; align-items: center; gap: 9px; padding: 10px;
+    border-radius: 9px; border: 1px solid var(--line); background: #0B0D12;
+    color: var(--ink-2); cursor: pointer; text-align: left; font-size: 11.5px;
+  }
+  .agx-dl-opt.is-active {
+    color: var(--ink-1); border-color: var(--accent);
     background: color-mix(in srgb, var(--accent) 10%, transparent);
   }
-  .gexp-btn-icon:disabled { opacity: .35; cursor: not-allowed; }
-
-  .gexp-empty, .gexp-loading {
-    padding: 60px 24px; text-align: center;
-    color: #5B6474;
-    font-family: 'JetBrains Mono', ui-monospace, monospace;
-    font-size: calc(12.5px * var(--font-scale, 1));
+  .agx-dl-foot {
+    padding: 12px 18px; border-top: 1px solid var(--line-soft);
+    display: flex; justify-content: flex-end; gap: 8px;
   }
-  .gexp-loading { color: #949CAB; }
 
-  :root[data-density="compact"] .gexp-root { gap: 14px; }
-  :root[data-density="compact"] .gexp-symbar { gap: 6px; padding: 4px; }
-  :root[data-density="compact"] .gexp-sym { padding: 8px 12px; gap: 9px; }
-  :root[data-density="compact"] .gexp-top { gap: 12px; }
-  :root[data-density="compact"] .gexp-card-head { padding: 10px 14px; }
-  :root[data-density="compact"] .gexp-card-body { padding: 12px 14px; gap: 12px; }
-  :root[data-density="compact"] .gexp-input { padding: 7px 10px; }
-  :root[data-density="compact"] .gexp-textarea { padding: 9px 11px; }
-  :root[data-density="compact"] .gexp-btn { padding: 7px 11px; }
-  :root[data-density="compact"] .gexp-count { padding: 7px 10px; }
-  :root[data-density="compact"] .gexp-th { padding: 8px 10px; }
-  :root[data-density="compact"] .gexp-td { padding: 8px 10px; }
-  :root[data-density="compact"] .gexp-dl-head { padding: 14px 16px 8px; }
-  :root[data-density="compact"] .gexp-dl-body { padding: 4px 16px 14px; gap: 12px; }
-  :root[data-density="compact"] .gexp-dl-opt { padding: 8px 10px; }
-  :root[data-density="compact"] .gexp-dl-foot { padding: 10px 16px; }
+  .agx-spin { animation: agxSpin 1s linear infinite; }
+  @keyframes agxSpin { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
 
-  :root[data-motion="reduced"] .gexp-sym,
-  :root[data-motion="reduced"] .gexp-btn,
-  :root[data-motion="reduced"] .gexp-btn-primary,
-  :root[data-motion="reduced"] .gexp-output-copy,
-  :root[data-motion="reduced"] .gexp-btn-icon,
-  :root[data-motion="reduced"] .gexp-input,
-  :root[data-motion="reduced"] .gexp-textarea,
-  :root[data-motion="reduced"] .gexp-dl-close,
-  :root[data-motion="reduced"] .gexp-dl-opt,
-  :root[data-motion="reduced"] .gexp-tr { transition: none !important; transform: none !important; }
-  :root[data-motion="reduced"] .gexp-dl-overlay,
-  :root[data-motion="reduced"] .gexp-dl-modal,
-  :root[data-motion="reduced"] .gexp-dl-modal::before { animation: none !important; }
-  @media (prefers-reduced-motion: reduce) {
-    :root:not([data-reduce-motion="off"]) .gexp-sym,
-    :root:not([data-reduce-motion="off"]) .gexp-btn,
-    :root:not([data-reduce-motion="off"]) .gexp-btn-primary,
-    :root:not([data-reduce-motion="off"]) .gexp-output-copy,
-    :root:not([data-reduce-motion="off"]) .gexp-btn-icon,
-    :root:not([data-reduce-motion="off"]) .gexp-input,
-    :root:not([data-reduce-motion="off"]) .gexp-textarea,
-    :root:not([data-reduce-motion="off"]) .gexp-dl-close,
-    :root:not([data-reduce-motion="off"]) .gexp-dl-opt,
-    :root:not([data-reduce-motion="off"]) .gexp-tr { transition: none !important; transform: none !important; }
-    :root:not([data-reduce-motion="off"]) .gexp-dl-overlay,
-    :root:not([data-reduce-motion="off"]) .gexp-dl-modal,
-    :root:not([data-reduce-motion="off"]) .gexp-dl-modal::before { animation: none !important; }
+  @media (max-width: 1180px) {
+    .agx-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .agx-split { grid-template-columns: 1fr; }
+  }
+  @media (max-width: 560px) {
+    .agx-kpis { grid-template-columns: 1fr; }
+    .agx-form-grid { grid-template-columns: 1fr; }
   }
 `;
-
-const EXAMPLE_JSON = JSON.stringify(
-  [
-    {
-      AnnType: 8,
-      Name: 'BL20260901_NQ1!_1000_VFRQ',
-      Y1: 29104.19,
-      ShowPrice: true,
-      TextMsg: 'BL 1 (NQ1!)',
-    },
-    {
-      AnnType: 8,
-      Name: 'GEX20260901_NQ1!_1000_VFRQ',
-      Y1: 29500.0,
-      ShowPrice: true,
-      TextMsg: 'Call Resistance 0DTE / Gamma Wall (NQ1!)',
-    },
-  ],
-  null,
-  2
-);
 
 export default function AdminGexPage() {
   const { user: me } = useAuth();
   const isSuper = me?.role === 'superadmin';
 
-  const [symbol, setSymbol] = useState(DEFAULT_GEX_SYMBOL);
-  const [date, setDate] = useState(todayIST);
-  const [jsonInput, setJsonInput] = useState('');
-  const [preview, setPreview] = useState(null);
-  const [copied, setCopied] = useState(false);
+  const [nowMs, setNowMs] = useState(() => Date.now());
+  const [filterSymbol, setFilterSymbol] = useState('ALL');
+  const [filterSearch, setFilterSearch] = useState('');
+  const [filterLocked, setFilterLocked] = useState('all');
 
-  const [overwritePrompt, setOverwritePrompt] = useState(null);
-  const [deleteTarget, setDeleteTarget] = useState(null);
   const [editTarget, setEditTarget] = useState(null);
+  const [deleteTarget, setDeleteTarget] = useState(null);
+  const [purgeConfirmOpen, setPurgeConfirmOpen] = useState(false);
 
-  // Download dropdown state
   const [downloadOpen, setDownloadOpen] = useState(false);
+  const [downloadScope, setDownloadScope] = useState('all');
   const [downloadFormat, setDownloadFormat] = useState('json');
-  const [downloadScope, setDownloadScope] = useState('symbol'); // 'symbol' | 'all'
   const [downloading, setDownloading] = useState(false);
 
-  const { data: days = [], isLoading } = useAdminGexDays(symbol);
-  const { data: cboeStatus } = useAdminGexStatus();
-  const syncCboe = useAdminSyncGexNow();
-  const upsert = useAdminUpsertGex();
-  const remove = useAdminDeleteGex();
+  const [diagReport, setDiagReport] = useState(null);
 
-  const hasPreview = !!preview?.ok;
-  const meta = useMemo(() => GEX_SYMBOL_META[symbol] || GEX_SYMBOL_META.NQ, [symbol]);
+  useEffect(() => {
+    const id = setInterval(() => setNowMs(Date.now()), 1000);
+    return () => clearInterval(id);
+  }, []);
+
+  const { data: statusData } = useAdminGexStatus();
+  const { data: configData } = useAdminGexConfig();
+  const { data: archiveData, isLoading: archiveLoading } = useAdminGexArchive({
+    symbol: filterSymbol,
+    search: filterSearch,
+    locked: filterLocked,
+    limit: 250,
+  });
+
+  const updateConfig = useAdminUpdateGexConfig();
+  const syncNow = useAdminSyncGexNow();
+  const runDiag = useAdminRunGexDiagnostics();
+  const toggleLock = useAdminToggleGexLock();
+  const removeDay = useAdminDeleteGex();
+  const purgeDays = useAdminPurgeGex();
+
+  const [draftConfig, setDraftConfig] = useState(DEFAULT_GEX_CONFIG);
+  useEffect(() => {
+    if (configData) setDraftConfig(configData);
+  }, [configData]);
+
+  const configDirty = useMemo(() => {
+    if (!configData) return false;
+    return JSON.stringify(draftConfig) !== JSON.stringify(configData);
+  }, [draftConfig, configData]);
+
+  const archiveDays = archiveData?.days || [];
+  const symbolStats = useMemo(
+    () => archiveData?.symbolStats || {},
+    [archiveData?.symbolStats]
+  );
+
+  const totalStoredDays = useMemo(
+    () =>
+      Object.values(symbolStats).reduce((acc, s) => acc + (Number(s?.count) || 0), 0),
+    [symbolStats]
+  );
 
   useAdminPageHeader({
     eyebrow: 'Operations',
-    title: 'GEX Levels',
-    subtitle: 'Automated CBOE delayed options gamma sync plus manual uploads across NQ, ES, SPX, NDX, SPY, and QQQ.',
+    title: 'GEX Pipeline Console',
+    subtitle:
+      'Full management of automated CBOE/Yahoo delayed options feeds, cadence, instrument coverage, live diagnostics, and stored history archive.',
   });
 
-  const handleSymbolChange = useCallback((next) => {
-    if (next === symbol) return;
-    setSymbol(next);
-    setPreview(null);
-    setJsonInput('');
-  }, [symbol]);
-
-  const handleConvert = useCallback(() => {
-    const result = convertGexJson(jsonInput);
-    setPreview(result);
-    if (!result.ok) {
-      toast.error(result.errors?.[0] || 'Conversion failed');
+  const handleTogglePause = useCallback(async () => {
+    const nextEnabled = !(configData?.syncEnabled ?? true);
+    try {
+      await updateConfig.mutateAsync({ syncEnabled: nextEnabled });
+      toast.success(
+        nextEnabled ? 'Automated GEX scheduler resumed' : 'Automated GEX scheduler paused'
+      );
+    } catch (err) {
+      toast.error(err?.message || 'Failed to toggle scheduler');
     }
-  }, [jsonInput]);
+  }, [configData?.syncEnabled, updateConfig]);
 
-  const handleJsonChange = useCallback((value) => {
-    setJsonInput(value);
-    if (preview) setPreview(null);
-  }, [preview]);
+  const handleSaveConfig = useCallback(async () => {
+    try {
+      await updateConfig.mutateAsync(draftConfig);
+      toast.success('Pipeline configuration saved & scheduler updated');
+    } catch (err) {
+      toast.error(err?.message || 'Failed to save pipeline configuration');
+    }
+  }, [draftConfig, updateConfig]);
 
-  const runSave = useCallback(
-    async (overwrite) => {
-      const payload = {
-        date,
-        symbol,
-        levels: preview.levels,
-        converted: preview.converted,
-        sourceTimezone: GEX_DEFAULT_TIMEZONE,
-        overwrite,
-      };
-      return upsert.mutateAsync(payload);
+  const handleToggleSymbol = useCallback((sym) => {
+    setDraftConfig((prev) => {
+      const exists = prev.enabledSymbols.includes(sym);
+      if (exists && prev.enabledSymbols.length <= 1) {
+        toast.info('At least one instrument must remain enabled');
+        return prev;
+      }
+      const next = exists
+        ? prev.enabledSymbols.filter((s) => s !== sym)
+        : [...prev.enabledSymbols, sym];
+      return { ...prev, enabledSymbols: next };
+    });
+  }, []);
+
+  const handleSync = useCallback(
+    async (targetSym = null) => {
+      try {
+        const res = await syncNow.mutateAsync(targetSym);
+        const results = res?.results || [];
+        const changed = results.filter(
+          (r) => r.action === 'created' || r.action === 'updated'
+        ).length;
+        const skipped = results.filter((r) => r.action === 'skipped_manual').length;
+        const errors = results.filter((r) => r.action === 'error');
+        if (errors.length > 0 && changed === 0 && skipped === 0) {
+          toast.error(errors[0]?.error || 'Sync failed');
+        } else if (errors.length > 0) {
+          toast.warning(`Synced ${changed} symbol(s), ${errors.length} failed`);
+        } else {
+          toast.success(
+            `${targetSym || 'All enabled symbols'} synced (${changed} updated${skipped ? `, ${skipped} locked preserved` : ''})`
+          );
+        }
+      } catch (err) {
+        toast.error(err?.message || 'Sync request failed');
+      }
     },
-    [date, symbol, preview, upsert]
+    [syncNow]
   );
 
-  const handleSave = useCallback(async () => {
-    if (!hasPreview) return;
+  const handleRunDiagnostics = useCallback(async () => {
     try {
-      await runSave(false);
-      toast.success(`${symbol} GEX saved for ${formatDate(date)}`);
-      setJsonInput('');
-      setPreview(null);
+      const report = await runDiag.mutateAsync();
+      setDiagReport(report);
+      toast[report?.ok ? 'success' : 'error'](
+        report?.ok ? 'Upstream options feed diagnostics passed' : 'All upstream feed checks failed'
+      );
     } catch (err) {
-      if (err.status === 409) {
-        setOverwritePrompt({ existing: err.body?.details?.existing || null });
-      } else {
-        toast.error(err.message || 'Save failed');
-      }
+      toast.error(err?.message || 'Diagnostics run failed');
     }
-  }, [hasPreview, date, symbol, runSave]);
+  }, [runDiag]);
 
-  const handleConfirmOverwrite = useCallback(async () => {
-    try {
-      await runSave(true);
-      toast.success(`${symbol} GEX overwritten for ${formatDate(date)}`);
-      setOverwritePrompt(null);
-      setJsonInput('');
-      setPreview(null);
-    } catch (err) {
-      toast.error(err.message || 'Overwrite failed');
-      setOverwritePrompt(null);
-    }
-  }, [date, symbol, runSave]);
+  const handleToggleLock = useCallback(
+    async (row) => {
+      try {
+        const nextLock = !row.isLocked;
+        await toggleLock.mutateAsync({
+          date: row.date,
+          symbol: row.symbol,
+          isLocked: nextLock,
+        });
+        toast.success(
+          `${row.symbol} · ${row.date} ${nextLock ? 'locked against auto-overwrite' : 'unlocked for auto-sync'}`
+        );
+      } catch (err) {
+        toast.error(err?.message || 'Lock toggle failed');
+      }
+    },
+    [toggleLock]
+  );
 
   const handleConfirmDelete = useCallback(async () => {
     if (!deleteTarget) return;
     try {
-      await remove.mutateAsync({
+      await removeDay.mutateAsync({
         date: deleteTarget.date,
         symbol: deleteTarget.symbol,
       });
-      toast.success(
-        `Deleted ${deleteTarget.symbol} GEX for ${formatDate(deleteTarget.date)}`
-      );
-      setDeleteTarget(null);
+      toast.success(`Deleted ${deleteTarget.symbol} · ${deleteTarget.date}`);
     } catch (err) {
-      toast.error(err.message || 'Delete failed');
+      toast.error(err?.message || 'Delete failed');
+    } finally {
       setDeleteTarget(null);
     }
-  }, [deleteTarget, remove]);
+  }, [deleteTarget, removeDay]);
 
-  const handleCopyConverted = useCallback(async () => {
-    if (!preview?.converted) return;
+  const handleConfirmPurge = useCallback(async () => {
     try {
-      await navigator.clipboard.writeText(preview.converted);
-      setCopied(true);
-      setTimeout(() => setCopied(false), 2000);
-    } catch {
-      toast.error('Copy failed');
+      const daysRet = draftConfig.retentionDays > 0 ? draftConfig.retentionDays : 365;
+      const res = await purgeDays.mutateAsync(daysRet);
+      toast.success(`Purged ${res?.deleted || 0} unlocked auto-synced rows older than ${daysRet}d`);
+    } catch (err) {
+      toast.error(err?.message || 'Purge failed');
+    } finally {
+      setPurgeConfirmOpen(false);
     }
-  }, [preview]);
+  }, [draftConfig.retentionDays, purgeDays]);
 
   const handleDownload = useCallback(async () => {
-    if (downloading || days.length === 0) return;
+    if (downloading) return;
     setDownloading(true);
     try {
-      const { blob, filename } = await downloadAdminGex(symbol, {
+      const activeExportSym = filterSymbol === 'ALL' ? 'NQ' : filterSymbol;
+      const { blob, filename } = await downloadAdminGex(activeExportSym, {
         scope: downloadScope,
         format: downloadFormat,
       });
@@ -750,502 +545,678 @@ export default function AdminGexPage() {
       anchor.click();
       document.body.removeChild(anchor);
       URL.revokeObjectURL(url);
-      toast.success(`Downloaded ${downloadFormat.toUpperCase()} (${downloadScope === 'all' ? 'All symbols' : symbol})`);
+      toast.success(`Exported ${filename}`);
     } catch (err) {
-      toast.error(err.message || 'Download failed');
+      toast.error(err?.message || 'Export failed');
     } finally {
       setDownloading(false);
       setDownloadOpen(false);
     }
-  }, [symbol, days.length, downloadFormat, downloadScope, downloading]);
+  }, [downloading, filterSymbol, downloadScope, downloadFormat]);
 
-  const handleSyncCboe = useCallback(async () => {
-    try {
-      const res = await syncCboe.mutateAsync();
-      const results = res?.results || [];
-      const updated = results.filter(
-        (r) => r.action === 'created' || r.action === 'updated'
-      ).length;
-      const skipped = results.filter(
-        (r) => r.action === 'skipped_manual'
-      ).length;
-      const errors = results.filter((r) => r.action === 'error');
-      if (errors.length > 0 && updated === 0 && skipped === 0) {
-        toast.error(errors[0]?.error || 'CBOE GEX sync failed for all symbols');
-      } else if (errors.length > 0) {
-        toast.warning(
-          `GEX synced (${updated} updated, ${errors.length} failed)`
-        );
-      } else {
-        toast.success(
-          `CBOE GEX synced (${updated} updated${skipped ? `, ${skipped} manual preserved` : ''})`
-        );
-      }
-    } catch (err) {
-      toast.error(err.message || 'CBOE GEX sync failed');
-    }
-  }, [syncCboe]);
-
-  const canSave = hasPreview && !!date && !upsert.isPending;
-  const counts = preview?.counts;
+  const engineActive = statusData?.enabled ?? true;
+  const engineRunning = Boolean(statusData?.running || syncNow.isPending);
 
   return (
     <>
       <style>{CSS}</style>
-      <div className="gexp-root">
+      <div className="agx-root">
+        {/* ============ GLOBAL ENGINE KPI & COMMAND STRIP ============ */}
+        <div className="agx-kpis">
+          <div className="agx-kpi">
+            <div className="agx-kpi-k">
+              <span>Pipeline Status</span>
+              <Activity size={13} style={{ color: engineActive ? '#18D49E' : '#E4B45A' }} />
+            </div>
+            <div
+              className="agx-kpi-v"
+              style={{ color: engineRunning ? '#4DA6FF' : engineActive ? '#18D49E' : '#E4B45A' }}
+            >
+              {engineRunning ? 'Syncing Now' : engineActive ? 'Active' : 'Paused'}
+            </div>
+            <div className="agx-kpi-s">
+              {statusData?.marketHoursOnly
+                ? statusData?.isUsMarketHoursNow
+                  ? 'US Market Hours (Live Window)'
+                  : 'Outside US Market Hours'
+                : '24/7 Continuous Cadence'}
+            </div>
+          </div>
 
-        <div className="gexp-symbar" role="tablist" aria-label="Select symbol">
-          {GEX_SYMBOLS.map((sym) => {
-            const m = GEX_SYMBOL_META[sym];
-            const active = symbol === sym;
-            return (
-              <button
-                key={sym}
-                type="button"
-                role="tab"
-                aria-selected={active}
-                className={`gexp-sym${active ? ' is-active' : ''}`}
-                style={{ '--sym-color': m.color }}
-                onClick={() => handleSymbolChange(sym)}
+          <div className="agx-kpi">
+            <div className="agx-kpi-k">
+              <span>Last &amp; Next Sync</span>
+              <Clock size={13} style={{ color: '#4DA6FF' }} />
+            </div>
+            <div className="agx-kpi-v">
+              {relativeTime(statusData?.lastSuccessAt, nowMs)}
+            </div>
+            <div className="agx-kpi-s">
+              Next auto: {engineActive ? countdownStr(statusData?.nextSyncAt, nowMs) : 'Paused'}
+            </div>
+          </div>
+
+          <div className="agx-kpi">
+            <div className="agx-kpi-k">
+              <span>Active Instruments</span>
+              <Layers size={13} style={{ color: 'var(--accent)' }} />
+            </div>
+            <div className="agx-kpi-v">
+              {(configData?.enabledSymbols || DEFAULT_GEX_CONFIG.enabledSymbols).length} / {GEX_SYMBOLS.length}
+            </div>
+            <div className="agx-kpi-s">
+              Cadence {configData?.intervalMinutes ?? 15}m · DTE ≤ {configData?.maxDteDays ?? 45}d
+            </div>
+          </div>
+
+          <div className="agx-kpi">
+            <div className="agx-kpi-k">
+              <span>Stored Archive</span>
+              <Database size={13} style={{ color: '#A78BFA' }} />
+            </div>
+            <div className="agx-kpi-v">{totalStoredDays.toLocaleString('en-US')}</div>
+            <div className="agx-kpi-s">
+              Retention:{' '}
+              {configData?.retentionDays === 0
+                ? 'Keep Forever'
+                : `${configData?.retentionDays ?? 365} days`}
+            </div>
+          </div>
+        </div>
+
+        {/* Global Action Bar */}
+        <section className="agx-card">
+          <div className="agx-card-head">
+            <Server size={14} style={{ color: 'var(--accent)' }} />
+            <span className="agx-card-title">Automated CBOE / Yahoo Delayed Options Engine</span>
+            {statusData?.lastError && (
+              <span
+                className="agx-pill"
+                style={{
+                  color: '#FF8A95',
+                  borderColor: 'rgba(244,88,102,.35)',
+                  background: 'rgba(244,88,102,.08)',
+                }}
               >
-                <span className="gexp-sym-dot" aria-hidden />
-                <span className="gexp-sym-code">{m.label}</span>
-                <span className="gexp-sym-name">{m.fullName}</span>
-              </button>
-            );
-          })}
-        </div>
-
-        <div className="gexp-top">
-          <div className="gexp-card">
-            <div className="gexp-card-head">
-              <Wand2 size={14} style={{ color: 'var(--accent)' }} />
-              <span className="gexp-card-title">Upload</span>
-              <span className="gexp-card-sub">
-                <span style={{ color: meta.color }}>{meta.label}</span> · {meta.fullName}
+                Warning: {statusData.lastError}
               </span>
-            </div>
-            <div className="gexp-card-body">
-
-              <div className="gexp-field">
-                <label className="gexp-label">
-                  Date
-                  <span className="gexp-label-hint">IST · {GEX_DEFAULT_TIMEZONE}</span>
-                </label>
-                <input
-                  type="date"
-                  className="gexp-input"
-                  value={date}
-                  onChange={(e) => setDate(e.target.value)}
-                />
-              </div>
-
-              <div className="gexp-field">
-                <label className="gexp-label">
-                  Raw JSON
-                  <span className="gexp-label-hint">{'array of { Name, Y1, TextMsg, ShowPrice }'}</span>
-                </label>
-                <textarea
-                  className="gexp-textarea"
-                  spellCheck={false}
-                  placeholder={`[\n  {\n    "Name": "BL${todayIST().replace(/-/g, '')}_${symbol}1!_1000_VFRQ",\n    "Y1": 29104.19,\n    "TextMsg": "BL 1 (${symbol}1!)",\n    "ShowPrice": true\n  }\n]`}
-                  value={jsonInput}
-                  onChange={(e) => handleJsonChange(e.target.value)}
-                />
-              </div>
-
-              <div className="gexp-row">
-                <button
-                  type="button"
-                  className="gexp-btn"
-                  onClick={() => handleJsonChange(EXAMPLE_JSON)}
-                  title="Fill the textarea with a small sample"
-                >
-                  Load Example
-                </button>
-
-                <button
-                  type="button"
-                  className="gexp-btn"
-                  onClick={() => { handleJsonChange(''); setPreview(null); }}
-                  disabled={!jsonInput && !preview}
-                >
-                  Clear
-                </button>
-
-                <span className="gexp-spacer" />
-
-                <button
-                  type="button"
-                  className="gexp-btn gexp-btn-primary"
-                  onClick={handleConvert}
-                  disabled={!jsonInput.trim()}
-                >
-                  <RefreshCw size={11} />
-                  Convert
-                </button>
-              </div>
-            </div>
-          </div>
-
-          <div className="gexp-card">
-            <div className="gexp-card-head">
-              <Layers size={14} style={{ color: 'var(--accent)' }} />
-              <span className="gexp-card-title">Preview</span>
-              {preview && !preview.ok && (
-                <span className="gexp-card-sub" style={{ color: '#F45866' }}>Invalid</span>
-              )}
-              {hasPreview && (
-                <span className="gexp-card-sub">Ready to save</span>
-              )}
-            </div>
-            <div className="gexp-card-body">
-
-              {!preview && (
-                <div className="gexp-empty-preview">
-                  Paste JSON and click <b style={{ color: 'var(--accent)' }}>Convert</b> to
-                  preview the {symbol} levels and the TradingView pipe-string.
-                </div>
-              )}
-
-              {preview && !preview.ok && (
-                <div className="gexp-banner err">
-                  <AlertTriangle size={14} />
-                  <span>
-                    <b>Conversion failed.</b>{' '}
-                    {preview.errors?.[0] || 'Unknown error.'}
-                  </span>
-                </div>
-              )}
-
-              {hasPreview && (
-                <>
-                  <div className="gexp-banner ok">
-                    <CheckCircle2 size={14} />
-                    <span>
-                      <b>{counts.total}</b> level{counts.total === 1 ? '' : 's'} ready to
-                      upload for <b>{symbol} · {formatDate(date)}</b>.
-                    </span>
-                  </div>
-
-                  <div className="gexp-counts">
-                    <div className="gexp-count">
-                      <span className="gexp-count-label">Total</span>
-                      <span className="gexp-count-value">{counts.total}</span>
-                    </div>
-                    <div className="gexp-count">
-                      <span className="gexp-count-label">BL</span>
-                      <span className="gexp-count-value is-bl">{counts.bl}</span>
-                    </div>
-                    <div className="gexp-count">
-                      <span className="gexp-count-label">GEX</span>
-                      <span className="gexp-count-value is-gex">{counts.gex}</span>
-                    </div>
-                    <div className="gexp-count">
-                      <span className="gexp-count-label">Other</span>
-                      <span className="gexp-count-value">{counts.other}</span>
-                    </div>
-                  </div>
-
-                  <div className="gexp-output-wrap">
-                    <div className="gexp-output-head">
-                      <span>TradingView string</span>
-                      <button
-                        type="button"
-                        className={`gexp-output-copy ${copied ? 'is-copied' : ''}`}
-                        onClick={handleCopyConverted}
-                      >
-                        {copied
-                          ? <><ClipboardCheck size={10} /> Copied</>
-                          : <><Clipboard size={10} /> Copy</>
-                        }
-                      </button>
-                    </div>
-                    <div className="gexp-output-body">{preview.converted}</div>
-                  </div>
-
-                  <div className="gexp-row gexp-row-end">
-                    <button
-                      type="button"
-                      className="gexp-btn gexp-btn-primary"
-                      onClick={handleSave}
-                      disabled={!canSave}
-                    >
-                      <Save size={11} />
-                      {upsert.isPending ? 'Saving…' : `Save ${symbol} to Database`}
-                    </button>
-                  </div>
-                </>
-              )}
-            </div>
-          </div>
-        </div>
-
-        <div className="gexp-card">
-          <div className="gexp-card-head" style={{ flexWrap: 'wrap' }}>
-            <span className="gexp-card-title">Uploaded {symbol} Days</span>
-            <span className="gexp-card-sub" style={{ marginLeft: 0 }}>
-              {days.length} {days.length === 1 ? 'day' : 'days'}
-              {cboeStatus?.running
-                ? ' · CBOE sync running…'
-                : cboeStatus?.lastError
-                  ? ` · Sync warning: ${cboeStatus.lastError}`
-                  : cboeStatus?.lastSuccessAt
-                    ? ` · CBOE sync ${relativeTime(cboeStatus.lastSuccessAt)}`
-                    : ''}
-            </span>
-
-            <span className="gexp-spacer" />
+            )}
+            <span className="agx-spacer" />
+            <button
+              type="button"
+              className="agx-btn"
+              onClick={handleTogglePause}
+              disabled={updateConfig.isPending}
+            >
+              {engineActive ? <Pause size={12} /> : <Play size={12} />}
+              {engineActive ? 'Pause Scheduler' : 'Resume Scheduler'}
+            </button>
 
             <button
               type="button"
-              className="gexp-btn"
-              onClick={handleSyncCboe}
-              disabled={syncCboe.isPending || cboeStatus?.running}
-              title="Fetch free delayed options chains from CBOE for NQ, ES, SPX, NDX, SPY, and QQQ (never overwrites manual rows)"
+              className="agx-btn"
+              onClick={handleRunDiagnostics}
+              disabled={runDiag.isPending}
             >
-              <RefreshCw size={12} className={syncCboe.isPending || cboeStatus?.running ? 'animate-spin' : ''} />
-              {syncCboe.isPending || cboeStatus?.running ? 'Syncing CBOE…' : 'Sync Free CBOE GEX'}
+              <Activity size={12} className={runDiag.isPending ? 'agx-spin' : ''} />
+              {runDiag.isPending ? 'Testing Feeds…' : 'Run Feed Diagnostics'}
             </button>
 
-            {days.length > 0 && (
-              <button
-                type="button"
-                className="gexp-btn"
-                onClick={() => setDownloadOpen(true)}
-                title="Download GEX data"
-              >
-                <Download size={12} />
-                Download
-              </button>
-            )}
+            <button
+              type="button"
+              className="agx-btn agx-btn-primary"
+              onClick={() => handleSync(null)}
+              disabled={engineRunning}
+            >
+              <RefreshCw size={12} className={engineRunning ? 'agx-spin' : ''} />
+              {engineRunning ? 'Syncing…' : 'Sync All Enabled Now'}
+            </button>
           </div>
-          <div className="gexp-card-body" style={{ padding: 0 }}>
-            {isLoading ? (
-              <div className="gexp-loading">Loading {symbol} days…</div>
-            ) : days.length === 0 ? (
-              <div className="gexp-empty">
-                No {symbol} days uploaded yet. Click <b>Sync Free CBOE GEX</b> above, upload manually, or switch symbol.
+
+          {diagReport && (
+            <div className="agx-card-body" style={{ borderTop: '1px solid var(--line-soft)' }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                <span className="agx-label">
+                  Live Upstream Diagnostics ({relativeTime(diagReport.checkedAt, nowMs)})
+                </span>
+                <button
+                  type="button"
+                  className="agx-btn"
+                  style={{ height: 26, padding: '0 8px', fontSize: 10 }}
+                  onClick={() => setDiagReport(null)}
+                >
+                  Dismiss
+                </button>
               </div>
-            ) : (
-              <table className="gexp-table">
+              <div className="agx-diag-grid">
+                {diagReport.checks.map((c) => (
+                  <div key={c.id} className="agx-diag-item">
+                    <div className="agx-diag-top">
+                      <span>{c.label}</span>
+                      <span
+                        className="agx-pill"
+                        style={{
+                          color: c.ok ? '#18D49E' : '#F45866',
+                          borderColor: c.ok ? 'rgba(24,212,158,.35)' : 'rgba(244,88,102,.35)',
+                          background: c.ok ? 'rgba(24,212,158,.08)' : 'rgba(244,88,102,.08)',
+                        }}
+                      >
+                        {c.ok ? `OK · ${c.latencyMs}ms` : 'FAIL'}
+                      </span>
+                    </div>
+                    <div className="agx-diag-detail">{c.detail}</div>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+        </section>
+
+        {/* ============ PIPELINE CONFIG + INSTRUMENT COVERAGE MATRIX ============ */}
+        <div className="agx-split">
+          <section className="agx-card">
+            <div className="agx-card-head">
+              <span className="agx-card-title">Pipeline Settings &amp; Retention</span>
+              <span className="agx-spacer" />
+              {configDirty && (
+                <span className="agx-pill" style={{ color: '#E4B45A', borderColor: 'rgba(228,180,90,.4)' }}>
+                  Unsaved
+                </span>
+              )}
+            </div>
+            <div className="agx-card-body">
+              <div className="agx-form-grid">
+                <div className="agx-field">
+                  <label className="agx-label" htmlFor="agx-cadence">Sync Cadence</label>
+                  <select
+                    id="agx-cadence"
+                    className="agx-select"
+                    value={draftConfig.intervalMinutes}
+                    onChange={(e) =>
+                      setDraftConfig((p) => ({ ...p, intervalMinutes: Number(e.target.value) }))
+                    }
+                  >
+                    <option value={5}>Every 5 min</option>
+                    <option value={15}>Every 15 min (Recommended)</option>
+                    <option value={30}>Every 30 min</option>
+                    <option value={60}>Every 60 min</option>
+                  </select>
+                </div>
+
+                <div className="agx-field">
+                  <label className="agx-label" htmlFor="agx-dte">Max DTE Window</label>
+                  <select
+                    id="agx-dte"
+                    className="agx-select"
+                    value={draftConfig.maxDteDays}
+                    onChange={(e) =>
+                      setDraftConfig((p) => ({ ...p, maxDteDays: Number(e.target.value) }))
+                    }
+                  >
+                    <option value={14}>14 DTE</option>
+                    <option value={30}>30 DTE</option>
+                    <option value={45}>45 DTE (Standard)</option>
+                    <option value={60}>60 DTE</option>
+                    <option value={90}>90 DTE</option>
+                  </select>
+                </div>
+
+                <div className="agx-field">
+                  <label className="agx-label" htmlFor="agx-band">Strike Band (±Spot)</label>
+                  <select
+                    id="agx-band"
+                    className="agx-select"
+                    value={draftConfig.strikeBandPct}
+                    onChange={(e) =>
+                      setDraftConfig((p) => ({ ...p, strikeBandPct: Number(e.target.value) }))
+                    }
+                  >
+                    <option value={10}>±10%</option>
+                    <option value={15}>±15% (Standard)</option>
+                    <option value={20}>±20%</option>
+                    <option value={25}>±25%</option>
+                  </select>
+                </div>
+
+                <div className="agx-field">
+                  <label className="agx-label" htmlFor="agx-ret">Archive Retention</label>
+                  <select
+                    id="agx-ret"
+                    className="agx-select"
+                    value={draftConfig.retentionDays}
+                    onChange={(e) =>
+                      setDraftConfig((p) => ({ ...p, retentionDays: Number(e.target.value) }))
+                    }
+                  >
+                    <option value={90}>90 Days</option>
+                    <option value={180}>180 Days</option>
+                    <option value={365}>365 Days (1 Year)</option>
+                    <option value={0}>Keep Forever</option>
+                  </select>
+                </div>
+              </div>
+
+              <div className="agx-toggle-row">
+                <div className="agx-toggle-text">
+                  <b>US Market Hours Gate</b>
+                  <span>Only auto-sync Mon–Fri 08:00–17:30 ET</span>
+                </div>
+                <button
+                  type="button"
+                  role="switch"
+                  aria-checked={draftConfig.marketHoursOnly}
+                  className={`agx-switch${draftConfig.marketHoursOnly ? ' is-on' : ''}`}
+                  onClick={() =>
+                    setDraftConfig((p) => ({ ...p, marketHoursOnly: !p.marketHoursOnly }))
+                  }
+                />
+              </div>
+
+              <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+                <button
+                  type="button"
+                  className="agx-btn agx-btn-primary"
+                  style={{ flex: 1, justifyContent: 'center' }}
+                  onClick={handleSaveConfig}
+                  disabled={!configDirty || updateConfig.isPending}
+                >
+                  <Save size={12} />
+                  {updateConfig.isPending ? 'Saving…' : 'Save Settings'}
+                </button>
+
+                <button
+                  type="button"
+                  className="agx-btn agx-btn-danger"
+                  onClick={() => setPurgeConfirmOpen(true)}
+                  disabled={purgeDays.isPending}
+                  title="Purge old unlocked auto-synced rows older than retention policy"
+                >
+                  <Trash2 size={12} />
+                  Purge Old
+                </button>
+              </div>
+            </div>
+          </section>
+
+          {/* Instrument Coverage Matrix */}
+          <section className="agx-card">
+            <div className="agx-card-head">
+              <Layers size={14} style={{ color: 'var(--accent)' }} />
+              <span className="agx-card-title">Instrument Coverage Matrix</span>
+              <span className="agx-card-sub">
+                Toggle free CBOE delayed tickers &amp; save settings to apply
+              </span>
+            </div>
+            <div style={{ overflowX: 'auto' }}>
+              <table className="agx-table">
                 <thead>
                   <tr>
-                    <th className="gexp-th">Date</th>
-                    <th className="gexp-th">Symbol</th>
-                    <th className="gexp-th">Source</th>
-                    <th className="gexp-th">Levels</th>
-                    <th className="gexp-th">BL</th>
-                    <th className="gexp-th">GEX</th>
-                    <th className="gexp-th">Uploaded</th>
-                    <th className="gexp-th right">Actions</th>
+                    <th>Active</th>
+                    <th>Symbol</th>
+                    <th>Feed Source</th>
+                    <th>Stored</th>
+                    <th>Latest Date</th>
+                    <th className="right">Spot / Walls</th>
+                    <th className="right">Sync</th>
                   </tr>
                 </thead>
                 <tbody>
-                  {days.map((d) => {
-                    const isAuto = d.sourceType === 'cboe_auto' || String(d.uploadedBy || '').startsWith('auto:');
+                  {GEX_SYMBOLS.map((sym) => {
+                    const m = GEX_SYMBOL_META[sym];
+                    const enabled = draftConfig.enabledSymbols.includes(sym);
+                    const st = symbolStats[sym] || {};
                     return (
-                    <tr key={`${d.symbol}:${d.date}`} className="gexp-tr">
-                      <td className="gexp-td date">{formatDate(d.date)}</td>
-                      <td className="gexp-td">
-                        <span
-                          className="gexp-pill"
-                          style={{
-                            color: GEX_SYMBOL_META[d.symbol]?.color,
-                            borderColor: `${GEX_SYMBOL_META[d.symbol]?.color}66`,
-                            background: `${GEX_SYMBOL_META[d.symbol]?.color}15`,
-                          }}
-                        >
-                          {d.symbol}
-                        </span>
-                      </td>
-                      <td className="gexp-td muted" style={{ fontSize: 'calc(11px * var(--font-scale, 1))' }}>
-                        <span style={{ color: isAuto ? '#18D49E' : '#E4B45A' }}>
-                          {isAuto ? 'CBOE Auto' : 'Manual'}
-                        </span>
-                      </td>
-                      <td className="gexp-td muted">{d.levelCount}</td>
-                      <td className="gexp-td">
-                        <span className="gexp-pill bl">{d.blCount}</span>
-                      </td>
-                      <td className="gexp-td">
-                        <span className="gexp-pill gex">{d.gexCount}</span>
-                      </td>
-                      <td className="gexp-td muted">{relativeTime(d.uploadedAt)}</td>
-                      <td className="gexp-td right">
-                        <div className="gexp-actions">
+                      <tr key={sym}>
+                        <td>
                           <button
                             type="button"
-                            className="gexp-btn-icon gexp-btn-edit"
-                            title={`Edit ${d.symbol} · ${d.date}`}
-                            onClick={() => setEditTarget(d)}
+                            role="switch"
+                            aria-checked={enabled}
+                            aria-label={`Toggle ${sym}`}
+                            className={`agx-switch${enabled ? ' is-on' : ''}`}
+                            style={{ width: 36, height: 20 }}
+                            onClick={() => handleToggleSymbol(sym)}
+                          />
+                        </td>
+                        <td>
+                          <span
+                            className="agx-pill"
+                            style={{
+                              color: m.color,
+                              borderColor: `${m.color}55`,
+                              background: `${m.color}15`,
+                            }}
                           >
-                            <Pencil size={12} />
-                          </button>
+                            {sym}
+                          </span>
+                        </td>
+                        <td style={{ color: '#949CAB', fontSize: 10.5 }}>
+                          {m.cboeTicker}
+                          {m.futuresYahoo ? ` → ${m.futuresYahoo}` : ''}
+                        </td>
+                        <td>{st.count || 0}d</td>
+                        <td style={{ color: '#949CAB' }}>
+                          {st.latestDate ? formatDate(st.latestDate) : '—'}
+                        </td>
+                        <td className="right" style={{ fontSize: 10.5 }}>
+                          {st.summary?.scaledSpot
+                            ? `${fmt(st.summary.scaledSpot)} (${fmt(st.summary.putWall)} / ${fmt(st.summary.callWall)})`
+                            : '—'}
+                        </td>
+                        <td className="right">
                           <button
                             type="button"
-                            className="gexp-btn-icon"
-                            disabled={!isSuper || remove.isPending}
-                            title={isSuper ? `Delete ${d.symbol} · ${d.date}` : 'Superadmin only'}
-                            onClick={() => setDeleteTarget(d)}
+                            className="agx-icon-btn"
+                            title={`Sync ${sym} immediately`}
+                            disabled={syncNow.isPending}
+                            onClick={() => handleSync(sym)}
                           >
-                            <Trash2 size={12} />
+                            <RefreshCw size={12} />
                           </button>
-                        </div>
-                      </td>
-                    </tr>
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+          </section>
+        </div>
+
+        {/* ============ STORED HISTORY ARCHIVE & GOVERNANCE TABLE ============ */}
+        <section className="agx-card">
+          <div className="agx-card-head">
+            <Database size={14} style={{ color: 'var(--accent)' }} />
+            <span className="agx-card-title">Stored Days Archive &amp; Governance</span>
+            <span className="agx-card-sub">
+              {archiveDays.length} {archiveDays.length === 1 ? 'record' : 'records'} shown
+            </span>
+            <span className="agx-spacer" />
+            <button
+              type="button"
+              className="agx-btn"
+              onClick={() => setDownloadOpen(true)}
+            >
+              <Download size={12} />
+              Export Archive
+            </button>
+          </div>
+
+          <div className="agx-toolbar">
+            <label className="agx-search">
+              <Search size={13} />
+              <input
+                type="text"
+                value={filterSearch}
+                onChange={(e) => setFilterSearch(e.target.value)}
+                placeholder="Search YYYY-MM-DD…"
+              />
+            </label>
+
+            <select
+              className="agx-select"
+              value={filterSymbol}
+              onChange={(e) => setFilterSymbol(e.target.value)}
+              aria-label="Filter archive symbol"
+            >
+              <option value="ALL">All Symbols</option>
+              {GEX_SYMBOLS.map((sym) => (
+                <option key={sym} value={sym}>
+                  {sym} ({symbolStats[sym]?.count || 0}d)
+                </option>
+              ))}
+            </select>
+
+            <select
+              className="agx-select"
+              value={filterLocked}
+              onChange={(e) => setFilterLocked(e.target.value)}
+              aria-label="Filter lock status"
+            >
+              <option value="all">All Lock States</option>
+              <option value="unlocked">Unlocked (Auto-Managed)</option>
+              <option value="locked">Locked (Protected)</option>
+            </select>
+          </div>
+
+          <div style={{ overflowX: 'auto' }}>
+            {archiveLoading ? (
+              <div style={{ padding: 48, textAlign: 'center', color: 'var(--ink-2)' }} className="agx-mono">
+                Loading stored GEX archive…
+              </div>
+            ) : archiveDays.length === 0 ? (
+              <div style={{ padding: 48, textAlign: 'center', color: 'var(--ink-3)' }} className="agx-mono">
+                No archived GEX snapshots match your filter. Click <b>Sync All Enabled Now</b> above to populate today&apos;s chain.
+              </div>
+            ) : (
+              <table className="agx-table">
+                <thead>
+                  <tr>
+                    <th>Date</th>
+                    <th>Symbol</th>
+                    <th>Feed Provider</th>
+                    <th className="right">Spot</th>
+                    <th className="right">Zero Flip</th>
+                    <th className="right">Walls (Put / Call)</th>
+                    <th className="right">Flow</th>
+                    <th>Protection</th>
+                    <th>Updated</th>
+                    <th className="right">Actions</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {archiveDays.map((row) => {
+                    const m = GEX_SYMBOL_META[row.symbol] || { color: '#4DA6FF' };
+                    const sum = row.summary || {};
+                    const isYahoo = row.sourceProvider === 'yahoo_options';
+                    return (
+                      <tr key={`${row.symbol}:${row.date}`}>
+                        <td style={{ fontWeight: 700 }}>{formatDate(row.date)}</td>
+                        <td>
+                          <span
+                            className="agx-pill"
+                            style={{
+                              color: m.color,
+                              borderColor: `${m.color}55`,
+                              background: `${m.color}15`,
+                            }}
+                          >
+                            {row.symbol}
+                          </span>
+                        </td>
+                        <td>
+                          <span style={{ color: isYahoo ? '#E4B45A' : '#18D49E' }}>
+                            {row.sourceType === 'manual'
+                              ? 'Admin Edited'
+                              : isYahoo
+                                ? 'Yahoo Fallback'
+                                : 'CBOE 15m'}
+                          </span>
+                        </td>
+                        <td className="right">{fmt(sum.scaledSpot ?? row.spotPrice)}</td>
+                        <td className="right" style={{ color: '#E4B45A' }}>
+                          {fmt(sum.zeroGamma)}
+                        </td>
+                        <td className="right">
+                          {sum.putWall || sum.callWall
+                            ? `${fmt(sum.putWall)} / ${fmt(sum.callWall)}`
+                            : `${row.levelCount} lvls`}
+                        </td>
+                        <td className="right" style={{ color: '#4DA6FF' }}>
+                          {row.flowCount || 0}
+                        </td>
+                        <td>
+                          <span
+                            className="agx-pill"
+                            style={{
+                              color: row.isLocked ? '#E4B45A' : '#949CAB',
+                              borderColor: row.isLocked ? 'rgba(228,180,90,.4)' : 'rgba(255,255,255,.12)',
+                              background: row.isLocked ? 'rgba(228,180,90,.1)' : 'transparent',
+                            }}
+                          >
+                            {row.isLocked ? <Lock size={10} /> : <Unlock size={10} />}
+                            {row.isLocked ? 'Locked' : 'Auto'}
+                          </span>
+                        </td>
+                        <td style={{ color: '#949CAB' }}>
+                          {relativeTime(row.uploadedAt, nowMs)}
+                        </td>
+                        <td className="right">
+                          <div style={{ display: 'inline-flex', gap: 5 }}>
+                            <button
+                              type="button"
+                              className="agx-icon-btn"
+                              title="Inspect & fine-tune levels"
+                              onClick={() => setEditTarget(row)}
+                            >
+                              <Pencil size={12} />
+                            </button>
+                            <button
+                              type="button"
+                              className="agx-icon-btn"
+                              title={row.isLocked ? 'Unlock day so auto-sync can update' : 'Lock day against auto-overwrite'}
+                              disabled={toggleLock.isPending}
+                              onClick={() => handleToggleLock(row)}
+                            >
+                              {row.isLocked ? <Unlock size={12} /> : <Lock size={12} />}
+                            </button>
+                            <button
+                              type="button"
+                              className="agx-icon-btn is-danger"
+                              disabled={!isSuper || removeDay.isPending}
+                              title={isSuper ? 'Delete archived day' : 'Superadmin only'}
+                              onClick={() => setDeleteTarget(row)}
+                            >
+                              <Trash2 size={12} />
+                            </button>
+                          </div>
+                        </td>
+                      </tr>
                     );
                   })}
                 </tbody>
               </table>
             )}
           </div>
-        </div>
+        </section>
       </div>
 
-      <Alert
-        isOpen={!!overwritePrompt}
-        type="confirm"
-        title={`${symbol} GEX already exists`}
-        message={
-          overwritePrompt
-            ? `${symbol} GEX data for ${formatDate(date)} already exists` +
-              (overwritePrompt.existing
-                ? ` (${overwritePrompt.existing.levelCount} levels).`
-                : '.') +
-              ' Overwrite it with the new upload?'
-            : ''
-        }
-        confirmText="Overwrite"
-        cancelText="Cancel"
-        onConfirm={handleConfirmOverwrite}
-        onCancel={() => setOverwritePrompt(null)}
-      />
-
+      {/* Inspect & Fine-Tune Modal */}
       <EditGexModal
         isOpen={!!editTarget}
         gexDay={editTarget}
         onClose={() => setEditTarget(null)}
       />
 
+      {/* Delete Day Confirmation */}
       <Alert
         isOpen={!!deleteTarget}
         type="confirm"
-        title={`Delete ${deleteTarget?.symbol} GEX day?`}
+        title={`Delete ${deleteTarget?.symbol} snapshot?`}
         message={
           deleteTarget
-            ? `Delete all ${deleteTarget.symbol} GEX levels for ${formatDate(deleteTarget.date)}? Users on the ${deleteTarget.symbol} tab will no longer see this day. This cannot be undone.`
+            ? `Permanently delete ${deleteTarget.symbol} GEX levels & options analytics for ${formatDate(deleteTarget.date)}?`
             : ''
         }
-        confirmText="Delete"
+        confirmText="Delete Snapshot"
         cancelText="Cancel"
         onConfirm={handleConfirmDelete}
         onCancel={() => setDeleteTarget(null)}
       />
 
+      {/* Purge Confirmation */}
+      <Alert
+        isOpen={purgeConfirmOpen}
+        type="confirm"
+        title="Purge old unlocked GEX rows?"
+        message={`Delete all unlocked auto-synced rows older than ${draftConfig.retentionDays > 0 ? draftConfig.retentionDays : 365} days? Locked or admin-edited snapshots are always preserved.`}
+        confirmText="Run Purge"
+        cancelText="Cancel"
+        onConfirm={handleConfirmPurge}
+        onCancel={() => setPurgeConfirmOpen(false)}
+      />
+
+      {/* Export Modal */}
       {downloadOpen && (
         <Portal>
           <div
-            className="gexp-dl-overlay"
+            className="agx-dl-overlay"
             onClick={(e) => {
               if (e.target === e.currentTarget && !downloading) setDownloadOpen(false);
             }}
           >
-            <div className="gexp-dl-modal" role="dialog" aria-modal="true" aria-labelledby="gexp-dl-title">
-              <div className="gexp-dl-head">
-                <Download size={18} className="gexp-dl-icon" />
-                <div>
-                  <h3 className="gexp-dl-title" id="gexp-dl-title">Download GEX data</h3>
-                  <p className="gexp-dl-sub">
-                    {downloadScope === 'all'
-                      ? `Export every ${GEX_SYMBOLS.join(' + ')} day`
-                      : `Export ${days.length} ${symbol} ${days.length === 1 ? 'day' : 'days'}`}
-                  </p>
-                </div>
+            <div className="agx-dl-modal" role="dialog" aria-modal="true">
+              <div className="agx-dl-head">
+                <span style={{ display: 'inline-flex', alignItems: 'center', gap: 8, fontWeight: 700 }}>
+                  <Download size={15} style={{ color: 'var(--accent)' }} />
+                  Export GEX Archive
+                </span>
                 <button
                   type="button"
-                  className="gexp-dl-close"
+                  className="agx-icon-btn"
                   onClick={() => setDownloadOpen(false)}
                   disabled={downloading}
-                  aria-label="Close"
                 >
-                  <X size={14} />
+                  <X size={13} />
                 </button>
               </div>
-
-              <div className="gexp-dl-body">
-                <div className="gexp-dl-group">
-                  <span className="gexp-dl-label">Scope</span>
-                  <div className="gexp-dl-options is-2">
+              <div className="agx-dl-body">
+                <div>
+                  <span className="agx-label">Scope</span>
+                  <div className="agx-dl-grid" style={{ marginTop: 6 }}>
                     <button
                       type="button"
-                      className={`gexp-dl-opt${downloadScope === 'symbol' ? ' is-active' : ''}`}
-                      onClick={() => setDownloadScope('symbol')}
-                    >
-                      <Layers size={14} />
-                      <span className="gexp-dl-opt-main">
-                        <span className="gexp-dl-opt-name">{symbol} only</span>
-                        <span className="gexp-dl-opt-desc">Active symbol</span>
-                      </span>
-                    </button>
-                    <button
-                      type="button"
-                      className={`gexp-dl-opt${downloadScope === 'all' ? ' is-active' : ''}`}
+                      className={`agx-dl-opt${downloadScope === 'all' ? ' is-active' : ''}`}
                       onClick={() => setDownloadScope('all')}
                     >
                       <Layers size={14} />
-                      <span className="gexp-dl-opt-main">
-                        <span className="gexp-dl-opt-name">All symbols</span>
-                        <span className="gexp-dl-opt-desc">{GEX_SYMBOLS.join(' + ')}</span>
-                      </span>
+                      <span>All Symbols</span>
+                    </button>
+                    <button
+                      type="button"
+                      className={`agx-dl-opt${downloadScope === 'symbol' ? ' is-active' : ''}`}
+                      onClick={() => setDownloadScope('symbol')}
+                    >
+                      <ShieldAlert size={14} />
+                      <span>{filterSymbol === 'ALL' ? 'NQ Only' : `${filterSymbol} Only`}</span>
                     </button>
                   </div>
                 </div>
 
-                <div className="gexp-dl-group">
-                  <span className="gexp-dl-label">Format</span>
-                  <div className="gexp-dl-options">
+                <div>
+                  <span className="agx-label">Format</span>
+                  <div className="agx-dl-grid" style={{ marginTop: 6, gridTemplateColumns: '1fr' }}>
                     <button
                       type="button"
-                      className={`gexp-dl-opt${downloadFormat === 'json' ? ' is-active' : ''}`}
+                      className={`agx-dl-opt${downloadFormat === 'json' ? ' is-active' : ''}`}
                       onClick={() => setDownloadFormat('json')}
                     >
                       <FileJson size={14} />
-                      <span className="gexp-dl-opt-main">
-                        <span className="gexp-dl-opt-name">JSON</span>
-                        <span className="gexp-dl-opt-desc">Full data — levels, counts, metadata. Best for backups & scripts.</span>
-                      </span>
+                      <span>JSON (Full levels &amp; metadata)</span>
                     </button>
                     <button
                       type="button"
-                      className={`gexp-dl-opt${downloadFormat === 'csv' ? ' is-active' : ''}`}
+                      className={`agx-dl-opt${downloadFormat === 'csv' ? ' is-active' : ''}`}
                       onClick={() => setDownloadFormat('csv')}
                     >
                       <FileSpreadsheet size={14} />
-                      <span className="gexp-dl-opt-main">
-                        <span className="gexp-dl-opt-name">CSV</span>
-                        <span className="gexp-dl-opt-desc">One row per level — opens in Excel / Sheets.</span>
-                      </span>
+                      <span>CSV (Spreadsheet level rows)</span>
                     </button>
                     <button
                       type="button"
-                      className={`gexp-dl-opt${downloadFormat === 'text' ? ' is-active' : ''}`}
+                      className={`agx-dl-opt${downloadFormat === 'text' ? ' is-active' : ''}`}
                       onClick={() => setDownloadFormat('text')}
                     >
                       <FileText size={14} />
-                      <span className="gexp-dl-opt-main">
-                        <span className="gexp-dl-opt-name">TEXT</span>
-                        <span className="gexp-dl-opt-desc">TradingView pipe-strings, one per day.</span>
-                      </span>
+                      <span>TradingView Pipe-String (.txt)</span>
                     </button>
                   </div>
                 </div>
               </div>
-
-              <div className="gexp-dl-foot">
+              <div className="agx-dl-foot">
                 <button
                   type="button"
-                  className="gexp-btn"
+                  className="agx-btn"
                   onClick={() => setDownloadOpen(false)}
                   disabled={downloading}
                 >
@@ -1253,12 +1224,12 @@ export default function AdminGexPage() {
                 </button>
                 <button
                   type="button"
-                  className="gexp-btn gexp-btn-primary"
+                  className="agx-btn agx-btn-primary"
                   onClick={handleDownload}
                   disabled={downloading}
                 >
-                  <Download size={11} />
-                  {downloading ? 'Downloading…' : 'Download'}
+                  <CheckCircle2 size={12} />
+                  {downloading ? 'Preparing…' : 'Download'}
                 </button>
               </div>
             </div>

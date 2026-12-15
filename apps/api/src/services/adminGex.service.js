@@ -26,6 +26,14 @@ const serializeListItem = (row) => ({
   gexCount: row.gexCount,
   otherCount: row.otherCount,
   sourceType: resolveSourceType(row),
+  sourceProvider: row.sourceProvider || 'cboe_delayed',
+  chainTimestamp: row.chainTimestamp || null,
+  spotPrice: row.spotPrice ?? null,
+  futuresSpot: row.futuresSpot ?? null,
+  scaleRatio: row.scaleRatio ?? null,
+  summary: row.summary || null,
+  flowCount: Array.isArray(row.flowSignals) ? row.flowSignals.length : 0,
+  isLocked: Boolean(row.isLocked),
   uploadedBy: row.uploadedBy,
   uploadedAt: row.updatedAt,
   createdAt: row.createdAt,
@@ -43,11 +51,19 @@ const serializeFull = (row) => ({
   otherCount: row.otherCount,
   sourceTimezone: row.sourceTimezone,
   sourceType: resolveSourceType(row),
+  sourceProvider: row.sourceProvider || 'cboe_delayed',
+  chainTimestamp: row.chainTimestamp || null,
+  spotPrice: row.spotPrice ?? null,
+  futuresSpot: row.futuresSpot ?? null,
+  scaleRatio: row.scaleRatio ?? null,
+  summary: row.summary || null,
+  analytics: row.analytics || null,
+  flowSignals: row.flowSignals || null,
+  isLocked: Boolean(row.isLocked),
   uploadedBy: row.uploadedBy,
   createdAt: row.createdAt,
   uploadedAt: row.updatedAt,
 });
-
 
 export async function listAdminGexDays(symbol) {
   const s = resolveSymbol(symbol);
@@ -58,6 +74,77 @@ export async function listAdminGexDays(symbol) {
   return rows.map(serializeListItem);
 }
 
+export async function listAdminGexArchive({
+  symbol = 'ALL',
+  search = '',
+  locked = 'all',
+  limit = 200,
+} = {}) {
+  const where = {};
+  const upperSym = String(symbol || 'ALL').trim().toUpperCase();
+  if (upperSym !== 'ALL' && GEX_SYMBOLS.includes(upperSym)) {
+    where.symbol = upperSym;
+  }
+  const q = String(search || '').trim();
+  if (q) {
+    where.date = { contains: q };
+  }
+  if (locked === 'locked' || locked === true || locked === 'true') {
+    where.isLocked = true;
+  } else if (locked === 'unlocked' || locked === false || locked === 'false') {
+    where.isLocked = false;
+  }
+
+  const take = Math.min(500, Math.max(10, Number(limit) || 200));
+  const [rows, allGrouped] = await Promise.all([
+    prisma.gexDay.findMany({
+      where,
+      orderBy: [{ date: 'desc' }, { symbol: 'asc' }],
+      take,
+    }),
+    prisma.gexDay.findMany({
+      distinct: ['symbol'],
+      orderBy: [{ symbol: 'asc' }, { date: 'desc' }],
+      select: {
+        symbol: true,
+        date: true,
+        updatedAt: true,
+        sourceProvider: true,
+        spotPrice: true,
+        futuresSpot: true,
+        summary: true,
+        isLocked: true,
+      },
+    }),
+  ]);
+
+  const countsGrouped = await prisma.gexDay.groupBy({
+    by: ['symbol'],
+    _count: { _all: true },
+  });
+  const countMap = Object.fromEntries(countsGrouped.map((g) => [g.symbol, g._count._all]));
+
+  const symbolStats = {};
+  for (const sym of GEX_SYMBOLS) {
+    const latest = allGrouped.find((r) => r.symbol === sym) || null;
+    symbolStats[sym] = {
+      count: countMap[sym] || 0,
+      latestDate: latest?.date || null,
+      latestUpdatedAt: latest?.updatedAt || null,
+      sourceProvider: latest?.sourceProvider || null,
+      spotPrice: latest?.spotPrice ?? null,
+      futuresSpot: latest?.futuresSpot ?? null,
+      summary: latest?.summary || null,
+      isLocked: Boolean(latest?.isLocked),
+    };
+  }
+
+  return {
+    days: rows.map(serializeListItem),
+    symbolStats,
+  };
+}
+
 export async function getAdminGexDay(date, symbol) {
   const s = resolveSymbol(symbol);
   const row = await prisma.gexDay.findUnique({
@@ -65,6 +152,31 @@ export async function getAdminGexDay(date, symbol) {
   });
   if (!row) throw new HttpError(404, `No GEX data for ${s} · ${date}`);
   return serializeFull(row);
+}
+
+export async function toggleGexDayLock(actor, date, symbol, isLocked) {
+  const s = resolveSymbol(symbol);
+  const existing = await prisma.gexDay.findUnique({
+    where: { date_symbol: { date, symbol: s } },
+  });
+  if (!existing) throw new HttpError(404, `No GEX data for ${s} · ${date}`);
+
+  const updated = await prisma.gexDay.update({
+    where: { date_symbol: { date, symbol: s } },
+    data: { isLocked: Boolean(isLocked) },
+  });
+
+  await writeAudit({
+    actorId: actor.id,
+    actorEmail: actor.email,
+    action: isLocked ? 'gex.lock' : 'gex.unlock',
+    targetType: 'gex_day',
+    targetId: `${s}:${date}`,
+    metadata: { symbol: s, date, isLocked: Boolean(isLocked) },
+    req: actor.req,
+  });
+
+  return serializeFull(updated);
 }
 
 
@@ -188,7 +300,14 @@ function csvEscape(value) {
 
 
 export async function upsertGexDay(actor, payload, { overwrite = false } = {}) {
-  const { date, levels, converted, sourceTimezone, symbol: rawSymbol } = payload;
+  const {
+    date,
+    levels,
+    converted,
+    sourceTimezone,
+    symbol: rawSymbol,
+    isLocked,
+  } = payload;
   const symbol = resolveSymbol(rawSymbol);
 
   const expected = serializeGexLevels(levels);
@@ -239,6 +358,7 @@ export async function upsertGexDay(actor, payload, { overwrite = false } = {}) {
       otherCount,
       sourceTimezone: sourceTimezone || GEX_DEFAULT_TIMEZONE,
       uploadedBy: actor.id,
+      isLocked: typeof isLocked === 'boolean' ? isLocked : existing?.isLocked ?? true,
     };
 
     if (existing) {

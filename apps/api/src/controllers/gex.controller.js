@@ -13,3 +13,18 @@ export async function get(req, res, next) {
     res.json({ day });
   } catch (e) { next(e); }
 }
+
+export async function status(_req, res, next) {
+  try {
+    const data = await gexService.getPublicGexStatus();
+    res.json({ status: data });
+  } catch (e) { next(e); }
+}
+
+export async function refresh(req, res, next) {
+  try {
+    const sym = req.query.symbol || req.body?.symbol;
+    const result = await gexService.refreshGexForUser(sym);
+    res.json(result);
+  } catch (e) { next(e); }
+}

@@ -2,6 +2,7 @@ import { Router } from 'express';
 import { z } from 'zod';
 import {
   gexDaySchema,
+  gexConfigSchema,
   createGroupSchema,
   updateGroupSchema,
   groupMemberAddSchema,
@@ -283,12 +284,24 @@ adminRoutes.get('/calendar/logs', opsCtrl.calendarLogs);
 adminRoutes.get('/news/status', newsCtrl.adminStatus);
 adminRoutes.post('/news/sync', writeLimiter, newsCtrl.syncNow);
 
-// GEX — symbol-aware. GET/DELETE take ?symbol=..., POST takes symbol in body.
+// GEX — full automated pipeline management + stored archive governance.
 adminRoutes.get('/gex', validateSymbolQuery, gexCtrl.list);
+adminRoutes.get('/gex/archive', gexCtrl.archive);
 adminRoutes.get('/gex/status', gexCtrl.status);
+adminRoutes.get('/gex/config', gexCtrl.getConfig);
+adminRoutes.put('/gex/config', writeLimiter, validate(gexConfigSchema), gexCtrl.updateConfig);
+adminRoutes.post('/gex/diagnostics', writeLimiter, gexCtrl.diagnostics);
 adminRoutes.post('/gex/sync', writeLimiter, gexCtrl.syncNow);
+adminRoutes.post('/gex/purge', sensitive, gexCtrl.purge);
 adminRoutes.get('/gex/export', validateSymbolQuery, gexCtrl.download);
 adminRoutes.get('/gex/:date', validateSymbolQuery, gexCtrl.get);
+adminRoutes.patch(
+  '/gex/:date/lock',
+  writeLimiter,
+  validateSymbolQuery,
+  validate(z.object({ isLocked: z.boolean() })),
+  gexCtrl.toggleLock
+);
 adminRoutes.post('/gex', writeLimiter, validate(gexDaySchema), gexCtrl.upsert);
 adminRoutes.delete('/gex/:date', requireSuperadmin, sensitive, validateSymbolQuery, gexCtrl.remove);
 
