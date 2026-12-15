@@ -5,11 +5,19 @@ import { resolveSymbol, SYMBOL_CATALOG, SUPPORTED_INTERVALS } from '../lib/marke
 import { getQuote as getYahooQuote } from '../lib/marketData/yahooProvider.js';
 import { getQuote as getBiquoteQuote } from '../lib/marketData/biquoteProvider.js';
 import { getQuote as getAlphaVantageQuote } from '../lib/marketData/alphavantageProvider.js';
+import { getQuote as getCryptoQuote } from '../lib/marketData/cryptoProvider.js';
+import { getQuote as getDukascopyQuote } from '../lib/marketData/dukascopyProvider.js';
+import { getQuote as getAlpacaQuote } from '../lib/marketData/alpacaProvider.js';
+import { getQuote as getTwelveDataQuote } from '../lib/marketData/twelveDataProvider.js';
 
 const PROVIDER_QUOTE_FNS = {
   yahoo: getYahooQuote,
   biquote: getBiquoteQuote,
   alphavantage: getAlphaVantageQuote,
+  crypto: getCryptoQuote,
+  dukascopy: getDukascopyQuote,
+  alpaca: getAlpacaQuote,
+  twelvedata: getTwelveDataQuote,
 };
 
 function pickQuoteFn(provider) {
@@ -66,10 +74,15 @@ export async function fetchQuote({ symbol }) {
   const quoteFn = pickQuoteFn(resolved.provider);
   if (!quoteFn) throw new HttpError(500, `Provider "${resolved.provider}" not available.`);
 
-  let quote = await quoteFn(resolved.providerSymbol);
+  let quote;
   let finalProvider = resolved.provider;
+  try {
+    quote = await quoteFn(resolved.providerSymbol);
+  } catch {
+    quote = null;
+  }
 
-  // Fallback chain if primary provider returns null (e.g. Alpha Vantage free tier)
+  // Fallback chain if primary provider fails or returns null
   if (quote == null && resolved.fallbackProviders) {
     for (const fallbackName of resolved.fallbackProviders) {
       const fallbackResolved = resolveSymbol(symbol, fallbackName);
@@ -114,8 +127,13 @@ export async function fetchQuotes({ symbols }) {
         const quoteFn = pickQuoteFn(resolved.provider);
         if (!quoteFn) throw new Error(`Provider "${resolved.provider}" not available.`);
 
-        let q = await quoteFn(resolved.providerSymbol);
+        let q = null;
         let finalProvider = resolved.provider;
+        try {
+          q = await quoteFn(resolved.providerSymbol);
+        } catch {
+          q = null;
+        }
 
         // Fallback chain
         if (q == null && resolved.fallbackProviders) {

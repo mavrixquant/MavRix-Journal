@@ -19,6 +19,10 @@ import { normalizeChartSymbolCandidates } from './proFeatures.service.js';
 import { get as cacheGet, set as cacheSet } from '../lib/marketData/cache.js';
 import { getQuote as getYahooQuote, getBars as getYahooBars } from '../lib/marketData/yahooProvider.js';
 import { getQuote as getBiquoteQuote, getBars as getBiquoteBars } from '../lib/marketData/biquoteProvider.js';
+import {
+  getLatestFxQuote as getFrankfurterQuote,
+  getDailySeries as getFrankfurterDailySeries,
+} from '../lib/marketData/frankfurterProvider.js';
 import { BIQUOTE_SYMBOL_MAP } from '../lib/marketData/symbolMap.js';
 
 async function loadScopedTrades(userId, accountId) {
@@ -44,12 +48,27 @@ async function loadScopedTrades(userId, accountId) {
   });
 }
 
+let warnedMissingKillzones = false;
+
 // 1. Killzones & Custom User Killzones
 export async function getKillzonesForUser(userId) {
-  const custom = await prisma.userKillzone.findMany({
-    where: { userId },
-    orderBy: { createdAt: 'asc' },
-  });
+  let custom;
+  try {
+    custom = await prisma.userKillzone.findMany({
+      where: { userId },
+      orderBy: { createdAt: 'asc' },
+    });
+  } catch (err) {
+    if (err?.code === 'P2021') {
+      if (!warnedMissingKillzones) {
+        warnedMissingKillzones = true;
+        console.warn('[quant] user_killzones table missing; serving built-in killzones only');
+      }
+      custom = [];
+    } else {
+      throw err;
+    }
+  }
   return {
     ...computeKillzoneStatus(Date.now(), custom),
     customKillzones: custom,
@@ -253,6 +272,18 @@ const MACRO_YAHOO_ALIASES = {
   EURJPY: 'EURJPY=X',
   GBPJPY: 'GBPJPY=X',
   EURGBP: 'EURGBP=X',
+  US100: '^NDX',
+  US500: '^GSPC',
+  SPY: 'SPY',
+  QQQ: 'QQQ',
+  IWM: 'IWM',
+  DIA: 'DIA',
+  GLD: 'GLD',
+  USO: 'USO',
+  NVDA: 'NVDA',
+  AAPL: 'AAPL',
+  TSLA: 'TSLA',
+  MSFT: 'MSFT',
 };
 
 async function fetchLiveFxPairQuote(pair) {
@@ -271,6 +302,18 @@ async function fetchLiveFxPairQuote(pair) {
       if (yq && yq.price != null) {
         quote = yq;
         provider = 'Yahoo';
+      }
+    } catch {
+      // ignore
+    }
+  }
+
+  if (!quote || quote.changePct == null) {
+    try {
+      const fq = await getFrankfurterQuote(pair);
+      if (fq && fq.price != null && fq.changePct != null) {
+        quote = fq;
+        provider = 'Frankfurter';
       }
     } catch {
       // ignore
@@ -317,7 +360,9 @@ export async function getLiveFxStrength({ forceRefresh = false } = {}) {
 
   const results = await Promise.all(FX_BASKET_PAIRS.map((pair) => fetchLiveFxPairQuote(pair)));
   const pairs = results.filter(Boolean);
-  const liveCount = pairs.filter((p) => p.provider === 'Biquote' || p.provider === 'Yahoo').length;
+  const liveCount = pairs.filter(
+    (p) => p.provider === 'Biquote' || p.provider === 'Yahoo' || p.provider === 'Frankfurter',
+  ).length;
   const dbCount = pairs.filter((p) => p.provider === 'MarketBar').length;
 
   const payload = {
@@ -357,6 +402,17 @@ async function fetchLiveDailyCloses(sym, lookbackDays) {
   if (closes.length < 5 && ySym) {
     try {
       const bars = await getYahooBars(ySym, '1d', { range });
+      if (bars.length >= 5) {
+        closes = bars.map((b) => Number(b.close)).filter(Number.isFinite);
+      }
+    } catch {
+      // ignore
+    }
+  }
+
+  if (closes.length < 5 && /^[A-Z]{6}$/.test(sym)) {
+    try {
+      const bars = await getFrankfurterDailySeries(sym, lookbackDays);
       if (bars.length >= 5) {
         closes = bars.map((b) => Number(b.close)).filter(Number.isFinite);
       }

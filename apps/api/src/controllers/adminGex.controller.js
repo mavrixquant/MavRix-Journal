@@ -1,5 +1,10 @@
 import * as svc from '../services/adminGex.service.js';
 import { buildActor } from '../lib/buildActor.js';
+import { writeAudit } from '../lib/audit.js';
+import {
+  syncCboeGexNow,
+  getCboeGexStatus,
+} from '../services/cboeGexSync.service.js';
 
 
 export async function list(req, res, next) {
@@ -14,6 +19,36 @@ export async function get(req, res, next) {
   try {
     const day = await svc.getAdminGexDay(req.params.date, req.query.symbol);
     res.json({ day });
+  } catch (e) { next(e); }
+}
+
+
+export async function status(_req, res, next) {
+  try {
+    res.json({ status: getCboeGexStatus() });
+  } catch (e) { next(e); }
+}
+
+
+export async function syncNow(req, res, next) {
+  try {
+    const actor = await buildActor(req);
+    const result = await syncCboeGexNow();
+    await writeAudit({
+      actorId: actor.id,
+      actorEmail: actor.email,
+      action: 'gex.cboe-sync',
+      targetType: 'gex_day',
+      targetId: result?.date || null,
+      metadata: {
+        results: result?.results || [],
+      },
+      req: actor.req,
+    });
+    res.json({
+      ...result,
+      status: getCboeGexStatus(),
+    });
   } catch (e) { next(e); }
 }
 

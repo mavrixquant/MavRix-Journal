@@ -140,8 +140,9 @@ const CSS = `
     flex-wrap: wrap;
   }
   .gxp-symbar {
-    flex: 1 1 420px;
+    flex: 1 1 560px;
     display: flex;
+    flex-wrap: wrap;
     gap: 8px;
     padding: 6px;
     border-radius: 14px;
@@ -149,7 +150,8 @@ const CSS = `
     border: 1px solid var(--line-soft);
   }
   .gxp-sym {
-    flex: 1;
+    flex: 1 1 145px;
+    min-width: 145px;
     display: flex;
     align-items: center;
     gap: 12px;
@@ -767,7 +769,7 @@ export default function GexPage() {
             icon={CalendarDays}
             eyebrow={`No ${symbol} data`}
             title={`No ${meta.fullName} GEX levels available`}
-            description={`Daily ${symbol} gamma-exposure levels will appear here once an admin uploads them. Try switching to the other symbol, or check back later.`}
+            description={`Daily ${symbol} gamma-exposure levels will appear here from the automated CBOE delayed options feed or manual admin uploads.`}
           />
         )}
 
@@ -892,7 +894,7 @@ export default function GexPage() {
                         <span className="gxp-title">{formatDateLong(day.date)}</span>
                         <span className="gxp-pill" style={symPill}>{meta.label}</span>
                         <span className="gxp-head-sub">
-                          {day.levelCount} {day.levelCount === 1 ? 'level' : 'levels'}
+                          {day.sourceType === 'cboe_auto' ? 'CBOE Delayed Feed' : 'Curated'} · {day.levelCount} {day.levelCount === 1 ? 'level' : 'levels'}
                         </span>
                       </div>
                       <div className="gxp-body">

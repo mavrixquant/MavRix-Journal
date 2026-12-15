@@ -12,9 +12,13 @@ import { maintenanceGate } from './middleware/maintenance.js';
 import { csrfGuard } from './middleware/csrf.js';
 import { errorHandler, notFound } from './middleware/error.js';
 import { startCalendarSync, stopCalendarSync } from './lib/calendarSync.js';
+import { startCboeGexSync, stopCboeGexSync } from './services/cboeGexSync.service.js';
+import { startNewsSync, stopNewsSync } from './lib/newsSync.js';
+import { startLiveTickBridge, stopLiveTickBridge } from './lib/liveTickBridge.js';
 import { startBrokerSyncScheduler, stopBrokerSyncScheduler } from './lib/brokerSyncScheduler.js';
 import { ensureSuperadmin } from './lib/adminBootstrap.js';
 import { ensureDefaultChannels } from './services/channelBootstrap.js';
+import { ensureExtensionTables } from './lib/ensureExtensionTables.js';
 import { markInterruptedJobs } from './services/adminMarketData.service.js';
 import logger, { log, warn, error } from './lib/logger.js';
 import { metricsMiddleware } from './lib/metrics.js';
@@ -65,8 +69,12 @@ const server = app.listen(env.port, async () => {
   log('api', `listening on http://localhost:${env.port} (${env.nodeEnv})`);
   try { await ensureSuperadmin(); } catch (err) { log('admin', 'bootstrap failed', err); }
   try { await ensureDefaultChannels(); } catch (err) { log('channels', 'bootstrap failed', err); }
+  try { await ensureExtensionTables(); } catch (err) { log('db', 'extension table bootstrap failed', err); }
   try { await markInterruptedJobs(); } catch (err) { log('market-data', 'boot sweep failed', err); }
   if (env.calendar.syncEnabled) startCalendarSync();
+  if (process.env.CBOE_GEX_SYNC_ENABLED !== 'false') startCboeGexSync();
+  if (process.env.NEWS_SYNC_ENABLED !== 'false') startNewsSync();
+  if (process.env.LIVE_TICK_BRIDGE_ENABLED !== 'false') startLiveTickBridge();
   if (env.brokerSync.enabled) {
     try { await startBrokerSyncScheduler(); } catch (err) { log('broker-sync', 'scheduler start failed', err); }
   }
@@ -75,6 +83,9 @@ const server = app.listen(env.port, async () => {
 const shutdown = (signal) => {
   log('api', `received ${signal}, shutting down`);
   stopCalendarSync();
+  stopCboeGexSync();
+  stopNewsSync();
+  stopLiveTickBridge();
   stopBrokerSyncScheduler();
   server.close(() => process.exit(0));
 };

@@ -7,7 +7,7 @@ const fmt = (n, d = 2) => (n == null || Number.isNaN(Number(n)) ? '—' : Number
 const compact = (n) => (n == null || Number.isNaN(Number(n)) ? null : Intl.NumberFormat('en-US', { notation: 'compact', maximumFractionDigits: 1 }).format(Number(n)));
 
 export default function QuoteHeader({ symbol, symInfo, precision = 2, onOpenSymbols, onOpenDrawer }) {
-  const hasData = !!symInfo?.hasData;
+  const hasData = !!symInfo?.hasData || symInfo?.provider === 'crypto';
   const { data, isLoading } = useMarketQuote(symbol, { enabled: !!symbol && hasData });
 
   const price = data?.price != null ? Number(data.price) : null;

@@ -15,6 +15,9 @@ function resolveSymbol(symbol) {
   return DEFAULT_GEX_SYMBOL;
 }
 
+const resolveSourceType = (row) =>
+  String(row?.uploadedBy || '').startsWith('auto:') ? 'cboe_auto' : 'manual';
+
 const serializeListItem = (row) => ({
   date: row.date,
   symbol: row.symbol,
@@ -22,6 +25,7 @@ const serializeListItem = (row) => ({
   blCount: row.blCount,
   gexCount: row.gexCount,
   otherCount: row.otherCount,
+  sourceType: resolveSourceType(row),
   uploadedBy: row.uploadedBy,
   uploadedAt: row.updatedAt,
   createdAt: row.createdAt,
@@ -38,6 +42,7 @@ const serializeFull = (row) => ({
   gexCount: row.gexCount,
   otherCount: row.otherCount,
   sourceTimezone: row.sourceTimezone,
+  sourceType: resolveSourceType(row),
   uploadedBy: row.uploadedBy,
   createdAt: row.createdAt,
   uploadedAt: row.updatedAt,

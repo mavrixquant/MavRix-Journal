@@ -75,6 +75,7 @@ function JournalStrategyLegacyRedirect() {
 const GexPage = lazy(() => import('@/features/utilities/gex/GexPage'));
 const SessionsPage = lazy(() => import('@/features/utilities/sessions/SessionsPage'));
 const MacroCorrelationsPage = lazy(() => import('@/features/utilities/macro/MacroCorrelationsPage'));
+const MarketNewsPage = lazy(() => import('@/features/utilities/news/MarketNewsPage'));
 const CalculatorsHubPage = lazy(() => import('@/features/utilities/calculators/CalculatorsHubPage'));
 const CalculatorPage = lazy(() => import('@/features/utilities/calculators/CalculatorPage'));
 
@@ -417,6 +418,14 @@ export function AppRoutes() {
           element={
             <PageAccessGate pageKey="markets.macro" feature="Currency & Macro">
               <MacroCorrelationsPage />
+            </PageAccessGate>
+          }
+        />
+        <Route
+          path="/utilities/news"
+          element={
+            <PageAccessGate pageKey="markets.news" feature="Market News">
+              <MarketNewsPage />
             </PageAccessGate>
           }
         />

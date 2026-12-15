@@ -5,11 +5,19 @@ import { resolveSymbol } from '../lib/marketData/symbolMap.js';
 import { getBars as getYahooBars } from '../lib/marketData/yahooProvider.js';
 import { getBars as getBiquoteBars } from '../lib/marketData/biquoteProvider.js';
 import { getBars as getAlphaVantageBars } from '../lib/marketData/alphavantageProvider.js';
+import { getBars as getCryptoBars } from '../lib/marketData/cryptoProvider.js';
+import { getBars as getDukascopyBars } from '../lib/marketData/dukascopyProvider.js';
+import { getBars as getAlpacaBars } from '../lib/marketData/alpacaProvider.js';
+import { getBars as getTwelveDataBars } from '../lib/marketData/twelveDataProvider.js';
 
 const PROVIDER_FETCHERS = {
   yahoo: getYahooBars,
   biquote: getBiquoteBars,
   alphavantage: getAlphaVantageBars,
+  crypto: getCryptoBars,
+  dukascopy: getDukascopyBars,
+  alpaca: getAlpacaBars,
+  twelvedata: getTwelveDataBars,
 };
 
 const FRESHNESS_MS = { '1m': 60_000, '5m': 5 * 60_000, '15m': 15 * 60_000, '1h': 30 * 60_000, '4h': 60 * 60_000, '1d': 60 * 60_000 };
@@ -331,8 +339,7 @@ export async function refreshTail(symbol, interval) {
       return;
     }
 
-    const fetchFn = PROVIDER_FETCHERS[resolved.provider];
-    if (!fetchFn) return;
+    const providersToTry = [resolved.provider, ...(resolved.fallbackProviders || [])];
 
     const TAIL_CAP_DAYS = 7;
     const tailFloor = new Date(now.getTime() - TAIL_CAP_DAYS * 86400000);
@@ -348,23 +355,45 @@ export async function refreshTail(symbol, interval) {
         Math.min(cursor.getTime() + maxChunkDays * 86400000, to.getTime())
       );
 
-      try {
-        const rawBars = await fetchFn(resolved.providerSymbol, interval, {
-          from: cursor,
-          to: chunkEnd,
-        });
-        if (rawBars.length > 0) {
-          await bulkUpsertBars(sym, interval, resolved.provider, rawBars);
+      let chunkSucceeded = false;
+      let emptyFallbackResolved = null;
+      let lastErr = null;
+      for (const providerName of providersToTry) {
+        const providerResolved = resolveSymbol(sym, providerName);
+        const fetchFn = PROVIDER_FETCHERS[providerName];
+        if (!providerResolved || !fetchFn) continue;
+        try {
+          const rawBars = await fetchFn(providerResolved.providerSymbol, interval, {
+            from: cursor,
+            to: chunkEnd,
+          });
+          if (rawBars.length > 0) {
+            await bulkUpsertBars(sym, interval, providerName, rawBars);
+            await recomputeCoverage(sym, interval, providerResolved);
+            chunkSucceeded = true;
+            break;
+          }
+          if (!emptyFallbackResolved) {
+            emptyFallbackResolved = providerResolved;
+          }
+        } catch (err) {
+          lastErr = err;
         }
-        await recomputeCoverage(sym, interval, resolved);
-      } catch (err) {
-        const isRate = err?.status === 429;
+      }
+
+      if (!chunkSucceeded && emptyFallbackResolved) {
+        await recomputeCoverage(sym, interval, emptyFallbackResolved);
+        chunkSucceeded = true;
+      }
+
+      if (!chunkSucceeded) {
+        const isRate = lastErr?.status === 429;
         const backoffMs = isRate ? 5 * 60_000 : 60_000;
         await prisma.marketBarCoverage.update({
           where: { symbol_interval: { symbol: sym, interval } },
           data: {
             backoffUntil: new Date(Date.now() + backoffMs),
-            lastError: err?.message || 'refreshTail failed',
+            lastError: lastErr?.message || 'refreshTail failed',
           },
         });
         return;

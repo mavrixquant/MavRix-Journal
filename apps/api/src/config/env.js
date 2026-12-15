@@ -97,11 +97,23 @@ export const env = {
     yahooMaxConcurrent: Number(process.env.YAHOO_MAX_CONCURRENT || 2),
     yahooMinGapMs: Number(process.env.YAHOO_MIN_GAP_MS || 1000),
 
+    cryptoMaxConcurrent: Number(process.env.CRYPTO_MAX_CONCURRENT || 4),
+    cryptoMinGapMs: Number(process.env.CRYPTO_MIN_GAP_MS || 120),
+
     alphaVantageApiKey: process.env.ALPHA_VANTAGE_API_KEY || '',
     alphaVantageBaseUrl: validateUrl(process.env.ALPHA_VANTAGE_BASE_URL || 'https://www.alphavantage.co/query', ['alphavantage.co']),
     alphaVantageTimeoutMs: Number(process.env.ALPHA_VANTAGE_TIMEOUT_MS || 10_000),
     alphaVantageMaxConcurrent: Number(process.env.ALPHA_VANTAGE_MAX_CONCURRENT || 2),
     alphaVantageMinGapMs: Number(process.env.ALPHA_VANTAGE_MIN_GAP_MS || 1000),
+
+    alpacaApiKey: process.env.ALPACA_API_KEY || '',
+    alpacaApiSecret: process.env.ALPACA_API_SECRET || '',
+    alpacaBaseUrl: validateUrl(process.env.ALPACA_DATA_BASE_URL || 'https://data.alpaca.markets', ['alpaca.markets']),
+
+    twelveDataApiKey: process.env.TWELVE_DATA_API_KEY || '',
+    twelveDataBaseUrl: validateUrl(process.env.TWELVE_DATA_BASE_URL || 'https://api.twelvedata.com', ['twelvedata.com']),
+
+    finnhubApiKey: process.env.FINNHUB_API_KEY || '',
 
     cacheTtl: {
       '1m':  Number(process.env.YAHOO_TTL_1M  || 60_000),

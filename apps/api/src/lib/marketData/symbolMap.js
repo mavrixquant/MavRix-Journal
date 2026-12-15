@@ -3,22 +3,22 @@
 // ============================================================================
 // FREE DATA PROVIDER STRATEGY
 // ============================================================================
-// Yahoo Finance (no API key, unlimited calls):
-//   - Futures: NQ, ES, YM, GC, CL + micros (60 days 1min, 5+ years daily)
-//   - Crypto: BTC, ETH, SOL (60 days 1min)
-//   - Forex: EURUSD=X, GBPUSD=X (limited, fallback to AV)
-//
-// Alpha Vantage (free tier, 25 calls/day):
-//   - Forex intraday: EURUSD, GBPUSD, USDJPY, AUDUSD, USDCAD, USDCHF, NZDUSD, EURGBP, EURJPY, GBPJPY (60 days 1min)
-//   - Crypto daily: BTC, ETH, SOL (20+ years daily)
-//   - Metals daily: XAU, XAG (20+ years daily)
-//
-// Biquote (free, no key):
-//   - Forex: Full support as fallback
-//   - Metals: XAUUSD, XAGUSD intraday
+// All core feeds work with ZERO API keys:
+//   - Crypto:   Binance Public Data + Coinbase Exchange ('crypto'), Yahoo fallback
+//   - Forex:    Biquote primary, Dukascopy (.bi5 multi-year) + AV + Yahoo fallback
+//   - Metals:   Biquote primary, Dukascopy (.bi5 multi-year) + AV fallback
+//   - Futures:  Yahoo Finance (NQ, MNQ, ES, MES, YM, MYM, GC, MGC, CL, MCL)
+//   - Indices:  Yahoo Finance primary (^NDX, ^GSPC), Dukascopy (.bi5) fallback
+//   - Equities: Yahoo Finance primary (SPY, QQQ, IWM, DIA, GLD, USO, NVDA, AAPL, TSLA, MSFT)
+// Optional env-keyed upgrades (used only when keys are configured):
+//   - Alpaca (ALPACA_API_KEY + ALPACA_API_SECRET) for US Equities/ETFs
+//   - Twelve Data (TWELVE_DATA_API_KEY) for FX/Equities
 // ============================================================================
 
-// Yahoo: Futures + Crypto (primary source for 1min intraday)
+import { isAlpacaConfigured } from './alpacaProvider.js';
+import { isTwelveDataConfigured } from './twelveDataProvider.js';
+import { DUKASCOPY_SYMBOL_MAP } from './dukascopyProvider.js';
+
 export const YAHOO_SYMBOL_MAP = {
   // Micro Futures (CME)
   MNQ: 'MNQ=F',
@@ -34,15 +34,41 @@ export const YAHOO_SYMBOL_MAP = {
   GC: 'GC=F',
   CL: 'CL=F',
 
-  // Crypto (60 days 1min via Yahoo)
+  // Index CFDs
+  US100: '^NDX',
+  US500: '^GSPC',
+
+  // US Equities & ETFs
+  SPY:  'SPY',
+  QQQ:  'QQQ',
+  IWM:  'IWM',
+  DIA:  'DIA',
+  GLD:  'GLD',
+  USO:  'USO',
+  NVDA: 'NVDA',
+  AAPL: 'AAPL',
+  TSLA: 'TSLA',
+  MSFT: 'MSFT',
+
+  // Crypto fallback (60 days 1min via Yahoo)
   BTCUSD: 'BTC-USD',
   ETHUSD: 'ETH-USD',
   SOLUSD: 'SOL-USD',
+
+  // Forex fallback
+  EURUSD: 'EURUSD=X',
+  GBPUSD: 'GBPUSD=X',
+  USDJPY: 'USDJPY=X',
+  AUDUSD: 'AUDUSD=X',
+  USDCAD: 'USDCAD=X',
+  USDCHF: 'USDCHF=X',
+  NZDUSD: 'NZDUSD=X',
+  EURGBP: 'EURGBP=X',
+  EURJPY: 'EURJPY=X',
+  GBPJPY: 'GBPJPY=X',
 };
 
-// Alpha Vantage: Forex intraday + Crypto/Metals daily
 export const ALPHA_VANTAGE_SYMBOL_MAP = {
-  // Forex (intraday supported on free tier)
   EURUSD: 'EUR',
   GBPUSD: 'GBP',
   USDJPY: 'JPY',
@@ -54,20 +80,11 @@ export const ALPHA_VANTAGE_SYMBOL_MAP = {
   EURJPY: 'EUR/JPY',
   GBPJPY: 'GBP/JPY',
 
-  // Crypto daily (free tier only supports daily)
-  // Note: Use Yahoo for 1min, AV for daily fills
-  // BTCUSD: 'BTC',  // Daily only - use Yahoo for intraday
-  // ETHUSD: 'ETH',
-  // SOLUSD: 'SOL',
-
-  // Metals daily (free tier supports these)
   XAUUSD: 'XAU',
   XAGUSD: 'XAG',
 };
 
-// Biquote: Forex + Metals (excellent free coverage)
 export const BIQUOTE_SYMBOL_MAP = {
-  // Forex (full support)
   EURUSD: 'EURUSD',
   GBPUSD: 'GBPUSD',
   USDJPY: 'USDJPY',
@@ -79,17 +96,42 @@ export const BIQUOTE_SYMBOL_MAP = {
   EURJPY: 'EURJPY',
   GBPJPY: 'GBPJPY',
 
-  // Metals (intraday support)
   XAUUSD: 'XAUUSD',
   XAGUSD: 'XAGUSD',
 };
 
-// Symbol categories for smart provider selection
+export const TWELVE_DATA_SYMBOL_MAP = {
+  EURUSD: 'EUR/USD',
+  GBPUSD: 'GBP/USD',
+  USDJPY: 'USD/JPY',
+  AUDUSD: 'AUD/USD',
+  USDCAD: 'USD/CAD',
+  USDCHF: 'USD/CHF',
+  NZDUSD: 'NZD/USD',
+  EURGBP: 'EUR/GBP',
+  EURJPY: 'EUR/JPY',
+  GBPJPY: 'GBP/JPY',
+  XAUUSD: 'XAU/USD',
+  XAGUSD: 'XAG/USD',
+  SPY:  'SPY',
+  QQQ:  'QQQ',
+  IWM:  'IWM',
+  DIA:  'DIA',
+  GLD:  'GLD',
+  USO:  'USO',
+  NVDA: 'NVDA',
+  AAPL: 'AAPL',
+  TSLA: 'TSLA',
+  MSFT: 'MSFT',
+};
+
 export const SYMBOL_CATEGORIES = {
   futures: ['NQ', 'MNQ', 'ES', 'MES', 'YM', 'MYM', 'GC', 'MGC', 'CL', 'MCL'],
   forex: ['EURUSD', 'GBPUSD', 'USDJPY', 'AUDUSD', 'USDCAD', 'USDCHF', 'NZDUSD', 'EURGBP', 'EURJPY', 'GBPJPY'],
   crypto: ['BTCUSD', 'ETHUSD', 'SOLUSD'],
   metals: ['XAUUSD', 'XAGUSD'],
+  indices: ['US100', 'US500'],
+  equities: ['SPY', 'QQQ', 'IWM', 'DIA', 'GLD', 'USO', 'NVDA', 'AAPL', 'TSLA', 'MSFT'],
 };
 
 // Resolve symbol with smart provider selection based on data needs
@@ -97,99 +139,186 @@ export function resolveSymbol(internalSymbol, provider = 'auto') {
   const raw = String(internalSymbol || '').trim().toUpperCase();
   if (!raw) return null;
 
-  const isFutures = SYMBOL_CATEGORIES.futures.includes(raw);
-  const isCrypto = SYMBOL_CATEGORIES.crypto.includes(raw);
-  const isForex = SYMBOL_CATEGORIES.forex.includes(raw);
-  const isMetals = SYMBOL_CATEGORIES.metals.includes(raw);
+  const isFutures  = SYMBOL_CATEGORIES.futures.includes(raw);
+  const isCrypto   = SYMBOL_CATEGORIES.crypto.includes(raw);
+  const isForex    = SYMBOL_CATEGORIES.forex.includes(raw);
+  const isMetals   = SYMBOL_CATEGORIES.metals.includes(raw);
+  const isIndices  = SYMBOL_CATEGORIES.indices.includes(raw);
+  const isEquities = SYMBOL_CATEGORIES.equities.includes(raw);
 
-  // ================================================================
-  // FUTURES: Yahoo primary, no AV (intraday premium only)
-  // ================================================================
+  // FUTURES: Yahoo primary
   if (isFutures) {
-    if (YAHOO_SYMBOL_MAP[raw]) {
+    if ((provider === 'auto' || provider === 'yahoo') && YAHOO_SYMBOL_MAP[raw]) {
       return {
         provider: 'yahoo',
         providerSymbol: YAHOO_SYMBOL_MAP[raw],
-        fallbackProviders: [], // No free fallback for futures intraday
+        fallbackProviders: [],
         category: 'futures',
-        note: 'Yahoo: 60 days 1min max',
+        note: 'Yahoo: 60 days 1min max, 5+ years daily',
       };
     }
   }
 
-  // ================================================================
-  // CRYPTO: Yahoo primary for 1min, Alpha Vantage for daily fills
-  // ================================================================
+  // CRYPTO: Keyless Binance + Coinbase ('crypto') primary, Yahoo fallback
   if (isCrypto) {
-    if (YAHOO_SYMBOL_MAP[raw]) {
+    if (provider === 'auto' || provider === 'crypto') {
+      return {
+        provider: 'crypto',
+        providerSymbol: raw,
+        fallbackProviders: YAHOO_SYMBOL_MAP[raw] ? ['yahoo'] : [],
+        category: 'crypto',
+        note: 'Binance Vision + Coinbase Exchange (keyless), Yahoo fallback',
+      };
+    }
+    if (provider === 'yahoo' && YAHOO_SYMBOL_MAP[raw]) {
       return {
         provider: 'yahoo',
         providerSymbol: YAHOO_SYMBOL_MAP[raw],
-        fallbackProviders: [], // Yahoo is best for crypto intraday
+        fallbackProviders: [],
         category: 'crypto',
-        note: 'Yahoo: 60 days 1min, use AV for daily historical',
+        note: 'Yahoo fallback for crypto',
       };
     }
   }
 
-  // ================================================================
-  // FOREX: Alpha Vantage primary, Biquote fallback, Yahoo last resort
-  // ================================================================
+  // INDEX CFDs: Yahoo primary, Dukascopy (.bi5) historical fallback
+  if (isIndices) {
+    if ((provider === 'auto' || provider === 'yahoo') && YAHOO_SYMBOL_MAP[raw]) {
+      return {
+        provider: 'yahoo',
+        providerSymbol: YAHOO_SYMBOL_MAP[raw],
+        fallbackProviders: DUKASCOPY_SYMBOL_MAP[raw] ? ['dukascopy'] : [],
+        category: 'indices',
+        note: 'Yahoo index feed, Dukascopy .bi5 historical fallback',
+      };
+    }
+    if (provider === 'dukascopy' && DUKASCOPY_SYMBOL_MAP[raw]) {
+      return {
+        provider: 'dukascopy',
+        providerSymbol: raw,
+        fallbackProviders: [],
+        category: 'indices',
+        note: 'Dukascopy .bi5 historical archive',
+      };
+    }
+  }
+
+  // US EQUITIES & ETFs: Alpaca when keyed -> Yahoo keyless primary -> TwelveData fallback
+  if (isEquities) {
+    const alpacaReady = isAlpacaConfigured();
+    const tdReady = isTwelveDataConfigured();
+
+    if ((provider === 'auto' || provider === 'alpaca') && alpacaReady) {
+      return {
+        provider: 'alpaca',
+        providerSymbol: raw,
+        fallbackProviders: ['yahoo', ...(tdReady ? ['twelvedata'] : [])],
+        category: 'equities',
+        note: 'Alpaca IEX equities feed, Yahoo fallback',
+      };
+    }
+    if ((provider === 'auto' || provider === 'yahoo') && YAHOO_SYMBOL_MAP[raw]) {
+      return {
+        provider: 'yahoo',
+        providerSymbol: YAHOO_SYMBOL_MAP[raw],
+        fallbackProviders: [...(alpacaReady ? ['alpaca'] : []), ...(tdReady ? ['twelvedata'] : [])],
+        category: 'equities',
+        note: 'Yahoo Finance keyless equities & ETFs',
+      };
+    }
+    if (provider === 'twelvedata' && tdReady && TWELVE_DATA_SYMBOL_MAP[raw]) {
+      return {
+        provider: 'twelvedata',
+        providerSymbol: TWELVE_DATA_SYMBOL_MAP[raw],
+        fallbackProviders: [],
+        category: 'equities',
+        note: 'Twelve Data equities fallback',
+      };
+    }
+  }
+
+  // FOREX: Biquote primary -> Dukascopy historical -> Alpha Vantage -> Yahoo
   if (isForex) {
-    // AV: Best free forex coverage
-    if ((provider === 'auto' || provider === 'alphavantage') && ALPHA_VANTAGE_SYMBOL_MAP[raw]) {
+    const tdReady = isTwelveDataConfigured();
+    if ((provider === 'auto' || provider === 'biquote') && BIQUOTE_SYMBOL_MAP[raw]) {
+      return {
+        provider: 'biquote',
+        providerSymbol: BIQUOTE_SYMBOL_MAP[raw],
+        fallbackProviders: [
+          'dukascopy',
+          ...(tdReady ? ['twelvedata'] : []),
+          'alphavantage',
+          'yahoo',
+        ],
+        category: 'forex',
+        note: 'Biquote primary (keyless MT5), Dukascopy / AV / Yahoo fallbacks',
+      };
+    }
+
+    if (provider === 'dukascopy' && DUKASCOPY_SYMBOL_MAP[raw]) {
+      return {
+        provider: 'dukascopy',
+        providerSymbol: raw,
+        fallbackProviders: [],
+        category: 'forex',
+        note: 'Dukascopy multi-year 1m/1h .bi5 archive',
+      };
+    }
+
+    if (provider === 'twelvedata' && tdReady && TWELVE_DATA_SYMBOL_MAP[raw]) {
+      return {
+        provider: 'twelvedata',
+        providerSymbol: TWELVE_DATA_SYMBOL_MAP[raw],
+        fallbackProviders: [],
+        category: 'forex',
+        note: 'Twelve Data optional FX fallback',
+      };
+    }
+
+    if (provider === 'alphavantage' && ALPHA_VANTAGE_SYMBOL_MAP[raw]) {
       return {
         provider: 'alphavantage',
         providerSymbol: ALPHA_VANTAGE_SYMBOL_MAP[raw],
         fallbackProviders: ['biquote', 'yahoo'],
         category: 'forex',
-        note: 'AV: 60 days 1min, fallback to Biquote/Yahoo',
+        note: 'Alpha Vantage fallback (25 req/day limit)',
       };
     }
 
-    // Biquote: Strong forex backup
-    if ((provider === 'auto' || provider === 'biquote') && BIQUOTE_SYMBOL_MAP[raw]) {
+    if (provider === 'yahoo') {
       return {
-        provider: 'biquote',
-        providerSymbol: BIQUOTE_SYMBOL_MAP[raw],
-        fallbackProviders: ['yahoo'],
+        provider: 'yahoo',
+        providerSymbol: YAHOO_SYMBOL_MAP[raw] || `${raw}=X`,
+        fallbackProviders: [],
         category: 'forex',
-        note: 'Biquote: Good forex coverage',
+        note: 'Yahoo FX fallback',
       };
-    }
-
-    // Yahoo: Last resort for forex
-    if (provider === 'auto' || provider === 'yahoo') {
-      const yahooSymbol = `${raw}=X`;
-      if (YAHOO_SYMBOL_MAP[raw] || YAHOO_SYMBOL_MAP[yahooSymbol] || YAHOO_SYMBOL_MAP[raw.replace('USD', '') + 'USD=X']) {
-        return {
-          provider: 'yahoo',
-          providerSymbol: YAHOO_SYMBOL_MAP[raw] || yahooSymbol,
-          fallbackProviders: [],
-          category: 'forex',
-          note: 'Yahoo: Limited forex, prefer AV',
-        };
-      }
     }
   }
 
-  // ================================================================
-  // METALS: Biquote primary, Alpha Vantage for daily
-  // ================================================================
+  // METALS: Biquote primary -> Dukascopy historical -> Alpha Vantage daily
   if (isMetals) {
-    // Biquote: Best for intraday metals
     if ((provider === 'auto' || provider === 'biquote') && BIQUOTE_SYMBOL_MAP[raw]) {
       return {
         provider: 'biquote',
         providerSymbol: BIQUOTE_SYMBOL_MAP[raw],
-        fallbackProviders: ['alphavantage'],
+        fallbackProviders: ['dukascopy', 'alphavantage'],
         category: 'metals',
-        note: 'Biquote: Intraday metals, fallback to AV daily',
+        note: 'Biquote intraday metals, Dukascopy & AV fallbacks',
       };
     }
 
-    // Alpha Vantage: Daily historical
-    if ((provider === 'auto' || provider === 'alphavantage') && ALPHA_VANTAGE_SYMBOL_MAP[raw]) {
+    if (provider === 'dukascopy' && DUKASCOPY_SYMBOL_MAP[raw]) {
+      return {
+        provider: 'dukascopy',
+        providerSymbol: raw,
+        fallbackProviders: [],
+        category: 'metals',
+        note: 'Dukascopy .bi5 historical metals',
+      };
+    }
+
+    if (provider === 'alphavantage' && ALPHA_VANTAGE_SYMBOL_MAP[raw]) {
       return {
         provider: 'alphavantage',
         providerSymbol: ALPHA_VANTAGE_SYMBOL_MAP[raw],
@@ -200,20 +329,15 @@ export function resolveSymbol(internalSymbol, provider = 'auto') {
     }
   }
 
-  // ================================================================
-  // Generic fallback: Try Yahoo first, then others
-  // ================================================================
-  if (provider === 'auto' || provider === 'yahoo') {
-    // Check futures
-    if (YAHOO_SYMBOL_MAP[raw]) {
-      return {
-        provider: 'yahoo',
-        providerSymbol: YAHOO_SYMBOL_MAP[raw],
-        fallbackProviders: [],
-        category: isFutures ? 'futures' : (isCrypto ? 'crypto' : 'other'),
-        note: 'Yahoo: Primary source',
-      };
-    }
+  // Generic fallback: Yahoo
+  if ((provider === 'auto' || provider === 'yahoo') && YAHOO_SYMBOL_MAP[raw]) {
+    return {
+      provider: 'yahoo',
+      providerSymbol: YAHOO_SYMBOL_MAP[raw],
+      fallbackProviders: [],
+      category: 'other',
+      note: 'Yahoo: Primary source',
+    };
   }
 
   return null;
@@ -221,18 +345,17 @@ export function resolveSymbol(internalSymbol, provider = 'auto') {
 
 
 export const SYMBOL_CATALOG = [
-
-  { code: 'EURUSD', label: 'Euro / US Dollar',       category: 'Forex', exchange: 'MT5', provider: 'biquote' },
-  { code: 'GBPUSD', label: 'British Pound / US Dollar', category: 'Forex', exchange: 'MT5', provider: 'biquote' },
-  { code: 'USDJPY', label: 'US Dollar / Japanese Yen',   category: 'Forex', exchange: 'MT5', provider: 'biquote' },
-  { code: 'AUDUSD', label: 'Australian Dollar / USD',     category: 'Forex', exchange: 'MT5', provider: 'biquote' },
-  { code: 'USDCAD', label: 'US Dollar / Canadian Dollar', category: 'Forex', exchange: 'MT5', provider: 'biquote' },
-  { code: 'USDCHF', label: 'US Dollar / Swiss Franc',     category: 'Forex', exchange: 'MT5', provider: 'biquote' },
-  { code: 'NZDUSD', label: 'New Zealand Dollar / USD',    category: 'Forex', exchange: 'MT5', provider: 'biquote' },
-  { code: 'EURGBP', label: 'Euro / British Pound',        category: 'Forex', exchange: 'MT5', provider: 'biquote' },
-  { code: 'EURJPY', label: 'Euro / Japanese Yen',         category: 'Forex', exchange: 'MT5', provider: 'biquote' },
+  { code: 'EURUSD', label: 'Euro / US Dollar',             category: 'Forex', exchange: 'MT5', provider: 'biquote' },
+  { code: 'GBPUSD', label: 'British Pound / US Dollar',    category: 'Forex', exchange: 'MT5', provider: 'biquote' },
+  { code: 'USDJPY', label: 'US Dollar / Japanese Yen',     category: 'Forex', exchange: 'MT5', provider: 'biquote' },
+  { code: 'AUDUSD', label: 'Australian Dollar / USD',      category: 'Forex', exchange: 'MT5', provider: 'biquote' },
+  { code: 'USDCAD', label: 'US Dollar / Canadian Dollar',  category: 'Forex', exchange: 'MT5', provider: 'biquote' },
+  { code: 'USDCHF', label: 'US Dollar / Swiss Franc',      category: 'Forex', exchange: 'MT5', provider: 'biquote' },
+  { code: 'NZDUSD', label: 'New Zealand Dollar / USD',     category: 'Forex', exchange: 'MT5', provider: 'biquote' },
+  { code: 'EURGBP', label: 'Euro / British Pound',         category: 'Forex', exchange: 'MT5', provider: 'biquote' },
+  { code: 'EURJPY', label: 'Euro / Japanese Yen',          category: 'Forex', exchange: 'MT5', provider: 'biquote' },
   { code: 'GBPJPY', label: 'British Pound / Japanese Yen', category: 'Forex', exchange: 'MT5', provider: 'biquote' },
-  
+
   { code: 'XAUUSD', label: 'Gold Spot / USD',   category: 'Metals', exchange: 'MT5', provider: 'biquote' },
   { code: 'XAGUSD', label: 'Silver Spot / USD', category: 'Metals', exchange: 'MT5', provider: 'biquote' },
 
@@ -243,14 +366,28 @@ export const SYMBOL_CATALOG = [
   { code: 'YM',  label: 'Dow 30',           category: 'Futures',     exchange: 'CBOT',  provider: 'yahoo' },
   { code: 'MYM', label: 'Micro Dow 30',     category: 'Futures',     exchange: 'CBOT',  provider: 'yahoo' },
 
+  { code: 'US100', label: 'Nasdaq 100 Index', category: 'Indices', exchange: 'NDX', provider: 'yahoo' },
+  { code: 'US500', label: 'S&P 500 Index',    category: 'Indices', exchange: 'SPX', provider: 'yahoo' },
+
+  { code: 'SPY',  label: 'SPDR S&P 500 ETF',     category: 'ETFs',     exchange: 'ARCA',   provider: 'yahoo' },
+  { code: 'QQQ',  label: 'Invesco QQQ Trust',    category: 'ETFs',     exchange: 'NASDAQ', provider: 'yahoo' },
+  { code: 'IWM',  label: 'iShares Russell 2000', category: 'ETFs',     exchange: 'ARCA',   provider: 'yahoo' },
+  { code: 'DIA',  label: 'SPDR Dow Jones ETF',   category: 'ETFs',     exchange: 'ARCA',   provider: 'yahoo' },
+  { code: 'GLD',  label: 'SPDR Gold Shares',     category: 'ETFs',     exchange: 'ARCA',   provider: 'yahoo' },
+  { code: 'USO',  label: 'United States Oil',    category: 'ETFs',     exchange: 'ARCA',   provider: 'yahoo' },
+  { code: 'NVDA', label: 'NVIDIA Corp',          category: 'Equities', exchange: 'NASDAQ', provider: 'yahoo' },
+  { code: 'AAPL', label: 'Apple Inc',            category: 'Equities', exchange: 'NASDAQ', provider: 'yahoo' },
+  { code: 'TSLA', label: 'Tesla Inc',            category: 'Equities', exchange: 'NASDAQ', provider: 'yahoo' },
+  { code: 'MSFT', label: 'Microsoft Corp',       category: 'Equities', exchange: 'NASDAQ', provider: 'yahoo' },
+
   { code: 'GC',  label: 'Gold Futures',     category: 'Commodities', exchange: 'COMEX', provider: 'yahoo' },
   { code: 'MGC', label: 'Micro Gold',       category: 'Commodities', exchange: 'COMEX', provider: 'yahoo' },
   { code: 'CL',  label: 'Crude Oil (WTI)',  category: 'Commodities', exchange: 'NYMEX', provider: 'yahoo' },
   { code: 'MCL', label: 'Micro Crude Oil',  category: 'Commodities', exchange: 'NYMEX', provider: 'yahoo' },
 
-  { code: 'BTCUSD', label: 'Bitcoin',  category: 'Crypto', provider: 'yahoo' },
-  { code: 'ETHUSD', label: 'Ethereum', category: 'Crypto', provider: 'yahoo' },
-  { code: 'SOLUSD', label: 'Solana',   category: 'Crypto', provider: 'yahoo' },
+  { code: 'BTCUSD', label: 'Bitcoin',  category: 'Crypto', exchange: 'Binance', provider: 'crypto' },
+  { code: 'ETHUSD', label: 'Ethereum', category: 'Crypto', exchange: 'Binance', provider: 'crypto' },
+  { code: 'SOLUSD', label: 'Solana',   category: 'Crypto', exchange: 'Binance', provider: 'crypto' },
 ];
 
 export const SUPPORTED_INTERVALS = ['1m', '5m', '15m', '1h', '4h', '1d'];

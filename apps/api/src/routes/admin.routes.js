@@ -24,6 +24,7 @@ import * as hcCtrl from '../controllers/healthCheck.controller.js';
 import * as bugCtrl from '../controllers/adminBugReports.controller.js';
 import * as marketDataCtrl from '../controllers/adminMarketData.controller.js';
 import * as releasesCtrl from '../controllers/adminReleases.controller.js';
+import * as newsCtrl from '../controllers/news.controller.js';
 
 export const adminRoutes = Router();
 
@@ -279,8 +280,13 @@ adminRoutes.post('/calendar/sync', sensitive, opsCtrl.calendarSync);
 adminRoutes.delete('/calendar/cache', requireSuperadmin, sensitive, opsCtrl.calendarWipe);
 adminRoutes.get('/calendar/logs', opsCtrl.calendarLogs);
 
+adminRoutes.get('/news/status', newsCtrl.adminStatus);
+adminRoutes.post('/news/sync', writeLimiter, newsCtrl.syncNow);
+
 // GEX — symbol-aware. GET/DELETE take ?symbol=..., POST takes symbol in body.
 adminRoutes.get('/gex', validateSymbolQuery, gexCtrl.list);
+adminRoutes.get('/gex/status', gexCtrl.status);
+adminRoutes.post('/gex/sync', writeLimiter, gexCtrl.syncNow);
 adminRoutes.get('/gex/export', validateSymbolQuery, gexCtrl.download);
 adminRoutes.get('/gex/:date', validateSymbolQuery, gexCtrl.get);
 adminRoutes.post('/gex', writeLimiter, validate(gexDaySchema), gexCtrl.upsert);

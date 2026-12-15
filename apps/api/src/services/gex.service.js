@@ -1,12 +1,16 @@
 import { prisma } from '../lib/prisma.js';
 import { HttpError } from '../middleware/error.js';
 import { GEX_SYMBOLS, DEFAULT_GEX_SYMBOL } from '@mavrix/shared';
+import { ensureGexPopulatedIfEmpty } from './cboeGexSync.service.js';
 
 function resolveSymbol(symbol) {
   const s = String(symbol || '').trim().toUpperCase();
   if (GEX_SYMBOLS.includes(s)) return s;
   return DEFAULT_GEX_SYMBOL;
 }
+
+const resolveSourceType = (row) =>
+  String(row?.uploadedBy || '').startsWith('auto:') ? 'cboe_auto' : 'manual';
 
 const serializeListItem = (row) => ({
   date: row.date,
@@ -15,6 +19,7 @@ const serializeListItem = (row) => ({
   blCount: row.blCount,
   gexCount: row.gexCount,
   otherCount: row.otherCount,
+  sourceType: resolveSourceType(row),
   uploadedAt: row.updatedAt,
 });
 
@@ -29,6 +34,7 @@ const serializeFull = (row) => ({
   gexCount: row.gexCount,
   otherCount: row.otherCount,
   sourceTimezone: row.sourceTimezone,
+  sourceType: resolveSourceType(row),
   createdAt: row.createdAt,
   uploadedAt: row.updatedAt,
 });
@@ -36,10 +42,21 @@ const serializeFull = (row) => ({
 
 export async function listGexDays(symbol) {
   const s = resolveSymbol(symbol);
-  const rows = await prisma.gexDay.findMany({
+  let rows = await prisma.gexDay.findMany({
     where: { symbol: s },
     orderBy: { date: 'desc' },
   });
+  if (
+    rows.length === 0 &&
+    process.env.CBOE_GEX_SYNC_ENABLED !== 'false' &&
+    process.env.NODE_ENV !== 'test'
+  ) {
+    await ensureGexPopulatedIfEmpty().catch(() => null);
+    rows = await prisma.gexDay.findMany({
+      where: { symbol: s },
+      orderBy: { date: 'desc' },
+    });
+  }
   return rows.map(serializeListItem);
 }
 

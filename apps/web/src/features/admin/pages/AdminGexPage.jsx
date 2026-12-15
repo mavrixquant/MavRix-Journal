@@ -11,6 +11,8 @@ import {
   useAdminGexDays,
   useAdminUpsertGex,
   useAdminDeleteGex,
+  useAdminGexStatus,
+  useAdminSyncGexNow,
   downloadAdminGex,
 } from '@/shared/api/gex';
 import Portal from '@/shared/components/Portal';
@@ -65,6 +67,7 @@ const CSS = `
 
   .gexp-symbar {
     display: flex;
+    flex-wrap: wrap;
     gap: 10px;
     padding: 6px;
     border-radius: 14px;
@@ -72,7 +75,8 @@ const CSS = `
     border: 1px solid rgba(255,255,255,.06);
   }
   .gexp-sym {
-    flex: 1;
+    flex: 1 1 145px;
+    min-width: 145px;
     display: flex;
     align-items: center;
     gap: 12px;
@@ -624,6 +628,8 @@ export default function AdminGexPage() {
   const [downloading, setDownloading] = useState(false);
 
   const { data: days = [], isLoading } = useAdminGexDays(symbol);
+  const { data: cboeStatus } = useAdminGexStatus();
+  const syncCboe = useAdminSyncGexNow();
   const upsert = useAdminUpsertGex();
   const remove = useAdminDeleteGex();
 
@@ -633,7 +639,7 @@ export default function AdminGexPage() {
   useAdminPageHeader({
     eyebrow: 'Operations',
     title: 'GEX Levels',
-    subtitle: 'Upload daily gamma-exposure levels — NQ and ES tracked independently.',
+    subtitle: 'Automated CBOE delayed options gamma sync plus manual uploads across NQ, ES, SPX, NDX, SPY, and QQQ.',
   });
 
   const handleSymbolChange = useCallback((next) => {
@@ -752,6 +758,33 @@ export default function AdminGexPage() {
       setDownloadOpen(false);
     }
   }, [symbol, days.length, downloadFormat, downloadScope, downloading]);
+
+  const handleSyncCboe = useCallback(async () => {
+    try {
+      const res = await syncCboe.mutateAsync();
+      const results = res?.results || [];
+      const updated = results.filter(
+        (r) => r.action === 'created' || r.action === 'updated'
+      ).length;
+      const skipped = results.filter(
+        (r) => r.action === 'skipped_manual'
+      ).length;
+      const errors = results.filter((r) => r.action === 'error');
+      if (errors.length > 0 && updated === 0 && skipped === 0) {
+        toast.error(errors[0]?.error || 'CBOE GEX sync failed for all symbols');
+      } else if (errors.length > 0) {
+        toast.warning(
+          `GEX synced (${updated} updated, ${errors.length} failed)`
+        );
+      } else {
+        toast.success(
+          `CBOE GEX synced (${updated} updated${skipped ? `, ${skipped} manual preserved` : ''})`
+        );
+      }
+    } catch (err) {
+      toast.error(err.message || 'CBOE GEX sync failed');
+    }
+  }, [syncCboe]);
 
   const canSave = hasPreview && !!date && !upsert.isPending;
   const counts = preview?.counts;
@@ -949,17 +982,36 @@ export default function AdminGexPage() {
         </div>
 
         <div className="gexp-card">
-          <div className="gexp-card-head">
+          <div className="gexp-card-head" style={{ flexWrap: 'wrap' }}>
             <span className="gexp-card-title">Uploaded {symbol} Days</span>
-            <span className="gexp-card-sub">
+            <span className="gexp-card-sub" style={{ marginLeft: 0 }}>
               {days.length} {days.length === 1 ? 'day' : 'days'}
+              {cboeStatus?.running
+                ? ' · CBOE sync running…'
+                : cboeStatus?.lastError
+                  ? ` · Sync warning: ${cboeStatus.lastError}`
+                  : cboeStatus?.lastSuccessAt
+                    ? ` · CBOE sync ${relativeTime(cboeStatus.lastSuccessAt)}`
+                    : ''}
             </span>
+
+            <span className="gexp-spacer" />
+
+            <button
+              type="button"
+              className="gexp-btn"
+              onClick={handleSyncCboe}
+              disabled={syncCboe.isPending || cboeStatus?.running}
+              title="Fetch free delayed options chains from CBOE for NQ, ES, SPX, NDX, SPY, and QQQ (never overwrites manual rows)"
+            >
+              <RefreshCw size={12} className={syncCboe.isPending || cboeStatus?.running ? 'animate-spin' : ''} />
+              {syncCboe.isPending || cboeStatus?.running ? 'Syncing CBOE…' : 'Sync Free CBOE GEX'}
+            </button>
 
             {days.length > 0 && (
               <button
                 type="button"
                 className="gexp-btn"
-                style={{ marginLeft: 8 }}
                 onClick={() => setDownloadOpen(true)}
                 title="Download GEX data"
               >
@@ -973,7 +1025,7 @@ export default function AdminGexPage() {
               <div className="gexp-loading">Loading {symbol} days…</div>
             ) : days.length === 0 ? (
               <div className="gexp-empty">
-                No {symbol} days uploaded yet. Upload one above, or switch symbol.
+                No {symbol} days uploaded yet. Click <b>Sync Free CBOE GEX</b> above, upload manually, or switch symbol.
               </div>
             ) : (
               <table className="gexp-table">
@@ -981,6 +1033,7 @@ export default function AdminGexPage() {
                   <tr>
                     <th className="gexp-th">Date</th>
                     <th className="gexp-th">Symbol</th>
+                    <th className="gexp-th">Source</th>
                     <th className="gexp-th">Levels</th>
                     <th className="gexp-th">BL</th>
                     <th className="gexp-th">GEX</th>
@@ -989,7 +1042,9 @@ export default function AdminGexPage() {
                   </tr>
                 </thead>
                 <tbody>
-                  {days.map((d) => (
+                  {days.map((d) => {
+                    const isAuto = d.sourceType === 'cboe_auto' || String(d.uploadedBy || '').startsWith('auto:');
+                    return (
                     <tr key={`${d.symbol}:${d.date}`} className="gexp-tr">
                       <td className="gexp-td date">{formatDate(d.date)}</td>
                       <td className="gexp-td">
@@ -1002,6 +1057,11 @@ export default function AdminGexPage() {
                           }}
                         >
                           {d.symbol}
+                        </span>
+                      </td>
+                      <td className="gexp-td muted" style={{ fontSize: 'calc(11px * var(--font-scale, 1))' }}>
+                        <span style={{ color: isAuto ? '#18D49E' : '#E4B45A' }}>
+                          {isAuto ? 'CBOE Auto' : 'Manual'}
                         </span>
                       </td>
                       <td className="gexp-td muted">{d.levelCount}</td>
@@ -1034,7 +1094,8 @@ export default function AdminGexPage() {
                         </div>
                       </td>
                     </tr>
-                  ))}
+                    );
+                  })}
                 </tbody>
               </table>
             )}

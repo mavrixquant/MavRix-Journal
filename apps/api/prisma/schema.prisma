@@ -1095,3 +1095,26 @@ model TradeAnnotation {
   @@index([sharedReportId])
   @@map("trade_annotations")
 }
+
+// ---------------------------------------------------------------------------
+// MarketNewsItem — breaking macro, central-bank, FX, equity & crypto headlines
+// ---------------------------------------------------------------------------
+model MarketNewsItem {
+  id          String   @id @default(cuid())
+  externalId  String   @unique
+  title       String
+  summary     String   @default("")
+  url         String
+  source      String
+  category    String   @default("macro") // macro | forex | crypto | equities | central_bank
+  symbols     String[] @default([])
+  currencies  String[] @default([])
+  impact      String   @default("medium") // high | medium | low
+  publishedAt DateTime
+  fetchedAt   DateTime @default(now())
+
+  @@index([publishedAt])
+  @@index([category, publishedAt])
+  @@index([impact, publishedAt])
+  @@map("market_news_items")
+}

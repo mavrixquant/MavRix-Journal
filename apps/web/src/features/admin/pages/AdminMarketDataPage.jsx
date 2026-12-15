@@ -931,8 +931,8 @@ export default function AdminMarketDataPage() {
                 <ul style={{ margin: 0, paddingLeft: 18, color: '#949CAB', fontSize: 'calc(11px * var(--font-scale, 1))' }}>
                   <li>Imports <b>all 6 intervals</b> (1m, 5m, 15m, 1h, 4h, 1d) automatically</li>
                   <li>Only fetches <b>missing data</b> (skips what's already in DB)</li>
-                  <li>Uses <b>smart provider selection</b> (Yahoo, AV, Biquote)</li>
-                  <li>Respects <b>rate limits</b> (AV: 12s gap, 25/day max)</li>
+                  <li>Uses <b>keyless provider routing</b> (Binance/Coinbase, Biquote, Dukascopy backfill, Yahoo)</li>
+                  <li>Falls back cleanly across providers when rate limits or gaps occur</li>
                   <li>Runs asynchronously - survives page reload</li>
                 </ul>
               </div>

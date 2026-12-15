@@ -14,6 +14,7 @@ export const gexKeys = {
   days: (symbol) => ['gex', 'days', symbol],
   day: (date, symbol) => ['gex', 'day', date, symbol],
   adminDays: (symbol) => ['gex', 'admin', 'days', symbol],
+  adminStatus: () => ['gex', 'admin', 'status'],
 };
 
 
@@ -78,6 +79,15 @@ export async function deleteAdminGex(date, symbol) {
     `/api/admin/gex/${encodeURIComponent(date)}${withSymbol(symbol)}`,
     { method: 'DELETE' }
   );
+}
+
+export async function getAdminGexStatus() {
+  const data = await apiJson('/api/admin/gex/status');
+  return data.status;
+}
+
+export async function syncAdminGexNow() {
+  return apiJson('/api/admin/gex/sync', { method: 'POST' });
 }
 
 export async function downloadAdminGex(symbol, { scope = 'symbol', format = 'json' } = {}) {
@@ -201,6 +211,25 @@ export function useAdminDeleteGex() {
     mutationFn: ({ date, symbol }) => deleteAdminGex(date, symbol),
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: gexKeys.all });
+    },
+  });
+}
+
+export function useAdminGexStatus() {
+  return useQuery({
+    queryKey: gexKeys.adminStatus(),
+    queryFn: getAdminGexStatus,
+    staleTime: THIRTY_SEC,
+  });
+}
+
+export function useAdminSyncGexNow() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: syncAdminGexNow,
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: gexKeys.all });
+      qc.invalidateQueries({ queryKey: gexKeys.adminStatus() });
     },
   });
 }

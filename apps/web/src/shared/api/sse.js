@@ -6,6 +6,37 @@ import { toast } from 'sonner';
 
 const BASE_URL = import.meta.env.VITE_API_URL || 'http://localhost:4000';
 
+const tickSubscribers = new Map(); // symbol ('*' for wildcard) -> Set<fn>
+
+export function subscribeMarketTicks(symbol, listener) {
+  const key = String(symbol || '*').trim().toUpperCase() || '*';
+  if (!tickSubscribers.has(key)) tickSubscribers.set(key, new Set());
+  tickSubscribers.get(key).add(listener);
+  return () => {
+    const set = tickSubscribers.get(key);
+    if (!set) return;
+    set.delete(listener);
+    if (set.size === 0) tickSubscribers.delete(key);
+  };
+}
+
+function notifyTickSubscribers(tick) {
+  const sym = String(tick?.symbol || '').toUpperCase();
+  if (!sym) return;
+  const specific = tickSubscribers.get(sym);
+  if (specific) {
+    for (const fn of specific) {
+      try { fn(tick); } catch {}
+    }
+  }
+  const wild = tickSubscribers.get('*');
+  if (wild) {
+    for (const fn of wild) {
+      try { fn(tick); } catch {}
+    }
+  }
+}
+
 
 let fallbackMode = false;
 const fallbackListeners = new Set();
@@ -412,6 +443,64 @@ export function useSSEBridge({ enabled = true, currentUserId = null } = {}) {
         queryClient.invalidateQueries({ queryKey: ['system-status'] });
         queryClient.invalidateQueries({ queryKey: ['admin', 'page-controls'] });
         queryClient.invalidateQueries({ queryKey: ['admin', 'user-page-access'] });
+      });
+
+      es.addEventListener('news:new', () => {
+        queryClient.invalidateQueries({ queryKey: ['news'] });
+      });
+
+      es.addEventListener('market:tick', (e) => {
+        let tick;
+        try {
+          tick = JSON.parse(e.data);
+        } catch {
+          return;
+        }
+        const sym = String(tick?.symbol || '').trim().toUpperCase();
+        const price = Number(tick?.price);
+        if (!sym || !Number.isFinite(price) || price <= 0) return;
+
+        queryClient.setQueryData(['market-data', 'quote', sym], (old) => ({
+          ...(old || {}),
+          symbol: sym,
+          price,
+          previousClose: tick.previousClose ?? old?.previousClose ?? null,
+          change: tick.change ?? old?.change ?? null,
+          changePct: tick.changePct ?? old?.changePct ?? null,
+          dayHigh: tick.dayHigh ?? old?.dayHigh ?? null,
+          dayLow: tick.dayLow ?? old?.dayLow ?? null,
+          volume: tick.volume ?? old?.volume ?? null,
+          currency: tick.currency || old?.currency || 'USD',
+          exchange: tick.exchange || old?.exchange || 'BINANCE',
+          instrumentType: tick.instrumentType || old?.instrumentType || 'CRYPTO',
+          marketState: tick.marketState || old?.marketState || 'REGULAR',
+          updatedAt: tick.ts || Date.now(),
+        }));
+
+        queryClient.setQueriesData({ queryKey: ['market-data', 'quotes'] }, (old) => {
+          if (!old || !Array.isArray(old.quotes)) return old;
+          let touched = false;
+          const nextQuotes = old.quotes.map((q) => {
+            if (String(q?.symbol || '').toUpperCase() !== sym) return q;
+            touched = true;
+            return {
+              ...q,
+              price,
+              previousClose: tick.previousClose ?? q.previousClose ?? null,
+              change: tick.change ?? q.change ?? null,
+              changePct: tick.changePct ?? q.changePct ?? null,
+              dayHigh: tick.dayHigh ?? q.dayHigh ?? null,
+              dayLow: tick.dayLow ?? q.dayLow ?? null,
+              volume: tick.volume ?? q.volume ?? null,
+              marketState: tick.marketState || q.marketState || 'REGULAR',
+              updatedAt: tick.ts || Date.now(),
+              error: null,
+            };
+          });
+          return touched ? { ...old, quotes: nextQuotes } : old;
+        });
+
+        notifyTickSubscribers({ ...tick, symbol: sym, price });
       });
     };
 

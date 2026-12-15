@@ -46,6 +46,21 @@ const METAL_BADGES = {
   XAGUSD: { text: 'Ag', color: '#C7CDD6' },
 };
 
+const EQUITY_INDEX_BADGES = {
+  US100: { text: 'N', color: '#4DA6FF' },
+  US500: { text: 'S', color: '#18D49E' },
+  SPY:   { text: 'SP', color: '#18D49E' },
+  QQQ:   { text: 'QQ', color: '#4DA6FF' },
+  IWM:   { text: 'IW', color: '#A78BFA' },
+  DIA:   { text: 'DI', color: '#60A5FA' },
+  GLD:   { text: 'GL', color: '#F5C56A' },
+  USO:   { text: 'US', color: '#F97316' },
+  NVDA:  { text: 'NV', color: '#76B900' },
+  AAPL:  { text: 'AA', color: '#CBD5E1' },
+  TSLA:  { text: 'TS', color: '#EF4444' },
+  MSFT:  { text: 'MS', color: '#38BDF8' },
+};
+
 
 export function getIconSpec(symbol) {
   const code = String(symbol || '').trim().toUpperCase();
@@ -64,7 +79,7 @@ export function getIconSpec(symbol) {
     return { kind: 'dual', left: flags[0], right: flags[1], alt: code };
   }
 
-  const badge = METAL_BADGES[code];
+  const badge = METAL_BADGES[code] || EQUITY_INDEX_BADGES[code];
   if (badge) {
     return {
       kind: 'badge',

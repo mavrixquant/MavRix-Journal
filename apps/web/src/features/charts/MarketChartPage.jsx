@@ -3,6 +3,7 @@ import { useSearchParams } from 'react-router-dom';
 import { AlertTriangle, RotateCw, X } from 'lucide-react';
 
 import { useMarketCatalog, useMarketBars } from '@/shared/api/marketData';
+import { subscribeMarketTicks } from '@/shared/api/sse';
 import { queryClient } from '@/shared/api/queryClient';
 import { useJournalTrades } from '@/shared/api/journalTrades';
 import { useGexDay, useGexDays } from '@/shared/api/gex';
@@ -611,6 +612,16 @@ export default function MarketChartPage() {
 
   /* ------------------------------------ render ------------------------------------ */
   const isLive = !fromParam;
+
+  useEffect(() => {
+    if (!isLive || gridMode !== '1x1') return undefined;
+    return subscribeMarketTicks(symbol, (tick) => {
+      chartRef.current?.applyLiveTick({
+        price: tick.price,
+        timeSec: tick.timeSec,
+      });
+    });
+  }, [symbol, isLive, gridMode]);
   const panelProps = {
     tab: panelTab, onTab: setPanelTab, onClose: () => { setDrawer(false); setPanelOpen(false); },
     catalog: catalog?.symbols ?? EMPTY, activeSymbol: symbol, onSymbol: setSymbol,

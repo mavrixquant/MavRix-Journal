@@ -23,6 +23,10 @@ import {
 import { getBars as getYahooBars } from '../lib/marketData/yahooProvider.js';
 import { getBars as getBiquoteBars } from '../lib/marketData/biquoteProvider.js';
 import { getBars as getAlphaVantageBars } from '../lib/marketData/alphavantageProvider.js';
+import { getBars as getCryptoBars } from '../lib/marketData/cryptoProvider.js';
+import { getBars as getDukascopyBars } from '../lib/marketData/dukascopyProvider.js';
+import { getBars as getAlpacaBars } from '../lib/marketData/alpacaProvider.js';
+import { getBars as getTwelveDataBars } from '../lib/marketData/twelveDataProvider.js';
 
 // ---------------------------------------------------------------------------
 // Provider configuration
@@ -32,14 +36,20 @@ const PROVIDER_FETCHERS = {
   yahoo: getYahooBars,
   biquote: getBiquoteBars,
   alphavantage: getAlphaVantageBars,
+  crypto: getCryptoBars,
+  dukascopy: getDukascopyBars,
+  alpaca: getAlpacaBars,
+  twelvedata: getTwelveDataBars,
 };
 
-// Provider preference by symbol category (first = primary)
+// Provider preference by symbol category (fallback if resolveSymbol is unavailable)
 const PROVIDER_PREFERENCE = {
   futures: ['yahoo'],
-  crypto: ['yahoo'],
-  forex: ['alphavantage', 'biquote', 'yahoo'],
-  metals: ['biquote', 'alphavantage'],
+  crypto: ['crypto', 'yahoo'],
+  forex: ['biquote', 'dukascopy', 'alphavantage', 'yahoo'],
+  metals: ['biquote', 'dukascopy', 'alphavantage'],
+  indices: ['yahoo', 'dukascopy'],
+  equities: ['yahoo'],
 };
 
 // Days per chunk — sized so a provider call never exceeds its page limit
@@ -68,19 +78,14 @@ function cryptoId() {
 }
 
 function getCategoryForSymbol(symbol) {
-  const futures = ['NQ', 'MNQ', 'ES', 'MES', 'YM', 'MYM', 'GC', 'MGC', 'CL', 'MCL'];
-  const crypto = ['BTCUSD', 'ETHUSD', 'SOLUSD'];
-  const forex = ['EURUSD', 'GBPUSD', 'USDJPY', 'AUDUSD', 'USDCAD', 'USDCHF', 'NZDUSD', 'EURGBP', 'EURJPY', 'GBPJPY'];
-  const metals = ['XAUUSD', 'XAGUSD'];
-
-  if (futures.includes(symbol)) return 'futures';
-  if (crypto.includes(symbol)) return 'crypto';
-  if (forex.includes(symbol)) return 'forex';
-  if (metals.includes(symbol)) return 'metals';
-  return 'unknown';
+  return resolveSymbol(symbol)?.category || 'unknown';
 }
 
 function getProvidersForSymbol(symbol) {
+  const resolved = resolveSymbol(symbol);
+  if (resolved) {
+    return [resolved.provider, ...(resolved.fallbackProviders || [])];
+  }
   return PROVIDER_PREFERENCE[getCategoryForSymbol(symbol)] || ['yahoo', 'biquote'];
 }
 
@@ -226,6 +231,7 @@ async function recomputeCoverage(symbol, interval, provider, providerSymbol) {
 async function fetchChunkWithFallback(symbol, interval, chunkFrom, chunkTo) {
   const providers = getProvidersForSymbol(symbol);
   let lastErr = null;
+  let emptyFallback = null;
 
   for (const providerName of providers) {
     const fetchFn = PROVIDER_FETCHERS[providerName];
@@ -239,7 +245,12 @@ async function fetchChunkWithFallback(symbol, interval, chunkFrom, chunkTo) {
         from: chunkFrom,
         to: chunkTo,
       });
-      return { bars, provider: providerName };
+      if (bars && bars.length > 0) {
+        return { bars, provider: providerName };
+      }
+      if (!emptyFallback) {
+        emptyFallback = { bars: [], provider: providerName };
+      }
     } catch (err) {
       lastErr = err;
       const isPremium = err?.status === 402;
@@ -253,6 +264,7 @@ async function fetchChunkWithFallback(symbol, interval, chunkFrom, chunkTo) {
     }
   }
 
+  if (emptyFallback) return emptyFallback;
   throw lastErr || new HttpError(502, `All providers failed for ${symbol} ${interval}`);
 }
 

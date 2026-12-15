@@ -30,6 +30,7 @@ const LEGEND_CSS = `
 
 const num = (v) => Number(v);
 const fmtPrice = (n, d = 2) => (n == null || Number.isNaN(Number(n)) ? '—' : Number(n).toLocaleString('en-US', { minimumFractionDigits: d, maximumFractionDigits: Math.max(d, 4) }));
+const BUCKET_SEC = { '1m': 60, '5m': 300, '15m': 900, '1h': 3600, '4h': 14400, '1d': 86400 };
 
 // Classify GEX level into one of the 5 user-configurable categories.
 const classifyGex = (label, type) => {
@@ -920,15 +921,83 @@ const CandlestickChart = forwardRef(function CandlestickChart({
     ts.applyOptions({ barSpacing: Math.min(60, Math.max(0.4, ts.options().barSpacing * factor)) });
   }, []);
 
+  const applyLiveTick = useCallback(({ price, timeSec }) => {
+    const s = mainRef.current;
+    const ohlcData = ohlcRef.current;
+    const px = Number(price);
+    if (!s || !ohlcData || ohlcData.length === 0 || !Number.isFinite(px) || px <= 0) return;
+
+    const iv = propsRef.current.interval || '1m';
+    const isDaily = iv === '1d';
+    const sec = Number.isFinite(Number(timeSec)) ? Number(timeSec) : Math.floor(Date.now() / 1000);
+    const last = ohlcData[ohlcData.length - 1];
+    const isLineOrArea = chartType === 'line' || chartType === 'area';
+
+    let targetTime;
+    if (isDaily) {
+      const candidate = new Date(sec * 1000).toISOString().slice(0, 10);
+      targetTime = candidate < last.time ? last.time : candidate;
+    } else {
+      const bucket = BUCKET_SEC[iv] || 60;
+      const off = propsRef.current.displayOffset || 0;
+      const shifted = Math.floor(sec / bucket) * bucket + off;
+      targetTime = shifted < last.time ? last.time : shifted;
+    }
+
+    try {
+      if (targetTime === last.time) {
+        const nextBar = {
+          time: targetTime,
+          open: last.open,
+          high: Math.max(last.high, px),
+          low: Math.min(last.low, px),
+          close: px,
+        };
+        ohlcData[ohlcData.length - 1] = nextBar;
+        if (rawBarsRef.current.length > 0) {
+          const prevRaw = rawBarsRef.current[rawBarsRef.current.length - 1];
+          rawBarsRef.current[rawBarsRef.current.length - 1] = {
+            ...prevRaw,
+            high: Math.max(Number(prevRaw.high), px),
+            low: Math.min(Number(prevRaw.low), px),
+            close: px,
+          };
+        }
+        s.update(isLineOrArea ? { time: targetTime, value: px } : nextBar);
+        if (lastLegendTimeRef.current == null || lastLegendTimeRef.current === targetTime) {
+          setOhlc({
+            open: nextBar.open,
+            high: nextBar.high,
+            low: nextBar.low,
+            close: nextBar.close,
+            volume: rawBarsRef.current[rawBarsRef.current.length - 1]?.volume,
+          });
+        }
+      } else {
+        const nextBar = { time: targetTime, open: px, high: px, low: px, close: px };
+        ohlcData.push(nextBar);
+        rawBarsRef.current.push({ ...nextBar, volume: 0 });
+        indexRef.current = buildIndex(rawBarsRef.current, iv);
+        s.update(isLineOrArea ? { time: targetTime, value: px } : nextBar);
+        if (lastLegendTimeRef.current == null || lastLegendTimeRef.current === targetTime) {
+          setOhlc({ open: px, high: px, low: px, close: px, volume: 0 });
+        }
+      }
+    } catch {
+      /* Ignore out-of-order chart edge ticks */
+    }
+  }, [chartType]);
+
   useImperativeHandle(ref, () => ({
     screenshot,
+    applyLiveTick,
     fit: () => chartRef.current?.timeScale().fitContent(),
     toRealtime: () => chartRef.current?.timeScale().scrollToRealTime(),
     resetScale: () => chartRef.current?.priceScale('right').applyOptions({ autoScale: true }),
     zoom: zoomBy,
     get chart() { return chartRef.current; },
     get main() { return mainRef.current; },
-  }), [screenshot, zoomBy]);
+  }), [screenshot, applyLiveTick, zoomBy]);
 
   const empty = !bars || bars.length === 0;
   const showEmptyState = empty && !loading;

@@ -92,6 +92,51 @@ function drainAv() {
     });
 }
 
+// Crypto queue (Binance Public Data + Coinbase Exchange)
+const CRYPTO_MAX_CONCURRENT = env.marketData.cryptoMaxConcurrent ?? 4;
+const CRYPTO_MIN_GAP_MS     = env.marketData.cryptoMinGapMs ?? 120;
+
+let cryptoActive = 0;
+const cryptoPending = [];
+let cryptoLastStartAt = 0;
+let cryptoDrainTimer = null;
+
+function scheduleCryptoDrain(delayMs) {
+  if (cryptoDrainTimer) return;
+  cryptoDrainTimer = setTimeout(() => {
+    cryptoDrainTimer = null;
+    drainCrypto();
+  }, delayMs);
+}
+
+function drainCrypto() {
+  if (cryptoActive >= CRYPTO_MAX_CONCURRENT) return;
+  if (cryptoPending.length === 0) return;
+
+  const sinceLast = Date.now() - cryptoLastStartAt;
+  const wait = CRYPTO_MIN_GAP_MS - sinceLast;
+
+  if (wait > 0) {
+    scheduleCryptoDrain(wait);
+    return;
+  }
+
+  const job = cryptoPending.shift();
+  cryptoActive += 1;
+  cryptoLastStartAt = Date.now();
+
+  Promise.resolve()
+    .then(() => job.fn())
+    .then(
+      (value) => job.resolve(value),
+      (err) => job.reject(err)
+    )
+    .finally(() => {
+      cryptoActive -= 1;
+      if (cryptoPending.length > 0) drainCrypto();
+    });
+}
+
 // Provider-specific enqueue functions
 export function enqueue(fn) {
   // Default to Yahoo queue for backward compatibility
@@ -108,6 +153,13 @@ export function enqueueAlphaVantage(fn) {
   });
 }
 
+export function enqueueCrypto(fn) {
+  return new Promise((resolve, reject) => {
+    cryptoPending.push({ fn, resolve, reject });
+    drainCrypto();
+  });
+}
+
 export function getStats() {
   return {
     yahoo: {
@@ -121,6 +173,12 @@ export function getStats() {
       queued: avPending.length,
       maxConcurrent: AV_MAX_CONCURRENT,
       minGapMs: AV_MIN_GAP_MS,
+    },
+    crypto: {
+      active: cryptoActive,
+      queued: cryptoPending.length,
+      maxConcurrent: CRYPTO_MAX_CONCURRENT,
+      minGapMs: CRYPTO_MIN_GAP_MS,
     },
   };
 }

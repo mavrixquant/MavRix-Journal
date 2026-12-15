@@ -176,21 +176,7 @@ export default function HeaderBar({
       <div className="hb-center">
         <GlobalSearch />
       </div>
-
-      <div className="hb-right">
-        {isAdmin && (
-          <HBTooltip label="Admin panel">
-            <Link
-              to="/admin"
-              className="hb-icon-btn is-accent"
-              aria-label="Admin panel"
-            >
-              <Shield size={16} />
-            </Link>
-          </HBTooltip>
-        )}
-
-        {(onQuickSizerClick || onCooldownClick || onAlertsClick) && (
+      {(onQuickSizerClick || onCooldownClick || onAlertsClick) && (
           <div className="hb-desk-dock" role="group" aria-label="Trader quick desk tools">
             {onQuickSizerClick && (
               <HBTooltip label="Quick Position Sizer (Alt+S)">
@@ -235,6 +221,21 @@ export default function HeaderBar({
             )}
           </div>
         )}
+
+      <div className="hb-right">
+        {isAdmin && (
+          <HBTooltip label="Admin panel">
+            <Link
+              to="/admin"
+              className="hb-icon-btn is-accent"
+              aria-label="Admin panel"
+            >
+              <Shield size={16} />
+            </Link>
+          </HBTooltip>
+        )}
+
+        
 
         <IconButton
           icon={<Bell size={16} />}

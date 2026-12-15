@@ -17,6 +17,7 @@ import {
   FaClipboardList,
   FaDiceD20,
   FaGlobe,
+  FaNewspaper,
 } from 'react-icons/fa';
 
 export const SIDEBAR_GROUPS = [
@@ -40,6 +41,7 @@ export const SIDEBAR_GROUPS = [
       { to: '/utilities/sessions', pageKey: 'markets.sessions', label: 'Sessions',          icon: FaClock },
       { to: '/utilities/calendar', pageKey: 'markets.calendar', label: 'Economic Calendar', icon: FaCalendarAlt },
       { to: '/utilities/macro',    pageKey: 'markets.macro',    label: 'Currency & Macro',  icon: FaGlobe },
+      { to: '/utilities/news',     pageKey: 'markets.news',     label: 'Market News',       icon: FaNewspaper },
     ],
   },
   {

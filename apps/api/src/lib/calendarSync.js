@@ -1,6 +1,7 @@
 
 import { prisma } from './prisma.js';
 import { broadcastToAll } from './broadcaster.js';
+import { fetchFaireconomyWeekEvents } from './faireconomyCalendar.js';
 
 
 function getConfig() {
@@ -144,12 +145,19 @@ async function fetchAllChunks(fromDate, toDate, cfg) {
 }
 
 
+function normalizeImpact(rawImpact) {
+  const v = String(rawImpact || '').trim().toLowerCase();
+  if (v === 'high' || v === '3') return 'high';
+  if (v === 'medium' || v === '2') return 'medium';
+  return 'low';
+}
+
 function mapBiquoteRow(row) {
   const externalId = nullIfEmpty(row.id);
   if (!externalId) return null;
 
   const { date, timeUtc, dateTimeUtc } = deriveDateParts(row.time);
-  const impact = (row.importance || 'low').toLowerCase();
+  const impact = normalizeImpact(row.importance);
 
   return {
     externalId,
@@ -174,19 +182,18 @@ function mapBiquoteRow(row) {
     revision: Number.isFinite(row.revision) ? Number(row.revision) : null,
     timeMode: nullIfEmpty(row.timeMode),
     sourceUrl: sanitizeHttpUrl(row.sourceUrl),
-    source: nullIfEmpty(row.source) || 'unknown',
+    source: nullIfEmpty(row.source) || 'biquote',
   };
 }
 
 
-async function upsertEventsBatched(rows) {
-  if (rows.length === 0) return { created: 0, updated: 0 };
+async function upsertEventsBatched(mappedRows) {
+  if (mappedRows.length === 0) return { created: 0, updated: 0 };
 
-  const mapped = [];
   const seen = new Set();
-  for (const row of rows) {
-    const m = mapBiquoteRow(row);
-    if (!m) continue;
+  const mapped = [];
+  for (const m of mappedRows) {
+    if (!m || !m.externalId) continue;
     if (seen.has(m.externalId)) continue;
     seen.add(m.externalId);
     mapped.push(m);
@@ -356,8 +363,35 @@ export async function runCalendarSyncOnce({ fromDate, toDate } = {}) {
     const from = fromDate ? new Date(fromDate) : addDays(new Date(), -cfg.backwardDays);
     const to = toDate ? new Date(toDate) : addDays(new Date(), cfg.forwardDays);
 
-    const { rows, chunks } = await fetchAllChunks(from, to, cfg);
-    const { created, updated } = await upsertEventsBatched(rows);
+    let mappedRows = [];
+    let chunks = 0;
+    let source = 'biquote';
+
+    try {
+      const biquoteRes = await fetchAllChunks(from, to, cfg);
+      chunks = biquoteRes.chunks;
+      mappedRows = biquoteRes.rows.map(mapBiquoteRow).filter(Boolean);
+    } catch (biquoteErr) {
+      console.warn(`[calendar] Biquote sync failed, falling back to Faireconomy: ${biquoteErr.message}`);
+      const ffEvents = await fetchFaireconomyWeekEvents({ fromDate: from, toDate: to });
+      mappedRows = ffEvents;
+      source = 'faireconomy';
+    }
+
+    // If Biquote returned nothing at all, try Faireconomy for current/next week
+    if (mappedRows.length === 0) {
+      try {
+        const ffEvents = await fetchFaireconomyWeekEvents({ fromDate: from, toDate: to });
+        if (ffEvents.length > 0) {
+          mappedRows = ffEvents;
+          source = 'faireconomy';
+        }
+      } catch (ffErr) {
+        console.warn(`[calendar] Faireconomy fallback failed: ${ffErr.message}`);
+      }
+    }
+
+    const { created, updated } = await upsertEventsBatched(mappedRows);
     const pruned = (!fromDate && !toDate) ? await pruneOldEvents(cfg.backwardDays) : 0;
 
     if (created > 0 || updated > 0) {
@@ -366,13 +400,14 @@ export async function runCalendarSyncOnce({ fromDate, toDate } = {}) {
 
     const elapsed = Date.now() - startedAt;
     console.log(
-      `[calendar] sync ok — chunks=${chunks} fetched=${rows.length} created=${created} updated=${updated} pruned=${pruned} in ${elapsed}ms`
+      `[calendar] sync ok (${source}) — chunks=${chunks} fetched=${mappedRows.length} created=${created} updated=${updated} pruned=${pruned} in ${elapsed}ms`
     );
 
     return {
       ok: true,
+      source,
       chunks,
-      fetched: rows.length,
+      fetched: mappedRows.length,
       created,
       updated,
       pruned,

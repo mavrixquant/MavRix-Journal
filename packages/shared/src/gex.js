@@ -2,11 +2,15 @@
 // GEX — symbols, JSON → TradingView-string conversion, level parsing.
 // ============================================================================
 
-export const GEX_SYMBOLS = ['NQ', 'ES'];
+export const GEX_SYMBOLS = ['NQ', 'ES', 'SPX', 'NDX', 'SPY', 'QQQ'];
 
 export const GEX_SYMBOL_META = {
-  NQ: { id: 'NQ', label: 'NQ', fullName: 'Nasdaq 100', color: '#4C8BF5' },
-  ES: { id: 'ES', label: 'ES', fullName: 'S&P 500',    color: '#35C4A1' },
+  NQ:  { id: 'NQ',  label: 'NQ',  fullName: 'Nasdaq 100 Futures', color: '#4C8BF5' },
+  ES:  { id: 'ES',  label: 'ES',  fullName: 'S&P 500 Futures',    color: '#35C4A1' },
+  SPX: { id: 'SPX', label: 'SPX', fullName: 'S&P 500 Index',      color: '#18D49E' },
+  NDX: { id: 'NDX', label: 'NDX', fullName: 'Nasdaq 100 Index',   color: '#60A5FA' },
+  SPY: { id: 'SPY', label: 'SPY', fullName: 'SPDR S&P 500 ETF',   color: '#E4B45A' },
+  QQQ: { id: 'QQQ', label: 'QQQ', fullName: 'Invesco QQQ Trust',  color: '#A78BFA' },
 };
 
 export const DEFAULT_GEX_SYMBOL = 'NQ';

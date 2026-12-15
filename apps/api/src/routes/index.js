@@ -24,6 +24,7 @@ import { alertsRoutes } from './alerts.routes.js';
 import { autoTagsRoutes } from './autoTags.routes.js';
 import { quantRoutes } from './quant.routes.js';
 import { cryptoSyncRoutes } from './cryptoSync.routes.js';
+import { newsRoutes } from './news.routes.js';
 import { getMetrics } from '../lib/metrics.js';
 
 export const apiRouter = Router();
@@ -64,4 +65,5 @@ apiRouter.use('/alerts', alertsRoutes);
 apiRouter.use('/auto-tags', autoTagsRoutes);
 apiRouter.use('/quant', quantRoutes);
 apiRouter.use('/crypto-sync', cryptoSyncRoutes);
+apiRouter.use('/news', newsRoutes);
 apiRouter.use('/admin', adminRoutes);
