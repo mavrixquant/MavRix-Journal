@@ -1,7 +1,9 @@
-import { useState, useCallback, useMemo, useEffect } from 'react';
+import { useState, useCallback, useMemo, useEffect, useRef } from 'react';
 import {
   Activity,
+  Check,
   CheckCircle2,
+  ChevronDown,
   Clock,
   Database,
   Download,
@@ -14,6 +16,7 @@ import {
   Pencil,
   Play,
   RefreshCw,
+  RotateCcw,
   Save,
   Search,
   Server,
@@ -82,13 +85,48 @@ const fmt = (n) =>
     ? Number(n).toLocaleString('en-US', { maximumFractionDigits: 2 })
     : '—';
 
+const CADENCE_OPTIONS = [
+  { value: 5, label: 'Every 5 min', hint: 'Fast' },
+  { value: 15, label: 'Every 15 min', hint: 'Recommended' },
+  { value: 30, label: 'Every 30 min', hint: 'Balanced' },
+  { value: 60, label: 'Every 60 min', hint: 'Light' },
+];
+
+const DTE_OPTIONS = [
+  { value: 14, label: '14 DTE', hint: 'Short-term' },
+  { value: 30, label: '30 DTE', hint: 'Monthly' },
+  { value: 45, label: '45 DTE', hint: 'Standard' },
+  { value: 60, label: '60 DTE', hint: 'Extended' },
+  { value: 90, label: '90 DTE', hint: 'Quarter' },
+];
+
+const BAND_OPTIONS = [
+  { value: 10, label: '±10% around Spot', hint: 'Tight' },
+  { value: 15, label: '±15% around Spot', hint: 'Standard' },
+  { value: 20, label: '±20% around Spot', hint: 'Wide' },
+  { value: 25, label: '±25% around Spot', hint: 'Full tail' },
+];
+
+const RETENTION_OPTIONS = [
+  { value: 90, label: '90 Days', hint: '1 Quarter' },
+  { value: 180, label: '180 Days', hint: '6 Months' },
+  { value: 365, label: '365 Days', hint: '1 Year' },
+  { value: 0, label: 'Keep Forever', hint: 'No Auto-Purge' },
+];
+
+const LOCK_FILTER_OPTIONS = [
+  { value: 'all', label: 'All Lock States' },
+  { value: 'unlocked', label: 'Unlocked (Auto-Managed)' },
+  { value: 'locked', label: 'Locked (Protected)' },
+];
+
 const CSS = `
   .agx-root {
     --line: rgba(255,255,255,.085);
     --line-soft: rgba(255,255,255,.05);
     --ink-1: #EEF0F5;
     --ink-2: #949CAB;
-    --ink-3: #5B6474;
+    --ink-3: #6B7486;
     --panel: #101217;
     --mono: 'JetBrains Mono', ui-monospace, monospace;
 
@@ -102,13 +140,13 @@ const CSS = `
   .agx-mono { font-family: var(--mono); font-variant-numeric: tabular-nums; }
 
   .agx-card {
-    border-radius: 12px;
-    background: var(--panel);
+    border-radius: 13px;
+    background: linear-gradient(180deg, rgba(16,18,23,.92), rgba(11,13,18,.88));
     border: 1px solid var(--line);
-    overflow: hidden;
+    box-shadow: 0 20px 50px -30px rgba(0,0,0,.85), inset 0 1px 0 rgba(255,255,255,.05);
   }
   .agx-card-head {
-    padding: 13px 16px;
+    padding: 14px 18px;
     border-bottom: 1px solid var(--line-soft);
     display: flex; align-items: center; gap: 10px; flex-wrap: wrap;
   }
@@ -117,7 +155,7 @@ const CSS = `
     font-family: var(--mono); font-size: 11px; color: var(--ink-2);
   }
   .agx-spacer { flex: 1; }
-  .agx-card-body { padding: 16px; display: flex; flex-direction: column; gap: 14px; }
+  .agx-card-body { padding: 18px; display: flex; flex-direction: column; gap: 16px; }
 
   /* Top KPI Bar */
   .agx-kpis {
@@ -126,9 +164,9 @@ const CSS = `
     gap: 12px;
   }
   .agx-kpi {
-    padding: 13px 15px;
+    padding: 14px 16px;
     border-radius: 12px;
-    background: var(--panel);
+    background: linear-gradient(180deg, rgba(16,18,23,.92), rgba(11,13,18,.86));
     border: 1px solid var(--line);
     display: flex; flex-direction: column; gap: 5px;
   }
@@ -138,7 +176,7 @@ const CSS = `
     letter-spacing: .08em; text-transform: uppercase; color: var(--ink-3);
   }
   .agx-kpi-v {
-    font-family: var(--mono); font-size: 18px; font-weight: 700;
+    font-family: var(--mono); font-size: 19px; font-weight: 700;
     color: var(--ink-1); font-variant-numeric: tabular-nums;
   }
   .agx-kpi-s {
@@ -147,22 +185,29 @@ const CSS = `
 
   /* Buttons */
   .agx-btn {
-    display: inline-flex; align-items: center; gap: 7px;
-    height: 36px; padding: 0 13px; border-radius: 9px;
+    display: inline-flex; align-items: center; justify-content: center; gap: 7px;
+    height: 36px; padding: 0 14px; border-radius: 9px;
     border: 1px solid var(--line); background: rgba(255,255,255,.03);
     color: var(--ink-1); cursor: pointer;
     font-family: var(--mono); font-size: 11px; font-weight: 600;
-    white-space: nowrap;
-    transition: border-color .15s, background .15s, color .15s;
+    white-space: nowrap; flex-shrink: 0;
+    transition: border-color .15s, background .15s, color .15s, filter .15s;
   }
   .agx-btn:hover:not(:disabled) {
     border-color: rgba(255,255,255,.22); background: rgba(255,255,255,.06);
   }
+  .agx-btn:focus-visible {
+    outline: 2px solid var(--accent); outline-offset: 2px;
+  }
   .agx-btn:disabled { opacity: .45; cursor: not-allowed; }
+  .agx-btn-sm {
+    height: 30px; padding: 0 10px; font-size: 10.5px; border-radius: 7px;
+  }
   .agx-btn-primary {
     border: 0;
     background: linear-gradient(135deg, var(--accent), var(--accent-2));
     color: #060709; font-weight: 700;
+    box-shadow: 0 8px 24px -10px color-mix(in srgb, var(--accent) 55%, transparent);
   }
   .agx-btn-primary:hover:not(:disabled) { filter: brightness(1.07); }
   .agx-btn-danger {
@@ -172,82 +217,205 @@ const CSS = `
     border-color: #F45866; background: rgba(244,88,102,.15);
   }
 
-  /* Controls & Form */
-  .agx-split {
+  /* Configuration Form Grid */
+  .agx-config-grid {
     display: grid;
-    grid-template-columns: 380px minmax(0, 1fr);
-    gap: 16px;
-    align-items: start;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 14px;
   }
-  .agx-form-grid {
-    display: grid;
-    grid-template-columns: 1fr 1fr;
-    gap: 12px;
-  }
-  .agx-field { display: flex; flex-direction: column; gap: 6px; }
-  .agx-field.is-full { grid-column: 1 / -1; }
+  .agx-field { display: flex; flex-direction: column; gap: 7px; min-width: 0; }
   .agx-label {
     font-family: var(--mono); font-size: 10px; font-weight: 700;
     letter-spacing: .08em; text-transform: uppercase; color: var(--ink-3);
   }
-  .agx-select, .agx-input {
-    height: 36px; padding: 0 11px;
-    border-radius: 8px; border: 1px solid var(--line);
-    background: #08090D; color: var(--ink-1);
-    font-family: var(--mono); font-size: 11.5px; outline: none;
-  }
-  .agx-select:focus, .agx-input:focus { border-color: var(--accent); }
 
-  .agx-toggle-row {
+  /* Portal Dropdown Trigger & Menu */
+  .agx-dd-trigger {
+    width: 100%; min-width: 0; height: 38px; padding: 0 11px;
+    border-radius: 9px; border: 1px solid rgba(255,255,255,.11);
+    background: #080A0F; color: var(--ink-1);
+    font-family: var(--mono); font-size: 11.5px;
+    display: flex; align-items: center; justify-content: space-between; gap: 8px;
+    cursor: pointer; text-align: left;
+    transition: border-color .15s, box-shadow .15s, background .15s;
+  }
+  .agx-dd-trigger:hover:not(:disabled) {
+    border-color: rgba(255,255,255,.22); background: #0C0F16;
+  }
+  .agx-dd-trigger.is-open,
+  .agx-dd-trigger:focus-visible {
+    outline: none;
+    border-color: var(--accent);
+    box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 16%, transparent);
+  }
+  .agx-dd-trigger-text {
+    display: flex; align-items: center; gap: 7px; min-width: 0; flex: 1;
+  }
+  .agx-dd-trigger-label {
+    overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+    color: var(--ink-1); font-weight: 600;
+  }
+  .agx-dd-trigger-hint {
+    color: var(--ink-3); font-size: 10.5px; white-space: nowrap; flex-shrink: 0;
+  }
+  .agx-dd-chevron {
+    color: var(--ink-3); flex-shrink: 0; transition: transform .16s ease, color .16s ease;
+  }
+  .agx-dd-trigger.is-open .agx-dd-chevron {
+    transform: rotate(180deg); color: var(--accent);
+  }
+
+  .agx-dd-menu {
+    position: fixed;
+    z-index: 3600;
+    background: #13161F;
+    border: 1px solid rgba(255,255,255,.14);
+    border-radius: 10px;
+    padding: 5px;
+    box-shadow: 0 22px 54px -12px rgba(0,0,0,.92), inset 0 1px 0 rgba(255,255,255,.06);
+    max-height: 290px;
+    overflow-y: auto;
+    color: #EEF0F5;
+    font-family: 'JetBrains Mono', ui-monospace, monospace;
+  }
+  .agx-dd-menu::-webkit-scrollbar { width: 6px; }
+  .agx-dd-menu::-webkit-scrollbar-thumb {
+    background: rgba(255,255,255,.12); border-radius: 99px;
+  }
+  .agx-dd-opt {
+    width: 100%; padding: 8px 10px; border: 0; border-radius: 7px;
+    background: transparent; color: #D4DAE5;
+    font-family: inherit; font-size: 11.5px;
     display: flex; align-items: center; justify-content: space-between; gap: 10px;
-    padding: 10px 12px; border-radius: 9px;
-    background: #0B0D12; border: 1px solid var(--line-soft);
+    cursor: pointer; text-align: left;
+    transition: background .12s, color .12s;
   }
-  .agx-toggle-text b { display: block; font-size: 12px; color: var(--ink-1); }
-  .agx-toggle-text span { display: block; font-size: 11px; color: var(--ink-2); margin-top: 2px; }
+  .agx-dd-opt:hover {
+    background: rgba(255,255,255,.06); color: #EEF0F5;
+  }
+  .agx-dd-opt.is-selected {
+    background: color-mix(in srgb, var(--accent) 12%, transparent);
+    color: #EEF0F5;
+    font-weight: 700;
+  }
+  .agx-dd-opt-left {
+    display: flex; align-items: center; gap: 8px; min-width: 0;
+  }
+  .agx-dd-opt-hint {
+    font-size: 10px; color: #7C8598; white-space: nowrap;
+  }
 
+  /* Config Footer Bar */
+  .agx-config-footer {
+    display: flex; align-items: center; justify-content: space-between;
+    gap: 14px; flex-wrap: wrap;
+    padding-top: 14px;
+    border-top: 1px solid var(--line-soft);
+  }
+  .agx-toggle-row {
+    display: flex; align-items: center; gap: 14px;
+    padding: 10px 14px; border-radius: 10px;
+    background: rgba(255,255,255,.025); border: 1px solid var(--line-soft);
+  }
+  .agx-toggle-text b { display: block; font-size: 12.5px; color: var(--ink-1); font-weight: 600; }
+  .agx-toggle-text span { display: block; font-size: 11px; color: var(--ink-2); margin-top: 2px; }
+  .agx-config-actions {
+    display: flex; align-items: center; gap: 8px; flex-wrap: wrap;
+  }
+
+  /* Precision Switch Component */
+  .agx-switch-wrap {
+    display: inline-flex; align-items: center; gap: 9px;
+  }
   .agx-switch {
-    position: relative; width: 42px; height: 22px; border-radius: 999px;
-    border: 1px solid var(--line); background: #1B202C;
-    cursor: pointer; flex-shrink: 0; transition: background .15s;
+    position: relative;
+    display: inline-flex; align-items: center;
+    padding: 0; margin: 0; flex-shrink: 0;
+    width: 44px; height: 24px; border-radius: 999px;
+    border: 1px solid rgba(255,255,255,.14);
+    background: #1B202C;
+    cursor: pointer;
+    transition: background .16s ease, border-color .16s ease, box-shadow .16s ease;
   }
-  .agx-switch.is-on { background: #18D49E; border-color: #18D49E; }
-  .agx-switch::after {
-    content: ''; position: absolute; top: 2px; left: 2px;
-    width: 16px; height: 16px; border-radius: 50%; background: #fff;
-    transition: transform .15s;
+  .agx-switch.is-sm {
+    width: 38px; height: 22px;
   }
-  .agx-switch.is-on::after { transform: translateX(20px); }
+  .agx-switch:hover:not(:disabled) {
+    border-color: rgba(255,255,255,.28);
+  }
+  .agx-switch:focus-visible {
+    outline: none;
+    box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 28%, transparent);
+  }
+  .agx-switch.is-on {
+    background: linear-gradient(135deg, #18D49E, #12B888);
+    border-color: rgba(24,212,158,.75);
+  }
+  .agx-switch:disabled { opacity: .45; cursor: not-allowed; }
+  .agx-switch-thumb {
+    position: absolute;
+    top: 2px; left: 2px;
+    width: 18px; height: 18px;
+    border-radius: 999px;
+    background: #D6DCE6;
+    box-shadow: 0 1px 4px rgba(0,0,0,.45);
+    transition: transform .16s cubic-bezier(0.16, 1, 0.3, 1), background .16s ease;
+    pointer-events: none;
+  }
+  .agx-switch.is-sm .agx-switch-thumb {
+    width: 16px; height: 16px;
+  }
+  .agx-switch.is-on .agx-switch-thumb {
+    background: #06140F;
+    transform: translateX(20px);
+  }
+  .agx-switch.is-sm.is-on .agx-switch-thumb {
+    transform: translateX(16px);
+  }
+  .agx-switch-state {
+    font-family: var(--mono); font-size: 10.5px; font-weight: 700;
+    letter-spacing: .04em; min-width: 24px;
+  }
+  .agx-switch-state.is-on { color: #18D49E; }
+  .agx-switch-state.is-off { color: var(--ink-3); }
 
   /* Tables */
+  .agx-table-wrap {
+    width: 100%;
+    overflow-x: auto;
+    border-bottom-left-radius: 13px;
+    border-bottom-right-radius: 13px;
+  }
   .agx-table {
     width: 100%; border-collapse: collapse;
     font-family: var(--mono); font-size: 11.5px; font-variant-numeric: tabular-nums;
   }
   .agx-table th {
-    padding: 10px 12px; text-align: left;
+    padding: 11px 14px; text-align: left;
     font-size: 10px; font-weight: 700; letter-spacing: .07em;
     text-transform: uppercase; color: var(--ink-3);
-    background: rgba(0,0,0,.22); border-bottom: 1px solid var(--line);
+    background: rgba(0,0,0,.26); border-bottom: 1px solid var(--line);
     white-space: nowrap;
   }
   .agx-table th.right, .agx-table td.right { text-align: right; }
   .agx-table td {
-    padding: 10px 12px; border-bottom: 1px solid var(--line-soft);
+    padding: 10px 14px; border-bottom: 1px solid var(--line-soft);
     color: var(--ink-1); vertical-align: middle; white-space: nowrap;
   }
-  .agx-table tr:hover td { background: rgba(255,255,255,.02); }
+  .agx-table tbody tr:last-child td { border-bottom: 0; }
+  .agx-table tr:hover td { background: rgba(255,255,255,.025); }
+  .agx-table tr.is-dim td.agx-dim-cell { opacity: .52; }
 
   .agx-pill {
     display: inline-flex; align-items: center; gap: 5px;
-    padding: 2px 8px; border-radius: 5px; border: 1px solid;
+    padding: 3px 8px; border-radius: 5px; border: 1px solid;
     font-family: var(--mono); font-size: 10px; font-weight: 700;
     white-space: nowrap;
   }
   .agx-icon-btn {
-    width: 28px; height: 28px; padding: 0;
+    width: 30px; height: 30px; padding: 0;
     display: inline-flex; align-items: center; justify-content: center;
-    border-radius: 7px; border: 1px solid var(--line);
+    border-radius: 8px; border: 1px solid var(--line);
     background: rgba(255,255,255,.025); color: var(--ink-2);
     cursor: pointer; transition: border-color .14s, color .14s, background .14s;
   }
@@ -262,11 +430,11 @@ const CSS = `
   /* Diagnostics Grid */
   .agx-diag-grid {
     display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+    grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
     gap: 10px;
   }
   .agx-diag-item {
-    padding: 11px 12px; border-radius: 9px;
+    padding: 11px 13px; border-radius: 9px;
     background: #0B0D12; border: 1px solid var(--line-soft);
     display: flex; flex-direction: column; gap: 4px;
   }
@@ -280,19 +448,42 @@ const CSS = `
 
   /* Filter Toolbar */
   .agx-toolbar {
-    padding: 11px 16px; border-bottom: 1px solid var(--line-soft);
+    padding: 12px 18px; border-bottom: 1px solid var(--line-soft);
     display: flex; align-items: center; gap: 10px; flex-wrap: wrap;
     background: rgba(0,0,0,.18);
   }
   .agx-search {
-    display: flex; align-items: center; gap: 7px;
-    height: 34px; padding: 0 10px; border-radius: 8px;
-    border: 1px solid var(--line); background: #08090D; color: var(--ink-3);
-    min-width: 190px;
+    display: flex; align-items: center; gap: 8px;
+    height: 38px; padding: 0 11px; border-radius: 9px;
+    border: 1px solid rgba(255,255,255,.11); background: #080A0F; color: var(--ink-3);
+    min-width: 210px; flex: 0 1 240px;
+  }
+  .agx-search:focus-within {
+    border-color: var(--accent);
+    box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 16%, transparent);
   }
   .agx-search input {
     background: transparent; border: 0; outline: 0; color: var(--ink-1);
     font-family: var(--mono); font-size: 11.5px; width: 100%;
+  }
+  .agx-toolbar-select {
+    min-width: 195px;
+    flex: 0 1 220px;
+  }
+  .agx-toolbar-select-wide {
+    min-width: 235px;
+    flex: 0 1 260px;
+  }
+
+  /* Unsaved Changes Banner */
+  .agx-dirty-bar {
+    display: flex; align-items: center; justify-content: space-between;
+    gap: 12px; flex-wrap: wrap;
+    padding: 10px 14px; border-radius: 10px;
+    background: rgba(228,180,90,.09);
+    border: 1px solid rgba(228,180,90,.35);
+    color: #F4CF7B;
+    font-family: var(--mono); font-size: 11px;
   }
 
   /* Download Modal */
@@ -329,15 +520,177 @@ const CSS = `
   .agx-spin { animation: agxSpin 1s linear infinite; }
   @keyframes agxSpin { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
 
-  @media (max-width: 1180px) {
+  @media (max-width: 1160px) {
     .agx-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-    .agx-split { grid-template-columns: 1fr; }
+    .agx-config-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   }
-  @media (max-width: 560px) {
+  @media (max-width: 620px) {
     .agx-kpis { grid-template-columns: 1fr; }
-    .agx-form-grid { grid-template-columns: 1fr; }
+    .agx-config-grid { grid-template-columns: 1fr; }
+    .agx-search, .agx-toolbar-select, .agx-toolbar-select-wide {
+      width: 100%; max-width: 100%; flex: 1 1 100%;
+    }
   }
 `;
+
+function PipelineSwitch({ checked, onChange, disabled, ariaLabel, size = 'md', showState = false }) {
+  return (
+    <span className="agx-switch-wrap">
+      <button
+        type="button"
+        role="switch"
+        aria-checked={Boolean(checked)}
+        aria-label={ariaLabel}
+        disabled={disabled}
+        className={`agx-switch${size === 'sm' ? ' is-sm' : ''}${checked ? ' is-on' : ''}`}
+        onClick={onChange}
+      >
+        <span className="agx-switch-thumb" />
+      </button>
+      {showState && (
+        <span className={`agx-switch-state ${checked ? 'is-on' : 'is-off'}`}>
+          {checked ? 'ON' : 'OFF'}
+        </span>
+      )}
+    </span>
+  );
+}
+
+function AdminDropdown({
+  id,
+  value,
+  options,
+  onChange,
+  ariaLabel,
+  className = '',
+  disabled = false,
+}) {
+  const [open, setOpen] = useState(false);
+  const [coords, setCoords] = useState({ top: 0, left: 0, width: 220, placeAbove: false });
+  const triggerRef = useRef(null);
+  const menuRef = useRef(null);
+
+  const selected = useMemo(
+    () => options.find((o) => String(o.value) === String(value)) || options[0],
+    [options, value]
+  );
+
+  const updatePosition = useCallback(() => {
+    const el = triggerRef.current;
+    if (!el) return;
+    const rect = el.getBoundingClientRect();
+    const estMenuHeight = Math.min(290, options.length * 36 + 14);
+    const spaceBelow = window.innerHeight - rect.bottom;
+    const placeAbove = spaceBelow < estMenuHeight + 16 && rect.top > estMenuHeight + 16;
+    const minMenuWidth = Math.max(rect.width, 220);
+    const maxAllowedLeft = Math.max(12, window.innerWidth - minMenuWidth - 12);
+    const left = Math.min(Math.max(12, rect.left), maxAllowedLeft);
+    const top = placeAbove
+      ? Math.max(12, rect.top - estMenuHeight - 6)
+      : Math.min(window.innerHeight - 60, rect.bottom + 6);
+
+    setCoords({
+      top,
+      left,
+      width: minMenuWidth,
+      placeAbove,
+    });
+  }, [options.length]);
+
+  useEffect(() => {
+    if (!open) return undefined;
+    updatePosition();
+
+    const handleDocClick = (e) => {
+      if (
+        triggerRef.current?.contains(e.target) ||
+        menuRef.current?.contains(e.target)
+      ) {
+        return;
+      }
+      setOpen(false);
+    };
+    const handleKeyDown = (e) => {
+      if (e.key === 'Escape') setOpen(false);
+    };
+    const handleReposition = () => updatePosition();
+
+    document.addEventListener('mousedown', handleDocClick);
+    document.addEventListener('keydown', handleKeyDown);
+    window.addEventListener('resize', handleReposition);
+    window.addEventListener('scroll', handleReposition, true);
+    return () => {
+      document.removeEventListener('mousedown', handleDocClick);
+      document.removeEventListener('keydown', handleKeyDown);
+      window.removeEventListener('resize', handleReposition);
+      window.removeEventListener('scroll', handleReposition, true);
+    };
+  }, [open, updatePosition]);
+
+  return (
+    <>
+      <button
+        ref={triggerRef}
+        id={id}
+        type="button"
+        aria-haspopup="listbox"
+        aria-expanded={open}
+        aria-label={ariaLabel}
+        disabled={disabled}
+        className={`agx-dd-trigger${open ? ' is-open' : ''}${className ? ` ${className}` : ''}`}
+        onClick={() => setOpen((prev) => !prev)}
+      >
+        <span className="agx-dd-trigger-text">
+          <span className="agx-dd-trigger-label">{selected?.label ?? 'Select…'}</span>
+          {selected?.hint && (
+            <span className="agx-dd-trigger-hint">· {selected.hint}</span>
+          )}
+        </span>
+        <ChevronDown size={14} className="agx-dd-chevron" />
+      </button>
+
+      {open && (
+        <Portal>
+          <div
+            ref={menuRef}
+            role="listbox"
+            aria-label={ariaLabel}
+            className="agx-dd-menu"
+            style={{
+              top: coords.top,
+              left: coords.left,
+              minWidth: coords.width,
+              maxWidth: 'calc(100vw - 24px)',
+            }}
+          >
+            {options.map((opt) => {
+              const isSelected = String(opt.value) === String(value);
+              return (
+                <button
+                  key={String(opt.value)}
+                  type="button"
+                  role="option"
+                  aria-selected={isSelected}
+                  className={`agx-dd-opt${isSelected ? ' is-selected' : ''}`}
+                  onClick={() => {
+                    onChange(opt.value);
+                    setOpen(false);
+                  }}
+                >
+                  <span className="agx-dd-opt-left">
+                    <span>{opt.label}</span>
+                    {opt.hint && <span className="agx-dd-opt-hint">{opt.hint}</span>}
+                  </span>
+                  {isSelected && <Check size={13} style={{ color: 'var(--accent)', flexShrink: 0 }} />}
+                </button>
+              );
+            })}
+          </div>
+        </Portal>
+      )}
+    </>
+  );
+}
 
 export default function AdminGexPage() {
   const { user: me } = useAuth();
@@ -402,6 +755,18 @@ export default function AdminGexPage() {
     [symbolStats]
   );
 
+  const symbolFilterOptions = useMemo(
+    () => [
+      { value: 'ALL', label: 'All Symbols', hint: `${totalStoredDays}d` },
+      ...GEX_SYMBOLS.map((sym) => ({
+        value: sym,
+        label: sym,
+        hint: `${symbolStats[sym]?.count || 0}d`,
+      })),
+    ],
+    [symbolStats, totalStoredDays]
+  );
+
   useAdminPageHeader({
     eyebrow: 'Operations',
     title: 'GEX Pipeline Console',
@@ -430,6 +795,13 @@ export default function AdminGexPage() {
     }
   }, [draftConfig, updateConfig]);
 
+  const handleResetDraft = useCallback(() => {
+    if (configData) {
+      setDraftConfig(configData);
+      toast.info('Reverted unsaved pipeline changes');
+    }
+  }, [configData]);
+
   const handleToggleSymbol = useCallback((sym) => {
     setDraftConfig((prev) => {
       const exists = prev.enabledSymbols.includes(sym);
@@ -442,6 +814,13 @@ export default function AdminGexPage() {
         : [...prev.enabledSymbols, sym];
       return { ...prev, enabledSymbols: next };
     });
+  }, []);
+
+  const handleEnableAllSymbols = useCallback(() => {
+    setDraftConfig((prev) => ({
+      ...prev,
+      enabledSymbols: [...GEX_SYMBOLS],
+    }));
   }, []);
 
   const handleSync = useCallback(
@@ -556,6 +935,7 @@ export default function AdminGexPage() {
 
   const engineActive = statusData?.enabled ?? true;
   const engineRunning = Boolean(statusData?.running || syncNow.isPending);
+  const allSymbolsEnabled = draftConfig.enabledSymbols.length === GEX_SYMBOLS.length;
 
   return (
     <>
@@ -681,8 +1061,7 @@ export default function AdminGexPage() {
                 </span>
                 <button
                   type="button"
-                  className="agx-btn"
-                  style={{ height: 26, padding: '0 8px', fontSize: 10 }}
+                  className="agx-btn agx-btn-sm"
                   onClick={() => setDiagReport(null)}
                 >
                   Dismiss
@@ -712,117 +1091,111 @@ export default function AdminGexPage() {
           )}
         </section>
 
-        {/* ============ PIPELINE CONFIG + INSTRUMENT COVERAGE MATRIX ============ */}
-        <div className="agx-split">
-          <section className="agx-card">
-            <div className="agx-card-head">
-              <span className="agx-card-title">Pipeline Settings &amp; Retention</span>
-              <span className="agx-spacer" />
-              {configDirty && (
-                <span className="agx-pill" style={{ color: '#E4B45A', borderColor: 'rgba(228,180,90,.4)' }}>
-                  Unsaved
-                </span>
-              )}
-            </div>
-            <div className="agx-card-body">
-              <div className="agx-form-grid">
-                <div className="agx-field">
-                  <label className="agx-label" htmlFor="agx-cadence">Sync Cadence</label>
-                  <select
-                    id="agx-cadence"
-                    className="agx-select"
-                    value={draftConfig.intervalMinutes}
-                    onChange={(e) =>
-                      setDraftConfig((p) => ({ ...p, intervalMinutes: Number(e.target.value) }))
-                    }
-                  >
-                    <option value={5}>Every 5 min</option>
-                    <option value={15}>Every 15 min (Recommended)</option>
-                    <option value={30}>Every 30 min</option>
-                    <option value={60}>Every 60 min</option>
-                  </select>
-                </div>
+        {/* ============ PIPELINE SETTINGS & RETENTION (FULL WIDTH) ============ */}
+        <section className="agx-card">
+          <div className="agx-card-head">
+            <span className="agx-card-title">Pipeline Settings &amp; Retention</span>
+            <span className="agx-card-sub">
+              Configure automated sync cadence, DTE horizon, strike band, and archive lifecycle
+            </span>
+            <span className="agx-spacer" />
+            {configDirty && (
+              <span
+                className="agx-pill"
+                style={{
+                  color: '#E4B45A',
+                  borderColor: 'rgba(228,180,90,.4)',
+                  background: 'rgba(228,180,90,.09)',
+                }}
+              >
+                Unsaved Changes
+              </span>
+            )}
+          </div>
 
-                <div className="agx-field">
-                  <label className="agx-label" htmlFor="agx-dte">Max DTE Window</label>
-                  <select
-                    id="agx-dte"
-                    className="agx-select"
-                    value={draftConfig.maxDteDays}
-                    onChange={(e) =>
-                      setDraftConfig((p) => ({ ...p, maxDteDays: Number(e.target.value) }))
-                    }
-                  >
-                    <option value={14}>14 DTE</option>
-                    <option value={30}>30 DTE</option>
-                    <option value={45}>45 DTE (Standard)</option>
-                    <option value={60}>60 DTE</option>
-                    <option value={90}>90 DTE</option>
-                  </select>
-                </div>
-
-                <div className="agx-field">
-                  <label className="agx-label" htmlFor="agx-band">Strike Band (±Spot)</label>
-                  <select
-                    id="agx-band"
-                    className="agx-select"
-                    value={draftConfig.strikeBandPct}
-                    onChange={(e) =>
-                      setDraftConfig((p) => ({ ...p, strikeBandPct: Number(e.target.value) }))
-                    }
-                  >
-                    <option value={10}>±10%</option>
-                    <option value={15}>±15% (Standard)</option>
-                    <option value={20}>±20%</option>
-                    <option value={25}>±25%</option>
-                  </select>
-                </div>
-
-                <div className="agx-field">
-                  <label className="agx-label" htmlFor="agx-ret">Archive Retention</label>
-                  <select
-                    id="agx-ret"
-                    className="agx-select"
-                    value={draftConfig.retentionDays}
-                    onChange={(e) =>
-                      setDraftConfig((p) => ({ ...p, retentionDays: Number(e.target.value) }))
-                    }
-                  >
-                    <option value={90}>90 Days</option>
-                    <option value={180}>180 Days</option>
-                    <option value={365}>365 Days (1 Year)</option>
-                    <option value={0}>Keep Forever</option>
-                  </select>
-                </div>
+          <div className="agx-card-body">
+            <div className="agx-config-grid">
+              <div className="agx-field">
+                <label className="agx-label" htmlFor="agx-cadence">Sync Cadence</label>
+                <AdminDropdown
+                  id="agx-cadence"
+                  ariaLabel="Sync Cadence"
+                  value={draftConfig.intervalMinutes}
+                  options={CADENCE_OPTIONS}
+                  onChange={(val) =>
+                    setDraftConfig((p) => ({ ...p, intervalMinutes: Number(val) }))
+                  }
+                />
               </div>
 
+              <div className="agx-field">
+                <label className="agx-label" htmlFor="agx-dte">Max DTE Window</label>
+                <AdminDropdown
+                  id="agx-dte"
+                  ariaLabel="Max DTE Window"
+                  value={draftConfig.maxDteDays}
+                  options={DTE_OPTIONS}
+                  onChange={(val) =>
+                    setDraftConfig((p) => ({ ...p, maxDteDays: Number(val) }))
+                  }
+                />
+              </div>
+
+              <div className="agx-field">
+                <label className="agx-label" htmlFor="agx-band">Strike Band (±Spot)</label>
+                <AdminDropdown
+                  id="agx-band"
+                  ariaLabel="Strike Band"
+                  value={draftConfig.strikeBandPct}
+                  options={BAND_OPTIONS}
+                  onChange={(val) =>
+                    setDraftConfig((p) => ({ ...p, strikeBandPct: Number(val) }))
+                  }
+                />
+              </div>
+
+              <div className="agx-field">
+                <label className="agx-label" htmlFor="agx-ret">Archive Retention</label>
+                <AdminDropdown
+                  id="agx-ret"
+                  ariaLabel="Archive Retention"
+                  value={draftConfig.retentionDays}
+                  options={RETENTION_OPTIONS}
+                  onChange={(val) =>
+                    setDraftConfig((p) => ({ ...p, retentionDays: Number(val) }))
+                  }
+                />
+              </div>
+            </div>
+
+            <div className="agx-config-footer">
               <div className="agx-toggle-row">
                 <div className="agx-toggle-text">
                   <b>US Market Hours Gate</b>
                   <span>Only auto-sync Mon–Fri 08:00–17:30 ET</span>
                 </div>
-                <button
-                  type="button"
-                  role="switch"
-                  aria-checked={draftConfig.marketHoursOnly}
-                  className={`agx-switch${draftConfig.marketHoursOnly ? ' is-on' : ''}`}
-                  onClick={() =>
+                <PipelineSwitch
+                  checked={draftConfig.marketHoursOnly}
+                  ariaLabel="Toggle US Market Hours Gate"
+                  showState
+                  onChange={() =>
                     setDraftConfig((p) => ({ ...p, marketHoursOnly: !p.marketHoursOnly }))
                   }
                 />
               </div>
 
-              <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-                <button
-                  type="button"
-                  className="agx-btn agx-btn-primary"
-                  style={{ flex: 1, justifyContent: 'center' }}
-                  onClick={handleSaveConfig}
-                  disabled={!configDirty || updateConfig.isPending}
-                >
-                  <Save size={12} />
-                  {updateConfig.isPending ? 'Saving…' : 'Save Settings'}
-                </button>
+              <div className="agx-config-actions">
+                {configDirty && (
+                  <button
+                    type="button"
+                    className="agx-btn"
+                    onClick={handleResetDraft}
+                    disabled={updateConfig.isPending}
+                  >
+                    <RotateCcw size={12} />
+                    Revert
+                  </button>
+                )}
 
                 <button
                   type="button"
@@ -834,94 +1207,153 @@ export default function AdminGexPage() {
                   <Trash2 size={12} />
                   Purge Old
                 </button>
+
+                <button
+                  type="button"
+                  className="agx-btn agx-btn-primary"
+                  onClick={handleSaveConfig}
+                  disabled={!configDirty || updateConfig.isPending}
+                >
+                  <Save size={12} />
+                  {updateConfig.isPending ? 'Saving…' : 'Save Settings'}
+                </button>
               </div>
             </div>
-          </section>
+          </div>
+        </section>
 
-          {/* Instrument Coverage Matrix */}
-          <section className="agx-card">
-            <div className="agx-card-head">
-              <Layers size={14} style={{ color: 'var(--accent)' }} />
-              <span className="agx-card-title">Instrument Coverage Matrix</span>
-              <span className="agx-card-sub">
-                Toggle free CBOE delayed tickers &amp; save settings to apply
-              </span>
+        {/* ============ INSTRUMENT COVERAGE MATRIX (FULL WIDTH) ============ */}
+        <section className="agx-card">
+          <div className="agx-card-head">
+            <Layers size={14} style={{ color: 'var(--accent)' }} />
+            <span className="agx-card-title">Instrument Coverage Matrix</span>
+            <span className="agx-card-sub">
+              {draftConfig.enabledSymbols.length} of {GEX_SYMBOLS.length} tickers selected for automated sync
+            </span>
+            <span className="agx-spacer" />
+            {!allSymbolsEnabled && (
+              <button
+                type="button"
+                className="agx-btn agx-btn-sm"
+                onClick={handleEnableAllSymbols}
+              >
+                Enable All {GEX_SYMBOLS.length}
+              </button>
+            )}
+            {configDirty && (
+              <button
+                type="button"
+                className="agx-btn agx-btn-sm agx-btn-primary"
+                onClick={handleSaveConfig}
+                disabled={updateConfig.isPending}
+              >
+                <Save size={11} />
+                {updateConfig.isPending ? 'Saving…' : 'Save Coverage Changes'}
+              </button>
+            )}
+          </div>
+
+          {configDirty && (
+            <div style={{ padding: '12px 18px 0' }}>
+              <div className="agx-dirty-bar">
+                <span>
+                  Instrument toggles or pipeline settings have unsaved edits. Save changes to update the live scheduler.
+                </span>
+                <div style={{ display: 'inline-flex', gap: 8 }}>
+                  <button
+                    type="button"
+                    className="agx-btn agx-btn-sm"
+                    onClick={handleResetDraft}
+                    disabled={updateConfig.isPending}
+                  >
+                    Revert
+                  </button>
+                  <button
+                    type="button"
+                    className="agx-btn agx-btn-sm agx-btn-primary"
+                    onClick={handleSaveConfig}
+                    disabled={updateConfig.isPending}
+                  >
+                    <Save size={11} />
+                    Save &amp; Apply
+                  </button>
+                </div>
+              </div>
             </div>
-            <div style={{ overflowX: 'auto' }}>
-              <table className="agx-table">
-                <thead>
-                  <tr>
-                    <th>Active</th>
-                    <th>Symbol</th>
-                    <th>Feed Source</th>
-                    <th>Stored</th>
-                    <th>Latest Date</th>
-                    <th className="right">Spot / Walls</th>
-                    <th className="right">Sync</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {GEX_SYMBOLS.map((sym) => {
-                    const m = GEX_SYMBOL_META[sym];
-                    const enabled = draftConfig.enabledSymbols.includes(sym);
-                    const st = symbolStats[sym] || {};
-                    return (
-                      <tr key={sym}>
-                        <td>
-                          <button
-                            type="button"
-                            role="switch"
-                            aria-checked={enabled}
-                            aria-label={`Toggle ${sym}`}
-                            className={`agx-switch${enabled ? ' is-on' : ''}`}
-                            style={{ width: 36, height: 20 }}
-                            onClick={() => handleToggleSymbol(sym)}
-                          />
-                        </td>
-                        <td>
-                          <span
-                            className="agx-pill"
-                            style={{
-                              color: m.color,
-                              borderColor: `${m.color}55`,
-                              background: `${m.color}15`,
-                            }}
-                          >
-                            {sym}
-                          </span>
-                        </td>
-                        <td style={{ color: '#949CAB', fontSize: 10.5 }}>
-                          {m.cboeTicker}
-                          {m.futuresYahoo ? ` → ${m.futuresYahoo}` : ''}
-                        </td>
-                        <td>{st.count || 0}d</td>
-                        <td style={{ color: '#949CAB' }}>
-                          {st.latestDate ? formatDate(st.latestDate) : '—'}
-                        </td>
-                        <td className="right" style={{ fontSize: 10.5 }}>
-                          {st.summary?.scaledSpot
-                            ? `${fmt(st.summary.scaledSpot)} (${fmt(st.summary.putWall)} / ${fmt(st.summary.callWall)})`
-                            : '—'}
-                        </td>
-                        <td className="right">
-                          <button
-                            type="button"
-                            className="agx-icon-btn"
-                            title={`Sync ${sym} immediately`}
-                            disabled={syncNow.isPending}
-                            onClick={() => handleSync(sym)}
-                          >
-                            <RefreshCw size={12} />
-                          </button>
-                        </td>
-                      </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
-            </div>
-          </section>
-        </div>
+          )}
+
+          <div className="agx-table-wrap">
+            <table className="agx-table">
+              <thead>
+                <tr>
+                  <th style={{ width: 120 }}>Status</th>
+                  <th>Symbol</th>
+                  <th>Feed Source</th>
+                  <th>Stored</th>
+                  <th>Latest Date</th>
+                  <th className="right">Spot (Put Wall / Call Wall)</th>
+                  <th className="right">Sync Now</th>
+                </tr>
+              </thead>
+              <tbody>
+                {GEX_SYMBOLS.map((sym) => {
+                  const m = GEX_SYMBOL_META[sym];
+                  const enabled = draftConfig.enabledSymbols.includes(sym);
+                  const st = symbolStats[sym] || {};
+                  return (
+                    <tr key={sym} className={enabled ? '' : 'is-dim'}>
+                      <td>
+                        <PipelineSwitch
+                          size="sm"
+                          checked={enabled}
+                          showState
+                          ariaLabel={`Toggle ${sym} automated sync`}
+                          onChange={() => handleToggleSymbol(sym)}
+                        />
+                      </td>
+                      <td className="agx-dim-cell">
+                        <span
+                          className="agx-pill"
+                          style={{
+                            color: m.color,
+                            borderColor: `${m.color}55`,
+                            background: `${m.color}15`,
+                          }}
+                        >
+                          {sym}
+                        </span>
+                      </td>
+                      <td className="agx-dim-cell" style={{ color: '#949CAB', fontSize: 11 }}>
+                        {m.cboeTicker}
+                        {m.futuresYahoo ? ` → ${m.futuresYahoo}` : ''}
+                      </td>
+                      <td className="agx-dim-cell">{st.count || 0}d</td>
+                      <td className="agx-dim-cell" style={{ color: '#949CAB' }}>
+                        {st.latestDate ? formatDate(st.latestDate) : '—'}
+                      </td>
+                      <td className="right agx-dim-cell" style={{ fontSize: 11 }}>
+                        {st.summary?.scaledSpot
+                          ? `${fmt(st.summary.scaledSpot)} (${fmt(st.summary.putWall)} / ${fmt(st.summary.callWall)})`
+                          : '—'}
+                      </td>
+                      <td className="right">
+                        <button
+                          type="button"
+                          className="agx-icon-btn"
+                          title={`Sync ${sym} immediately`}
+                          disabled={syncNow.isPending}
+                          onClick={() => handleSync(sym)}
+                        >
+                          <RefreshCw size={12} />
+                        </button>
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        </section>
 
         {/* ============ STORED HISTORY ARCHIVE & GOVERNANCE TABLE ============ */}
         <section className="agx-card">
@@ -953,33 +1385,26 @@ export default function AdminGexPage() {
               />
             </label>
 
-            <select
-              className="agx-select"
-              value={filterSymbol}
-              onChange={(e) => setFilterSymbol(e.target.value)}
-              aria-label="Filter archive symbol"
-            >
-              <option value="ALL">All Symbols</option>
-              {GEX_SYMBOLS.map((sym) => (
-                <option key={sym} value={sym}>
-                  {sym} ({symbolStats[sym]?.count || 0}d)
-                </option>
-              ))}
-            </select>
+            <div className="agx-toolbar-select">
+              <AdminDropdown
+                ariaLabel="Filter archive symbol"
+                value={filterSymbol}
+                options={symbolFilterOptions}
+                onChange={(val) => setFilterSymbol(String(val))}
+              />
+            </div>
 
-            <select
-              className="agx-select"
-              value={filterLocked}
-              onChange={(e) => setFilterLocked(e.target.value)}
-              aria-label="Filter lock status"
-            >
-              <option value="all">All Lock States</option>
-              <option value="unlocked">Unlocked (Auto-Managed)</option>
-              <option value="locked">Locked (Protected)</option>
-            </select>
+            <div className="agx-toolbar-select-wide">
+              <AdminDropdown
+                ariaLabel="Filter lock status"
+                value={filterLocked}
+                options={LOCK_FILTER_OPTIONS}
+                onChange={(val) => setFilterLocked(String(val))}
+              />
+            </div>
           </div>
 
-          <div style={{ overflowX: 'auto' }}>
+          <div className="agx-table-wrap">
             {archiveLoading ? (
               <div style={{ padding: 48, textAlign: 'center', color: 'var(--ink-2)' }} className="agx-mono">
                 Loading stored GEX archive…

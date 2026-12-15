@@ -686,6 +686,7 @@ const CSS = `
     background: rgba(6,7,9,.82); border: 1px solid rgba(255,255,255,.1);
     color: #EEF0F5; font-family: 'JetBrains Mono', ui-monospace, monospace;
     font-size: calc(11px * var(--font-scale, 1)); font-weight: 700; outline: none; cursor: pointer;
+    color-scheme: dark;
   }
   .egm-type-select.is-bl { color: var(--accent); }
   .egm-type-select.is-gex { color: #4DA6FF; }
