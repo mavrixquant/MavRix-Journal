@@ -1,12 +1,12 @@
 import { useEffect, useRef } from 'react';
 
 const STATUS_COLORS = {
-  idle: { primary: '#E4B45A', secondary: '#4DA6FF', glow: 'rgba(228,180,90,0.28)' },
-  listening: { primary: '#2ED8E6', secondary: '#18D49E', glow: 'rgba(46,216,230,0.38)' },
-  thinking: { primary: '#B388FF', secondary: '#4DA6FF', glow: 'rgba(179,136,255,0.36)' },
-  acting: { primary: '#18D49E', secondary: '#E4B45A', glow: 'rgba(24,212,158,0.34)' },
-  speaking: { primary: '#FFCD6E', secondary: '#2ED8E6', glow: 'rgba(228,180,90,0.42)' },
-  error: { primary: '#F45866', secondary: '#FB7185', glow: 'rgba(244,88,102,0.35)' },
+  idle: { primary: '#4AD6FF', secondary: '#E4B45A', glow: 'rgba(74,214,255,0.30)' },
+  listening: { primary: '#46F5FF', secondary: '#78FFE1', glow: 'rgba(70,245,255,0.42)' },
+  thinking: { primary: '#5ABEFF', secondary: '#FFC45A', glow: 'rgba(90,190,255,0.38)' },
+  acting: { primary: '#FFB246', secondary: '#4AD6FF', glow: 'rgba(255,178,70,0.36)' },
+  speaking: { primary: '#6EE8FF', secondary: '#FFFFFF', glow: 'rgba(110,232,255,0.45)' },
+  error: { primary: '#FF5460', secondary: '#FF9678', glow: 'rgba(255,84,96,0.36)' },
 };
 
 /**
@@ -94,6 +94,22 @@ export default function MaveCoreVisualizer({ status = 'idle', bus = null, size =
         const start = i * (Math.PI / 2) + 0.18;
         ctx.beginPath();
         ctx.arc(0, 0, rOuter, start, start + Math.PI / 2 - 0.36);
+        ctx.stroke();
+      }
+      ctx.restore();
+
+      ctx.save();
+      ctx.translate(cx, cy);
+      ctx.rotate(angle * 0.4);
+      ctx.strokeStyle = palette.primary;
+      ctx.lineWidth = 1;
+      ctx.globalAlpha = 0.4;
+      for (let i = 0; i < 48; i += 1) {
+        const a = (i / 48) * Math.PI * 2;
+        const r2 = rOuter * (i % 4 === 0 ? 1.1 : 1.06);
+        ctx.beginPath();
+        ctx.moveTo(Math.cos(a) * rOuter * 1.02, Math.sin(a) * rOuter * 1.02);
+        ctx.lineTo(Math.cos(a) * r2, Math.sin(a) * r2);
         ctx.stroke();
       }
       ctx.restore();

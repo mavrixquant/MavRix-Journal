@@ -228,6 +228,10 @@ export function createSpeechStreamer({
   let envTarget = 0;
   let t0 = performance.now();
 
+  // Speech timeline for the HUD captions (read-only telemetry, does not affect playback).
+  const ttsLog = bus ? { gen: ((bus.tts && bus.tts.gen) || 0) + 1, events: [] } : null;
+  if (bus) bus.tts = ttsLog;
+
   const api = {
     get isActive() {
       return !cancelled && !ended;
@@ -299,6 +303,7 @@ export function createSpeechStreamer({
     const advance = () => {
       if (advanced) return;
       advanced = true;
+      ttsLog?.events.push({ t: 'end', at: performance.now() });
       clearTimeout(watchdog);
       keepAlive.delete(utt);
       speaking = false;
@@ -307,6 +312,7 @@ export function createSpeechStreamer({
 
     utt.onstart = () => {
       if (cancelled) return;
+      ttsLog?.events.push({ t: 'start', text: next, at: performance.now() });
       if (!started) {
         started = true;
         if (!envRaf) {
@@ -316,7 +322,8 @@ export function createSpeechStreamer({
         onStart?.();
       }
     };
-    utt.onboundary = () => {
+    utt.onboundary = (e) => {
+      if (!e || !e.name || e.name === 'word') ttsLog?.events.push({ t: 'word', ci: e && e.charIndex ? e.charIndex : 0, at: performance.now() });
       envTarget = Math.min(1, 0.55 + Math.random() * 0.45);
     };
     utt.onend = advance;
