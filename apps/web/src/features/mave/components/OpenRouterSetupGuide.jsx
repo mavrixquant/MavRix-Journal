@@ -80,6 +80,7 @@ export default function OpenRouterSetupGuide({
 
   const autoSpeak = Boolean(config.voice?.autoSpeak);
   const wakeWord = Boolean(config.voice?.wakeWordEnabled);
+  const autoImmersive = config.voice?.autoImmersive !== false;
 
   return (
     <div className="mave-setup-wrap">
@@ -353,6 +354,27 @@ export default function OpenRouterSetupGuide({
                 })
               }
               className={`mave-switch${autoSpeak ? ' is-on' : ''}`}
+            >
+              <span className="mave-switch-thumb" />
+            </button>
+          </div>
+
+          <div className="mave-toggle-row">
+            <div>
+              <span className="mave-toggle-title">Full-screen Jarvis view</span>
+              <span className="mave-toggle-sub">Open the big reactor visual when you talk to Mave</span>
+            </div>
+            <button
+              type="button"
+              role="switch"
+              aria-checked={autoImmersive}
+              aria-label="Full-screen Jarvis view on voice"
+              onClick={() =>
+                onUpdateConfig({
+                  voice: { ...config.voice, autoImmersive: !autoImmersive },
+                })
+              }
+              className={`mave-switch${autoImmersive ? ' is-on' : ''}`}
             >
               <span className="mave-switch-thumb" />
             </button>

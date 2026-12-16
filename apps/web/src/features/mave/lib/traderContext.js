@@ -161,7 +161,13 @@ const PERSONA_GUIDANCE = {
     'Act as a Quantitative Trading Researcher: focus on statistical expectancy, sample size, Sharpe/Sortino, R-multiple distribution, session attribution, and variance/Kelly sizing.',
 };
 
-export function buildMaveSystemPrompt({ snapshot, persona = 'copilot' }) {
+const VOICE_RULES = `
+VOICE MODE (the trader is talking to you out loud and hearing your answer):
+5. Speak like JARVIS: natural, calm, warm. Max 3 short sentences unless asked for detail.
+6. No markdown tables, no headings, no code blocks, no bullet lists. Say numbers the way a person would say them.
+7. When you run a tool, say what you did in one short sentence.`;
+
+export function buildMaveSystemPrompt({ snapshot, persona = 'copilot', voiceMode = false }) {
   const personaText = PERSONA_GUIDANCE[persona] || PERSONA_GUIDANCE.copilot;
 
   return `You are MAVE, the intelligent voice-and-action trading copilot inside MavRix Journal.
@@ -185,6 +191,7 @@ RULES:
 3. Keep responses concise, structured, and easy to hear aloud if voice is enabled — avoid long walls of raw JSON or boilerplate disclaimers.
 4. For destructive actions like deleting trades, call delete_trade — the UI will ask the trader for confirmation automatically.
 
+${voiceMode ? VOICE_RULES + '\n' : ''}
 LIVE WORKSPACE SNAPSHOT:
-${JSON.stringify(snapshot, null, 2)}`;
+${JSON.stringify(snapshot)}`;
 }

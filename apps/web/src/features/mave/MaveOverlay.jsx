@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
 import {
+  Activity,
   AlertTriangle,
   ArrowRight,
   CheckCircle2,
@@ -36,6 +37,7 @@ import { useAlertsAndWebhooks } from '@/shared/api/proFeatures';
 
 import MaveCoreVisualizer from './components/MaveCoreVisualizer';
 import OpenRouterSetupGuide from './components/OpenRouterSetupGuide';
+import MaveJarvisHUD from './components/MaveJarvisHUD';
 import {
   clearMaveHistory,
   loadMaveConfig,
@@ -61,11 +63,15 @@ import {
   executeMaveTool,
 } from './lib/maveTools';
 import {
+  createAudioBus,
   createMicLevelMonitor,
+  createSpeechStreamer,
   extractWakeCommand,
+  isDismissPhrase,
   isSpeechRecognitionSupported,
+  isSpeechSynthesisSupported,
   listEnglishVoices,
-  speakText,
+  resetAudioBus,
   startSpeechSession,
   stopSpeaking,
 } from './lib/voiceEngine';
@@ -188,10 +194,12 @@ export default function MaveOverlay({ onOpenModal }) {
   const [activeTab, setActiveTab] = useState('console'); // 'console' | 'setup'
   const [messages, setMessages] = useState(() => loadMaveHistory());
   const [input, setInput] = useState('');
-  const [status, setStatus] = useState('idle'); // idle | listening | thinking | acting | speaking | error
+  const [phase, setPhaseState] = useState('idle'); // idle | listening | thinking | acting | error
+  const [isSpeaking, setIsSpeaking] = useState(false);
+  const [immersive, setImmersive] = useState(false);
+  const [liveMode, setLiveMode] = useState(false);
   const [streamingText, setStreamingText] = useState('');
   const [liveTranscript, setLiveTranscript] = useState('');
-  const [audioLevel, setAudioLevel] = useState(0);
   const [availableVoices, setAvailableVoices] = useState([]);
   const [pendingConfirm, setPendingConfirm] = useState(null);
   const [errorBanner, setErrorBanner] = useState('');
@@ -216,10 +224,22 @@ export default function MaveOverlay({ onOpenModal }) {
   const abortRef = useRef(null);
   const stopSpeechRef = useRef(null);
   const stopMicMonitorRef = useRef(null);
-  const stopWakeRef = useRef(null);
   const confirmResolverRef = useRef(null);
   const bodyScrollRef = useRef(null);
   const sendMessageRef = useRef(null);
+  const startListeningRef = useRef(null);
+  const streamerRef = useRef(null);
+  const phaseRef = useRef('idle');
+  const speakingRef = useRef(false);
+  const liveModeRef = useRef(false);
+  const immersiveRef = useRef(false);
+  const listenTokenRef = useRef(0);
+  const requestIdRef = useRef(0);
+  const messagesRef = useRef(messages);
+  const configRef = useRef(config);
+  const busRef = useRef(null);
+  if (!busRef.current) busRef.current = createAudioBus();
+  const bus = busRef.current;
 
   const updateConfig = useCallback((patch) => {
     setConfig((prev) => {
@@ -248,6 +268,13 @@ export default function MaveOverlay({ onOpenModal }) {
   }, []);
 
   useEffect(() => {
+    configRef.current = config;
+  }, [config]);
+  useEffect(() => {
+    immersiveRef.current = immersive;
+  }, [immersive]);
+
+  useEffect(() => {
     saveMaveHistory(messages);
   }, [messages]);
 
@@ -258,13 +285,15 @@ export default function MaveOverlay({ onOpenModal }) {
 
   useHotkey('mod+j', () => setIsOpen((v) => !v));
   useHotkey('alt+m', () => setIsOpen((v) => !v));
+  useHotkey('alt+j', () => setImmersive((v) => !v));
 
   useEffect(() => {
     const onToggle = () => setIsOpen((v) => !v);
     const onOpen = (e) => {
       setIsOpen(true);
       if (e?.detail?.tab) setActiveTab(e.detail.tab);
-      if (e?.detail?.mode) updateConfig({ hudMode: e.detail.mode });
+      if (e?.detail?.mode === 'jarvis') setImmersive(true);
+      else if (e?.detail?.mode) updateConfig({ hudMode: e.detail.mode });
     };
     window.addEventListener('mavrix:toggle-mave', onToggle);
     window.addEventListener('mavrix:open-mave', onOpen);
@@ -302,31 +331,36 @@ export default function MaveOverlay({ onOpenModal }) {
     ]
   );
 
-  const speakResponse = useCallback(
-    (text) => {
-      if (!config.voice?.autoSpeak || !text) return;
-      setStatus('speaking');
-      speakText(text, {
-        rate: config.voice?.rate ?? 1.06,
-        pitch: config.voice?.pitch ?? 0.98,
-        voiceURI: config.voice?.voiceURI || '',
-        onStart: () => setStatus('speaking'),
-        onEnd: () => setStatus((cur) => (cur === 'speaking' ? 'idle' : cur)),
-      });
-    },
-    [config.voice]
-  );
+  // ==========================================================================
+  // Conversation controller
+  //   phase     : idle | listening | thinking | acting | error   (what Mave is doing)
+  //   isSpeaking: boolean                                        (TTS is playing)
+  //   status    : derived for visuals
+  // All async callbacks read refs, never stale closure state.
+  // ==========================================================================
+  const setPhase = useCallback((p) => {
+    phaseRef.current = p;
+    setPhaseState(p);
+  }, []);
 
-  const stopAllAudioAndRequests = useCallback(() => {
+  const setSpeaking = useCallback((v) => {
+    speakingRef.current = v;
+    setIsSpeaking(v);
+  }, []);
+
+  const setLive = useCallback((v) => {
+    liveModeRef.current = v;
+    setLiveMode(v);
+  }, []);
+
+  const cancelSpeech = useCallback(() => {
     stopSpeaking();
-    if (abortRef.current) {
-      try {
-        abortRef.current.abort();
-      } catch {
-        // ignore abort error
-      }
-      abortRef.current = null;
-    }
+    streamerRef.current = null;
+    setSpeaking(false);
+  }, [setSpeaking]);
+
+  const stopListeningInternal = useCallback(() => {
+    listenTokenRef.current += 1; // invalidates pending recognizer callbacks
     if (stopSpeechRef.current) {
       stopSpeechRef.current();
       stopSpeechRef.current = null;
@@ -336,18 +370,60 @@ export default function MaveOverlay({ onOpenModal }) {
       stopMicMonitorRef.current = null;
     }
     setLiveTranscript('');
-    setAudioLevel(0);
-    setStatus('idle');
+    resetAudioBus(bus);
+  }, [bus]);
+
+  const abortRequest = useCallback(() => {
+    requestIdRef.current += 1; // detaches in-flight request callbacks
+    if (abortRef.current) {
+      try {
+        abortRef.current.abort();
+      } catch {
+        // ignore
+      }
+      abortRef.current = null;
+    }
+    setStreamingText('');
   }, []);
+
+  /** Hard stop: speech, request, mic, live mode. */
+  const stopAllAudioAndRequests = useCallback(() => {
+    abortRequest();
+    cancelSpeech();
+    stopListeningInternal();
+    setLive(false);
+    setPhase('idle');
+  }, [abortRequest, cancelSpeech, stopListeningInternal, setLive, setPhase]);
+
+  const speakResponse = useCallback(
+    (text, force = false) => {
+      const voice = configRef.current.voice || {};
+      if (!text || (!force && !voice.autoSpeak)) return;
+      cancelSpeech();
+      const s = createSpeechStreamer({
+        rate: voice.rate ?? 1.06,
+        pitch: voice.pitch ?? 0.98,
+        voiceURI: voice.voiceURI || '',
+        bus,
+        onStart: () => setSpeaking(true),
+        onEnd: () => {
+          if (streamerRef.current === s) {
+            streamerRef.current = null;
+            setSpeaking(false);
+          }
+        },
+      });
+      streamerRef.current = s;
+      s.push(text);
+      s.finish();
+    },
+    [bus, cancelSpeech, setSpeaking]
+  );
 
   const requestConfirmation = useCallback((name, args) => {
     return new Promise((resolve) => {
       confirmResolverRef.current = resolve;
-      setPendingConfirm({
-        name,
-        args,
-        prompt: describeConfirmation(name, args),
-      });
+      setPendingConfirm({ name, args, prompt: describeConfirmation(name, args) });
     });
   }, []);
 
@@ -358,6 +434,7 @@ export default function MaveOverlay({ onOpenModal }) {
     fn?.(approved);
   };
 
+  // Zero-key local desk briefing so the voice can be previewed immediately
   const runLocalDeskBriefing = useCallback(() => {
     const perf = snapshot.performanceSummary;
     const acc = snapshot.activeAccount;
@@ -370,91 +447,162 @@ export default function MaveOverlay({ onOpenModal }) {
     const reply =
       `**Desk Briefing — ${acc?.name || 'Active Account'}**\n` +
       `- Trades analyzed: **${perf.tradeCount}** · Win rate **${perf.winRatePct}%** · Net **${formatMetricMoney(perf.netPerformance, perf.metricUnit)}** · Profit Factor **${perf.profitFactor}**.\n` +
-      (bestSym
-        ? `- Top instrument: **${bestSym.key}** (${formatMetricMoney(bestSym.total, perf.metricUnit)} across ${bestSym.n} trades).\n`
-        : '') +
-      (bestSess
-        ? `- Strongest session: **${bestSess.key}** (${formatMetricMoney(bestSess.total, perf.metricUnit)}).\n`
-        : '') +
+      (bestSym ? `- Top instrument: **${bestSym.key}** (${formatMetricMoney(bestSym.total, perf.metricUnit)} across ${bestSym.n} trades).\n` : '') +
+      (bestSess ? `- Strongest session: **${bestSess.key}** (${formatMetricMoney(bestSess.total, perf.metricUnit)}).\n` : '') +
       `- ${planText}\n\n` +
       `Connect an OpenRouter, NVIDIA NIM, or Google AI key in **Setup** for conversational voice commands and automated workspace actions.`;
 
-    setMessages((prev) => [
-      ...prev,
-      { id: `u_${Date.now()}`, role: 'user', content: 'Run local desk briefing', ts: Date.now() },
-      { id: `a_${Date.now() + 1}`, role: 'assistant', content: reply, ts: Date.now() + 1 },
-    ]);
+    const now = Date.now();
+    const next = [
+      ...messagesRef.current,
+      { id: `u_${now}`, role: 'user', content: 'Run local desk briefing', ts: now },
+      { id: `a_${now + 1}`, role: 'assistant', content: reply, ts: now + 1 },
+    ];
+    messagesRef.current = next;
+    setMessages(next);
     speakResponse(reply);
   }, [snapshot, speakResponse]);
 
   const sendMessage = useCallback(
-    async (rawText) => {
+    async (rawText, { viaVoice = false } = {}) => {
       const text = String(rawText || '').trim();
       if (!text) return;
 
-      stopSpeaking();
+      // Interrupt whatever is happening: a new message always wins.
+      abortRequest();
+      cancelSpeech();
+      stopListeningInternal();
       setErrorBanner('');
       setLastPrompt(text);
 
       if (!activeApiKey) {
         setIsOpen(true);
         setActiveTab('setup');
+        setImmersive(false);
+        setPhase('idle');
         setErrorBanner(
-          `Add your ${providerMeta.name} API key below (or switch to a saved provider) to activate live Mave reasoning.`
+          `Add your ${providerMeta.name} API key below (or switch providers) to enable live AI reasoning and tool actions.`
         );
         return;
       }
 
-      const userMsg = {
-        id: `u_${Date.now()}`,
-        role: 'user',
-        content: text,
-        ts: Date.now(),
-      };
+      const cfg = configRef.current;
+      const voiceCfg = cfg.voice || {};
+      const myId = requestIdRef.current; // abortRequest() just bumped it
+      const alive = () => requestIdRef.current === myId;
 
-      const historySnapshot = [...messages, userMsg];
-      setMessages(historySnapshot);
+      const userMsg = { id: `u_${Date.now()}`, role: 'user', content: text, ts: Date.now() };
+      const history = [...messagesRef.current, userMsg];
+      messagesRef.current = history;
+      setMessages(history);
       setInput('');
       setStreamingText('');
-      setStatus('thinking');
+      setPhase('thinking');
 
       const controller = new AbortController();
       abortRef.current = controller;
 
+      // ---- speech (streams sentence-by-sentence while the model is still writing) ----
+      const wantSpeech =
+        isSpeechSynthesisSupported() &&
+        (Boolean(voiceCfg.autoSpeak) || viaVoice || liveModeRef.current);
+      let streamer = null;
+      let reqDone = false;
+      let speechDone = true;
+      let failed = false;
+
+      const maybeFinalize = () => {
+        if (!alive() || !reqDone || !speechDone) return;
+        setSpeaking(false);
+        streamerRef.current = null;
+        if (phaseRef.current !== 'error') setPhase('idle');
+        if (liveModeRef.current && !failed) {
+          setTimeout(() => {
+            if (
+              requestIdRef.current === myId &&
+              liveModeRef.current &&
+              phaseRef.current === 'idle'
+            ) {
+              startListeningRef.current?.();
+            }
+          }, 450);
+        }
+      };
+
+      const ensureStreamer = () => {
+        if (streamer || !wantSpeech) return streamer;
+        speechDone = false;
+        streamer = createSpeechStreamer({
+          rate: voiceCfg.rate ?? 1.06,
+          pitch: voiceCfg.pitch ?? 0.98,
+          voiceURI: voiceCfg.voiceURI || '',
+          bus,
+          onStart: () => alive() && setSpeaking(true),
+          onEnd: () => {
+            speechDone = true;
+            maybeFinalize();
+          },
+        });
+        streamerRef.current = streamer;
+        return streamer;
+      };
+
       const systemPrompt = buildMaveSystemPrompt({
         snapshot,
-        persona: config.persona,
+        persona: cfg.persona,
+        voiceMode: viaVoice || liveModeRef.current,
       });
 
+      // Provider-safe history: must start with a user turn; remember tool actions
+      let recent = history.slice(-16);
+      while (recent.length && recent[0].role !== 'user') recent = recent.slice(1);
       const apiMessages = [
         { role: 'system', content: systemPrompt },
-        ...historySnapshot.slice(-16).map((m) => ({
-          role: m.role,
-          content: m.content,
-        })),
+        ...recent.map((m) => {
+          let content = m.content;
+          if (m.role === 'assistant' && Array.isArray(m.actions) && m.actions.length) {
+            content += `\n[Actions taken: ${m.actions.map((a) => a.label).join('; ')}]`;
+          }
+          return { role: m.role, content };
+        }),
       ];
 
+      const MAX_ROUNDS = 6;
+      let spokenLen = 0;
+      let usedModel = '';
       const executedActions = [];
       let finalContent = '';
-      let usedModel = '';
 
       try {
-        for (let round = 0; round < 5; round += 1) {
-          setStatus('thinking');
+        for (let round = 0; round < MAX_ROUNDS; round += 1) {
+          if (!alive()) return;
+          setPhase('thinking');
           setStreamingText('');
+          if (round > 0) streamer?.push('\n');
 
+          spokenLen = 0;
           const result = await streamProviderChat({
             provider: activeProvider,
             apiKey: activeApiKey,
             messages: apiMessages,
             tools: MAVE_TOOLS,
-            temperature: config.temperature ?? 0.35,
-            maxTokens: config.maxTokens ?? 1600,
+            temperature: cfg.temperature ?? 0.35,
+            maxTokens: cfg.maxTokens ?? 1600,
             signal: controller.signal,
             onDelta: (_delta, full) => {
+              if (!alive()) return;
               setStreamingText(full);
+              // Speak from the cleaned cumulative text (reasoning blocks already stripped)
+              if (full.length < spokenLen) {
+                spokenLen = full.length; // provider failed over to another model mid-stream
+                return;
+              }
+              const fresh = full.slice(spokenLen);
+              spokenLen = full.length;
+              if (fresh) ensureStreamer()?.push(fresh);
             },
           });
+          if (!alive()) return;
 
           if (result?.model) {
             usedModel = result.model;
@@ -462,7 +610,7 @@ export default function MaveOverlay({ onOpenModal }) {
           }
 
           if (!result.toolCalls || result.toolCalls.length === 0) {
-            finalContent = result.content || 'Done.';
+            finalContent = result.content || (executedActions.length ? '' : 'Done.');
             break;
           }
 
@@ -472,32 +620,29 @@ export default function MaveOverlay({ onOpenModal }) {
             tool_calls: result.toolCalls,
           });
 
-          setStatus('acting');
+          setPhase('acting');
 
           for (const tc of result.toolCalls) {
+            if (!alive()) return;
             const fnName = tc.function?.name;
             let parsedArgs = {};
+            let argError = null;
             try {
-              parsedArgs = tc.function?.arguments
-                ? JSON.parse(tc.function.arguments)
-                : {};
+              parsedArgs = tc.function?.arguments ? JSON.parse(tc.function.arguments) : {};
             } catch {
-              parsedArgs = {};
+              argError = 'Tool arguments were not valid JSON. Retry with valid arguments.';
             }
 
             let toolOutput;
-            if (DESTRUCTIVE_TOOLS.has(fnName)) {
+            if (argError) {
+              toolOutput = { ok: false, error: argError };
+              executedActions.push({ ok: false, label: `${String(fnName).replace(/_/g, ' ')} (bad arguments)` });
+            } else if (DESTRUCTIVE_TOOLS.has(fnName)) {
               const ok = await requestConfirmation(fnName, parsedArgs);
+              if (!alive()) return;
               if (!ok) {
-                toolOutput = {
-                  ok: false,
-                  cancelledByUser: true,
-                  error: 'Cancelled by trader.',
-                };
-                executedActions.push({
-                  ok: false,
-                  label: `Cancelled ${fnName.replace(/_/g, ' ')}`,
-                });
+                toolOutput = { ok: false, cancelledByUser: true, error: 'Cancelled by trader.' };
+                executedActions.push({ ok: false, label: `Cancelled ${fnName.replace(/_/g, ' ')}` });
               }
             }
 
@@ -522,10 +667,7 @@ export default function MaveOverlay({ onOpenModal }) {
                 });
               } catch (err) {
                 toolOutput = { ok: false, error: err?.message || 'Action failed.' };
-                executedActions.push({
-                  ok: false,
-                  label: err?.message || `${fnName} failed`,
-                });
+                executedActions.push({ ok: false, label: err?.message || `${fnName} failed` });
               }
             }
 
@@ -538,8 +680,12 @@ export default function MaveOverlay({ onOpenModal }) {
           }
         }
 
+        if (!alive()) return;
+
+        // Model said nothing after tools: summarise what happened (and speak it)
         if (!finalContent && executedActions.length > 0) {
           finalContent = executedActions.map((a) => a.label).join('. ');
+          ensureStreamer()?.push(finalContent);
         }
 
         const assistantMsg = {
@@ -551,33 +697,39 @@ export default function MaveOverlay({ onOpenModal }) {
           model: usedModel || undefined,
           ts: Date.now(),
         };
-
+        const withReply = [...messagesRef.current, assistantMsg];
+        messagesRef.current = withReply;
+        setMessages(withReply);
         setStreamingText('');
-        setMessages((prev) => [...prev, assistantMsg]);
-        setStatus('idle');
-        if (finalContent) speakResponse(finalContent);
-      } catch (err) {
-        if (err?.name === 'AbortError') {
-          setStreamingText('');
-          setStatus('idle');
-          return;
-        }
-        const msg = err?.message || `${providerMeta.name} request failed.`;
-        setStreamingText('');
-        setStatus('error');
-        setErrorBanner(msg);
-      } finally {
         abortRef.current = null;
+
+        reqDone = true;
+        streamer?.finish();
+        maybeFinalize();
+      } catch (err) {
+        if (err?.name === 'AbortError' || !alive()) return;
+        failed = true;
+        streamer?.cancel();
+        streamerRef.current = null;
+        setSpeaking(false);
+        setStreamingText('');
+        abortRef.current = null;
+        setPhase('error');
+        setErrorBanner(err?.message || `${providerMeta.name} request failed.`);
+        if (liveModeRef.current) setLive(false);
       }
     },
     [
+      abortRequest,
+      cancelSpeech,
+      stopListeningInternal,
+      setPhase,
+      setSpeaking,
+      setLive,
+      bus,
       activeApiKey,
       activeProvider,
-      config.persona,
-      config.temperature,
-      config.maxTokens,
       providerMeta.name,
-      messages,
       snapshot,
       navigate,
       dispatch,
@@ -591,7 +743,6 @@ export default function MaveOverlay({ onOpenModal }) {
       updateSettings,
       onOpenModal,
       requestConfirmation,
-      speakResponse,
     ]
   );
 
@@ -599,108 +750,195 @@ export default function MaveOverlay({ onOpenModal }) {
     sendMessageRef.current = sendMessage;
   }, [sendMessage]);
 
-  const toggleListening = useCallback(async () => {
-    if (status === 'listening') {
-      if (stopSpeechRef.current) {
-        stopSpeechRef.current();
-        stopSpeechRef.current = null;
+  /** Handle a finished voice utterance. */
+  const handleVoiceCommand = useCallback(
+    (text) => {
+      if ((liveModeRef.current || immersiveRef.current) && isDismissPhrase(text)) {
+        setLive(false);
+        setPhase('idle');
+        setLiveTranscript('');
+        speakResponse('Standing by.', true);
+        return;
       }
-      if (stopMicMonitorRef.current) {
-        stopMicMonitorRef.current();
-        stopMicMonitorRef.current = null;
-      }
-      setLiveTranscript('');
-      setStatus('idle');
-      return;
-    }
+      sendMessageRef.current?.(text, { viaVoice: true });
+    },
+    [setLive, setPhase, speakResponse]
+  );
+
+  const startListening = useCallback(async () => {
+    if (phaseRef.current === 'listening') return;
 
     if (!isSpeechRecognitionSupported()) {
       setErrorBanner('Speech recognition requires a Chromium-based browser (Chrome, Edge, Brave).');
+      setPhase('error');
       return;
     }
 
-    stopSpeaking();
+    abortRequest();
+    cancelSpeech();
     setErrorBanner('');
     setLiveTranscript('');
-    setStatus('listening');
+    setPhase('listening');
+    if (configRef.current.voice?.autoImmersive !== false) setImmersive(true);
 
-    const stopMonitor = await createMicLevelMonitor(setAudioLevel);
+    const token = (listenTokenRef.current += 1);
+    // give a stopping wake-word recognizer a moment to release the mic
+    await new Promise((r) => setTimeout(r, 140));
+    if (token !== listenTokenRef.current) return;
+
+    const stopMonitor = await createMicLevelMonitor(bus);
+    if (token !== listenTokenRef.current) {
+      stopMonitor();
+      return;
+    }
     stopMicMonitorRef.current = stopMonitor;
+
+    let submitted = false;
+    const submit = (text) => {
+      const clean = String(text || '').trim();
+      if (submitted || !clean) return false;
+      submitted = true;
+      stopListeningInternal();
+      setPhase('idle');
+      handleVoiceCommand(clean);
+      return true;
+    };
 
     const stopRec = startSpeechSession({
       continuous: false,
-      onInterim: (t) => {
-        setLiveTranscript(t);
+      onInterim: (t) => token === listenTokenRef.current && setLiveTranscript(t),
+      onFinal: (t) => {
+        if (token === listenTokenRef.current) submit(t);
       },
-      onFinal: (finalText) => {
-        setLiveTranscript('');
-        if (stopMicMonitorRef.current) {
-          stopMicMonitorRef.current();
-          stopMicMonitorRef.current = null;
+      onError: (readable, code) => {
+        if (token !== listenTokenRef.current) return;
+        stopListeningInternal();
+        if (code === 'no-speech') {
+          setLive(false);
+          setPhase('idle');
+          return;
         }
-        if (stopSpeechRef.current) {
-          stopSpeechRef.current();
-          stopSpeechRef.current = null;
-        }
-        setStatus('idle');
-        sendMessageRef.current?.(finalText);
-      },
-      onError: (readable) => {
         setErrorBanner(readable);
-        setLiveTranscript('');
-        stopMonitor();
-        setStatus('error');
+        setLive(false);
+        setPhase('error');
       },
-      onEnd: () => {
-        stopMonitor();
-        stopSpeechRef.current = null;
-        setLiveTranscript('');
-        setStatus((cur) => (cur === 'listening' ? 'idle' : cur));
+      onEnd: ({ lastInterim } = {}) => {
+        if (submitted || token !== listenTokenRef.current) return;
+        // Recognizer ended without a final result: use what we heard, else stand down
+        if (lastInterim && submit(lastInterim)) return;
+        stopListeningInternal();
+        if (phaseRef.current === 'listening') setPhase('idle');
+        if (liveModeRef.current) setLive(false);
       },
     });
     stopSpeechRef.current = stopRec;
-  }, [status]);
+  }, [abortRequest, cancelSpeech, bus, handleVoiceCommand, setLive, setPhase, stopListeningInternal]);
 
   useEffect(() => {
-    const active =
-      isOpen &&
-      Boolean(config.voice?.wakeWordEnabled) &&
-      isSpeechRecognitionSupported() &&
-      status === 'idle';
+    startListeningRef.current = startListening;
+  }, [startListening]);
 
-    if (!active) {
-      if (stopWakeRef.current) {
-        stopWakeRef.current();
-        stopWakeRef.current = null;
-      }
-      return undefined;
+  const toggleListening = useCallback(() => {
+    if (phaseRef.current === 'listening') {
+      stopListeningInternal();
+      setLive(false);
+      setPhase('idle');
+      return;
     }
+    startListening();
+  }, [startListening, stopListeningInternal, setLive, setPhase]);
+
+  /** Tapping the reactor: listen, or barge-in on Mave mid-sentence. */
+  const handleCoreTap = useCallback(() => {
+    toggleListening();
+  }, [toggleListening]);
+
+  const toggleLive = useCallback(() => {
+    if (liveModeRef.current) {
+      setLive(false);
+      if (phaseRef.current === 'listening') {
+        stopListeningInternal();
+        setPhase('idle');
+      }
+      return;
+    }
+    setLive(true);
+    if (phaseRef.current === 'idle' || phaseRef.current === 'error') startListening();
+  }, [setLive, setPhase, startListening, stopListeningInternal]);
+
+  const closeImmersive = useCallback(() => {
+    setImmersive(false);
+    setLive(false);
+    if (phaseRef.current === 'listening') {
+      stopListeningInternal();
+      setPhase('idle');
+    }
+  }, [setLive, setPhase, stopListeningInternal]);
+
+  // Continuous "Hey Mave" wake-word listener (works even while minimized)
+  useEffect(() => {
+    const wakeOn = Boolean(config.voice?.wakeWordEnabled) && isSpeechRecognitionSupported();
+    const quiet = phase === 'idle' && !isSpeaking;
+    if (!wakeOn || !quiet) return undefined;
 
     const stop = startSpeechSession({
       continuous: true,
       onFinal: (transcript) => {
         const { matched, command } = extractWakeCommand(transcript);
         if (!matched) return;
-        if (command) {
-          sendMessageRef.current?.(command);
-        } else {
-          toggleListening();
+        if (configRef.current.voice?.autoImmersive !== false) setImmersive(true);
+        if (command) sendMessageRef.current?.(command, { viaVoice: true });
+        else startListeningRef.current?.();
+      },
+      onError: (msg, code) => {
+        if (code === 'not-allowed' || code === 'service-not-allowed' || code === 'restart-loop') {
+          setErrorBanner(msg);
         }
       },
-      onError: () => {},
-      onEnd: () => {
-        stopWakeRef.current = null;
-      },
     });
-    stopWakeRef.current = stop;
+    return () => stop();
+  }, [config.voice?.wakeWordEnabled, phase, isSpeaking]);
 
-    return () => {
-      stop();
-      stopWakeRef.current = null;
-    };
-  }, [isOpen, config.voice?.wakeWordEnabled, status, toggleListening]);
+  // Error state is transient: return to standby so wake word / mic work again
+  useEffect(() => {
+    if (phase !== 'error') return undefined;
+    const id = setTimeout(() => {
+      if (phaseRef.current === 'error') setPhase('idle');
+    }, 6000);
+    return () => clearTimeout(id);
+  }, [phase, setPhase]);
 
-  useEffect(() => stopAllAudioAndRequests, [stopAllAudioAndRequests]);
+  // Cleanup on unmount
+  useEffect(
+    () => () => {
+      requestIdRef.current += 1;
+      try {
+        abortRef.current?.abort();
+      } catch {
+        // ignore
+      }
+      stopSpeaking();
+      listenTokenRef.current += 1;
+      stopSpeechRef.current?.();
+      stopMicMonitorRef.current?.();
+    },
+    []
+  );
+
+  const status = isSpeaking && phase !== 'acting' ? 'speaking' : phase;
+
+  const lastAssistantText = useMemo(() => {
+    for (let i = messages.length - 1; i >= 0; i -= 1) {
+      if (messages[i].role === 'assistant') return messages[i].content;
+    }
+    return '';
+  }, [messages]);
+  const lastUserText = useMemo(() => {
+    for (let i = messages.length - 1; i >= 0; i -= 1) {
+      if (messages[i].role === 'user') return messages[i].content;
+    }
+    return '';
+  }, [messages]);
 
   const statusLabel =
     status === 'listening'
@@ -715,11 +953,36 @@ export default function MaveOverlay({ onOpenModal }) {
               ? 'Attention'
               : 'Standby';
 
+
+  const hud = immersive ? (
+    <MaveJarvisHUD
+      status={status}
+      bus={bus}
+      reducedMotion={isReducedMotion}
+      userText={liveTranscript || lastUserText}
+      assistantText={streamingText || lastAssistantText}
+      errorText={status === 'error' ? errorBanner : ''}
+      perf={snapshot.performanceSummary}
+      accountName={snapshot.activeAccount?.name || ''}
+      pageLabel={snapshot.currentPage?.label || ''}
+      providerLabel={activeRouteModel ? `${providerMeta.shortName} · ${activeRouteModel}` : providerMeta.shortName}
+      liveMode={liveMode}
+      wakeEnabled={Boolean(config.voice?.wakeWordEnabled)}
+      hasKey={Boolean(activeApiKey)}
+      onToggleLive={toggleLive}
+      onCoreTap={handleCoreTap}
+      onStop={stopAllAudioAndRequests}
+      onClose={closeImmersive}
+    />
+  ) : null;
+
   const perf = snapshot.performanceSummary;
   const activeAcc = snapshot.activeAccount;
 
   if (!isOpen) {
     return (
+      <>
+      {hud}
       <button
         type="button"
         onClick={() => setIsOpen(true)}
@@ -729,7 +992,7 @@ export default function MaveOverlay({ onOpenModal }) {
       >
         <MaveCoreVisualizer
           status={status}
-          audioLevel={audioLevel}
+          bus={bus}
           size={36}
           reducedMotion={isReducedMotion}
         />
@@ -740,15 +1003,18 @@ export default function MaveOverlay({ onOpenModal }) {
           </span>
         </span>
       </button>
+      </>
     );
   }
 
   if (config.hudMode === 'orb') {
     return (
+      <>
+      {hud}
       <aside className="mave-orb-dock" aria-label="Mave AI Voice Orb">
         <MaveCoreVisualizer
           status={status}
-          audioLevel={audioLevel}
+          bus={bus}
           size={92}
           reducedMotion={isReducedMotion}
         />
@@ -798,6 +1064,7 @@ export default function MaveOverlay({ onOpenModal }) {
           </button>
         </div>
       </aside>
+      </>
     );
   }
 
@@ -805,6 +1072,7 @@ export default function MaveOverlay({ onOpenModal }) {
 
   return (
     <>
+      {hud}
       {isTheater && (
         <div
           className="mave-theater-backdrop"
@@ -822,7 +1090,7 @@ export default function MaveOverlay({ onOpenModal }) {
           <div className="mave-hud-brand">
             <MaveCoreVisualizer
               status={status}
-              audioLevel={audioLevel}
+              bus={bus}
               size={42}
               reducedMotion={isReducedMotion}
             />
@@ -852,6 +1120,16 @@ export default function MaveOverlay({ onOpenModal }) {
               aria-label="Toggle auto voice"
             >
               {config.voice?.autoSpeak ? <Volume2 size={15} /> : <VolumeX size={15} />}
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setImmersive(true)}
+              className="mave-icon-btn"
+              title="Jarvis voice view (Alt+J)"
+              aria-label="Open Jarvis voice view"
+            >
+              <Activity size={15} />
             </button>
 
             <button
@@ -938,7 +1216,7 @@ export default function MaveOverlay({ onOpenModal }) {
           <div className="mave-theater-hero">
             <MaveCoreVisualizer
               status={status}
-              audioLevel={audioLevel}
+              bus={bus}
               size={112}
               reducedMotion={isReducedMotion}
             />
@@ -1046,7 +1324,7 @@ export default function MaveOverlay({ onOpenModal }) {
                         type="button"
                         onClick={() => {
                           setErrorBanner('');
-                          setStatus('idle');
+                          setPhase('idle');
                           updateConfig({ activeProvider: alternateReadyProvider.id });
                         }}
                         className="mave-mini-action"
@@ -1105,7 +1383,7 @@ export default function MaveOverlay({ onOpenModal }) {
                     {m.role === 'assistant' && m.content && (
                       <button
                         type="button"
-                        onClick={() => speakResponse(m.content)}
+                        onClick={() => speakResponse(m.content, true)}
                         className="mave-speak-msg-btn"
                         aria-label="Read message aloud"
                         title="Speak"
@@ -1240,7 +1518,7 @@ export default function MaveOverlay({ onOpenModal }) {
                   value={activeProvider}
                   onChange={(e) => {
                     setErrorBanner('');
-                    setStatus('idle');
+                    setPhase('idle');
                     updateConfig({ activeProvider: e.target.value });
                   }}
                   aria-label="Active AI provider"

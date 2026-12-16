@@ -15,6 +15,7 @@ export const DEFAULT_MAVE_CONFIG = {
     voiceURI: '',
     wakeWordEnabled: false,
     continuousListen: false,
+    autoImmersive: true,
   },
   maxTokens: 1600,
   temperature: 0.35,
