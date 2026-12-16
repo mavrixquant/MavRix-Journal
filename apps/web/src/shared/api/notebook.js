@@ -29,7 +29,7 @@ export async function upsertNotebookEntry(date, payload) {
 
 export async function getChecklistItems() {
   const data = await apiJson('/api/notebook/checklist');
-  return data.items;
+  return Array.isArray(data?.items) ? data.items : [];
 }
 
 export async function createChecklistItem(payload) {

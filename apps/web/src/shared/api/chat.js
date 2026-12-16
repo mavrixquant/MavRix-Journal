@@ -24,12 +24,12 @@ export const chatKeys = {
 
 export async function fetchConversations() {
   const data = await apiJson('/api/chat/conversations');
-  return data.conversations;
+  return Array.isArray(data?.conversations) ? data.conversations : [];
 }
 
 export async function fetchConversation(id) {
   const data = await apiJson(`/api/chat/conversations/${encodeURIComponent(id)}`);
-  return data.conversation;
+  return data?.conversation ?? null;
 }
 
 export async function createConversation(peerId) {
@@ -61,7 +61,12 @@ export async function fetchMessages(id, { before, limit = 50 } = {}) {
   const data = await apiJson(
     `/api/chat/conversations/${encodeURIComponent(id)}/messages?${params.toString()}`
   );
-  return data;
+  return {
+    ...(data && typeof data === 'object' ? data : {}),
+    messages: Array.isArray(data?.messages) ? data.messages : [],
+    hasMore: Boolean(data?.hasMore),
+    nextCursor: data?.nextCursor ?? null,
+  };
 }
 
 export async function sendMessage(conversationId, { body, replyToId }) {
@@ -108,7 +113,7 @@ export async function sendTyping(conversationId, isTyping) {
 
 export async function searchUsers(q) {
   const data = await apiJson(`/api/chat/users/search?q=${encodeURIComponent(q)}`);
-  return data.users;
+  return Array.isArray(data?.users) ? data.users : [];
 }
 
 export async function leaveGroup(groupId) {
@@ -119,7 +124,7 @@ export async function leaveGroup(groupId) {
 
 export async function fetchGroupMembers(groupId) {
   const data = await apiJson(`/api/chat/groups/${encodeURIComponent(groupId)}/members`);
-  return data.members;
+  return Array.isArray(data?.members) ? data.members : [];
 }
 
 export async function fetchAdminGroups(filters = {}) {
@@ -134,7 +139,7 @@ export async function fetchAdminGroups(filters = {}) {
 
 export async function fetchAdminGroup(groupId) {
   const data = await apiJson(`/api/admin/groups/${encodeURIComponent(groupId)}`);
-  return data.group;
+  return data?.group ?? null;
 }
 
 export async function createGroup(payload) {

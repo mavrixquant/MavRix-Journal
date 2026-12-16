@@ -35,19 +35,19 @@ function withSymbol(symbol) {
 
 export async function getGexDays(symbol) {
   const data = await apiJson(`/api/gex${withSymbol(symbol)}`);
-  return data.days;
+  return Array.isArray(data?.days) ? data.days : [];
 }
 
 export async function getGexDay(date, symbol) {
   const data = await apiJson(
     `/api/gex/${encodeURIComponent(date)}${withSymbol(symbol)}`
   );
-  return data.day;
+  return data?.day ?? null;
 }
 
 export async function getGexStatus() {
   const data = await apiJson('/api/gex/status');
-  return data.status;
+  return data?.status ?? { enabled: false };
 }
 
 export async function refreshGexSymbol(symbol) {

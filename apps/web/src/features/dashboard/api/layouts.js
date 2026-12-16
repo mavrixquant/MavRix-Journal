@@ -1,7 +1,11 @@
 import { apiJson } from '@/shared/api/client';
 
 export async function getLayouts() {
-  return apiJson('/api/users/layouts');
+  const data = await apiJson('/api/users/layouts');
+  const layouts = Array.isArray(data?.layouts) ? data.layouts : [];
+  const activeId =
+    data?.activeId ?? layouts.find((l) => l?.isActive)?.id ?? layouts[0]?.id ?? null;
+  return { layouts, activeId };
 }
 
 export async function createLayout(layout) {
@@ -48,8 +52,10 @@ export function subscribeToUserLayouts(_userId, callback) {
 
 export async function saveUserLayouts(_userId, desiredLayouts, desiredActiveId) {
   const current = await getLayouts();
-  const currentById = new Map(current.layouts.map((l) => [l.id, l]));
-  const desiredById = new Map(desiredLayouts.map((l) => [l.id, l]));
+  const currentLayouts = Array.isArray(current?.layouts) ? current.layouts : [];
+  const safeDesired = Array.isArray(desiredLayouts) ? desiredLayouts : [];
+  const currentById = new Map(currentLayouts.map((l) => [l.id, l]));
+  const desiredById = new Map(safeDesired.map((l) => [l.id, l]));
 
   for (const id of currentById.keys()) {
     if (!desiredById.has(id)) {
@@ -57,7 +63,7 @@ export async function saveUserLayouts(_userId, desiredLayouts, desiredActiveId) 
     }
   }
 
-  for (const layout of desiredLayouts) {
+  for (const layout of safeDesired) {
     const existing = currentById.get(layout.id);
     if (!existing) {
       await createLayout({
@@ -78,7 +84,7 @@ export async function saveUserLayouts(_userId, desiredLayouts, desiredActiveId) 
     }
   }
 
-  if (desiredActiveId && current.activeId !== desiredActiveId) {
+  if (desiredActiveId && current?.activeId !== desiredActiveId) {
     await activateLayout(desiredActiveId);
   }
 }

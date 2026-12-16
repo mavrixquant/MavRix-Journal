@@ -269,7 +269,7 @@ export function MultiChartGrid({
         if (!param || !param.time) {
           activePanes.forEach((paneB) => {
             if (paneB.id !== paneA.id) {
-              chartRefs.current[paneB.id]?.chart?.clearCrosshairPosition?.();
+              try { chartRefs.current[paneB.id]?.chart?.()?.clearCrosshairPosition?.(); } catch { /* disposed */ }
             }
           });
           return;

@@ -20,7 +20,7 @@ export async function fetchNotifications({ section, unreadOnly, limit } = {}) {
   if (limit) params.set('limit', String(limit));
   const qs = params.toString();
   const data = await apiJson(`/api/notifications${qs ? `?${qs}` : ''}`);
-  return data.notifications;
+  return Array.isArray(data?.notifications) ? data.notifications : [];
 }
 
 export async function fetchUnreadCount(section) {
@@ -28,7 +28,7 @@ export async function fetchUnreadCount(section) {
   if (section) params.set('section', section);
   const qs = params.toString();
   const data = await apiJson(`/api/notifications/unread-count${qs ? `?${qs}` : ''}`);
-  return data.count;
+  return Number(data?.count ?? 0);
 }
 
 export async function markRead(id) {

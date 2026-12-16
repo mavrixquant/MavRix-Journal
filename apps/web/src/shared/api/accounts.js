@@ -13,7 +13,7 @@ export const accountsKeys = {
 
 export async function getAccounts() {
   const data = await apiJson('/api/accounts');
-  return data.accounts;
+  return Array.isArray(data?.accounts) ? data.accounts : [];
 }
 
 export async function createAccount(_userId, accountData) {

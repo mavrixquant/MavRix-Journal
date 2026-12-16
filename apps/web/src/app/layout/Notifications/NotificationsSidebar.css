@@ -222,6 +222,7 @@
   align-items: flex-start;
   gap: 12px;
   width: 100%;
+  box-sizing: border-box;
   padding: 12px;
   border-radius: 10px;
   border: 1px solid transparent;
@@ -234,9 +235,11 @@
   position: relative;
 }
 .notif-item + .notif-item { margin-top: 2px; }
-.notif-item:hover {
+.notif-item:hover,
+.notif-item:focus-visible {
   background: rgba(255, 255, 255, 0.035);
   border-color: rgba(255, 255, 255, 0.065);
+  outline: none;
 }
 .notif-item.is-unread {
   background: color-mix(in srgb, var(--notif-accent, var(--accent)) 6%, transparent);
@@ -304,7 +307,8 @@
   opacity: 0;
   transition: opacity 0.14s ease;
 }
-.notif-item:hover .notif-item-actions { opacity: 1; }
+.notif-item:hover .notif-item-actions,
+.notif-item:focus-within .notif-item-actions { opacity: 1; }
 
 .notif-icon-btn {
   width: 24px;

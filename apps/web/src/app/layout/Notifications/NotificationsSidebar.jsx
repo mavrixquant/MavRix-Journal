@@ -372,12 +372,19 @@ export default function NotificationsSidebar({ isOpen = false, onClose }) {
                     const Icon = v.icon;
                     const unread = !n.readAt;
                     return (
-                      <button
+                      <div
                         key={n.id}
-                        type="button"
+                        role="button"
+                        tabIndex={0}
                         className={'notif-item' + (unread ? ' is-unread' : '')}
                         style={{ '--notif-accent': v.color }}
                         onClick={() => handleClick(n)}
+                        onKeyDown={(e) => {
+                          if (e.target === e.currentTarget && (e.key === 'Enter' || e.key === ' ')) {
+                            e.preventDefault();
+                            handleClick(n);
+                          }
+                        }}
                       >
                         <span
                           className="notif-icon"
@@ -410,7 +417,7 @@ export default function NotificationsSidebar({ isOpen = false, onClose }) {
                             <Trash2 size={11} />
                           </button>
                         </div>
-                      </button>
+                      </div>
                     );
                   })}
                 </div>

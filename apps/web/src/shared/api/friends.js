@@ -18,21 +18,25 @@ export const friendsKeys = {
 
 export async function fetchFriends() {
   const data = await apiJson('/api/friends');
-  return data.friends;
+  return Array.isArray(data?.friends) ? data.friends : [];
 }
 
 export async function fetchFriendRequests() {
-  return apiJson('/api/friends/requests');
+  const data = await apiJson('/api/friends/requests');
+  return {
+    incoming: Array.isArray(data?.incoming) ? data.incoming : [],
+    outgoing: Array.isArray(data?.outgoing) ? data.outgoing : [],
+  };
 }
 
 export async function fetchBlocks() {
   const data = await apiJson('/api/friends/blocks');
-  return data.blocks;
+  return Array.isArray(data?.blocks) ? data.blocks : [];
 }
 
 export async function fetchFriendStatus(userId) {
   const data = await apiJson(`/api/friends/status/${encodeURIComponent(userId)}`);
-  return data.status;
+  return data?.status ?? 'none';
 }
 
 export async function sendFriendRequest({ toUserId, username, email, message }) {

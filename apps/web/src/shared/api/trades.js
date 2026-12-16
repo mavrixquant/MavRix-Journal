@@ -18,7 +18,7 @@ export async function getTrades(accountId) {
   const data = await apiJson(
     `/api/trades?accountId=${encodeURIComponent(accountId)}`
   );
-  return data.trades;
+  return Array.isArray(data?.trades) ? data.trades : [];
 }
 
 export async function createTrade(accountId, tradeData) {

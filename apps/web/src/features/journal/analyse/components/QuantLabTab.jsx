@@ -259,30 +259,30 @@ export default function QuantLabTab({ accountId, isPro, fmt }) {
             })}
           </div>
 
-          {whatIfData && (
+          {whatIfData && whatIfData.totalTrades != null && (
             <div className="grid gap-3 sm:grid-cols-4">
               <div className="rounded-xl border border-white/10 bg-[#0B0D12] p-3">
                 <div className="font-mono text-[10px] uppercase tracking-wider text-slate-400">Actual P&amp;L</div>
-                <div className={`mt-1 text-lg font-bold ${whatIfData.actualFinalPnl >= 0 ? 'text-[#18D49E]' : 'text-[#F45866]'}`}>
-                  {fmt ? fmt(whatIfData.actualFinalPnl) : fmtUsd(whatIfData.actualFinalPnl)}
+                <div className={`mt-1 text-lg font-bold ${(whatIfData.actualFinalPnl ?? 0) >= 0 ? 'text-[#18D49E]' : 'text-[#F45866]'}`}>
+                  {fmt ? fmt(whatIfData.actualFinalPnl ?? 0) : fmtUsd(whatIfData.actualFinalPnl ?? 0)}
                 </div>
               </div>
               <div className="rounded-xl border border-white/10 bg-[#0B0D12] p-3">
                 <div className="font-mono text-[10px] uppercase tracking-wider text-slate-400">Simulated P&amp;L</div>
-                <div className={`mt-1 text-lg font-bold ${whatIfData.simulatedFinalPnl >= 0 ? 'text-[#18D49E]' : 'text-[#F45866]'}`}>
-                  {fmt ? fmt(whatIfData.simulatedFinalPnl) : fmtUsd(whatIfData.simulatedFinalPnl)}
+                <div className={`mt-1 text-lg font-bold ${(whatIfData.simulatedFinalPnl ?? 0) >= 0 ? 'text-[#18D49E]' : 'text-[#F45866]'}`}>
+                  {fmt ? fmt(whatIfData.simulatedFinalPnl ?? 0) : fmtUsd(whatIfData.simulatedFinalPnl ?? 0)}
                 </div>
               </div>
               <div className="rounded-xl border border-white/10 bg-[#0B0D12] p-3">
                 <div className="font-mono text-[10px] uppercase tracking-wider text-slate-400">Net Rule Delta</div>
-                <div className={`mt-1 text-lg font-bold ${whatIfData.netDelta >= 0 ? 'text-[#18D49E]' : 'text-[#F45866]'}`}>
-                  {fmtUsd(whatIfData.netDelta)}
+                <div className={`mt-1 text-lg font-bold ${(whatIfData.netDelta ?? 0) >= 0 ? 'text-[#18D49E]' : 'text-[#F45866]'}`}>
+                  {fmtUsd(whatIfData.netDelta ?? 0)}
                 </div>
               </div>
               <div className="rounded-xl border border-white/10 bg-[#0B0D12] p-3">
                 <div className="font-mono text-[10px] uppercase tracking-wider text-slate-400">Trades Filtered Out</div>
                 <div className="mt-1 text-lg font-bold text-[#E4B45A]">
-                  {whatIfData.skippedTrades} / {whatIfData.totalTrades}
+                  {whatIfData.skippedTrades ?? 0} / {whatIfData.totalTrades ?? 0}
                 </div>
               </div>
             </div>
@@ -493,7 +493,7 @@ export default function QuantLabTab({ accountId, isPro, fmt }) {
           <div className="ax-card-body space-y-3">
             {tiltQuery.isLoading ? (
               <div className="py-10 text-center font-mono text-xs text-slate-500">Scanning chronological fills for tilt…</div>
-            ) : !tiltData || tiltData.totalIncidents === 0 ? (
+            ) : !tiltData || !(tiltData.totalIncidents > 0) || !Array.isArray(tiltData.incidents) || tiltData.incidents.length === 0 ? (
               <div className="rounded-xl border border-[#18D49E]/25 bg-[#18D49E]/5 p-5 font-mono text-xs text-[#18D49E]">
                 Zero tilt incidents detected in this scope. Size discipline and post-loss cool-downs are holding.
               </div>
@@ -502,21 +502,21 @@ export default function QuantLabTab({ accountId, isPro, fmt }) {
                 <div className="grid grid-cols-3 gap-2">
                   <div className="rounded-lg border border-white/10 bg-[#0B0D12] p-2.5">
                     <div className="font-mono text-[10px] text-slate-400">Incidents</div>
-                    <div className="font-mono text-base font-bold text-[#F45866]">{tiltData.totalIncidents}</div>
+                    <div className="font-mono text-base font-bold text-[#F45866]">{tiltData.totalIncidents ?? 0}</div>
                   </div>
                   <div className="rounded-lg border border-white/10 bg-[#0B0D12] p-2.5">
                     <div className="font-mono text-[10px] text-slate-400">Tilt Cost</div>
                     <div className="font-mono text-base font-bold text-[#F45866]">
-                      {fmtUsd(tiltData.totalTiltCost)}
+                      {fmtUsd(tiltData.totalTiltCost ?? 0)}
                     </div>
                   </div>
                   <div className="rounded-lg border border-white/10 bg-[#0B0D12] p-2.5">
                     <div className="font-mono text-[10px] text-slate-400">Median Size</div>
-                    <div className="font-mono text-base font-bold text-slate-200">{tiltData.medianQuantity}</div>
+                    <div className="font-mono text-base font-bold text-slate-200">{tiltData.medianQuantity ?? '—'}</div>
                   </div>
                 </div>
                 <div className="max-h-56 space-y-2 overflow-y-auto pr-1">
-                  {tiltData.incidents.slice(0, 15).map((inc) => (
+                  {(tiltData.incidents || []).slice(0, 15).map((inc) => (
                     <div
                       key={inc.tradeId || `${inc.date}-${inc.entryTime}-${inc.symbol}`}
                       className="flex items-center justify-between gap-2 rounded-lg border border-white/10 bg-[#0B0D12] px-3 py-2 font-mono text-xs"

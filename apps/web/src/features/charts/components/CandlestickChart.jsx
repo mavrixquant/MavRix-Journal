@@ -116,6 +116,8 @@ const CandlestickChart = forwardRef(function CandlestickChart({
   const firstTimeRef = useRef(null);
   const lastFitKeyRef = useRef(undefined);
   const lastLegendTimeRef = useRef(null);
+  const dragRafRef = useRef(0);
+  const paneRafRef = useRef(0);
 
   const propsRef = useRef({});
   propsRef.current = {
@@ -191,6 +193,7 @@ const CandlestickChart = forwardRef(function CandlestickChart({
   useEffect(() => {
     const el = containerRef.current;
     if (!el) return undefined;
+    let disposed = false;
     const chart = createChart(el, {
       layout: {
         background: { type: ColorType.Solid, color: 'transparent' }, textColor: chartTheme.text,
@@ -403,14 +406,23 @@ const CandlestickChart = forwardRef(function CandlestickChart({
       window.removeEventListener('pointermove', onDragMove);
       window.removeEventListener('pointerup', onDragEnd);
       window.removeEventListener('pointercancel', onDragEnd);
-      chart.applyOptions({ handleScroll: true, handleScale: true });
       setCur('');
+      if (disposed || chartRef.current !== chart) {
+        dragRef.current = null;
+        return;
+      }
+      chart.applyOptions({ handleScroll: true, handleScale: true });
       if (dr?.moved) {
         const { drawings: list, onDrawingsChange } = propsRef.current;
         onDrawingsChange?.(list.map((v) => (v.id === dr.id ? { ...v, pts: dr.pts } : v)));
       }
       // Keep the preview until React has committed the new points, then drop it.
-      requestAnimationFrame(() => { dragRef.current = null; drawPrimRef.current.redraw(); });
+      if (dragRafRef.current) cancelAnimationFrame(dragRafRef.current);
+      dragRafRef.current = requestAnimationFrame(() => {
+        dragRafRef.current = 0;
+        dragRef.current = null;
+        if (!disposed && chartRef.current === chart) drawPrimRef.current.redraw();
+      });
     };
 
     /* ----- dragging SL / TP lines (and "+ SL / + TP" chips) of open / pending trades ----- */
@@ -426,8 +438,9 @@ const CandlestickChart = forwardRef(function CandlestickChart({
       window.removeEventListener('pointermove', onSLTPDragMove);
       window.removeEventListener('pointerup', onSLTPDragEnd);
       window.removeEventListener('pointercancel', onSLTPDragEnd);
-      chart.applyOptions({ handleScroll: true, handleScale: true });
       setCur('');
+      if (disposed || chartRef.current !== chart) return;
+      chart.applyOptions({ handleScroll: true, handleScale: true });
       if (drag) tradePrimRef.current.endDragSLTP();
     };
 
@@ -526,6 +539,9 @@ const CandlestickChart = forwardRef(function CandlestickChart({
     chart.timeScale().subscribeVisibleLogicalRangeChange(onRange);
 
     return () => {
+      disposed = true;
+      if (dragRafRef.current) { cancelAnimationFrame(dragRafRef.current); dragRafRef.current = 0; }
+      if (paneRafRef.current) { cancelAnimationFrame(paneRafRef.current); paneRafRef.current = 0; }
       el.removeEventListener('pointerdown', onDown, true);
       el.removeEventListener('mousedown', swallow, true);
       el.removeEventListener('touchstart', swallow, true);
@@ -539,13 +555,17 @@ const CandlestickChart = forwardRef(function CandlestickChart({
       window.removeEventListener('pointercancel', onSLTPDragEnd);
       dragRef.current = null;
       sltpDragRef.current = null;
+      chartRef.current = mainRef.current = markersRef.current = null;
+      try { drawPrimRef.current?.detached?.(); } catch { /* already gone */ }
+      try { tradePrimRef.current?.detached?.(); } catch { /* already gone */ }
+      try { quantPrimRef.current?.detached?.(); } catch { /* already gone */ }
       try {
         chart.unsubscribeCrosshairMove(onMove); chart.unsubscribeClick(onClick);
         chart.timeScale().unsubscribeVisibleLogicalRangeChange(onRange);
         chart.remove();
       } catch { /* already gone */ }
-      chartRef.current = mainRef.current = markersRef.current = null;
       indRef.current = {}; indLastRef.current = {}; structRef.current = ''; draftRef.current = null;
+      gexLinesRef.current = []; nbLinesRef.current = []; sessionLinesRef.current = []; avwapSeriesRef.current = null;
     };
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -562,19 +582,27 @@ const CandlestickChart = forwardRef(function CandlestickChart({
     s.attachPrimitive(tradePrimRef.current);
     s.attachPrimitive(drawPrimRef.current);
     return () => {
-      try { plugin?.detach?.(); } catch { /* */ }
-      try {
-        s.detachPrimitive(drawPrimRef.current);
-        s.detachPrimitive(tradePrimRef.current);
-        s.detachPrimitive(quantPrimRef.current);
-      } catch { /* */ }
-      try { chart.removeSeries(s); } catch { /* chart already removed */ }
+      if (chartRef.current === chart) {
+        try { plugin?.detach?.(); } catch { /* */ }
+        try {
+          s.detachPrimitive(drawPrimRef.current);
+          s.detachPrimitive(tradePrimRef.current);
+          s.detachPrimitive(quantPrimRef.current);
+        } catch { /* */ }
+        try { chart.removeSeries(s); } catch { /* chart already removed */ }
+      } else {
+        try { drawPrimRef.current?.detached?.(); } catch { /* */ }
+        try { tradePrimRef.current?.detached?.(); } catch { /* */ }
+        try { quantPrimRef.current?.detached?.(); } catch { /* */ }
+      }
       if (mainRef.current === s) mainRef.current = null;
-      markersRef.current = null;
+      if (markersRef.current === plugin) markersRef.current = null;
     };
   }, [chartType, precision]);
 
-  useEffect(() => { chartRef.current?.timeScale().applyOptions({ timeVisible: interval !== '1d' }); }, [interval]);
+  useEffect(() => {
+    try { chartRef.current?.timeScale().applyOptions({ timeVisible: interval !== '1d' }); } catch { /* */ }
+  }, [interval]);
 
   /* ----- candles / line data, fit, keep view when older history is prepended ----- */
   useEffect(() => {
@@ -671,7 +699,10 @@ const CandlestickChart = forwardRef(function CandlestickChart({
       chart.priceScale('right').applyOptions({ scaleMargins: { top: 0.08, bottom: hasVol ? 0.22 : 0.08 } });
 
       structRef.current = key;
-      requestAnimationFrame(() => {
+      if (paneRafRef.current) cancelAnimationFrame(paneRafRef.current);
+      paneRafRef.current = requestAnimationFrame(() => {
+        paneRafRef.current = 0;
+        if (chartRef.current !== chart) return;
         try {
           const panes = chart.panes();
           renderable.filter((i) => !i.overlay).forEach((ind, j) => panes[j + 1]?.setHeight(ind.height || 110));
@@ -702,13 +733,16 @@ const CandlestickChart = forwardRef(function CandlestickChart({
   // GEX is a collection of horizontal price levels, not a time series. Attach its
   // lines to the populated main price series so they render on the main price scale.
   useEffect(() => {
+    const chart = chartRef.current;
     const main = mainRef.current;
-    if (!main) return undefined;
+    if (!chart || !main) return undefined;
 
     const removeLines = () => {
-      gexLinesRef.current.forEach((line) => {
-        try { main.removePriceLine(line); } catch { /* series may already be removed */ }
-      });
+      if (chartRef.current === chart && mainRef.current === main) {
+        gexLinesRef.current.forEach((line) => {
+          try { main.removePriceLine(line); } catch { /* series may already be removed */ }
+        });
+      }
       gexLinesRef.current = [];
     };
 
@@ -747,13 +781,16 @@ const CandlestickChart = forwardRef(function CandlestickChart({
 
   // Daily Notebook Key Levels overlay on main price series.
   useEffect(() => {
+    const chart = chartRef.current;
     const main = mainRef.current;
-    if (!main) return undefined;
+    if (!chart || !main) return undefined;
 
     const removeLines = () => {
-      nbLinesRef.current.forEach((line) => {
-        try { main.removePriceLine(line); } catch { /* series may already be removed */ }
-      });
+      if (chartRef.current === chart && mainRef.current === main) {
+        nbLinesRef.current.forEach((line) => {
+          try { main.removePriceLine(line); } catch { /* series may already be removed */ }
+        });
+      }
       nbLinesRef.current = [];
     };
 
@@ -778,13 +815,16 @@ const CandlestickChart = forwardRef(function CandlestickChart({
 
   // Auto Session Levels overlay (ORB, Initial Balance, Overnight High/Low, PDH/PDL, Midnight Open).
   useEffect(() => {
+    const chart = chartRef.current;
     const main = mainRef.current;
-    if (!main) return undefined;
+    if (!chart || !main) return undefined;
 
     const removeLines = () => {
-      sessionLinesRef.current.forEach((line) => {
-        try { main.removePriceLine(line); } catch { /* */ }
-      });
+      if (chartRef.current === chart && mainRef.current === main) {
+        sessionLinesRef.current.forEach((line) => {
+          try { main.removePriceLine(line); } catch { /* */ }
+        });
+      }
       sessionLinesRef.current = [];
     };
 
@@ -845,10 +885,10 @@ const CandlestickChart = forwardRef(function CandlestickChart({
     }
 
     return () => {
-      if (avwapSeriesRef.current && chartRef.current) {
-        try { chartRef.current.removeSeries(avwapSeriesRef.current); } catch { /* */ }
-        avwapSeriesRef.current = null;
+      if (avwapSeriesRef.current && chartRef.current === chart) {
+        try { chart.removeSeries(avwapSeriesRef.current); } catch { /* */ }
       }
+      avwapSeriesRef.current = null;
     };
   }, [anchoredVwapTime, bars, precision, chartType]);
 
@@ -870,13 +910,16 @@ const CandlestickChart = forwardRef(function CandlestickChart({
   useEffect(() => { draftRef.current = null; }, [symbol]);
 
   useEffect(() => {
-    if (!focus || typeof focus.time !== 'number' || !chartRef.current) return;
-    requestAnimationFrame(() => {
+    const chart = chartRef.current;
+    if (!focus || typeof focus.time !== 'number' || !chart) return undefined;
+    const raf = requestAnimationFrame(() => {
+      if (chartRef.current !== chart) return;
       try {
         const i = indexRef.current.toIdx(focus.time);
-        chartRef.current.timeScale().setVisibleLogicalRange({ from: i - 45, to: i + 70 });
+        chart.timeScale().setVisibleLogicalRange({ from: i - 45, to: i + 70 });
       } catch { /* */ }
     });
+    return () => cancelAnimationFrame(raf);
   }, [focus]);
 
   /* ----- infinite scroll to older history ----- */
@@ -890,7 +933,10 @@ const CandlestickChart = forwardRef(function CandlestickChart({
       Promise.resolve(onRequestOlder()).finally(() => { busy = false; });
     };
     chart.timeScale().subscribeVisibleLogicalRangeChange(h);
-    return () => chart.timeScale().unsubscribeVisibleLogicalRangeChange(h);
+    return () => {
+      if (chartRef.current !== chart) return;
+      try { chart.timeScale().unsubscribeVisibleLogicalRangeChange(h); } catch { /* */ }
+    };
   }, [hasMoreOlder, onRequestOlder]);
 
   useEffect(() => { onAtEdgeChange?.(atEdge); }, [atEdge, onAtEdgeChange]);

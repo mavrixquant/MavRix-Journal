@@ -427,12 +427,13 @@ export class DrawingsPrimitive {
     this._hoverId = null;
     this._size = null;
     this._onMove = (p) => {
+      if (!this._chart || !this._series) return;
       let id = null;
-      if (p?.point && this._size && this._chart) {
+      if (p?.point && this._size) {
         const st = this._get();
         if (st?.index?.length && !st.draft) id = this.hit(p.point.x, p.point.y, this._size);
       }
-      if (id !== this._hoverId) { this._hoverId = id; this._req?.(); }
+      if (id !== this._hoverId) { this._hoverId = id; if (this._chart && this._series) this._req?.(); }
     };
     this._view = { zOrder: () => 'top', renderer: () => ({ draw: (t) => this._draw(t) }) };
   }
@@ -446,7 +447,7 @@ export class DrawingsPrimitive {
   }
   updateAllViews() {}
   paneViews() { return [this._view]; }
-  redraw() { this._req?.(); }
+  redraw() { if (this._chart && this._series) this._req?.(); }
 
   _env(W, H) {
     const st = this._get();
@@ -527,8 +528,9 @@ export class TradesPrimitive {
     this._dragRef = null;   // { hit, onDragEnd, moved }
     this._override = null;  // keeps the dropped price on screen until the save finishes
     this._onMove = (p) => {
+      if (!this._chart || !this._series) return;
       const key = p?.point ? this.hit(p.point.x, p.point.y) : null;
-      if (key !== this._hover) { this._hover = key; this._req?.(); }
+      if (key !== this._hover) { this._hover = key; if (this._chart && this._series) this._req?.(); }
     };
     this._view = { zOrder: () => 'bottom', renderer: () => ({ draw: (t) => this._draw(t) }) };
   }
@@ -539,16 +541,17 @@ export class TradesPrimitive {
   detached() {
     try { this._chart?.unsubscribeCrosshairMove(this._onMove); } catch { /* chart already gone */ }
     this._chart = null; this._series = null; this._req = null; this._rects = []; this._spots = [];
+    this._dragRef = null; this._override = null;
   }
   updateAllViews() {}
   paneViews() { return [this._view]; }
-  redraw() { this._req?.(); }
+  redraw() { if (this._chart && this._series) this._req?.(); }
 
   select(key) {
     const next = key ?? null;
     if (next === this._selected) return;
     this._selected = next;
-    this._req?.();
+    if (this._chart && this._series) this._req?.();
   }
 
   // Closed-trade box under (x, y) (CSS pixels), or null.

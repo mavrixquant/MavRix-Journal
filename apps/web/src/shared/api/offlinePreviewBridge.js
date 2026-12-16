@@ -1,4 +1,14 @@
-import { APP_PAGE_REGISTRY } from '@mavrix/shared';
+import {
+  APP_PAGE_REGISTRY,
+  isPortfolioAccountId,
+  getPortfolioAccountType,
+  computeRegimePerformanceBreakdown,
+  simulateCounterfactualEquity,
+  computeOptimalStopTarget,
+  computeStrategyDrift,
+  detectTiltPatterns,
+  findNewsBlackoutMatches,
+} from '@mavrix/shared';
 
 const PREVIEW_FLAG_KEY = 'mavrix:offline-preview:v1';
 const DESK_DATA_KEY = 'mavrix:offline-desk:data:v1';
@@ -263,6 +273,148 @@ function createSeedData() {
     { id: 'tag_3', name: 'News Catalyst', color: '#E4B45A', category: 'context' },
   ];
 
+  const backtestSessions = [
+    {
+      id: 'simulator',
+      name: 'Monte Carlo & Strategy Simulator',
+      type: 'standard',
+      currency: 'USD',
+      startingBalance: 50000,
+      fromDate: isoDateDaysAgo(30),
+      toDate: isoDateDaysAgo(0),
+      instruments: ['NQ', 'ES'],
+      interval: '5m',
+      status: 'active',
+      propFirmConfig: null,
+      replayTime: null,
+      createdAt: new Date(Date.now() - 7 * 86400_000).toISOString(),
+      updatedAt: new Date().toISOString(),
+    },
+    {
+      id: 'bt_nq_orb_eval',
+      name: 'NQ 15m ORB Prop Eval (50K)',
+      type: 'standard',
+      currency: 'USD',
+      startingBalance: 50000,
+      fromDate: isoDateDaysAgo(14),
+      toDate: isoDateDaysAgo(0),
+      instruments: ['NQ'],
+      interval: '5m',
+      status: 'active',
+      propFirmConfig: null,
+      replayTime: null,
+      createdAt: new Date(Date.now() - 4 * 86400_000).toISOString(),
+      updatedAt: new Date().toISOString(),
+    },
+  ];
+
+  const backtestTrades = [
+    {
+      id: 'btr_sim_1',
+      sessionId: 'simulator',
+      tradeId: 'bt_sim_1',
+      symbol: 'NQ',
+      side: 'long',
+      entryTime: `${isoDateDaysAgo(5)}T14:35:00.000Z`,
+      entryPrice: 21310,
+      exitTime: `${isoDateDaysAgo(5)}T15:10:00.000Z`,
+      exitPrice: 21365,
+      quantity: 1,
+      pnl: 1100,
+      slPoints: 22,
+      stopLoss: 21288,
+      takeProfit: 21365,
+      commission: 4.8,
+      exitReason: 'tp',
+      orderType: 'market',
+      orderPrice: null,
+      filledAt: `${isoDateDaysAgo(5)}T14:35:00.000Z`,
+      strategyId: stratOrb,
+      strategy: { id: stratOrb, name: 'NY Open 15m ORB Reclaim', color: '#E4B45A' },
+      notes: 'ORB reclaim off 09:30 low.',
+      createdAt: `${isoDateDaysAgo(5)}T14:35:00.000Z`,
+      updatedAt: `${isoDateDaysAgo(5)}T15:10:00.000Z`,
+    },
+    {
+      id: 'btr_sim_2',
+      sessionId: 'simulator',
+      tradeId: 'bt_sim_2',
+      symbol: 'ES',
+      side: 'short',
+      entryTime: `${isoDateDaysAgo(4)}T15:05:00.000Z`,
+      entryPrice: 6045,
+      exitTime: `${isoDateDaysAgo(4)}T15:32:00.000Z`,
+      exitPrice: 6051,
+      quantity: 1,
+      pnl: -300,
+      slPoints: 6,
+      stopLoss: 6051,
+      takeProfit: 6031,
+      commission: 4.2,
+      exitReason: 'sl',
+      orderType: 'market',
+      orderPrice: null,
+      filledAt: `${isoDateDaysAgo(4)}T15:05:00.000Z`,
+      strategyId: stratSweep,
+      strategy: { id: stratSweep, name: 'London High/Low Liquidity Sweep', color: '#4DA6FF' },
+      notes: 'Stopped above PDH spike.',
+      createdAt: `${isoDateDaysAgo(4)}T15:05:00.000Z`,
+      updatedAt: `${isoDateDaysAgo(4)}T15:32:00.000Z`,
+    },
+    {
+      id: 'btr_sim_3',
+      sessionId: 'simulator',
+      tradeId: 'bt_sim_3',
+      symbol: 'NQ',
+      side: 'long',
+      entryTime: `${isoDateDaysAgo(2)}T14:42:00.000Z`,
+      entryPrice: 21400,
+      exitTime: `${isoDateDaysAgo(2)}T15:25:00.000Z`,
+      exitPrice: 21452,
+      quantity: 1,
+      pnl: 1040,
+      slPoints: 20,
+      stopLoss: 21380,
+      takeProfit: 21452,
+      commission: 4.8,
+      exitReason: 'tp',
+      orderType: 'market',
+      orderPrice: null,
+      filledAt: `${isoDateDaysAgo(2)}T14:42:00.000Z`,
+      strategyId: stratTrend,
+      strategy: { id: stratTrend, name: 'VWAP Pullback Continuation', color: '#18D49E' },
+      notes: 'Clean VWAP impulse continuation.',
+      createdAt: `${isoDateDaysAgo(2)}T14:42:00.000Z`,
+      updatedAt: `${isoDateDaysAgo(2)}T15:25:00.000Z`,
+    },
+    {
+      id: 'btr_eval_1',
+      sessionId: 'bt_nq_orb_eval',
+      tradeId: 'bt_eval_1',
+      symbol: 'NQ',
+      side: 'long',
+      entryTime: `${isoDateDaysAgo(3)}T14:38:00.000Z`,
+      entryPrice: 21360,
+      exitTime: `${isoDateDaysAgo(3)}T15:05:00.000Z`,
+      exitPrice: 21405,
+      quantity: 1,
+      pnl: 900,
+      slPoints: 18,
+      stopLoss: 21342,
+      takeProfit: 21405,
+      commission: 4.8,
+      exitReason: 'tp',
+      orderType: 'market',
+      orderPrice: null,
+      filledAt: `${isoDateDaysAgo(3)}T14:38:00.000Z`,
+      strategyId: stratOrb,
+      strategy: { id: stratOrb, name: 'NY Open 15m ORB Reclaim', color: '#E4B45A' },
+      notes: 'A+ ORB breakout retest.',
+      createdAt: `${isoDateDaysAgo(3)}T14:38:00.000Z`,
+      updatedAt: `${isoDateDaysAgo(3)}T15:05:00.000Z`,
+    },
+  ];
+
   return {
     accounts,
     strategies,
@@ -271,6 +423,11 @@ function createSeedData() {
     checklistItems,
     alerts,
     tags,
+    layouts: [],
+    backtestSessions,
+    backtestTrades,
+    chatConversations: [],
+    chatMessages: {},
     preferences: null,
     notifications: [
       {
@@ -289,13 +446,35 @@ function createSeedData() {
   };
 }
 
+function hydrateDeskDefaults(parsed) {
+  const defaults = createSeedData();
+  return {
+    ...defaults,
+    ...parsed,
+    layouts: Array.isArray(parsed.layouts) ? parsed.layouts : defaults.layouts,
+    backtestSessions: Array.isArray(parsed.backtestSessions)
+      ? parsed.backtestSessions
+      : defaults.backtestSessions,
+    backtestTrades: Array.isArray(parsed.backtestTrades)
+      ? parsed.backtestTrades
+      : defaults.backtestTrades,
+    chatConversations: Array.isArray(parsed.chatConversations)
+      ? parsed.chatConversations
+      : defaults.chatConversations,
+    chatMessages:
+      parsed.chatMessages && typeof parsed.chatMessages === 'object'
+        ? parsed.chatMessages
+        : defaults.chatMessages,
+  };
+}
+
 function loadDesk() {
   try {
     const raw = localStorage.getItem(DESK_DATA_KEY);
     if (raw) {
       const parsed = JSON.parse(raw);
       if (parsed && Array.isArray(parsed.accounts) && Array.isArray(parsed.trades)) {
-        return parsed;
+        return hydrateDeskDefaults(parsed);
       }
     }
   } catch {}
@@ -409,6 +588,68 @@ export async function handleOfflinePreviewFetch(rawPath, options = {}) {
       return jsonResponse({ preferences: desk.preferences });
     }
     return jsonResponse({ preferences: desk.preferences });
+  }
+
+  if (pathname === '/api/users/layouts') {
+    if (method === 'GET') {
+      const active = desk.layouts.find((l) => l.isActive);
+      return jsonResponse({
+        layouts: desk.layouts,
+        activeId: active?.id ?? desk.layouts[0]?.id ?? null,
+      });
+    }
+    if (method === 'POST') {
+      const body = parseBody(options);
+      const now = new Date().toISOString();
+      const isFirst = desk.layouts.length === 0;
+      const layout = {
+        id: body.id || `layout_${Date.now().toString(36)}`,
+        name: body.name || 'Dashboard Layout',
+        layout: Array.isArray(body.layout) ? body.layout : [],
+        isActive: isFirst,
+        createdAt: now,
+        updatedAt: now,
+      };
+      desk.layouts.push(layout);
+      saveDesk(desk);
+      return jsonResponse({ layout }, 201);
+    }
+  }
+  const layoutActivateMatch = pathname.match(/^\/api\/users\/layouts\/([^/]+)\/activate$/);
+  if (layoutActivateMatch && method === 'POST') {
+    const id = decodeURIComponent(layoutActivateMatch[1]);
+    desk.layouts = desk.layouts.map((l) => ({ ...l, isActive: l.id === id }));
+    saveDesk(desk);
+    return jsonResponse({ ok: true });
+  }
+  const layoutMatch = pathname.match(/^\/api\/users\/layouts\/([^/]+)$/);
+  if (layoutMatch) {
+    const id = decodeURIComponent(layoutMatch[1]);
+    if (method === 'PATCH') {
+      const patch = parseBody(options);
+      const now = new Date().toISOString();
+      desk.layouts = desk.layouts.map((l) =>
+        l.id === id
+          ? {
+              ...l,
+              ...(patch.name !== undefined ? { name: patch.name } : {}),
+              ...(patch.layout !== undefined ? { layout: patch.layout } : {}),
+              updatedAt: now,
+            }
+          : l
+      );
+      saveDesk(desk);
+      return jsonResponse({ layout: desk.layouts.find((l) => l.id === id) || null });
+    }
+    if (method === 'DELETE') {
+      const target = desk.layouts.find((l) => l.id === id);
+      desk.layouts = desk.layouts.filter((l) => l.id !== id);
+      if (target?.isActive && desk.layouts.length > 0) {
+        desk.layouts[0] = { ...desk.layouts[0], isActive: true };
+      }
+      saveDesk(desk);
+      return jsonResponse({ ok: true });
+    }
   }
 
   if (pathname === '/api/users/search-journal') {
@@ -617,47 +858,140 @@ export async function handleOfflinePreviewFetch(rawPath, options = {}) {
     return jsonResponse({ reviews: [] });
   }
 
+  const buildSampleCalendarEvents = () => {
+    const todayIso = isoDateDaysAgo(0);
+    const tomorrowIso = isoDateDaysAgo(-1);
+    const plus2Iso = isoDateDaysAgo(-2);
+    const plus3Iso = isoDateDaysAgo(-3);
+    return [
+      {
+        id: 'ev_1',
+        date: todayIso,
+        timeUtc: '13:30',
+        dateTimeUtc: `${todayIso}T13:30:00.000Z`,
+        countryCode: 'US',
+        currency: 'USD',
+        impact: 'high',
+        event: 'Core Retail Sales m/m',
+        actual: null,
+        forecast: '0.4%',
+        previous: '0.2%',
+        source: 'MavRix Macro',
+      },
+      {
+        id: 'ev_2',
+        date: todayIso,
+        timeUtc: '10:00',
+        dateTimeUtc: `${todayIso}T10:00:00.000Z`,
+        countryCode: 'EU',
+        currency: 'EUR',
+        impact: 'medium',
+        event: 'ZEW Economic Sentiment',
+        actual: '18.2',
+        forecast: '16.5',
+        previous: '15.7',
+        source: 'MavRix Macro',
+      },
+      {
+        id: 'ev_3',
+        date: tomorrowIso,
+        timeUtc: '19:00',
+        dateTimeUtc: `${tomorrowIso}T19:00:00.000Z`,
+        countryCode: 'US',
+        currency: 'USD',
+        impact: 'high',
+        event: 'FOMC Statement & Rate Decision',
+        actual: null,
+        forecast: '4.25%',
+        previous: '4.50%',
+        source: 'MavRix Macro',
+      },
+      {
+        id: 'ev_4',
+        date: tomorrowIso,
+        timeUtc: '07:00',
+        dateTimeUtc: `${tomorrowIso}T07:00:00.000Z`,
+        countryCode: 'GB',
+        currency: 'GBP',
+        impact: 'high',
+        event: 'CPI y/y',
+        actual: null,
+        forecast: '2.6%',
+        previous: '2.5%',
+        source: 'MavRix Macro',
+      },
+      {
+        id: 'ev_5',
+        date: plus2Iso,
+        timeUtc: '13:30',
+        dateTimeUtc: `${plus2Iso}T13:30:00.000Z`,
+        countryCode: 'US',
+        currency: 'USD',
+        impact: 'medium',
+        event: 'Unemployment Claims',
+        actual: null,
+        forecast: '218K',
+        previous: '214K',
+        source: 'MavRix Macro',
+      },
+      {
+        id: 'ev_6',
+        date: plus3Iso,
+        timeUtc: '03:00',
+        dateTimeUtc: `${plus3Iso}T03:00:00.000Z`,
+        countryCode: 'JP',
+        currency: 'JPY',
+        impact: 'high',
+        event: 'BOJ Policy Rate & Outlook Report',
+        actual: null,
+        forecast: '0.50%',
+        previous: '0.50%',
+        source: 'MavRix Macro',
+      },
+    ];
+  };
+
   if (pathname === '/api/calendar') {
-    return jsonResponse({
-      events: [
-        {
-          id: 'ev_1',
-          date: isoDateDaysAgo(0),
-          time: '08:30',
-          currency: 'USD',
-          impact: 'High',
-          title: 'Core Retail Sales m/m',
-          forecast: '0.4%',
-          previous: '0.2%',
-        },
-        {
-          id: 'ev_2',
-          date: isoDateDaysAgo(-1),
-          time: '14:00',
-          currency: 'USD',
-          impact: 'High',
-          title: 'FOMC Statement & Rate Decision',
-          forecast: '4.25%',
-          previous: '4.50%',
-        },
-        {
-          id: 'ev_3',
-          date: isoDateDaysAgo(-2),
-          time: '08:30',
-          currency: 'USD',
-          impact: 'Medium',
-          title: 'Unemployment Claims',
-          forecast: '218K',
-          previous: '214K',
-        },
-      ],
-    });
+    const from = url.searchParams.get('from');
+    const to = url.searchParams.get('to');
+    const curParam = url.searchParams.get('currency') || url.searchParams.get('currencies') || '';
+    const impParam = url.searchParams.get('impact') || url.searchParams.get('impacts') || '';
+    const currenciesFilter = curParam
+      ? curParam.split(',').map((s) => s.trim().toUpperCase()).filter(Boolean)
+      : [];
+    const impactsFilter = impParam
+      ? impParam.split(',').map((s) => s.trim().toLowerCase()).filter(Boolean)
+      : [];
+
+    let events = buildSampleCalendarEvents();
+    if (from) events = events.filter((e) => e.date >= from);
+    if (to) events = events.filter((e) => e.date <= to);
+    if (currenciesFilter.length) {
+      events = events.filter((e) => currenciesFilter.includes(e.currency));
+    }
+    if (impactsFilter.length) {
+      events = events.filter((e) => impactsFilter.includes(e.impact));
+    }
+    return jsonResponse({ events });
   }
   if (pathname === '/api/calendar/currencies') {
-    return jsonResponse({ currencies: ['USD', 'EUR', 'GBP', 'JPY'] });
+    const counts = new Map();
+    for (const ev of buildSampleCalendarEvents()) {
+      counts.set(ev.currency, (counts.get(ev.currency) || 0) + 1);
+    }
+    const currencies = [...counts.entries()]
+      .sort((a, b) => a[0].localeCompare(b[0]))
+      .map(([currency, count]) => ({ currency, count }));
+    return jsonResponse({ currencies });
   }
   if (pathname === '/api/calendar/meta') {
-    return jsonResponse({ lastSyncedAt: new Date().toISOString() });
+    const events = buildSampleCalendarEvents();
+    return jsonResponse({
+      totalEvents: events.length,
+      earliestEventAt: events[0]?.dateTimeUtc ?? null,
+      latestEventAt: events[events.length - 1]?.dateTimeUtc ?? null,
+      lastSyncedAt: new Date().toISOString(),
+    });
   }
   if (pathname === '/api/news') {
     return jsonResponse({
@@ -746,6 +1080,419 @@ export async function handleOfflinePreviewFetch(rawPath, options = {}) {
 
   if (pathname === '/api/quant/killzones') {
     return jsonResponse({ killzones: desk.killzones });
+  }
+
+  const scopeQuantTrades = (accId) => {
+    if (accId && isPortfolioAccountId(accId)) {
+      const targetType = getPortfolioAccountType(accId);
+      const ids = new Set(desk.accounts.filter((a) => a.type === targetType).map((a) => a.id));
+      return desk.trades.filter((t) => ids.has(t.accountId));
+    }
+    if (accId) {
+      return desk.trades.filter((t) => t.accountId === accId);
+    }
+    const nonBtIds = new Set(desk.accounts.filter((a) => a.type !== 'Backtest').map((a) => a.id));
+    return desk.trades.filter((t) => nonBtIds.has(t.accountId));
+  };
+
+  if (pathname === '/api/quant/what-if' && method === 'POST') {
+    const body = parseBody(options);
+    const { accountId, ...rules } = body;
+    return jsonResponse(simulateCounterfactualEquity(scopeQuantTrades(accountId), rules));
+  }
+  if (pathname === '/api/quant/optimal-stops') {
+    const accountId = url.searchParams.get('accountId') || undefined;
+    return jsonResponse(computeOptimalStopTarget(scopeQuantTrades(accountId)));
+  }
+  if (pathname === '/api/quant/strategy-drift') {
+    const liveIds = new Set(
+      desk.accounts.filter((a) => a.type === 'Live' || a.type === 'Demo').map((a) => a.id)
+    );
+    const btIds = new Set(desk.accounts.filter((a) => a.type === 'Backtest').map((a) => a.id));
+    const liveTrades = desk.trades.filter((t) => liveIds.has(t.accountId));
+    const btTrades = desk.trades.filter((t) => btIds.has(t.accountId));
+    return jsonResponse(computeStrategyDrift(liveTrades, btTrades, desk.strategies));
+  }
+  if (pathname === '/api/quant/tilt-forensics') {
+    const accountId = url.searchParams.get('accountId') || undefined;
+    return jsonResponse(detectTiltPatterns(scopeQuantTrades(accountId)));
+  }
+  if (pathname === '/api/quant/regimes') {
+    const accountId = url.searchParams.get('accountId') || undefined;
+    const scoped = scopeQuantTrades(accountId);
+    return jsonResponse({
+      regimes: computeRegimePerformanceBreakdown(scoped, {}),
+      tradeCount: scoped.length,
+    });
+  }
+  if (pathname === '/api/quant/news-audit') {
+    const accountId = url.searchParams.get('accountId') || undefined;
+    const windowMin = Number(url.searchParams.get('windowMin') || 15);
+    const forensics = findNewsBlackoutMatches(
+      scopeQuantTrades(accountId),
+      desk.calendarEvents || [],
+      windowMin
+    );
+    return jsonResponse({
+      nextBlackoutEvent: null,
+      forensics,
+    });
+  }
+
+  const computeSessionAgg = (session) => {
+    const rows = desk.backtestTrades.filter((t) => t.sessionId === session.id);
+    const openCount = rows.filter(
+      (t) => t.exitTime == null && (t.orderType === 'market' || t.filledAt != null)
+    ).length;
+    const pendingCount = rows.filter(
+      (t) => t.exitTime == null && t.orderType !== 'market' && t.filledAt == null
+    ).length;
+    const netPnl = +rows
+      .reduce((sum, t) => sum + ((Number(t.pnl) || 0) - (Number(t.commission) || 0)), 0)
+      .toFixed(2);
+    return {
+      ...session,
+      tradesCount: rows.length,
+      openCount,
+      pendingCount,
+      netPnl,
+      currentBalance: +(Number(session.startingBalance || 0) + netPnl).toFixed(2),
+    };
+  };
+
+  if (pathname === '/api/backtest-sessions') {
+    if (method === 'GET') {
+      const statusFilter = url.searchParams.get('status');
+      const list = statusFilter
+        ? desk.backtestSessions.filter((s) => s.status === statusFilter)
+        : desk.backtestSessions;
+      return jsonResponse({ sessions: list.map(computeSessionAgg) });
+    }
+    if (method === 'POST') {
+      const body = parseBody(options);
+      const now = new Date().toISOString();
+      const session = {
+        id: `bt_${Date.now().toString(36)}`,
+        name: body.name || 'Backtest Session',
+        type: body.type || 'standard',
+        currency: String(body.currency || 'USD').toUpperCase(),
+        startingBalance: Number(body.startingBalance ?? 50000),
+        fromDate: body.fromDate || isoDateDaysAgo(30),
+        toDate: body.toDate || isoDateDaysAgo(0),
+        instruments: Array.isArray(body.instruments) && body.instruments.length ? body.instruments : ['NQ'],
+        interval: body.interval || '5m',
+        status: 'active',
+        propFirmConfig: body.type === 'prop' ? body.propFirmConfig || null : null,
+        replayTime: null,
+        createdAt: now,
+        updatedAt: now,
+      };
+      desk.backtestSessions.unshift(session);
+      saveDesk(desk);
+      return jsonResponse({ session: computeSessionAgg(session) }, 201);
+    }
+  }
+  if (pathname === '/api/backtest-sessions/availability') {
+    const from = isoDateDaysAgo(90);
+    const to = isoDateDaysAgo(0);
+    return jsonResponse({
+      availability: [
+        { symbol: 'NQ', interval: '5m', from, to },
+        { symbol: 'ES', interval: '5m', from, to },
+        { symbol: 'XAUUSD', interval: '15m', from, to },
+      ],
+    });
+  }
+  const btTradesItemMatch = pathname.match(/^\/api\/backtest-sessions\/([^/]+)\/trades\/([^/]+)$/);
+  if (btTradesItemMatch) {
+    const sessionId = decodeURIComponent(btTradesItemMatch[1]);
+    const tradeId = decodeURIComponent(btTradesItemMatch[2]);
+    if (method === 'PATCH') {
+      const patch = parseBody(options);
+      const now = new Date().toISOString();
+      desk.backtestTrades = desk.backtestTrades.map((t) =>
+        t.sessionId === sessionId && t.tradeId === tradeId ? { ...t, ...patch, updatedAt: now } : t
+      );
+      saveDesk(desk);
+      return jsonResponse({
+        trade: desk.backtestTrades.find((t) => t.sessionId === sessionId && t.tradeId === tradeId) || null,
+      });
+    }
+    if (method === 'DELETE') {
+      desk.backtestTrades = desk.backtestTrades.filter(
+        (t) => !(t.sessionId === sessionId && t.tradeId === tradeId)
+      );
+      saveDesk(desk);
+      return jsonResponse({ ok: true });
+    }
+  }
+  const btTradesListMatch = pathname.match(/^\/api\/backtest-sessions\/([^/]+)\/trades$/);
+  if (btTradesListMatch) {
+    const sessionId = decodeURIComponent(btTradesListMatch[1]);
+    if (method === 'GET') {
+      return jsonResponse({
+        trades: desk.backtestTrades.filter((t) => t.sessionId === sessionId),
+      });
+    }
+    if (method === 'POST') {
+      const body = parseBody(options);
+      const now = new Date().toISOString();
+      const tradeId = body.tradeId || `bt_${Date.now().toString(36)}`;
+      const trade = {
+        id: `btr_${Date.now().toString(36)}`,
+        sessionId,
+        tradeId,
+        symbol: body.symbol || 'NQ',
+        side: body.side || 'long',
+        entryTime: body.entryTime || now,
+        entryPrice: Number(body.entryPrice ?? 0),
+        exitTime: body.exitTime ?? null,
+        exitPrice: body.exitPrice ?? null,
+        quantity: Number(body.quantity ?? 1),
+        pnl: Number(body.pnl ?? 0),
+        slPoints: body.slPoints ?? null,
+        stopLoss: body.stopLoss ?? null,
+        takeProfit: body.takeProfit ?? null,
+        commission: body.commission ?? 0,
+        exitReason: body.exitReason ?? null,
+        orderType: body.orderType || 'market',
+        orderPrice: body.orderType && body.orderType !== 'market' ? Number(body.entryPrice ?? 0) : null,
+        filledAt: body.orderType && body.orderType !== 'market' ? null : (body.entryTime || now),
+        strategyId: body.strategyId ?? null,
+        strategy: null,
+        notes: body.notes ?? '',
+        createdAt: now,
+        updatedAt: now,
+      };
+      desk.backtestTrades.push(trade);
+      saveDesk(desk);
+      return jsonResponse({ trade }, 201);
+    }
+  }
+  const btSessionMatch = pathname.match(/^\/api\/backtest-sessions\/([^/]+)$/);
+  if (btSessionMatch) {
+    const id = decodeURIComponent(btSessionMatch[1]);
+    if (method === 'GET') {
+      const found = desk.backtestSessions.find((s) => s.id === id);
+      return jsonResponse({ session: found ? computeSessionAgg(found) : null });
+    }
+    if (method === 'PATCH') {
+      const patch = parseBody(options);
+      const now = new Date().toISOString();
+      desk.backtestSessions = desk.backtestSessions.map((s) =>
+        s.id === id ? { ...s, ...patch, updatedAt: now } : s
+      );
+      saveDesk(desk);
+      const found = desk.backtestSessions.find((s) => s.id === id);
+      return jsonResponse({ session: found ? computeSessionAgg(found) : null });
+    }
+    if (method === 'DELETE') {
+      desk.backtestSessions = desk.backtestSessions.filter((s) => s.id !== id);
+      desk.backtestTrades = desk.backtestTrades.filter((t) => t.sessionId !== id);
+      saveDesk(desk);
+      return jsonResponse({ ok: true });
+    }
+  }
+
+  if (pathname === '/api/market-data/catalog') {
+    const symbols = [
+      { code: 'NQ', label: 'Nasdaq 100', category: 'Futures', exchange: 'CME', provider: 'yahoo', hasData: true },
+      { code: 'MNQ', label: 'Micro Nasdaq 100', category: 'Futures', exchange: 'CME', provider: 'yahoo', hasData: true },
+      { code: 'ES', label: 'S&P 500', category: 'Futures', exchange: 'CME', provider: 'yahoo', hasData: true },
+      { code: 'MES', label: 'Micro S&P 500', category: 'Futures', exchange: 'CME', provider: 'yahoo', hasData: true },
+      { code: 'YM', label: 'Dow 30', category: 'Futures', exchange: 'CBOT', provider: 'yahoo', hasData: true },
+      { code: 'US100', label: 'Nasdaq 100 Index', category: 'Indices', exchange: 'NDX', provider: 'yahoo', hasData: true },
+      { code: 'US500', label: 'S&P 500 Index', category: 'Indices', exchange: 'SPX', provider: 'yahoo', hasData: true },
+      { code: 'SPY', label: 'SPDR S&P 500 ETF', category: 'ETFs', exchange: 'ARCA', provider: 'yahoo', hasData: true },
+      { code: 'QQQ', label: 'Invesco QQQ Trust', category: 'ETFs', exchange: 'NASDAQ', provider: 'yahoo', hasData: true },
+      { code: 'XAUUSD', label: 'Gold Spot / USD', category: 'Metals', exchange: 'MT5', provider: 'biquote', hasData: true },
+      { code: 'EURUSD', label: 'Euro / US Dollar', category: 'Forex', exchange: 'MT5', provider: 'biquote', hasData: true },
+      { code: 'GBPUSD', label: 'British Pound / US Dollar', category: 'Forex', exchange: 'MT5', provider: 'biquote', hasData: true },
+      { code: 'USDJPY', label: 'US Dollar / Japanese Yen', category: 'Forex', exchange: 'MT5', provider: 'biquote', hasData: true },
+      { code: 'BTCUSD', label: 'Bitcoin', category: 'Crypto', exchange: 'Binance', provider: 'crypto', hasData: true },
+      { code: 'ETHUSD', label: 'Ethereum', category: 'Crypto', exchange: 'Binance', provider: 'crypto', hasData: true },
+    ];
+    return jsonResponse({
+      symbols,
+      intervals: ['1m', '5m', '15m', '1h', '4h', '1d'],
+    });
+  }
+
+  const SYMBOL_BASE_PRICE = {
+    NQ: 21450,
+    MNQ: 21450,
+    ES: 6042,
+    MES: 6042,
+    YM: 43850,
+    US100: 21320,
+    US500: 6035,
+    SPY: 602.5,
+    QQQ: 521.4,
+    XAUUSD: 2672,
+    EURUSD: 1.058,
+    GBPUSD: 1.274,
+    USDJPY: 152.4,
+    BTCUSD: 98800,
+    ETHUSD: 3680,
+  };
+
+  const buildSampleQuote = (sym) => {
+    const code = String(sym || 'NQ').toUpperCase();
+    const base = SYMBOL_BASE_PRICE[code] ?? 100;
+    const step = base >= 10000 ? 18 : base >= 1000 ? 4.5 : base >= 100 ? 1.2 : 0.0025;
+    const price = +(base + step * 1.4).toFixed(base < 10 ? 4 : 2);
+    const previousClose = +(base - step * 0.8).toFixed(base < 10 ? 4 : 2);
+    const change = +(price - previousClose).toFixed(base < 10 ? 4 : 2);
+    const changePct = previousClose ? +((change / previousClose) * 100).toFixed(2) : 0;
+    return {
+      symbol: code,
+      price,
+      change,
+      changePct,
+      open: +(base - step * 0.4).toFixed(base < 10 ? 4 : 2),
+      high: +(price + step * 1.1).toFixed(base < 10 ? 4 : 2),
+      low: +(previousClose - step * 0.9).toFixed(base < 10 ? 4 : 2),
+      previousClose,
+      volume: 142800,
+      marketState: 'regular',
+      provider: 'preview',
+      error: null,
+    };
+  };
+
+  if (pathname === '/api/market-data/quote') {
+    const sym = url.searchParams.get('symbol') || 'NQ';
+    return jsonResponse(buildSampleQuote(sym));
+  }
+  if (pathname === '/api/market-data/quotes') {
+    const raw = url.searchParams.get('symbols') || 'NQ,ES';
+    const list = raw.split(',').map((s) => s.trim().toUpperCase()).filter(Boolean);
+    return jsonResponse({ quotes: list.map(buildSampleQuote) });
+  }
+  if (pathname === '/api/market-data/bars') {
+    const sym = String(url.searchParams.get('symbol') || 'NQ').toUpperCase();
+    const interval = url.searchParams.get('interval') || '5m';
+    const fromStr = url.searchParams.get('from');
+    const toStr = url.searchParams.get('to');
+    const intervalSec =
+      ({ '1m': 60, '5m': 300, '15m': 900, '1h': 3600, '4h': 14400, '1d': 86400 })[interval] || 300;
+    const base = SYMBOL_BASE_PRICE[sym] ?? 100;
+    const decimals = base < 10 ? 4 : 2;
+    const volScale = base * 0.0014;
+    const nowSec = Math.floor(Date.now() / 1000 / intervalSec) * intervalSec;
+    const count = 120;
+    const endSec = toStr ? Math.floor(new Date(toStr).getTime() / 1000) : nowSec;
+    const startSec = fromStr
+      ? Math.max(endSec - count * intervalSec, Math.floor(new Date(fromStr).getTime() / 1000))
+      : endSec - count * intervalSec;
+
+    const bars = [];
+    let prevClose = base;
+    let seed = sym.split('').reduce((acc, ch) => acc + ch.charCodeAt(0), 0);
+    for (let t = startSec; t <= endSec && bars.length < count; t += intervalSec) {
+      seed = (seed * 1664525 + 1013904223) >>> 0;
+      const r1 = (seed % 1000) / 1000 - 0.48;
+      const r2 = ((seed >> 8) % 1000) / 1000;
+      const r3 = ((seed >> 16) % 1000) / 1000;
+      const open = +prevClose.toFixed(decimals);
+      const close = +(open + r1 * volScale * 2.2).toFixed(decimals);
+      const high = +(Math.max(open, close) + r2 * volScale).toFixed(decimals);
+      const low = +(Math.min(open, close) - r3 * volScale).toFixed(decimals);
+      bars.push({
+        time: interval === '1d' ? new Date(t * 1000).toISOString().slice(0, 10) : t,
+        open,
+        high,
+        low,
+        close,
+        volume: 800 + (seed % 2400),
+      });
+      prevClose = close;
+    }
+
+    return jsonResponse({
+      symbol: sym,
+      interval,
+      provider: 'preview',
+      count: bars.length,
+      bars,
+      hasData: bars.length > 0,
+      hasMoreOlder: false,
+      hasMoreNewer: false,
+    });
+  }
+
+  if (pathname === '/api/chat/conversations') {
+    if (method === 'GET') {
+      return jsonResponse({ conversations: desk.chatConversations });
+    }
+    if (method === 'POST') {
+      const body = parseBody(options);
+      const now = new Date().toISOString();
+      const conv = {
+        id: `conv_${Date.now().toString(36)}`,
+        isGroup: false,
+        peer: { id: body.peerId || 'peer_1', username: 'trader_peer', displayName: 'Desk Peer' },
+        unreadCount: 0,
+        lastMessage: null,
+        createdAt: now,
+        updatedAt: now,
+      };
+      desk.chatConversations.unshift(conv);
+      saveDesk(desk);
+      return jsonResponse({ conversation: conv }, 201);
+    }
+  }
+  const chatMsgMatch = pathname.match(/^\/api\/chat\/conversations\/([^/]+)\/messages$/);
+  if (chatMsgMatch) {
+    const convId = decodeURIComponent(chatMsgMatch[1]);
+    const list = desk.chatMessages[convId] || [];
+    if (method === 'GET') {
+      return jsonResponse({ messages: list, hasMore: false, nextCursor: null });
+    }
+    if (method === 'POST') {
+      const body = parseBody(options);
+      const msg = {
+        id: `msg_${Date.now().toString(36)}`,
+        conversationId: convId,
+        senderId: PREVIEW_USER.id,
+        sender: { id: PREVIEW_USER.id, username: PREVIEW_USER.username, displayName: PREVIEW_USER.displayName },
+        body: body.body || '',
+        replyToId: body.replyToId || null,
+        createdAt: new Date().toISOString(),
+        editedAt: null,
+        deletedAt: null,
+        deleted: false,
+      };
+      desk.chatMessages[convId] = [...list, msg];
+      saveDesk(desk);
+      return jsonResponse({ message: msg }, 201);
+    }
+  }
+  const chatConvMatch = pathname.match(/^\/api\/chat\/conversations\/([^/]+)$/);
+  if (chatConvMatch && method === 'GET') {
+    const convId = decodeURIComponent(chatConvMatch[1]);
+    return jsonResponse({
+      conversation: desk.chatConversations.find((c) => c.id === convId) || null,
+    });
+  }
+  if (pathname === '/api/chat/users/search') {
+    return jsonResponse({ users: [] });
+  }
+  if (pathname.match(/^\/api\/chat\/groups\/[^/]+\/members$/)) {
+    return jsonResponse({ members: [] });
+  }
+
+  if (pathname === '/api/friends') {
+    return jsonResponse({ friends: [] });
+  }
+  if (pathname === '/api/friends/requests') {
+    return jsonResponse({ incoming: [], outgoing: [] });
+  }
+  if (pathname === '/api/friends/blocks') {
+    return jsonResponse({ blocks: [] });
+  }
+  if (pathname.startsWith('/api/friends/status/')) {
+    return jsonResponse({ status: 'none' });
   }
 
   if (method === 'GET') {

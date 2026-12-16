@@ -141,7 +141,7 @@ export class QuantOverlaysPrimitive {
 
   updateAllViews() {}
   paneViews() { return [this._view]; }
-  redraw() { this._req?.(); }
+  redraw() { if (this._chart && this._series) this._req?.(); }
 
   _draw(target) {
     if (!this._chart || !this._series) return;

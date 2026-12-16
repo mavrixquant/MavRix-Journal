@@ -14,7 +14,11 @@ export const marketDataKeys = {
 };
 
 export async function getCatalog() {
-  return apiJson('/api/market-data/catalog');
+  const data = await apiJson('/api/market-data/catalog');
+  return {
+    symbols: Array.isArray(data?.symbols) ? data.symbols : [],
+    intervals: Array.isArray(data?.intervals) ? data.intervals : ['1m', '5m', '15m', '1h', '4h', '1d'],
+  };
 }
 
 export async function getBars({
@@ -34,16 +38,27 @@ export async function getBars({
   if (before) params.set('before', before);
   if (after) params.set('after', after);
   if (limit) params.set('limit', String(limit));
-  return apiJson(`/api/market-data/bars?${params.toString()}`);
+  const data = await apiJson(`/api/market-data/bars?${params.toString()}`);
+  return {
+    ...(data && typeof data === 'object' ? data : {}),
+    bars: Array.isArray(data?.bars) ? data.bars : [],
+    hasMoreOlder: Boolean(data?.hasMoreOlder),
+    hasMoreNewer: Boolean(data?.hasMoreNewer),
+  };
 }
 
 export async function getQuote(symbol) {
-  return apiJson(`/api/market-data/quote?symbol=${encodeURIComponent(symbol)}`);
+  const data = await apiJson(`/api/market-data/quote?symbol=${encodeURIComponent(symbol)}`);
+  return data ?? null;
 }
 
 export async function getQuotes(symbols) {
   const params = new URLSearchParams({ symbols: symbols.join(',') });
-  return apiJson(`/api/market-data/quotes?${params.toString()}`);
+  const data = await apiJson(`/api/market-data/quotes?${params.toString()}`);
+  return {
+    ...(data && typeof data === 'object' ? data : {}),
+    quotes: Array.isArray(data?.quotes) ? data.quotes : [],
+  };
 }
 
 const ONE_HOUR = 60 * 60 * 1000;
@@ -84,7 +99,7 @@ export function useMarketBars({ symbol, interval, from, to, enabled = true }) {
     },
     initialPageParam: null,
     getNextPageParam: (last) => {
-      if (!last) return undefined;
+      if (!last || !Array.isArray(last.bars) || last.bars.length === 0) return undefined;
       const lastBar = last.bars[last.bars.length - 1];
       const firstBar = last.bars[0];
       if (!lastBar || !firstBar) return undefined;

@@ -29,16 +29,30 @@ function buildEventsQuery({ from, to, currencies = [], impacts = [], limit }) {
 export async function getCalendarEvents({ from, to, currencies, impacts, limit }) {
   const qs = buildEventsQuery({ from, to, currencies, impacts, limit });
   const data = await apiJson(`/api/calendar?${qs}`);
-  return data.events;
+  return Array.isArray(data?.events) ? data.events : [];
 }
 
 export async function getCalendarCurrencies() {
   const data = await apiJson('/api/calendar/currencies');
-  return data.currencies;
+  const list = Array.isArray(data?.currencies) ? data.currencies : [];
+  return list
+    .map((item) => {
+      if (typeof item === 'string') {
+        const code = item.trim().toUpperCase();
+        return code ? { currency: code, count: 0 } : null;
+      }
+      if (item && typeof item.currency === 'string') {
+        const code = item.currency.trim().toUpperCase();
+        return code ? { ...item, currency: code, count: Number(item.count) || 0 } : null;
+      }
+      return null;
+    })
+    .filter(Boolean);
 }
 
 export async function getCalendarMeta() {
-  return apiJson('/api/calendar/meta');
+  const data = await apiJson('/api/calendar/meta');
+  return data ?? { totalEvents: 0, earliestEventAt: null, latestEventAt: null };
 }
 
 export async function triggerCalendarSync() {

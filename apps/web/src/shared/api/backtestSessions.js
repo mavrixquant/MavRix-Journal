@@ -16,37 +16,45 @@ const enc = encodeURIComponent;
 
 export async function getBacktestSessions({ status } = {}) {
   const qs = status ? `?status=${enc(status)}` : '';
-  return (await apiJson(`/api/backtest-sessions${qs}`)).sessions;
+  const data = await apiJson(`/api/backtest-sessions${qs}`);
+  return Array.isArray(data?.sessions) ? data.sessions : [];
 }
 export async function getBacktestAvailability() {
-  return (await apiJson('/api/backtest-sessions/availability')).availability;
+  const data = await apiJson('/api/backtest-sessions/availability');
+  return Array.isArray(data?.availability) ? data.availability : [];
 }
 export async function getBacktestSession(id) {
-  return (await apiJson(`/api/backtest-sessions/${enc(id)}`)).session;
+  const data = await apiJson(`/api/backtest-sessions/${enc(id)}`);
+  return data?.session ?? null;
 }
 export async function createBacktestSession(payload) {
-  return (await apiJson('/api/backtest-sessions', { method: 'POST', body: JSON.stringify(payload) })).session;
+  const data = await apiJson('/api/backtest-sessions', { method: 'POST', body: JSON.stringify(payload) });
+  return data?.session ?? null;
 }
 export async function updateBacktestSession(id, patch) {
-  return (await apiJson(`/api/backtest-sessions/${enc(id)}`, {
+  const data = await apiJson(`/api/backtest-sessions/${enc(id)}`, {
     method: 'PATCH', body: JSON.stringify(patch),
-  })).session;
+  });
+  return data?.session ?? null;
 }
 export const deleteBacktestSession = (id) =>
   apiJson(`/api/backtest-sessions/${enc(id)}`, { method: 'DELETE' });
 
 export async function getBacktestTrades(sessionId) {
-  return (await apiJson(`/api/backtest-sessions/${enc(sessionId)}/trades`)).trades;
+  const data = await apiJson(`/api/backtest-sessions/${enc(sessionId)}/trades`);
+  return Array.isArray(data?.trades) ? data.trades : [];
 }
 export async function createBacktestTrade(sessionId, payload) {
-  return (await apiJson(`/api/backtest-sessions/${enc(sessionId)}/trades`, {
+  const data = await apiJson(`/api/backtest-sessions/${enc(sessionId)}/trades`, {
     method: 'POST', body: JSON.stringify(payload),
-  })).trade;
+  });
+  return data?.trade ?? null;
 }
 export async function updateBacktestTrade(sessionId, tradeId, patch) {
-  return (await apiJson(`/api/backtest-sessions/${enc(sessionId)}/trades/${enc(tradeId)}`, {
+  const data = await apiJson(`/api/backtest-sessions/${enc(sessionId)}/trades/${enc(tradeId)}`, {
     method: 'PATCH', body: JSON.stringify(patch),
-  })).trade;
+  });
+  return data?.trade ?? null;
 }
 export const deleteBacktestTrade = (sessionId, tradeId) =>
   apiJson(`/api/backtest-sessions/${enc(sessionId)}/trades/${enc(tradeId)}`, { method: 'DELETE' });

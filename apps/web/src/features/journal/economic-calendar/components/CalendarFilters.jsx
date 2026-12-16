@@ -187,6 +187,28 @@ const SELECTED_BAR_STYLE = {
   boxShadow: '0 0 8px color-mix(in srgb, var(--accent) 55%, transparent)',
 };
 
+function normalizeCurrencyOptions(items) {
+  if (!Array.isArray(items)) return [];
+  const seen = new Set();
+  const out = [];
+  for (const item of items) {
+    const raw =
+      typeof item === 'string'
+        ? item
+        : item && typeof item.currency === 'string'
+          ? item.currency
+          : '';
+    const currency = raw.trim().toUpperCase();
+    if (!currency || seen.has(currency)) continue;
+    seen.add(currency);
+    out.push({
+      currency,
+      count: typeof item === 'object' && item ? Number(item.count) || 0 : 0,
+    });
+  }
+  return out;
+}
+
 function CurrencyMultiSelect({
   availableCurrencies = [],
   selected = [],
@@ -200,23 +222,28 @@ function CurrencyMultiSelect({
 
   useEffect(() => { if (!open) setQuery(''); }, [open]);
 
+  const normalizedCurrencies = useMemo(
+    () => normalizeCurrencyOptions(availableCurrencies),
+    [availableCurrencies],
+  );
+
   const ordered = useMemo(() => {
     const selSet = new Set(selected);
-    return [...availableCurrencies].sort((a, b) => {
+    return [...normalizedCurrencies].sort((a, b) => {
       const aSel = selSet.has(a.currency);
       const bSel = selSet.has(b.currency);
       if (aSel !== bSel) return aSel ? -1 : 1;
       if (b.count !== a.count) return b.count - a.count;
-      return a.currency.localeCompare(b.currency);
+      return String(a.currency || '').localeCompare(String(b.currency || ''));
     });
-  }, [availableCurrencies, selected]);
+  }, [normalizedCurrencies, selected]);
 
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
     if (!q) return ordered;
     return ordered.filter((c) => {
-      const code = c.currency.toLowerCase();
-      const name = (CURRENCY_NAMES[c.currency] || '').toLowerCase();
+      const code = String(c.currency || '').toLowerCase();
+      const name = String(CURRENCY_NAMES[c.currency] || '').toLowerCase();
       return code.includes(q) || name.includes(q);
     });
   }, [ordered, query]);
@@ -339,7 +366,7 @@ export default function CalendarFilters({
   setCustomRange,
 }) {
   const handleSelectAllCurrencies = () => {
-    availableCurrencies.forEach(({ currency }) => {
+    normalizeCurrencyOptions(availableCurrencies).forEach(({ currency }) => {
       if (!currencies.includes(currency)) toggleCurrency(currency);
     });
   };

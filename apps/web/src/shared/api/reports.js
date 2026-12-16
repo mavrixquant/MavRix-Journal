@@ -30,7 +30,7 @@ export async function getReportPreview(params = {}) {
   if (params.title) sp.set('title', params.title);
   const qs = sp.toString();
   const data = await apiJson(`/api/reports/preview${qs ? `?${qs}` : ''}`);
-  return data.report;
+  return data?.report ?? null;
 }
 
 export async function listReportShares() {

@@ -23,10 +23,12 @@ const qs = (obj = {}) => {
 /* ── fetchers ─────────────────────────────────────────── */
 
 export async function getStrategies({ status } = {}) {
-  return (await apiJson(`/api/strategies${qs({ status })}`)).strategies;
+  const data = await apiJson(`/api/strategies${qs({ status })}`);
+  return Array.isArray(data?.strategies) ? data.strategies : [];
 }
 export async function getStrategy(id) {
-  return (await apiJson(`/api/strategies/${encodeURIComponent(id)}`)).strategy;
+  const data = await apiJson(`/api/strategies/${encodeURIComponent(id)}`);
+  return data?.strategy ?? null;
 }
 export const getStrategyOverview = (filters) => apiJson(`/api/strategies/overview${qs(filters)}`);
 export const getStrategyPerformance = (id, filters) =>
@@ -51,7 +53,8 @@ export const deleteStrategy = (id) =>
 
 // Kept for existing callers.
 export async function getStrategyTrades(strategyId) {
-  return (await apiJson(`/api/trades?strategyId=${encodeURIComponent(strategyId)}`)).trades;
+  const data = await apiJson(`/api/trades?strategyId=${encodeURIComponent(strategyId)}`);
+  return Array.isArray(data?.trades) ? data.trades : [];
 }
 
 /* ── queries ──────────────────────────────────────────── */
