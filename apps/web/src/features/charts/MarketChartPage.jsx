@@ -17,6 +17,7 @@ import { useAuth } from '@/app/providers/AuthProvider';
 import { isProUser } from '@/features/plan/PlanGate';
 import { useDashboardAccount } from '@/app/providers/useDashboardAccount';
 import { usePageHeader } from '@/app/layout/PageHeaderProvider';
+import { useMavePageController } from '@/features/mave/lib/mavePageBridge';
 import { showUndoToast } from '@/shared/lib/undo';
 import { toast } from 'sonner';
 
@@ -622,6 +623,158 @@ export default function MarketChartPage() {
       });
     });
   }, [symbol, isLive, gridMode]);
+  useMavePageController('market-chart', {
+    label: 'Market Chart',
+    getState: () => ({
+      symbol,
+      interval,
+      chartType,
+      indicators,
+      magnet,
+      tool,
+      gridMode,
+      panelOpen,
+      panelTab,
+      showTrades,
+      showLabels,
+      showNotebookLevels,
+      showVpvr,
+      showTpo,
+      showSessionLevels,
+      showKillzones,
+      drawingsCount: drawings.length,
+      fullscreen: full,
+      activePreset,
+    }),
+    actions: {
+      set_symbol: ({ symbol: next } = {}) => {
+        const clean = String(next || '').trim().toUpperCase();
+        if (!clean) return { ok: false, error: 'symbol is required.' };
+        setSymbol(clean);
+        return { ok: true, summary: `Switched chart symbol to ${clean}` };
+      },
+      set_interval: ({ interval: next } = {}) => {
+        const clean = String(next || '').trim();
+        if (!clean) return { ok: false, error: 'interval is required (e.g. 1m, 5m, 15m, 1h, 4h, 1d).' };
+        setIntervalParam(clean);
+        return { ok: true, summary: `Switched chart timeframe to ${clean}` };
+      },
+      set_chart_type: ({ chartType: next } = {}) => {
+        if (!['candles', 'hollow', 'ha', 'line', 'area'].includes(next)) {
+          return { ok: false, error: 'chartType must be candles, hollow, ha, line, or area.' };
+        }
+        setChartType(next);
+        return { ok: true, summary: `Set chart type to ${next}` };
+      },
+      toggle_indicator: ({ id } = {}) => {
+        if (!id) return { ok: false, error: 'Indicator id is required.' };
+        toggleIndicator(String(id));
+        return { ok: true, summary: `Toggled indicator ${id}` };
+      },
+      set_indicators: ({ indicators: next } = {}) => {
+        if (!Array.isArray(next)) return { ok: false, error: 'indicators must be an array.' };
+        setIndicators(next.map(String));
+        return { ok: true, summary: `Updated indicators (${next.length})` };
+      },
+      toggle_magnet: ({ enabled } = {}) => {
+        const next = typeof enabled === 'boolean' ? enabled : !magnet;
+        setMagnet(next);
+        return { ok: true, summary: `Magnet ${next ? 'enabled' : 'disabled'}` };
+      },
+      set_tool: ({ tool: nextTool } = {}) => {
+        setTool(String(nextTool || 'cursor'));
+        return { ok: true, summary: `Selected drawing tool ${nextTool || 'cursor'}` };
+      },
+      set_grid_mode: ({ mode } = {}) => {
+        if (!['1x1', '2x1', '1x2', '2x2'].includes(mode)) {
+          return { ok: false, error: 'mode must be 1x1, 2x1, 1x2, or 2x2.' };
+        }
+        setGridMode(mode);
+        return { ok: true, summary: `Set chart grid to ${mode}` };
+      },
+      toggle_panel: ({ open, tab } = {}) => {
+        if (tab) setPanelTab(String(tab));
+        const next = typeof open === 'boolean' ? open : !panelOpen;
+        setPanelOpen(next);
+        return { ok: true, summary: `${next ? 'Opened' : 'Closed'} side panel` };
+      },
+      toggle_trades: ({ enabled } = {}) => {
+        const next = typeof enabled === 'boolean' ? enabled : !showTrades;
+        setShowTrades(next);
+        return { ok: true, summary: `Journal trades overlay ${next ? 'shown' : 'hidden'}` };
+      },
+      toggle_labels: ({ enabled } = {}) => {
+        const next = typeof enabled === 'boolean' ? enabled : !showLabels;
+        setShowLabels(next);
+        return { ok: true, summary: `Trade labels ${next ? 'shown' : 'hidden'}` };
+      },
+      toggle_notebook_levels: ({ enabled } = {}) => {
+        const next = typeof enabled === 'boolean' ? enabled : !showNotebookLevels;
+        setShowNotebookLevels(next);
+        return { ok: true, summary: `Notebook key levels ${next ? 'shown' : 'hidden'}` };
+      },
+      toggle_vpvr: ({ enabled } = {}) => {
+        if (!isPro) return { ok: false, error: 'VPVR requires MavRix Pro.' };
+        const next = typeof enabled === 'boolean' ? enabled : !showVpvr;
+        setShowVpvr(next);
+        return { ok: true, summary: `VPVR ${next ? 'enabled' : 'disabled'}` };
+      },
+      toggle_tpo: ({ enabled } = {}) => {
+        if (!isPro) return { ok: false, error: 'TPO requires MavRix Pro.' };
+        const next = typeof enabled === 'boolean' ? enabled : !showTpo;
+        setShowTpo(next);
+        return { ok: true, summary: `Market Profile TPO ${next ? 'enabled' : 'disabled'}` };
+      },
+      toggle_session_levels: ({ enabled } = {}) => {
+        if (!isPro) return { ok: false, error: 'Session levels require MavRix Pro.' };
+        const next = typeof enabled === 'boolean' ? enabled : !showSessionLevels;
+        setShowSessionLevels(next);
+        return { ok: true, summary: `Auto session levels ${next ? 'enabled' : 'disabled'}` };
+      },
+      toggle_killzones: ({ enabled } = {}) => {
+        const next = typeof enabled === 'boolean' ? enabled : !showKillzones;
+        setShowKillzones(next);
+        return { ok: true, summary: `Killzones ${next ? 'enabled' : 'disabled'}` };
+      },
+      apply_preset: ({ preset } = {}) => {
+        const found = PRESETS.find(
+          (p) =>
+            p.id.toLowerCase() === String(preset || '').toLowerCase() ||
+            p.label.toLowerCase() === String(preset || '').toLowerCase()
+        );
+        if (!found) {
+          return { ok: false, error: `Unknown range preset "${preset}". Available: ${PRESETS.map((p) => p.id).join(', ')}.` };
+        }
+        applyPreset(found);
+        return { ok: true, summary: `Applied ${found.label} chart range` };
+      },
+      undo_drawing: () => {
+        undo();
+        return { ok: true, summary: 'Undid last drawing change' };
+      },
+      clear_drawings: () => {
+        clearDrawings();
+        return { ok: true, summary: 'Cleared drawings for current symbol' };
+      },
+      refresh: () => {
+        handleRefresh();
+        return { ok: true, summary: 'Refreshed chart market data' };
+      },
+      toggle_fullscreen: () => {
+        toggleFull();
+        return { ok: true, summary: 'Toggled chart fullscreen mode' };
+      },
+      open_symbol_palette: () => {
+        setPalette(true);
+        return { ok: true, summary: 'Opened symbol search palette' };
+      },
+      screenshot: () => {
+        chartRef.current?.screenshot?.();
+        return { ok: true, summary: 'Captured chart screenshot' };
+      },
+    },
+  });
+
   const panelProps = {
     tab: panelTab, onTab: setPanelTab, onClose: () => { setDrawer(false); setPanelOpen(false); },
     catalog: catalog?.symbols ?? EMPTY, activeSymbol: symbol, onSymbol: setSymbol,

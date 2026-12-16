@@ -6,6 +6,7 @@ import { toast } from 'sonner';
 import { useAuth } from '@/app/providers/AuthProvider';
 import { useDashboardAccount } from '@/app/providers/useDashboardAccount';
 import { usePageHeader } from '@/app/layout/PageHeaderProvider';
+import { useMavePageController } from '@/features/mave/lib/mavePageBridge';
 import { isProUser } from '@/features/plan/PlanGate';
 import { useEnrichedTrades } from '@/features/dashboard/hooks/useEnrichedTrades';
 import { useStrategies } from '@/shared/api/strategies';
@@ -225,6 +226,52 @@ export default function MonteCarloPage() {
     badge: account?.type,
     badgeVariant,
     subtitle: subtitleText,
+  });
+
+  useMavePageController('monte-carlo', {
+    label: 'Monte Carlo',
+    getState: () => ({
+      config,
+      inspectedRiskPct,
+      running,
+      progress,
+      hasResult: Boolean(result),
+      activeTierSummary: activeTier
+        ? {
+            riskPct: activeTier.riskPct,
+            targetPassPct: activeTier.targetPassPct,
+            riskOfRuinPct: activeTier.riskOfRuinPct,
+            medianFinalBalance: activeTier.medianFinalBalance,
+          }
+        : null,
+    }),
+    actions: {
+      patch_config: (patch = {}) => {
+        patchConfig(patch);
+        return { ok: true, summary: 'Updated Monte Carlo simulation configuration' };
+      },
+      patch_prop_rules: (rules = {}) => {
+        patchPropRules(rules);
+        return { ok: true, summary: 'Updated Monte Carlo prop challenge rules' };
+      },
+      select_prop_template: ({ firmId, planId, tierSize } = {}) => {
+        if (!firmId || !planId || !tierSize) {
+          return { ok: false, error: 'firmId, planId, and tierSize are required.' };
+        }
+        handleSelectPropTemplate(firmId, planId, tierSize);
+        return { ok: true, summary: `Selected prop template ${firmId} ${planId} ${tierSize}` };
+      },
+      set_inspected_risk: ({ riskPct } = {}) => {
+        const val = Number(riskPct);
+        if (!Number.isFinite(val) || val <= 0) return { ok: false, error: 'Valid positive riskPct required.' };
+        setInspectedRiskPct(val);
+        return { ok: true, summary: `Inspecting ${val}% risk tier` };
+      },
+      reroll_seed: () => {
+        handleRerollSeed();
+        return { ok: true, summary: 'Rerolled Monte Carlo random seed' };
+      },
+    },
   });
 
   if (!user || enriched.isLoading) {

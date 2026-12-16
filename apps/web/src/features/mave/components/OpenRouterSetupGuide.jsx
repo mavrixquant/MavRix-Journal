@@ -11,12 +11,14 @@ import {
   Sparkles,
   Trash2,
   Volume2,
+  X,
 } from 'lucide-react';
 import {
   AI_PROVIDERS,
   getProviderMeta,
   verifyProviderKey,
 } from '../lib/aiProviders';
+import { parseCustomWakePhrases } from '../lib/voiceEngine';
 
 export default function OpenRouterSetupGuide({
   config,
@@ -80,7 +82,10 @@ export default function OpenRouterSetupGuide({
 
   const autoSpeak = Boolean(config.voice?.autoSpeak);
   const wakeWord = Boolean(config.voice?.wakeWordEnabled);
+  const customWakePhrase = String(config.voice?.customWakePhrase || '');
+  const parsedCustomWakes = parseCustomWakePhrases(customWakePhrase);
   const autoImmersive = config.voice?.autoImmersive !== false;
+  const compactOnAction = config.voice?.jarvisCompactOnAction !== false;
 
   return (
     <div className="mave-setup-wrap">
@@ -382,9 +387,30 @@ export default function OpenRouterSetupGuide({
 
           <div className="mave-toggle-row">
             <div>
-              <span className="mave-toggle-title">Wake-word (&ldquo;Hey Mave&rdquo;)</span>
+              <span className="mave-toggle-title">Auto-compact Jarvis on page actions</span>
+              <span className="mave-toggle-sub">Shrink Jarvis to top-right while Mave operates your page</span>
+            </div>
+            <button
+              type="button"
+              role="switch"
+              aria-checked={compactOnAction}
+              aria-label="Auto-compact Jarvis on page actions"
+              onClick={() =>
+                onUpdateConfig({
+                  voice: { ...config.voice, jarvisCompactOnAction: !compactOnAction },
+                })
+              }
+              className={`mave-switch${compactOnAction ? ' is-on' : ''}`}
+            >
+              <span className="mave-switch-thumb" />
+            </button>
+          </div>
+
+          <div className="mave-toggle-row">
+            <div>
+              <span className="mave-toggle-title">Wake-word (&ldquo;Hey / Hello / Hi Mave&rdquo;)</span>
               <span className="mave-toggle-sub">
-                Listen continuously while the Mave HUD is open
+                Listen continuously while MavRix is open using Hey Mave, Hello Mave, Hi Mave, or custom phrases
               </span>
             </div>
             <button
@@ -401,6 +427,48 @@ export default function OpenRouterSetupGuide({
             >
               <span className="mave-switch-thumb" />
             </button>
+          </div>
+
+          <div className="mave-custom-wake-wrap">
+            <div className="mave-custom-wake-head">
+              <span className="mave-field-label">Custom Wake Phrase(s)</span>
+              <span className="mave-toggle-sub">
+                {parsedCustomWakes.length
+                  ? `Active: ${parsedCustomWakes.map((p) => `“${p}”`).join(', ')}`
+                  : 'Optional — comma-separated (e.g. Hey Jarvis, Computer)'}
+              </span>
+            </div>
+            <div className="mave-custom-wake-row">
+              <input
+                type="text"
+                value={customWakePhrase}
+                maxLength={80}
+                onChange={(e) =>
+                  onUpdateConfig({
+                    voice: { ...config.voice, customWakePhrase: e.target.value },
+                  })
+                }
+                placeholder="e.g. Hey Jarvis, Yo Desk"
+                className="mave-input"
+                aria-label="Custom wake phrase"
+                spellCheck={false}
+              />
+              {customWakePhrase && (
+                <button
+                  type="button"
+                  onClick={() =>
+                    onUpdateConfig({
+                      voice: { ...config.voice, customWakePhrase: '' },
+                    })
+                  }
+                  className="mave-icon-btn"
+                  title="Clear custom wake phrase"
+                  aria-label="Clear custom wake phrase"
+                >
+                  <X size={14} />
+                </button>
+              )}
+            </div>
           </div>
 
           <div className="mave-slider-row">

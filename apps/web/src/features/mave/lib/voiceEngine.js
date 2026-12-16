@@ -603,12 +603,51 @@ export function startSpeechSession({
 // Wake word + spoken intents
 // ---------------------------------------------------------------------------
 const NAME = '(?:mave|maeve|maive|mayve|mabe|may\\s?v|mavis)';
-const WAKE_ANYWHERE_RE = new RegExp(`\\b(?:hey|hi|hello|ok|okay|yo)[\\s,]+${NAME}\\b[\\s,.:!?-]*(.*)$`, 'i');
+const WAKE_ANYWHERE_RE = new RegExp(
+  `\\b(?:hey|hi|hello|ok|okay|yo)[\\s,.;:!?]+${NAME}\\b[\\s,.:!?-]*(.*)$`,
+  'i'
+);
 const WAKE_START_RE = new RegExp(`^${NAME}\\b[\\s,.:!?-]*(.*)$`, 'i');
 
-export function extractWakeCommand(transcript) {
+function escapeRegExp(str) {
+  return String(str).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
+
+export function parseCustomWakePhrases(raw) {
+  return String(raw || '')
+    .split(/[\n,;]+/)
+    .map((s) => s.trim())
+    .filter((s) => s.replace(/[^\p{L}\p{N}]/gu, '').length >= 2);
+}
+
+function buildCustomWakeRegex(phrase) {
+  const words = String(phrase || '')
+    .trim()
+    .split(/[^\p{L}\p{N}']+/u)
+    .filter(Boolean)
+    .map(escapeRegExp);
+  if (!words.length) return null;
+  const body = words.join('[\\s,.;:!?-]+');
+  return new RegExp(
+    `(?:^|\\s|[^\\p{L}\\p{N}])(?:${body})(?=$|\\s|[^\\p{L}\\p{N}])[\\s,.:!?-]*(.*)$`,
+    'iu'
+  );
+}
+
+export function extractWakeCommand(transcript, customWakePhrase = '') {
   const trimmed = String(transcript || '').trim();
   if (!trimmed) return { matched: false, command: '' };
+
+  const customList = parseCustomWakePhrases(customWakePhrase);
+  for (const phrase of customList) {
+    const re = buildCustomWakeRegex(phrase);
+    if (!re) continue;
+    const cm = trimmed.match(re);
+    if (cm) {
+      return { matched: true, command: (cm[1] || '').trim(), wakePhrase: phrase };
+    }
+  }
+
   const m = trimmed.match(WAKE_ANYWHERE_RE) || trimmed.match(WAKE_START_RE);
   if (!m) return { matched: false, command: '' };
   return { matched: true, command: (m[1] || '').trim() };
@@ -620,3 +659,18 @@ const DISMISS_RE =
 export function isDismissPhrase(text) {
   return DISMISS_RE.test(String(text || '').trim());
 }
+
+const CONFIRM_YES_RE =
+  /^(?:yes(?:\s+(?:please|confirm|proceed|do it))?|confirm|proceed|approve|approved|go ahead|do it|execute|affirmative)[\s.!?]*$/i;
+const CONFIRM_NO_RE =
+  /^(?:no(?:\s+(?:thanks|cancel))?|cancel|abort|don'?t|do not|stop|never\s?mind|decline|reject)[\s.!?]*$/i;
+
+/** Returns true/false if the spoken utterance clearly confirms or cancels a pending prompt, else null. */
+export function parseVoiceConfirmation(text) {
+  const clean = String(text || '').trim();
+  if (!clean) return null;
+  if (CONFIRM_YES_RE.test(clean)) return true;
+  if (CONFIRM_NO_RE.test(clean)) return false;
+  return null;
+}
+

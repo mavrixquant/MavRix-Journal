@@ -9,6 +9,7 @@ import {
 
 import { useSettings } from '@/app/layout/Settings/SettingsProvider';
 import { usePageHeader } from '@/app/layout/PageHeaderProvider';
+import { useMavePageController } from '@/features/mave/lib/mavePageBridge';
 import { resolveTimezone } from '@/shared/format/datetime';
 import { useMarketCatalog } from '@/shared/api/marketData';
 import {
@@ -311,6 +312,140 @@ export default function ReplayChartPage() {
   const handleConcludeCancel = () => {
     setConcludeDialogOpen(false);
   };
+
+  useMavePageController('replay-chart', {
+    label: 'Backtest Replay',
+    getState: () => ({
+      sessionId,
+      sessionName: session?.name || null,
+      status: session?.status || null,
+      symbol,
+      availableSymbols: session?.instruments || [],
+      viewInterval: view,
+      playing: engine.playing,
+      speed: engine.speed,
+      idx: engine.idx,
+      totalBars: barsQ.bars.length,
+      currentBar: engine.currentBar
+        ? { utc: engine.currentBar.utc, close: engine.currentBar.close }
+        : null,
+      balance,
+      equity,
+      openPositionsCount: engine.openPositions.length,
+      pendingOrdersCount: engine.pendingOrders.length,
+      indicators,
+    }),
+    actions: {
+      play: () => {
+        if (!session) return { ok: false, error: 'Replay session is loading.' };
+        engine.play();
+        return { ok: true, summary: 'Started replay playback' };
+      },
+      pause: () => {
+        if (!session) return { ok: false, error: 'Replay session is loading.' };
+        engine.pause();
+        return { ok: true, summary: 'Paused replay playback' };
+      },
+      toggle_play: () => {
+        if (!session) return { ok: false, error: 'Replay session is loading.' };
+        engine.toggle();
+        return { ok: true, summary: engine.playing ? 'Paused replay' : 'Started replay' };
+      },
+      step: ({ steps = 1 } = {}) => {
+        if (!session) return { ok: false, error: 'Replay session is loading.' };
+        const n = Number(steps) || 1;
+        engine.step(n);
+        return { ok: true, summary: `Stepped replay by ${n} bar${Math.abs(n) === 1 ? '' : 's'}` };
+      },
+      set_speed: ({ speed } = {}) => {
+        if (!session) return { ok: false, error: 'Replay session is loading.' };
+        const s = Number(speed);
+        if (!Number.isFinite(s) || s <= 0) return { ok: false, error: 'Valid positive speed required.' };
+        engine.setSpeed(s);
+        return { ok: true, summary: `Set replay speed to ${s}x` };
+      },
+      jump_to_time: ({ utcSec } = {}) => {
+        if (!session) return { ok: false, error: 'Replay session is loading.' };
+        const t = Number(utcSec);
+        if (!Number.isFinite(t)) return { ok: false, error: 'utcSec timestamp required.' };
+        engine.jumpToTime(t);
+        return { ok: true, summary: 'Jumped replay cursor to requested timestamp' };
+      },
+      set_symbol: ({ symbol: next } = {}) => {
+        if (!session) return { ok: false, error: 'Replay session is loading.' };
+        const clean = String(next || '').trim().toUpperCase();
+        if (!session.instruments.includes(clean)) {
+          return { ok: false, error: `Instrument "${clean}" is not in this session (${session.instruments.join(', ')}).` };
+        }
+        setSymbol(clean);
+        return { ok: true, summary: `Switched replay instrument to ${clean}` };
+      },
+      set_view_interval: ({ interval: next } = {}) => {
+        setViewInterval(next || null);
+        return { ok: true, summary: `Set replay view timeframe to ${next || session?.interval}` };
+      },
+      toggle_indicator: ({ id } = {}) => {
+        if (!id) return { ok: false, error: 'Indicator id is required.' };
+        toggleIndicator(String(id));
+        return { ok: true, summary: `Toggled replay indicator ${id}` };
+      },
+      clear_indicators: () => {
+        clearIndicators();
+        return { ok: true, summary: 'Cleared replay indicators' };
+      },
+      toggle_fullscreen: () => {
+        toggleFs();
+        return { ok: true, summary: 'Toggled replay fullscreen' };
+      },
+      toggle_order_panel: ({ open } = {}) => {
+        const next = typeof open === 'boolean' ? open : !panelOpen;
+        setPanelOpen(next);
+        return { ok: true, summary: `${next ? 'Opened' : 'Closed'} replay order panel` };
+      },
+      place_order: async ({ side, entry, quantity = 1, stopLoss, takeProfit } = {}) => {
+        if (!session) return { ok: false, error: 'Replay session is loading.' };
+        const normSide = /^short|sell$/i.test(String(side || '')) ? 'Short' : 'Long';
+        const price = entry != null ? Number(entry) : engine.currentBar?.close;
+        if (!Number.isFinite(price)) return { ok: false, error: 'No current bar price available.' };
+        const qty = Number(quantity) || 1;
+        await engine.placeOrder({
+          side: normSide,
+          entry: price,
+          quantity: qty,
+          stopLoss: stopLoss != null ? Number(stopLoss) : null,
+          takeProfit: takeProfit != null ? Number(takeProfit) : null,
+        });
+        return { ok: true, summary: `Placed ${normSide} order (${qty} ${symbol} @ ${price})` };
+      },
+      close_all_positions: async () => {
+        if (!session) return { ok: false, error: 'Replay session is loading.' };
+        if (!engine.openPositions.length) return { ok: false, error: 'No open replay positions.' };
+        for (const pos of engine.openPositions) {
+          await engine.closeManual(pos);
+        }
+        return { ok: true, summary: `Closed ${engine.openPositions.length} open replay position(s)` };
+      },
+      cancel_pending_order: async ({ tradeId } = {}) => {
+        if (!session) return { ok: false, error: 'Replay session is loading.' };
+        const ord = tradeId
+          ? engine.pendingOrders.find((o) => o.id === tradeId)
+          : engine.pendingOrders[0];
+        if (!ord) return { ok: false, error: 'No matching pending order found.' };
+        await engine.cancelOrder(ord);
+        return { ok: true, summary: `Cancelled pending order ${ord.id}` };
+      },
+      conclude_session: async () => {
+        if (!session) return { ok: false, error: 'Replay session is loading.' };
+        await engine.conclude();
+        return { ok: true, summary: `Concluded backtest session "${session.name}"` };
+      },
+      reset_replay: async () => {
+        if (!session) return { ok: false, error: 'Replay session is loading.' };
+        await engine.reset(true);
+        return { ok: true, summary: `Reset replay session "${session.name}"` };
+      },
+    },
+  });
 
   /* ------------------------------ states ------------------------------ */
   if (sessionQ.isLoading || tradesQ.isLoading) {

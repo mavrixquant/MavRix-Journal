@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Infinity as LiveIcon, Mic, MicOff, Square, X } from 'lucide-react';
+import { Infinity as LiveIcon, Maximize2, Mic, MicOff, Minimize2, Square, X } from 'lucide-react';
 
-import { SPECTRUM_BANDS } from '../lib/voiceEngine';
+import MaveCoreVisualizer from './MaveCoreVisualizer';
+import { SPECTRUM_BANDS, parseCustomWakePhrases } from '../lib/voiceEngine';
 import './MaveJarvisHUD.css';
 
 /**
@@ -263,23 +264,29 @@ function MovieCaptions({ text, status, bus }) {
   );
 }
 
-export default function MaveJarvisHUD({
+function MaveJarvisFull({
   status = 'idle',
   bus,
   reducedMotion = false,
   userText = '',
   errorText = '',
   assistantText = '',
+  isStreaming = false,
   perf = null,
   accountName = '',
   pageLabel = '',
   providerLabel = '',
   liveMode = false,
   wakeEnabled = false,
+  customWakePhrase = '',
   hasKey = true,
+  pendingConfirm = null,
+  onConfirmDecision,
+  onOpenSetup,
   onToggleLive,
   onCoreTap,
   onStop,
+  onToggleCompact,
   onClose,
 }) {
   const wrapRef = useRef(null);
@@ -945,17 +952,29 @@ export default function MaveJarvisHUD({
 
   const listening = status === 'listening';
   const busy = status === 'thinking' || status === 'acting' || status === 'speaking';
+  const showCaptions =
+    hasReply &&
+    !pendingConfirm &&
+    !errorText &&
+    hasKey &&
+    !listening &&
+    (status !== 'thinking' || isStreaming);
+  const firstCustomWake = parseCustomWakePhrases(customWakePhrase)[0] || '';
   const hint = errorText
     ? errorText
     : !hasKey
-    ? 'Add an AI provider key in Setup to talk to Mave.'
-    : listening
-      ? 'Go ahead, I’m listening.'
-      : busy
-        ? 'Tap the core to interrupt.'
-        : wakeEnabled
-          ? 'Say “Hey Mave” or tap the core.'
-          : 'Tap the core to speak.';
+      ? 'Add an AI provider key in Setup to talk to Mave.'
+      : listening
+        ? 'Go ahead, I’m listening.'
+        : status === 'thinking'
+          ? 'Processing your request.'
+          : busy
+            ? 'Tap the core to interrupt.'
+            : wakeEnabled
+              ? firstCustomWake
+                ? `Say “Hey / Hello / Hi Mave”, “${firstCustomWake}”, or tap the core.`
+                : 'Say “Hey Mave”, “Hello Mave”, “Hi Mave” or tap the core.'
+              : 'Tap the core to speak.';
 
   const net = perf ? perf.netPerformance : 0;
   const money = (v) =>
@@ -972,6 +991,7 @@ export default function MaveJarvisHUD({
     <div
       ref={wrapRef}
       className={`mave-jarvis is-${status}`}
+      data-mave-ui="true"
       role="dialog"
       aria-modal="true"
       aria-label="Mave AI voice interface"
@@ -1006,6 +1026,17 @@ export default function MaveJarvisHUD({
             {hh}:{mm}
             <small>:{ss}</small>
           </span>
+          {onToggleCompact && (
+            <button
+              type="button"
+              className="mave-jarvis-close mave-jarvis-compact-btn"
+              onClick={onToggleCompact}
+              title="Compact mode (view page)"
+              aria-label="Switch Jarvis to compact mode"
+            >
+              <Minimize2 size={16} />
+            </button>
+          )}
           <button type="button" className="mave-jarvis-close" onClick={onClose} aria-label="Close voice interface (Esc)">
             <X size={17} />
           </button>
@@ -1075,10 +1106,41 @@ export default function MaveJarvisHUD({
             <span>YOU</span> {userText}
           </p>
         )}
-        {hasReply ? (
+        {pendingConfirm ? (
+          <div className="mave-jarvis-confirm" role="alertdialog" aria-label="Confirm action">
+            <p>{pendingConfirm.prompt}</p>
+            <div className="mave-jarvis-confirm-actions">
+              <button
+                type="button"
+                className="mave-jarvis-pill is-danger"
+                onClick={() => onConfirmDecision?.(true)}
+              >
+                Confirm
+              </button>
+              <button
+                type="button"
+                className="mave-jarvis-pill"
+                onClick={() => onConfirmDecision?.(false)}
+              >
+                Cancel
+              </button>
+            </div>
+          </div>
+        ) : showCaptions ? (
           <MovieCaptions text={assistantText} status={status} bus={bus} />
         ) : (
-          <p className="mave-jarvis-hint">{hint}</p>
+          <div className="mave-jarvis-hint-wrap">
+            <p className={`mave-jarvis-hint${errorText ? ' is-error' : ''}`}>{hint}</p>
+            {(errorText || !hasKey) && onOpenSetup && (
+              <button
+                type="button"
+                className="mave-jarvis-pill mave-jarvis-setup-btn"
+                onClick={onOpenSetup}
+              >
+                <span>Open Setup</span>
+              </button>
+            )}
+          </div>
         )}
       </section>
 
@@ -1117,4 +1179,210 @@ export default function MaveJarvisHUD({
       </footer>
     </div>
   );
+}
+
+function MaveJarvisCompact({
+  status = 'idle',
+  bus,
+  reducedMotion = false,
+  topOffset = 78,
+  userText = '',
+  errorText = '',
+  assistantText = '',
+  isStreaming = false,
+  accountName = '',
+  pageLabel = '',
+  liveMode = false,
+  wakeEnabled = false,
+  customWakePhrase = '',
+  hasKey = true,
+  pendingConfirm = null,
+  onConfirmDecision,
+  onOpenSetup,
+  onToggleLive,
+  onCoreTap,
+  onStop,
+  onToggleCompact,
+  onClose,
+}) {
+  useEffect(() => {
+    const onKey = (e) => {
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        onClose?.();
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [onClose]);
+
+  const hasReply = Boolean(cleanForCaption(assistantText));
+  const listening = status === 'listening';
+  const busy = status === 'thinking' || status === 'acting' || status === 'speaking';
+  const showCaptions =
+    hasReply &&
+    !pendingConfirm &&
+    !errorText &&
+    hasKey &&
+    !listening &&
+    (status !== 'thinking' || isStreaming);
+
+  const firstCustomWake = parseCustomWakePhrases(customWakePhrase)[0] || '';
+  const hint = errorText
+    ? errorText
+    : !hasKey
+      ? 'Add an AI provider key in Setup to talk to Mave.'
+      : listening
+        ? 'Listening… speak your command.'
+        : status === 'thinking'
+          ? 'Reasoning…'
+          : status === 'acting'
+            ? 'Operating workspace…'
+            : busy
+              ? 'Tap mic to interrupt.'
+              : wakeEnabled
+                ? firstCustomWake
+                  ? `Compact HUD · Say “${firstCustomWake}” / “Hi Mave” or tap mic.`
+                  : 'Compact HUD · Say “Hey / Hello / Hi Mave” or tap mic.'
+                : 'Compact HUD · Tap mic to speak.';
+
+  const contextMeta = [accountName, pageLabel || 'Workspace'].filter(Boolean).join(' · ');
+
+  return (
+    <section
+      className={`mave-jarvis-compact is-${status}`}
+      style={{ '--mave-top-offset': `${topOffset}px` }}
+      data-mave-ui="true"
+      role="region"
+      aria-label="Mave AI compact voice interface"
+    >
+      <header className="mave-jvc-head">
+        <div className="mave-jvc-brand">
+          <MaveCoreVisualizer
+            status={status}
+            bus={bus}
+            size={40}
+            reducedMotion={reducedMotion}
+          />
+          <div className="mave-jvc-titles">
+            <div className="mave-jvc-title-row">
+              <span className="mave-jvc-name">M·A·V·E</span>
+              <span className={`mave-jvc-state is-${status}`} aria-live="polite">
+                {STATUS_COPY[status] || STATUS_COPY.idle}
+              </span>
+            </div>
+            {contextMeta && <span className="mave-jvc-meta">{contextMeta}</span>}
+          </div>
+        </div>
+
+        <div className="mave-jvc-head-actions">
+          <button
+            type="button"
+            className="mave-jvc-icon-btn"
+            onClick={onToggleCompact}
+            title="Expand full Jarvis HUD"
+            aria-label="Expand full Jarvis HUD"
+          >
+            <Maximize2 size={15} />
+          </button>
+          <button
+            type="button"
+            className="mave-jvc-icon-btn"
+            onClick={onClose}
+            title="Close Jarvis (Esc)"
+            aria-label="Close voice interface"
+          >
+            <X size={16} />
+          </button>
+        </div>
+      </header>
+
+      <div className="mave-jvc-body" aria-live="polite">
+        {userText && (
+          <p className="mave-jvc-user">
+            <span>YOU</span> {userText}
+          </p>
+        )}
+
+        {pendingConfirm ? (
+          <div className="mave-jarvis-confirm mave-jvc-confirm" role="alertdialog" aria-label="Confirm action">
+            <p>{pendingConfirm.prompt}</p>
+            <div className="mave-jarvis-confirm-actions">
+              <button
+                type="button"
+                className="mave-jarvis-pill is-danger"
+                onClick={() => onConfirmDecision?.(true)}
+              >
+                Confirm
+              </button>
+              <button
+                type="button"
+                className="mave-jarvis-pill"
+                onClick={() => onConfirmDecision?.(false)}
+              >
+                Cancel
+              </button>
+            </div>
+          </div>
+        ) : showCaptions ? (
+          <div className="mave-jvc-captions">
+            <MovieCaptions text={assistantText} status={status} bus={bus} />
+          </div>
+        ) : (
+          <div className="mave-jvc-hint-wrap">
+            <p className={`mave-jvc-hint${errorText ? ' is-error' : ''}`}>{hint}</p>
+            {(errorText || !hasKey) && onOpenSetup && (
+              <button
+                type="button"
+                className="mave-jarvis-pill mave-jarvis-setup-btn"
+                onClick={onOpenSetup}
+              >
+                <span>Open Setup</span>
+              </button>
+            )}
+          </div>
+        )}
+      </div>
+
+      <footer className="mave-jvc-controls">
+        <button
+          type="button"
+          onClick={onToggleLive}
+          className={`mave-jvc-pill${liveMode ? ' is-on' : ''}`}
+          aria-pressed={liveMode}
+          title="Keep listening after every reply"
+        >
+          <LiveIcon size={14} />
+          <span>Live</span>
+        </button>
+
+        <button
+          type="button"
+          onClick={onCoreTap}
+          className={`mave-jvc-mic${listening ? ' is-listening' : ''}`}
+          aria-label={listening ? 'Stop listening' : 'Speak to Mave'}
+        >
+          {listening ? <MicOff size={18} /> : <Mic size={18} />}
+        </button>
+
+        <button
+          type="button"
+          onClick={onStop}
+          className="mave-jvc-pill"
+          disabled={!busy && !listening}
+          title="Stop everything"
+        >
+          <Square size={12} />
+          <span>Stop</span>
+        </button>
+      </footer>
+    </section>
+  );
+}
+
+export default function MaveJarvisHUD(props) {
+  if (props.compact) {
+    return <MaveJarvisCompact {...props} />;
+  }
+  return <MaveJarvisFull {...props} />;
 }

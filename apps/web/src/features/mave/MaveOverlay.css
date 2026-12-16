@@ -2,139 +2,12 @@
    Mave AI HUD Overlay — Institutional Jarvis Interface for MavRix Journal
    ============================================================================ */
 
-.mave-launcher {
-  position: fixed;
-  right: 22px;
-  bottom: 22px;
-  z-index: 65;
-  display: inline-flex;
-  align-items: center;
-  gap: 10px;
-  padding: 6px 15px 6px 7px;
-  border-radius: 14px;
-  border: 1px solid color-mix(in srgb, var(--accent, #E4B45A) 32%, rgba(255, 255, 255, 0.1));
-  background: linear-gradient(135deg, rgba(16, 19, 27, 0.95), rgba(9, 11, 16, 0.97));
-  backdrop-filter: blur(18px);
-  -webkit-backdrop-filter: blur(18px);
-  box-shadow:
-    0 18px 40px -12px rgba(0, 0, 0, 0.85),
-    0 0 0 1px rgba(255, 255, 255, 0.04),
-    inset 0 1px 0 rgba(255, 255, 255, 0.06);
-  color: #F2F4F8;
-  cursor: pointer;
-  transition: transform 0.18s cubic-bezier(0.16, 1, 0.3, 1), border-color 0.18s ease;
-}
-
-.mave-launcher:hover {
-  transform: translateY(-2px);
-  border-color: color-mix(in srgb, var(--accent, #E4B45A) 62%, rgba(255, 255, 255, 0.16));
-}
-
-.mave-launcher:focus-visible,
 .mave-panel button:focus-visible,
 .mave-panel input:focus-visible,
 .mave-panel select:focus-visible,
-.mave-panel textarea:focus-visible,
-.mave-orb-dock button:focus-visible {
+.mave-panel textarea:focus-visible {
   outline: 2px solid color-mix(in srgb, var(--accent, #E4B45A) 85%, #FFFFFF);
   outline-offset: 2px;
-}
-
-.mave-launcher-meta {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  line-height: 1.2;
-}
-
-.mave-launcher-title {
-  font-family: var(--font-display, 'Outfit', sans-serif);
-  font-size: 13px;
-  font-weight: 700;
-  letter-spacing: -0.01em;
-  color: #F2F4F8;
-  white-space: nowrap;
-}
-
-.mave-launcher-sub {
-  font-family: var(--font-mono, 'JetBrains Mono', monospace);
-  font-size: 10px;
-  color: #96A0B2;
-  letter-spacing: 0.01em;
-  white-space: nowrap;
-}
-
-@media (max-width: 1023px) {
-  .mave-launcher {
-    right: 14px;
-    bottom: 72px;
-  }
-}
-
-/* Compact Floating Orb Mode */
-.mave-orb-dock {
-  position: fixed;
-  right: 22px;
-  bottom: 22px;
-  z-index: 70;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 8px;
-  width: 210px;
-  padding: 16px 16px 14px;
-  border-radius: 18px;
-  border: 1px solid color-mix(in srgb, var(--accent, #E4B45A) 34%, rgba(255, 255, 255, 0.1));
-  background: linear-gradient(180deg, rgba(16, 19, 27, 0.95), rgba(8, 10, 14, 0.97));
-  backdrop-filter: blur(22px);
-  -webkit-backdrop-filter: blur(22px);
-  box-shadow: 0 24px 60px -16px rgba(0, 0, 0, 0.92);
-}
-
-@media (max-width: 1023px) {
-  .mave-orb-dock {
-    right: 12px;
-    bottom: 72px;
-  }
-}
-
-.mave-orb-status {
-  font-family: var(--font-mono, monospace);
-  font-size: 10.5px;
-  font-weight: 700;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
-  color: var(--accent, #E4B45A);
-  text-align: center;
-}
-
-.mave-orb-provider {
-  font-family: var(--font-mono, monospace);
-  font-size: 10px;
-  color: #8E97A8;
-  text-align: center;
-}
-
-.mave-orb-transcript {
-  width: 100%;
-  font-size: 11.5px;
-  color: #D7DCE6;
-  text-align: center;
-  line-height: 1.4;
-  max-height: 50px;
-  overflow: hidden;
-  display: -webkit-box;
-  -webkit-line-clamp: 3;
-  -webkit-box-orient: vertical;
-}
-
-.mave-orb-actions {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 6px;
-  width: 100%;
-  margin-top: 2px;
 }
 
 /* Theater backdrop */
@@ -168,11 +41,11 @@
 }
 
 .mave-panel.is-drawer {
-  top: 14px;
-  right: 14px;
-  bottom: 14px;
-  width: min(490px, calc(100vw - 28px));
-  border-radius: 18px;
+  top: var(--mave-top-offset, 78px);
+  right: 20px;
+  bottom: 16px;
+  width: min(490px, calc(100vw - 40px));
+  border-radius: 16px;
   animation: maveDrawerIn 0.2s cubic-bezier(0.16, 1, 0.3, 1);
 }
 
@@ -187,7 +60,16 @@
 }
 
 @media (max-width: 640px) {
-  .mave-panel.is-drawer,
+  .mave-panel.is-drawer {
+    top: var(--mave-top-offset, 78px);
+    left: 8px;
+    right: 8px;
+    bottom: 68px;
+    width: auto;
+    height: auto;
+    transform: none;
+    border-radius: 16px;
+  }
   .mave-panel.is-theater {
     top: 8px;
     left: 8px;
@@ -206,8 +88,8 @@
 }
 
 @keyframes maveDrawerIn {
-  from { opacity: 0; transform: translateX(16px); }
-  to { opacity: 1; transform: translateX(0); }
+  from { opacity: 0; transform: translateY(-8px) scale(0.99); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
 }
 
 @keyframes maveTheaterIn {
@@ -1374,8 +1256,58 @@
 
 :root[data-motion="reduced"] .mave-panel,
 :root[data-motion="reduced"] .mave-theater-backdrop,
-:root[data-motion="reduced"] .mave-launcher,
 :root[data-motion="reduced"] .mave-switch-thumb {
   animation: none !important;
   transition: none !important;
+}
+
+@keyframes maveElementFlash {
+  0% {
+    outline: 2px solid rgba(74, 214, 255, 0.95);
+    outline-offset: 2px;
+    box-shadow: 0 0 0 4px rgba(74, 214, 255, 0.25);
+  }
+  100% {
+    outline: 2px solid rgba(74, 214, 255, 0);
+    outline-offset: 5px;
+    box-shadow: 0 0 0 0 rgba(74, 214, 255, 0);
+  }
+}
+
+[data-mave-flash="1"] {
+  animation: maveElementFlash 0.2s ease-out forwards;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  [data-mave-flash="1"] {
+    animation: none;
+    outline: 2px solid rgba(74, 214, 255, 0.75);
+  }
+}
+
+:root[data-motion="reduced"] [data-mave-flash="1"] {
+  animation: none !important;
+}
+
+.mave-custom-wake-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.mave-custom-wake-head {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.mave-custom-wake-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.mave-custom-wake-row .mave-input {
+  flex: 1;
+  min-width: 0;
 }

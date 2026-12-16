@@ -59,6 +59,7 @@ export default function AppLayout() {
   const [notificationsOpen, setNotificationsOpen] = useState(false);
   const [quickToolMode, setQuickToolMode] = useState(null);
   const [alertsModal, setAlertsModal] = useState({ open: false, symbol: '', threshold: null });
+  const [maveOpen, setMaveOpen] = useState(false);
   const [bannerDismissed, setBannerDismissed] = useState(true);
 
   const bannerId = useMemo(() => {
@@ -223,6 +224,7 @@ export default function AppLayout() {
               onCooldownClick={() => setQuickToolMode('cooldown')}
               activeQuickTool={quickToolMode}
               alertsOpen={alertsModal.open}
+              maveOpen={maveOpen}
               onMaveClick={() => window.dispatchEvent(new CustomEvent('mavrix:toggle-mave'))}
               onLogout={handleLogout}
             />
@@ -318,7 +320,11 @@ export default function AppLayout() {
 
           <ChangelogModal />
 
-          <MaveOverlay onOpenModal={handleMaveOpenModal} />
+          <MaveOverlay
+            onOpenModal={handleMaveOpenModal}
+            hasActiveBanner={hasActiveBanner}
+            onOpenChange={setMaveOpen}
+          />
         </PageHeaderProvider>
       </SettingsModalProvider>
     </TooltipProvider>

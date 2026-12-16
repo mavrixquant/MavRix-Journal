@@ -7,6 +7,7 @@ import { useAuth } from '@/app/providers/AuthProvider';
 import { actions, useAppContext } from '@/app/providers/AppProvider';
 import { useDashboardAccount } from '@/app/providers/useDashboardAccount';
 import { usePageHeader } from '@/app/layout/PageHeaderProvider';
+import { useMavePageController } from '@/features/mave/lib/mavePageBridge';
 import { isProUser } from '@/features/plan/PlanGate';
 import { useEnrichedTrades } from '@/features/dashboard/hooks/useEnrichedTrades';
 import { useStats } from '@/features/dashboard/hooks/useStats';
@@ -154,6 +155,41 @@ export default function AnalysePage() {
     badge: account?.isPortfolio ? `Portfolio · ${account.type}` : account?.type,
     badgeVariant,
     subtitle: subText,
+  });
+
+  useMavePageController('analyse', {
+    label: 'Analyse',
+    getState: () => ({
+      tab,
+      currentR: state.currentR,
+      availableTabs: TABS.map((t) => t.value),
+      isBacktest: account?.type === 'Backtest',
+    }),
+    actions: {
+      set_tab: ({ tab: nextTab } = {}) => {
+        const match = TABS.find(
+          (t) =>
+            t.value.toLowerCase() === String(nextTab || '').toLowerCase() ||
+            t.label.toLowerCase() === String(nextTab || '').toLowerCase()
+        );
+        if (!match) {
+          return {
+            ok: false,
+            error: `Unknown tab "${nextTab}". Choose one of: ${TABS.map((t) => t.value).join(', ')}.`,
+          };
+        }
+        setTab(match.value);
+        return { ok: true, summary: `Switched Analyse view to ${match.label}` };
+      },
+      set_target_r: ({ targetR } = {}) => {
+        const num = Number(targetR);
+        if (![1, 2, 3, 4].includes(num)) {
+          return { ok: false, error: 'Target R must be 1, 2, 3, or 4.' };
+        }
+        dispatch({ type: actions.SET_CURRENT_R, payload: num });
+        return { ok: true, summary: `Set Analyse target to ${num}R` };
+      },
+    },
   });
 
   if (!user || isHydrating) return <PageSkeleton />;

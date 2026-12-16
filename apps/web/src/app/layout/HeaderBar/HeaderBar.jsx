@@ -70,6 +70,7 @@ export default function HeaderBar({
   onCooldownClick,
   activeQuickTool = null,
   alertsOpen = false,
+  maveOpen = false,
   onMaveClick,
   onLogout,
 }) {
@@ -227,7 +228,8 @@ export default function HeaderBar({
                 type="button"
                 onClick={onMaveClick || (() => window.dispatchEvent(new CustomEvent('mavrix:toggle-mave')))}
                 aria-label="Mave AI Copilot (Alt+M)"
-                className="hb-dock-btn is-sizer"
+                aria-pressed={maveOpen}
+                className={`hb-dock-btn is-sizer${maveOpen ? ' is-open' : ''}`}
               >
                 <Sparkles size={15} />
               </button>

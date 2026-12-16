@@ -6,6 +6,7 @@ import { useAuth } from '@/app/providers/AuthProvider';
 import { useChatConversations } from '@/shared/api/chat';
 import { useFriendRequests } from '@/shared/api/friends';
 import { usePageHeader } from '@/app/layout/PageHeaderProvider';
+import { useMavePageController } from '@/features/mave/lib/mavePageBridge';
 import { useSettingsModal } from '@/app/layout/Settings/SettingsModalContext';
 import { PageSkeleton } from '@/shared/ui/page-skeleton';
 
@@ -140,6 +141,55 @@ export default function ChatsPage() {
   usePageHeader({
     title: 'Chats',
     subtitle: 'Private DMs, channels, and friends',
+  });
+
+  useMavePageController('chats', {
+    label: 'Chats',
+    getState: () => ({
+      activeTab,
+      selectedId,
+      selectedTitle: selectedConversation?.title || selectedConversation?.otherUser?.name || null,
+      archivedMode,
+      conversationsCount: filteredConversations.length,
+      unreadCounts: counts,
+      friendRequestCount,
+    }),
+    actions: {
+      set_tab: ({ tab } = {}) => {
+        if (!['dms', 'groups', 'friends'].includes(tab)) {
+          return { ok: false, error: 'tab must be dms, groups, or friends.' };
+        }
+        setActiveTab(tab);
+        return { ok: true, summary: `Switched Chats tab to ${tab}` };
+      },
+      select_conversation: ({ id } = {}) => {
+        if (!id) return { ok: false, error: 'Conversation id is required.' };
+        handleOpenThread(id);
+        return { ok: true, summary: `Opened conversation ${id}` };
+      },
+      open_new_chat: () => {
+        setNewChatOpen(true);
+        return { ok: true, summary: 'Opened New Chat modal' };
+      },
+      open_create_group: () => {
+        setCreateGroupOpen(true);
+        return { ok: true, summary: 'Opened Create Group modal' };
+      },
+      open_add_friend: () => {
+        setActiveTab('friends');
+        setAddFriendOpen(true);
+        return { ok: true, summary: 'Opened Add Friend modal' };
+      },
+      open_friend_requests: () => {
+        setActiveTab('friends');
+        setFriendRequestsOpen(true);
+        return { ok: true, summary: 'Opened Friend Requests panel' };
+      },
+      toggle_archived: () => {
+        handleArchivedToggle();
+        return { ok: true, summary: 'Toggled archived conversations filter' };
+      },
+    },
   });
 
   if (isLoading) return <PageSkeleton />;

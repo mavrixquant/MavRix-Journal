@@ -4,6 +4,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
 import { ChevronLeft, ChevronRight, Save, Check, RefreshCw } from 'lucide-react';
 import { usePageHeader } from '@/app/layout/PageHeaderProvider';
+import { useMavePageController } from '@/features/mave/lib/mavePageBridge';
 import { useAuth } from '@/app/providers/AuthProvider';
 import { useSettings } from '@/app/layout/Settings/SettingsProvider';
 import { useAccounts } from '@/shared/api/accounts';
@@ -312,6 +313,60 @@ export default function NotebookPage() {
     () => (checklistQuery.data || []).filter((item) => !pendingChecklistIds.has(item.id)),
     [checklistQuery.data, pendingChecklistIds]
   );
+
+  useMavePageController('notebook', {
+    label: 'Daily Notebook',
+    getState: () => ({
+      selectedDate,
+      viewMode: viewParam,
+      scope,
+      dirty,
+      draft,
+    }),
+    actions: {
+      set_date: ({ date } = {}) => {
+        if (!ISO_DATE_RE.test(String(date || ''))) {
+          return { ok: false, error: 'date must be YYYY-MM-DD.' };
+        }
+        selectDate(date);
+        return { ok: true, summary: `Opened notebook for ${date}` };
+      },
+      shift_date: ({ days = 1 } = {}) => {
+        const next = shiftIsoDate(selectedDate, Number(days) || 1);
+        selectDate(next);
+        return { ok: true, summary: `Moved notebook to ${next}` };
+      },
+      set_view_mode: ({ mode } = {}) => {
+        if (!['daily', 'reviews'].includes(mode)) {
+          return { ok: false, error: 'mode must be daily or reviews.' };
+        }
+        setViewMode(mode);
+        return { ok: true, summary: `Switched notebook view to ${mode}` };
+      },
+      patch_draft: (patch = {}) => {
+        const allowed = {};
+        if (typeof patch.bias === 'string') allowed.bias = patch.bias;
+        if (Array.isArray(patch.watchlist)) allowed.watchlist = patch.watchlist;
+        if (Array.isArray(patch.keyLevels)) allowed.keyLevels = patch.keyLevels;
+        if (typeof patch.morningPlan === 'string') allowed.morningPlan = patch.morningPlan;
+        if (typeof patch.eodReview === 'string') allowed.eodReview = patch.eodReview;
+        if (typeof patch.lessons === 'string') allowed.lessons = patch.lessons;
+        if (patch.disciplineRating !== undefined) allowed.disciplineRating = patch.disciplineRating;
+        if (patch.checklistChecks && typeof patch.checklistChecks === 'object') {
+          allowed.checklistChecks = {
+            ...(draftRef.current.checklistChecks || {}),
+            ...patch.checklistChecks,
+          };
+        }
+        patchDraft(allowed);
+        return { ok: true, summary: `Updated notebook draft for ${selectedDate}` };
+      },
+      save: async () => {
+        await handleSave();
+        return { ok: true, summary: `Saved notebook entry for ${selectedDate}` };
+      },
+    },
+  });
 
   const handleDeleteChecklistRule = useCallback(
     (id) => {

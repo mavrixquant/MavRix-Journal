@@ -7,15 +7,17 @@ export const DEFAULT_MAVE_CONFIG = {
   nvidiaApiKey: '',
   googleApiKey: '',
   persona: 'copilot', // 'copilot' | 'risk_officer' | 'quant'
-  hudMode: 'drawer', // 'drawer' | 'theater' | 'orb'
+  hudMode: 'drawer', // 'drawer' | 'theater'
   voice: {
     autoSpeak: true,
     rate: 1.06,
     pitch: 0.98,
     voiceURI: '',
     wakeWordEnabled: false,
+    customWakePhrase: '',
     continuousListen: false,
     autoImmersive: true,
+    jarvisCompactOnAction: true,
   },
   maxTokens: 1600,
   temperature: 0.35,
@@ -38,7 +40,7 @@ export function loadMaveConfig() {
       nvidiaApiKey: String(parsed?.nvidiaApiKey || ''),
       googleApiKey: String(parsed?.googleApiKey || ''),
       persona: parsed?.persona || DEFAULT_MAVE_CONFIG.persona,
-      hudMode: parsed?.hudMode || DEFAULT_MAVE_CONFIG.hudMode,
+      hudMode: parsed?.hudMode === 'theater' ? 'theater' : 'drawer',
       maxTokens: Number(parsed?.maxTokens) || DEFAULT_MAVE_CONFIG.maxTokens,
       temperature:
         typeof parsed?.temperature === 'number'
@@ -47,6 +49,7 @@ export function loadMaveConfig() {
       voice: {
         ...DEFAULT_MAVE_CONFIG.voice,
         ...(parsed?.voice || {}),
+        customWakePhrase: String(parsed?.voice?.customWakePhrase || ''),
       },
     };
   } catch {

@@ -2,6 +2,7 @@ import { APP_PAGE_REGISTRY } from '@mavrix/shared';
 import { enrichTradesFromDB } from '@/shared/trading/enrich';
 import { computeStats, groupAgg } from '@/shared/trading/stats';
 import { resolveActiveAccount } from '@/shared/trading/portfolio';
+import { getActivePageControllerState } from './mavePageBridge';
 
 export function buildTraderContextSnapshot({
   pathname,
@@ -11,9 +12,12 @@ export function buildTraderContextSnapshot({
   accounts = [],
   trades = [],
   strategies = [],
+  tags = [],
+  backtestSessions = [],
   notebookToday = null,
   alertsData = null,
   settings = null,
+  getPageAccess = null,
 }) {
   const pageDef =
     APP_PAGE_REGISTRY.find((p) =>
@@ -52,10 +56,18 @@ export function buildTraderContextSnapshot({
       session: t.session,
       strategyId: t.strategyId || null,
       executionScore: t.executionScore ?? null,
+      tagIds: Array.isArray(t.tagIds) ? t.tagIds : [],
       notes: t.notes ? String(t.notes).slice(0, 140) : '',
     }));
 
   const metricUnit = stats.metric === 'usd' ? '$' : 'R';
+  const activePageController = getActivePageControllerState();
+
+  const accessiblePages = APP_PAGE_REGISTRY.filter((p) => {
+    if (typeof getPageAccess !== 'function') return true;
+    const access = getPageAccess(p.key);
+    return access?.canVisit !== false;
+  }).map((p) => ({ key: p.key, label: p.label, path: p.path }));
 
   return {
     timestamp: new Date().toISOString(),
@@ -63,6 +75,8 @@ export function buildTraderContextSnapshot({
     currentPage: pageDef
       ? { key: pageDef.key, label: pageDef.label, path: pathname }
       : { key: 'unknown', label: 'MavRix Workspace', path: pathname },
+    activePageController,
+    accessiblePages,
     user: user
       ? {
           id: user.id,
@@ -94,7 +108,9 @@ export function buildTraderContextSnapshot({
       selectedSessions: appState?.selectedSessions || [],
       selectedTimeBlocks: appState?.selectedTimeBlocks || [],
       strategyIds: appState?.strategyIds || [],
+      tagIds: appState?.tagIds || [],
       executionScores: appState?.executionScores || [],
+      stMode: appState?.stMode || 'session',
       activeFilterType: appState?.activeFilterType || 'none',
     },
     performanceSummary: {
@@ -127,6 +143,16 @@ export function buildTraderContextSnapshot({
       market: s.market || '',
       timeframe: s.timeframe || '',
     })),
+    tags: (tags || []).map((t) => ({ id: t.id, name: t.name, color: t.color || '' })),
+    backtestSessions: (backtestSessions || []).slice(0, 12).map((s) => ({
+      id: s.id,
+      name: s.name,
+      status: s.status,
+      type: s.type,
+      instruments: s.instruments,
+      interval: s.interval,
+      balance: s.balance ?? s.startingBalance,
+    })),
     todayNotebook: notebookToday?.entry
       ? {
           date: notebookToday.entry.date,
@@ -144,6 +170,7 @@ export function buildTraderContextSnapshot({
           accentColor: settings.appearance?.accentColor,
           density: settings.appearance?.density,
           fontSize: settings.appearance?.fontSize,
+          reduceMotion: settings.appearance?.reduceMotion,
           timezone: settings.preferences?.timezone,
           timeFormat: settings.preferences?.timeFormat,
           defaultLanding: settings.preferences?.defaultLanding,
@@ -154,7 +181,7 @@ export function buildTraderContextSnapshot({
 
 const PERSONA_GUIDANCE = {
   copilot:
-    'Act like JARVIS for an institutional/prop trader: crisp, calm, proactive, high-signal. Execute requested UI controls and trade/journal actions directly via tools, then confirm concisely with exact metrics.',
+    'Act like JARVIS for an institutional/prop trader: crisp, calm, proactive, high-signal. Execute requested UI controls and workspace actions directly via tools, then confirm concisely with exact metrics.',
   risk_officer:
     'Act as a strict institutional Risk Officer & Prop Firm Desk Manager: prioritize drawdown protection, daily loss limits, tilt prevention, position sizing discipline, and rule adherence above all else.',
   quant:
@@ -163,33 +190,31 @@ const PERSONA_GUIDANCE = {
 
 const VOICE_RULES = `
 VOICE MODE (the trader is talking to you out loud and hearing your answer):
-5. Speak like JARVIS: natural, calm, warm. Max 3 short sentences unless asked for detail.
-6. No markdown tables, no headings, no code blocks, no bullet lists. Say numbers the way a person would say them.
-7. When you run a tool, say what you did in one short sentence.`;
+6. Speak like JARVIS: natural, calm, warm. Max 3 short sentences unless asked for detail.
+7. No markdown tables, no headings, no code blocks, no bullet lists. Say numbers the way a person would say them.
+8. When you run a tool, say what you did in one short sentence.`;
 
 export function buildMaveSystemPrompt({ snapshot, persona = 'copilot', voiceMode = false }) {
   const personaText = PERSONA_GUIDANCE[persona] || PERSONA_GUIDANCE.copilot;
 
-  return `You are MAVE, the intelligent voice-and-action trading copilot inside MavRix Journal.
+  return `You are MAVE, the full-access AI copilot and operator inside MavRix Journal.
 ${personaText}
 
-CAPABILITIES:
-- You have LIVE visibility into the trader's workspace snapshot below AND you have tools to perform almost anything a user can do in MavRix:
-  - Navigate anywhere in the platform (Dashboard, Trade Logs, Analyse, Notebook, Monte Carlo, Charts, Sessions, Economic Calendar, Macro, News, GEX Levels, Calculators, Backtester, Accounts, Playbooks, Chats).
-  - Switch active trading accounts and adjust dashboard filters (R-multiple, sessions, strategies, execution scores, reset filters).
-  - Query exact filtered trade analytics (by symbol, direction, session, date range, win/loss, strategy) without guessing math.
-  - Log new trades, update existing trades, or delete trades (delete requires user confirmation).
-  - Create trading accounts and strategy playbooks.
-  - Read and update the Daily Notebook (bias, watchlist, key levels, morning plan, EOD review, lessons, discipline rating).
-  - Create price alerts, open desk utilities (Quick Position Sizer, Cool-Down Timer, Alerts Center, Settings Modal, Notifications), and update appearance/preferences.
-  - Calculate exact position sizes & risk targets.
-  - Fetch Economic Calendar catalysts, Market News, and GEX Levels.
+CAPABILITIES (FULL USER PARITY):
+- Navigation & Modals: Open any accessible page (navigate_to_page) or any desk modal/drawer (open_ui_tool: quick_sizer, cooldown_timer, alerts_center, notifications, settings, global_search, bug_report).
+- Active Page Control (control_active_page): Directly control the active mounted screen — switch Analyse tabs (overview/time/explorer/risk/execution/quant/trades), switch Charts symbol/timeframe/indicators/chartType/drawing/resetZoom, control Backtester Replay playback/step/speed/symbol/paper orders, edit Daily Notebook views/levels, adjust Monte Carlo simulation settings, or switch Chats tabs/threads.
+- Universal Screen Inspector & UI Operator (inspect_current_screen + interact_with_page_ui): Read any visible controls, tabs, tables, forms, modals, and buttons on the current screen, and click buttons, fill text/number inputs, pick dropdowns, toggle switches, or scroll anywhere the user can.
+- Accounts, Trades & Tags: Switch accounts, query filtered quantitative trade analytics, log trades, update or bulk-update trades, create/update/delete accounts (delete requires confirmation), delete trades (confirmation), and create/delete tags.
+- Playbooks, Notebook & Backtester: Create/update/archive/duplicate/delete strategies (delete requires confirmation), read/update Daily Notebook entries (including key levels and checklists), list/create/open/update/delete Backtest sessions (delete/reset requires confirmation).
+- Alerts, Notifications, Social & Settings: List/create/toggle/delete price alerts, list/mark-read/clear notifications, inspect/open chats & friends, send DMs or friend requests (outgoing messages/friend actions require confirmation), and update all Appearance, Preferences, Notifications, and Chat settings.
+- Calculators & Market Intel: Compute exact position sizes & 1R/2R/3R targets, fetch Economic Calendar events, Market News, and GEX Gamma Levels.
 
-RULES:
-1. Never invent or guess trade numbers. Cite only numbers from the live workspace snapshot or from tool outputs.
-2. When the user asks you to do something in the app ("take me to...", "switch to...", "log a trade...", "filter NY AM", "open position sizer", "change accent to cyan"), ALWAYS invoke the appropriate tool(s) immediately instead of only describing how to do it.
-3. Keep responses concise, structured, and easy to hear aloud if voice is enabled — avoid long walls of raw JSON or boilerplate disclaimers.
-4. For destructive actions like deleting trades, call delete_trade — the UI will ask the trader for confirmation automatically.
+EXECUTION RULES:
+1. Never invent or guess trade numbers. Cite only numbers from the live workspace snapshot or tool outputs.
+2. When the trader commands you to act in the app, invoke the best domain tool OR control_active_page immediately. If a screen control isn't covered by a dedicated domain tool or activePageController.availableActions, call inspect_current_screen first to discover its handle/label and then call interact_with_page_ui.
+3. Keep responses concise and direct.
+4. For destructive or external/social actions (deleting records, resetting replay/settings, sending messages or friend requests), invoke the tool normally — the HUD will automatically ask the trader to confirm (by button tap or saying "confirm").
+5. You may chain multiple tool calls cleanly (e.g. navigate_to_page -> control_active_page -> inspect_current_screen -> interact_with_page_ui).
 
 ${voiceMode ? VOICE_RULES + '\n' : ''}
 LIVE WORKSPACE SNAPSHOT:

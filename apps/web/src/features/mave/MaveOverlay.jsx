@@ -7,12 +7,10 @@ import {
   ArrowRight,
   CheckCircle2,
   KeyRound,
-  Maximize2,
   Mic,
   MicOff,
   Minimize2,
   PanelRight,
-  Radio,
   RotateCcw,
   Send,
   Settings2,
@@ -27,11 +25,14 @@ import {
 import { useAuth } from '@/app/providers/AuthProvider';
 import { useAppContext } from '@/app/providers/AppProvider';
 import { useDashboardAccount } from '@/app/providers/useDashboardAccount';
+import { usePageAccess } from '@/app/providers/usePageAccess';
 import { useSettings } from '@/app/layout/Settings/SettingsProvider';
 import { useHotkey } from '@/shared/hooks/useHotkey';
 import { useAccounts } from '@/shared/api/accounts';
 import { useTrades } from '@/shared/api/trades';
 import { useStrategies } from '@/shared/api/strategies';
+import { useTags } from '@/shared/api/tags';
+import { useBacktestSessions } from '@/shared/api/backtestSessions';
 import { useNotebookEntry } from '@/shared/api/notebook';
 import { useAlertsAndWebhooks } from '@/shared/api/proFeatures';
 
@@ -52,15 +53,17 @@ import {
   getProviderMeta,
   streamProviderChat,
 } from './lib/aiProviders';
+import { subscribeMavePageBridge } from './lib/mavePageBridge';
 import {
   buildMaveSystemPrompt,
   buildTraderContextSnapshot,
 } from './lib/traderContext';
 import {
-  DESTRUCTIVE_TOOLS,
   MAVE_TOOLS,
+  VISUAL_PAGE_TOOLS,
   describeConfirmation,
   executeMaveTool,
+  requiresConfirmation,
 } from './lib/maveTools';
 import {
   createAudioBus,
@@ -71,6 +74,8 @@ import {
   isSpeechRecognitionSupported,
   isSpeechSynthesisSupported,
   listEnglishVoices,
+  parseCustomWakePhrases,
+  parseVoiceConfirmation,
   resetAudioBus,
   startSpeechSession,
   stopSpeaking,
@@ -173,18 +178,21 @@ function formatMetricMoney(val, unit) {
   return `${n >= 0 ? '+' : '-'}$${abs}`;
 }
 
-export default function MaveOverlay({ onOpenModal }) {
+export default function MaveOverlay({ onOpenModal, hasActiveBanner = false, onOpenChange }) {
   const navigate = useNavigate();
   const location = useLocation();
   const queryClient = useQueryClient();
   const { user } = useAuth();
   const { state: appState, dispatch } = useAppContext();
   const { accountId, setAccountId } = useDashboardAccount();
-  const { settings, update: updateSettings, isReducedMotion } = useSettings();
+  const { getPageAccess } = usePageAccess();
+  const { settings, update: updateSettings, reset: resetSettings, isReducedMotion } = useSettings();
 
   const { data: accounts = [] } = useAccounts();
   const { data: trades = [] } = useTrades(accountId);
   const { data: strategies = [] } = useStrategies();
+  const { data: tags = [] } = useTags();
+  const { data: backtestSessions = [] } = useBacktestSessions();
   const todayIso = useMemo(() => new Date().toISOString().slice(0, 10), []);
   const { data: notebookToday } = useNotebookEntry(todayIso, 'live_demo');
   const { data: alertsData } = useAlertsAndWebhooks({ enabled: Boolean(user) });
@@ -197,6 +205,8 @@ export default function MaveOverlay({ onOpenModal }) {
   const [phase, setPhaseState] = useState('idle'); // idle | listening | thinking | acting | error
   const [isSpeaking, setIsSpeaking] = useState(false);
   const [immersive, setImmersive] = useState(false);
+  const [jarvisCompact, setJarvisCompact] = useState(false);
+  const [bridgeRevision, setBridgeRevision] = useState(0);
   const [liveMode, setLiveMode] = useState(false);
   const [streamingText, setStreamingText] = useState('');
   const [liveTranscript, setLiveTranscript] = useState('');
@@ -205,6 +215,7 @@ export default function MaveOverlay({ onOpenModal }) {
   const [errorBanner, setErrorBanner] = useState('');
   const [lastPrompt, setLastPrompt] = useState('');
   const [activeRouteModel, setActiveRouteModel] = useState('');
+  const [dockTop, setDockTop] = useState(() => (hasActiveBanner ? 117 : 78));
 
   const activeProvider = config.activeProvider || 'openrouter';
   const providerMeta = useMemo(() => getProviderMeta(activeProvider), [activeProvider]);
@@ -273,6 +284,9 @@ export default function MaveOverlay({ onOpenModal }) {
   useEffect(() => {
     immersiveRef.current = immersive;
   }, [immersive]);
+  useEffect(() => {
+    return subscribeMavePageBridge(() => setBridgeRevision((n) => n + 1));
+  }, []);
 
   useEffect(() => {
     saveMaveHistory(messages);
@@ -282,6 +296,51 @@ export default function MaveOverlay({ onOpenModal }) {
     if (!bodyScrollRef.current) return;
     bodyScrollRef.current.scrollTop = bodyScrollRef.current.scrollHeight;
   }, [messages, streamingText, pendingConfirm, activeTab, isOpen]);
+
+  useEffect(() => {
+    onOpenChange?.(isOpen);
+  }, [isOpen, onOpenChange]);
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return undefined;
+    let raf = 0;
+    const syncTopOffset = () => {
+      const hb = document.querySelector('.hb-root');
+      const fallbackBottom = hasActiveBanner ? 107 : 68;
+      const bottom = hb ? hb.getBoundingClientRect().bottom : fallbackBottom;
+      const next = Math.max(12, Math.round(bottom + 10));
+      setDockTop((prev) => (prev === next ? prev : next));
+    };
+    const scheduleSync = () => {
+      cancelAnimationFrame(raf);
+      raf = requestAnimationFrame(syncTopOffset);
+    };
+
+    syncTopOffset();
+    window.addEventListener('scroll', scheduleSync, { passive: true });
+    window.addEventListener('resize', scheduleSync, { passive: true });
+    const hbEl = document.querySelector('.hb-root');
+    const ro = hbEl && typeof ResizeObserver !== 'undefined' ? new ResizeObserver(scheduleSync) : null;
+    if (ro && hbEl) ro.observe(hbEl);
+
+    return () => {
+      cancelAnimationFrame(raf);
+      window.removeEventListener('scroll', scheduleSync);
+      window.removeEventListener('resize', scheduleSync);
+      ro?.disconnect();
+    };
+  }, [hasActiveBanner]);
+
+  useEffect(() => {
+    if (!isOpen || immersive) return undefined;
+    const onKeyDown = (e) => {
+      if (e.key === 'Escape') {
+        setIsOpen(false);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [isOpen, immersive]);
 
   useHotkey('mod+j', () => setIsOpen((v) => !v));
   useHotkey('alt+m', () => setIsOpen((v) => !v));
@@ -293,7 +352,9 @@ export default function MaveOverlay({ onOpenModal }) {
       setIsOpen(true);
       if (e?.detail?.tab) setActiveTab(e.detail.tab);
       if (e?.detail?.mode === 'jarvis') setImmersive(true);
-      else if (e?.detail?.mode) updateConfig({ hudMode: e.detail.mode });
+      else if (e?.detail?.mode === 'theater' || e?.detail?.mode === 'drawer') {
+        updateConfig({ hudMode: e.detail.mode });
+      }
     };
     window.addEventListener('mavrix:toggle-mave', onToggle);
     window.addEventListener('mavrix:open-mave', onOpen);
@@ -303,33 +364,40 @@ export default function MaveOverlay({ onOpenModal }) {
     };
   }, [updateConfig]);
 
-  const snapshot = useMemo(
-    () =>
-      buildTraderContextSnapshot({
-        pathname: location.pathname,
-        user,
-        appState,
-        activeAccountId: accountId,
-        accounts,
-        trades,
-        strategies,
-        notebookToday,
-        alertsData,
-        settings,
-      }),
-    [
-      location.pathname,
+  const snapshot = useMemo(() => {
+    // Include bridgeRevision so snapshot updates live whenever page controllers mount/update
+    void bridgeRevision;
+    return buildTraderContextSnapshot({
+      pathname: location.pathname,
       user,
       appState,
-      accountId,
+      activeAccountId: accountId,
       accounts,
       trades,
       strategies,
+      tags,
+      backtestSessions,
       notebookToday,
       alertsData,
       settings,
-    ]
-  );
+      getPageAccess,
+    });
+  }, [
+    bridgeRevision,
+    location.pathname,
+    user,
+    appState,
+    accountId,
+    accounts,
+    trades,
+    strategies,
+    tags,
+    backtestSessions,
+    notebookToday,
+    alertsData,
+    settings,
+    getPageAccess,
+  ]);
 
   // ==========================================================================
   // Conversation controller
@@ -375,6 +443,15 @@ export default function MaveOverlay({ onOpenModal }) {
 
   const abortRequest = useCallback(() => {
     requestIdRef.current += 1; // detaches in-flight request callbacks
+    if (confirmResolverRef.current) {
+      try {
+        confirmResolverRef.current(false);
+      } catch {
+        // ignore
+      }
+      confirmResolverRef.current = null;
+      setPendingConfirm(null);
+    }
     if (abortRef.current) {
       try {
         abortRef.current.abort();
@@ -427,12 +504,12 @@ export default function MaveOverlay({ onOpenModal }) {
     });
   }, []);
 
-  const resolveConfirmation = (approved) => {
+  const resolveConfirmation = useCallback((approved) => {
     const fn = confirmResolverRef.current;
     confirmResolverRef.current = null;
     setPendingConfirm(null);
     fn?.(approved);
-  };
+  }, []);
 
   // Zero-key local desk briefing so the voice can be previewed immediately
   const runLocalDeskBriefing = useCallback(() => {
@@ -637,7 +714,7 @@ export default function MaveOverlay({ onOpenModal }) {
             if (argError) {
               toolOutput = { ok: false, error: argError };
               executedActions.push({ ok: false, label: `${String(fnName).replace(/_/g, ' ')} (bad arguments)` });
-            } else if (DESTRUCTIVE_TOOLS.has(fnName)) {
+            } else if (requiresConfirmation(fnName, parsedArgs)) {
               const ok = await requestConfirmation(fnName, parsedArgs);
               if (!alive()) return;
               if (!ok) {
@@ -647,6 +724,13 @@ export default function MaveOverlay({ onOpenModal }) {
             }
 
             if (!toolOutput) {
+              if (
+                VISUAL_PAGE_TOOLS.has(fnName) &&
+                immersiveRef.current &&
+                configRef.current.voice?.jarvisCompactOnAction !== false
+              ) {
+                setJarvisCompact(true);
+              }
               try {
                 toolOutput = await executeMaveTool(fnName, parsedArgs, {
                   navigate,
@@ -657,8 +741,12 @@ export default function MaveOverlay({ onOpenModal }) {
                   setActiveAccountId: setAccountId,
                   trades,
                   strategies,
+                  tags,
+                  backtestSessions,
                   appState,
                   updateSettings,
+                  resetSettings,
+                  getPageAccess,
                   openModal: onOpenModal,
                 });
                 executedActions.push({
@@ -739,8 +827,12 @@ export default function MaveOverlay({ onOpenModal }) {
       setAccountId,
       trades,
       strategies,
+      tags,
+      backtestSessions,
       appState,
       updateSettings,
+      resetSettings,
+      getPageAccess,
       onOpenModal,
       requestConfirmation,
     ]
@@ -753,6 +845,19 @@ export default function MaveOverlay({ onOpenModal }) {
   /** Handle a finished voice utterance. */
   const handleVoiceCommand = useCallback(
     (text) => {
+      if (confirmResolverRef.current) {
+        const decision = parseVoiceConfirmation(text);
+        if (decision !== null) {
+          resolveConfirmation(decision);
+          speakResponse(decision ? 'Confirmed.' : 'Cancelled.', true);
+          return;
+        }
+        if (isDismissPhrase(text)) {
+          resolveConfirmation(false);
+          speakResponse('Cancelled.', true);
+          return;
+        }
+      }
       if ((liveModeRef.current || immersiveRef.current) && isDismissPhrase(text)) {
         setLive(false);
         setPhase('idle');
@@ -762,7 +867,7 @@ export default function MaveOverlay({ onOpenModal }) {
       }
       sendMessageRef.current?.(text, { viaVoice: true });
     },
-    [setLive, setPhase, speakResponse]
+    [resolveConfirmation, setLive, setPhase, speakResponse]
   );
 
   const startListening = useCallback(async () => {
@@ -774,7 +879,9 @@ export default function MaveOverlay({ onOpenModal }) {
       return;
     }
 
-    abortRequest();
+    if (!confirmResolverRef.current) {
+      abortRequest();
+    }
     cancelSpeech();
     setErrorBanner('');
     setLiveTranscript('');
@@ -868,6 +975,7 @@ export default function MaveOverlay({ onOpenModal }) {
 
   const closeImmersive = useCallback(() => {
     setImmersive(false);
+    setJarvisCompact(false);
     setLive(false);
     if (phaseRef.current === 'listening') {
       stopListeningInternal();
@@ -884,7 +992,10 @@ export default function MaveOverlay({ onOpenModal }) {
     const stop = startSpeechSession({
       continuous: true,
       onFinal: (transcript) => {
-        const { matched, command } = extractWakeCommand(transcript);
+        const { matched, command } = extractWakeCommand(
+          transcript,
+          configRef.current.voice?.customWakePhrase
+        );
         if (!matched) return;
         if (configRef.current.voice?.autoImmersive !== false) setImmersive(true);
         if (command) sendMessageRef.current?.(command, { viaVoice: true });
@@ -956,11 +1067,15 @@ export default function MaveOverlay({ onOpenModal }) {
 
   const hud = immersive ? (
     <MaveJarvisHUD
+      compact={jarvisCompact}
+      topOffset={dockTop}
+      onToggleCompact={() => setJarvisCompact((v) => !v)}
       status={status}
       bus={bus}
       reducedMotion={isReducedMotion}
       userText={liveTranscript || lastUserText}
       assistantText={streamingText || lastAssistantText}
+      isStreaming={Boolean(streamingText)}
       errorText={status === 'error' ? errorBanner : ''}
       perf={snapshot.performanceSummary}
       accountName={snapshot.activeAccount?.name || ''}
@@ -968,7 +1083,17 @@ export default function MaveOverlay({ onOpenModal }) {
       providerLabel={activeRouteModel ? `${providerMeta.shortName} · ${activeRouteModel}` : providerMeta.shortName}
       liveMode={liveMode}
       wakeEnabled={Boolean(config.voice?.wakeWordEnabled)}
+      customWakePhrase={config.voice?.customWakePhrase || ''}
       hasKey={Boolean(activeApiKey)}
+      pendingConfirm={pendingConfirm}
+      onConfirmDecision={resolveConfirmation}
+      onOpenSetup={() => {
+        setImmersive(false);
+        setJarvisCompact(false);
+        setLive(false);
+        setIsOpen(true);
+        setActiveTab('setup');
+      }}
       onToggleLive={toggleLive}
       onCoreTap={handleCoreTap}
       onStop={stopAllAudioAndRequests}
@@ -979,93 +1104,10 @@ export default function MaveOverlay({ onOpenModal }) {
   const perf = snapshot.performanceSummary;
   const activeAcc = snapshot.activeAccount;
 
-  if (!isOpen) {
-    return (
-      <>
-      {hud}
-      <button
-        type="button"
-        onClick={() => setIsOpen(true)}
-        className="mave-launcher"
-        aria-label="Open Mave AI Copilot (Alt+M)"
-        title="Open Mave AI (Alt+M or Ctrl+J)"
-      >
-        <MaveCoreVisualizer
-          status={status}
-          bus={bus}
-          size={36}
-          reducedMotion={isReducedMotion}
-        />
-        <span className="mave-launcher-meta">
-          <span className="mave-launcher-title">Mave AI</span>
-          <span className="mave-launcher-sub">
-            {activeApiKey ? `${providerMeta.shortName} · ${statusLabel}` : 'Setup AI Key'}
-          </span>
-        </span>
-      </button>
-      </>
-    );
-  }
+  const topStyle = { '--mave-top-offset': `${dockTop}px` };
 
-  if (config.hudMode === 'orb') {
-    return (
-      <>
-      {hud}
-      <aside className="mave-orb-dock" aria-label="Mave AI Voice Orb">
-        <MaveCoreVisualizer
-          status={status}
-          bus={bus}
-          size={92}
-          reducedMotion={isReducedMotion}
-        />
-        <span className="mave-orb-status">{statusLabel}</span>
-        <span className="mave-orb-provider">{providerMeta.shortName} · Auto</span>
-        {(liveTranscript || streamingText) && (
-          <div className="mave-orb-transcript">{liveTranscript || streamingText}</div>
-        )}
-        <div className="mave-orb-actions">
-          <button
-            type="button"
-            onClick={toggleListening}
-            className={`mave-mic-btn${status === 'listening' ? ' is-listening' : ''}`}
-            aria-label={status === 'listening' ? 'Stop listening' : 'Listen'}
-            title="Push to Talk"
-          >
-            {status === 'listening' ? <MicOff size={15} /> : <Mic size={15} />}
-          </button>
-          {status === 'speaking' && (
-            <button
-              type="button"
-              onClick={stopAllAudioAndRequests}
-              className="mave-icon-btn is-active"
-              aria-label="Stop speaking"
-              title="Stop Voice"
-            >
-              <Square size={13} />
-            </button>
-          )}
-          <button
-            type="button"
-            onClick={() => updateConfig({ hudMode: 'drawer' })}
-            className="mave-icon-btn"
-            aria-label="Expand to drawer"
-            title="Drawer View"
-          >
-            <Maximize2 size={14} />
-          </button>
-          <button
-            type="button"
-            onClick={() => setIsOpen(false)}
-            className="mave-icon-btn"
-            aria-label="Minimize Mave"
-            title="Minimize"
-          >
-            <X size={14} />
-          </button>
-        </div>
-      </aside>
-      </>
-    );
+  if (!isOpen) {
+    return hud;
   }
 
   const isTheater = config.hudMode === 'theater';
@@ -1076,6 +1118,7 @@ export default function MaveOverlay({ onOpenModal }) {
       {isTheater && (
         <div
           className="mave-theater-backdrop"
+          data-mave-ui="true"
           onClick={() => updateConfig({ hudMode: 'drawer' })}
           aria-hidden="true"
         />
@@ -1083,6 +1126,8 @@ export default function MaveOverlay({ onOpenModal }) {
 
       <aside
         className={`mave-panel ${isTheater ? 'is-theater' : 'is-drawer'}`}
+        style={!isTheater ? topStyle : undefined}
+        data-mave-ui="true"
         role="dialog"
         aria-label="Mave AI Trading Copilot"
       >
@@ -1130,16 +1175,6 @@ export default function MaveOverlay({ onOpenModal }) {
               aria-label="Open Jarvis voice view"
             >
               <Activity size={15} />
-            </button>
-
-            <button
-              type="button"
-              onClick={() => updateConfig({ hudMode: 'orb' })}
-              className="mave-icon-btn"
-              title="Compact Orb Mode"
-              aria-label="Compact Orb Mode"
-            >
-              <Radio size={15} />
             </button>
 
             <button
@@ -1535,7 +1570,9 @@ export default function MaveOverlay({ onOpenModal }) {
                 </select>
                 <span className="mave-foot-meta">
                   Auto · Alt+M
-                  {config.voice?.wakeWordEnabled ? ' · Hey Mave' : ''}
+                  {config.voice?.wakeWordEnabled
+                    ? ` · ${parseCustomWakePhrases(config.voice?.customWakePhrase)[0] || 'Hey / Hello / Hi Mave'}`
+                    : ''}
                 </span>
               </div>
 
