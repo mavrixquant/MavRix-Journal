@@ -1,10 +1,11 @@
 import { useMemo, useState, useEffect, useRef } from 'react';
-import { useSearchParams } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import { Plus, FlaskConical } from 'lucide-react';
 import { toast } from 'sonner';
 
 import { usePageHeader } from '@/app/layout/PageHeaderProvider';
 import { useBacktestSessions, useDeleteBacktestSession } from '@/shared/api/backtestSessions';
+import { useMavePageController } from '@/features/mave/lib/mavePageBridge';
 import Portal from '@/shared/components/Portal';
 import { getSelectablePropFirms } from './selectablePropFirms';
 
@@ -38,6 +39,7 @@ function findTemplate(planId, size) {
  */
 export default function SessionListPage({ planTemplate: initialPlanTemplate }) {
   usePageHeader({ title: 'Backtester' });
+  const navigate = useNavigate();
   const { data: sessions = [], isLoading, isError, refetch } = useBacktestSessions();
   const deleteM = useDeleteBacktestSession();
   const [filter, setFilter] = useState('all');
@@ -83,6 +85,44 @@ export default function SessionListPage({ planTemplate: initialPlanTemplate }) {
       toast.error(e?.message || 'Could not delete the session.');
     }
   };
+
+  useMavePageController('backtest_sessions', {
+    label: 'Backtest Sessions',
+    getState: () => ({
+      filter,
+      sessionsCount: sessions.length,
+      visibleCount: shown.length,
+      sessions: sessions.slice(0, 10).map((s) => ({ id: s.id, name: s.name, status: s.status, instruments: s.instruments })),
+    }),
+    actions: {
+      set_filter: ({ filter: nextFilter } = {}) => {
+        const clean = String(nextFilter || '').trim().toLowerCase();
+        const match = FILTERS.find((f) => f.id === clean);
+        if (!match) {
+          return { ok: false, error: `Invalid filter "${nextFilter}". Choose all, active, completed, or archived.` };
+        }
+        setFilter(match.id);
+        return { ok: true, summary: `Filtered backtest sessions to ${match.label}` };
+      },
+      open_create_session: () => {
+        setCreating(true);
+        return { ok: true, summary: 'Opened New Backtest Session dialog' };
+      },
+      open_session: ({ session, mode = 'replay' } = {}) => {
+        const q = String(session || '').trim().toLowerCase();
+        const hit = q
+          ? sessions.find((s) => s.id.toLowerCase() === q || s.name.toLowerCase() === q || s.name.toLowerCase().includes(q))
+          : sessions.find((s) => s.status === 'active') || sessions[0];
+        if (!hit) {
+          return { ok: false, error: q ? `No backtest session matching "${session}".` : 'No backtest sessions found.' };
+        }
+        const targetMode = String(mode || 'replay').toLowerCase();
+        const path = targetMode === 'dashboard' ? `/backtester/${hit.id}` : `/backtester/${hit.id}/replay`;
+        navigate(path);
+        return { ok: true, summary: `Opened ${targetMode === 'dashboard' ? 'dashboard' : 'replay'} for "${hit.name}"` };
+      },
+    },
+  });
 
   return (
     <>

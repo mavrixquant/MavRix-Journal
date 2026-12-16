@@ -4,6 +4,7 @@ import { LayoutGrid, Search, SearchX, Star } from 'lucide-react';
 
 import { usePageHeader } from '@/app/layout/PageHeaderProvider';
 import EmptyState from '@/shared/components/EmptyState';
+import { useMavePageController } from '@/features/mave/lib/mavePageBridge';
 import CalcStyles from './components/CalcStyles';
 import CalculatorCard from './components/CalculatorCard';
 import {
@@ -61,6 +62,47 @@ export default function CalculatorsHubPage() {
       navigate(calculatorPath(matches[0]));
     }
   };
+
+  useMavePageController('calculators', {
+    label: 'Calculators Hub',
+    getState: () => ({
+      activeCategory: active,
+      query,
+      matchesCount: matches.length,
+      availableCategories: ['all', 'pinned', ...CATEGORIES.map((c) => c.id)],
+    }),
+    actions: {
+      set_category: ({ category } = {}) => {
+        const clean = String(category || '').trim().toLowerCase();
+        if (clean === 'all' || clean === 'pinned') {
+          setActive(clean);
+          return { ok: true, summary: `Filtered calculators to ${clean}` };
+        }
+        const cat = CATEGORIES.find((c) => c.id.toLowerCase() === clean || c.label.toLowerCase().includes(clean));
+        if (!cat) {
+          return { ok: false, error: `Unknown category "${category}". Valid: all, pinned, ${CATEGORIES.map((c) => c.id).join(', ')}.` };
+        }
+        setActive(cat.id);
+        return { ok: true, summary: `Filtered calculators to ${cat.label}` };
+      },
+      set_search: ({ query: q = '' } = {}) => {
+        const val = String(q || '');
+        setQuery(val);
+        return { ok: true, summary: val.trim() ? `Filtered calculators by "${val.trim()}"` : 'Cleared calculator search' };
+      },
+      open_calculator: ({ calculator } = {}) => {
+        const q = String(calculator || '').trim();
+        if (!q) return { ok: false, error: 'calculator name or id is required.' };
+        const byId = findCalculator(q.toLowerCase());
+        const hit = byId || searchCalculators(q)[0];
+        if (!hit) {
+          return { ok: false, error: `No calculator matching "${q}".` };
+        }
+        navigate(calculatorPath(hit));
+        return { ok: true, summary: `Opened ${hit.title} calculator` };
+      },
+    },
+  });
 
   return (
     <>

@@ -1,4 +1,15 @@
-import { APP_PAGE_REGISTRY } from '@mavrix/shared';
+import {
+  ALERT_CONDITION_TYPES,
+  BACKTEST_INTERVAL_MAX_DAYS,
+  CUSTOM_TAG_CATEGORY_IDS,
+  CUSTOM_TAG_COLORS,
+  CUSTOM_TAG_TONES,
+  CURRENCIES,
+  NOTEBOOK_BIASES,
+  STRATEGY_COLORS,
+  STRATEGY_SESSIONS,
+  normalizeBehaviorTags,
+} from '@mavrix/shared';
 import { actions } from '@/app/providers/AppProvider';
 import {
   accountsKeys,
@@ -30,6 +41,7 @@ import {
   backtestKeys,
   createBacktestSession,
   deleteBacktestSession,
+  getBacktestAvailability,
   getBacktestSessions,
   updateBacktestSession,
 } from '@/shared/api/backtestSessions';
@@ -68,12 +80,13 @@ import { resolveActiveAccount } from '@/shared/trading/portfolio';
 import {
   executePageAction,
   inspectCurrentScreen,
+  markMaveNavigation,
   performUiAction,
 } from './mavePageBridge';
+import { resolveDestination } from './maveCommandRouter';
 
 export const DESTRUCTIVE_TOOLS = new Set(['delete_trade']);
 
-// Tools that visibly change the active screen so Jarvis HUD should auto-compact when run
 export const VISUAL_PAGE_TOOLS = new Set([
   'navigate_to_page',
   'open_ui_tool',
@@ -108,7 +121,7 @@ export function requiresConfirmation(name, args = {}) {
 
 export function describeConfirmation(name, args = {}) {
   if (name === 'delete_trade') {
-    return `Delete trade ${args.tradeId || ''}${args.reason ? ` (${args.reason})` : ''}? This permanently removes the trade record.`;
+    return `Delete trade "${args.tradeId || args.tradeIdOrQuery || 'selected'}"${args.reason ? ` (${args.reason})` : ''}? This permanently removes the trade record.`;
   }
   if (name === 'manage_account' && args.action === 'delete') {
     return `Delete trading account "${args.accountIdOrName || ''}" and its trade records?`;
@@ -155,13 +168,13 @@ export const MAVE_TOOLS = [
     function: {
       name: 'navigate_to_page',
       description:
-        'Navigate the trader to any accessible page in MavRix Journal (e.g. /journal, /journal/logs, /journal/analyse, /journal/notebook, /journal/monte-carlo, /utilities/chart, /utilities/sessions, /utilities/calendar, /utilities/macro, /utilities/news, /utilities/gex, /utilities/calculators, /backtester, /manage/accounts, /manage/strategies, /personal/chats).',
+        'Navigate the trader to any accessible page or tool modal in MavRix Journal by route path OR page name (e.g. "/utilities/gex", "economic calendar", "trade logs", "chart", "replay").',
       parameters: {
         type: 'object',
         properties: {
           path: {
             type: 'string',
-            description: 'Target route path starting with /',
+            description: 'Target route path starting with / OR natural page name (e.g. /journal/logs or "economic calendar")',
           },
           query: {
             type: 'string',
@@ -226,7 +239,7 @@ export const MAVE_TOOLS = [
     function: {
       name: 'control_active_page',
       description:
-        'Dispatch a structured command to the currently mounted page controller (check activePageController.availableActions in snapshot). Supports Analyse tabs, Market Chart (symbol, interval, chartType, indicators, toggles, undo, clearDrawings, resetZoom), Replay (play, pause, toggle, step, setSpeed, setSymbol, setViewInterval, placeOrder, closePosition, cancelOrder), Notebook (setDate, setViewMode, patchDraft, save), Monte Carlo (patchConfig, rerollSeed), and Chats (setTab, selectConversation, openModal).',
+        'Dispatch a structured command to the currently mounted page controller (check activePageController.availableActions in snapshot). Supports Dashboard, Trade Logs, Analyse, Charts, Replay, Notebook, Monte Carlo, GEX, Calendar, News, Macro, Accounts, Playbooks, Calculators, and Chats.',
       parameters: {
         type: 'object',
         properties: {
@@ -236,7 +249,7 @@ export const MAVE_TOOLS = [
           },
           params: {
             type: 'object',
-            description: 'Parameters object for the page action (e.g. { tab: "quant" }, { symbol: "ES", interval: "5m" }, { steps: 5 }, { speed: 10 })',
+            description: 'Parameters object for the page action (e.g. { tab: "quant" }, { symbol: "ES", interval: "5m" })',
           },
         },
         required: ['action'],
@@ -355,7 +368,8 @@ export const MAVE_TOOLS = [
           commission: { type: 'number' },
           strategyNameOrId: { type: 'string', description: 'Optional playbook/strategy name or ID' },
           executionScore: { type: 'number', description: 'Execution discipline score 1 to 5' },
-          tagIds: { type: 'array', items: { type: 'string' }, description: 'Optional tag IDs' },
+          tagIds: { type: 'array', items: { type: 'string' }, description: 'Custom tag IDs or tag names' },
+          behaviorTags: { type: 'array', items: { type: 'string' }, description: 'Behavior tags e.g. followed_plan, fomo, revenge_trade' },
           notes: { type: 'string', description: 'Trade thesis, execution notes, or lessons' },
         },
         required: ['symbol', 'direction', 'pnl'],
@@ -366,19 +380,20 @@ export const MAVE_TOOLS = [
     type: 'function',
     function: {
       name: 'update_trade',
-      description: 'Update an existing trade or bulk-update multiple trades (notes, executionScore, pnl, symbol, direction, strategyId, tagIds).',
+      description: 'Update an existing trade (by ID or natural query like "last", "last NQ loss", "latest win") or bulk-update multiple trades.',
       parameters: {
         type: 'object',
         properties: {
-          tradeId: { type: 'string', description: 'Single trade ID to update' },
+          tradeId: { type: 'string', description: 'Trade ID OR natural target like "last", "last loss", "last NQ"' },
           tradeIds: { type: 'array', items: { type: 'string' }, description: 'Multiple trade IDs for bulk update' },
           notes: { type: 'string' },
           executionScore: { type: 'number' },
           pnl: { type: 'number' },
           symbol: { type: 'string' },
           direction: { type: 'string', enum: ['Long', 'Short'] },
-          strategyId: { type: 'string' },
-          tagIds: { type: 'array', items: { type: 'string' } },
+          strategyId: { type: 'string', description: 'Strategy ID or name' },
+          tagIds: { type: 'array', items: { type: 'string' }, description: 'Custom tag IDs or tag names' },
+          behaviorTags: { type: 'array', items: { type: 'string' }, description: 'Behavior tag IDs or labels (e.g. FOMO, Followed Plan)' },
         },
       },
     },
@@ -387,11 +402,11 @@ export const MAVE_TOOLS = [
     type: 'function',
     function: {
       name: 'delete_trade',
-      description: 'Delete a trade by ID. Requires trader confirmation.',
+      description: 'Delete a trade by ID or natural query (e.g. "last", "last NQ"). Requires trader confirmation.',
       parameters: {
         type: 'object',
         properties: {
-          tradeId: { type: 'string' },
+          tradeId: { type: 'string', description: 'Trade ID or natural query like "last" or "last NQ loss"' },
           reason: { type: 'string' },
         },
         required: ['tradeId'],
@@ -402,7 +417,7 @@ export const MAVE_TOOLS = [
     type: 'function',
     function: {
       name: 'manage_account',
-      description: 'Create, update, or delete a trading/prop/demo/backtest account (delete requires confirmation).',
+      description: 'Create, update, or delete a trading/demo/backtest account (delete requires confirmation).',
       parameters: {
         type: 'object',
         properties: {
@@ -410,9 +425,9 @@ export const MAVE_TOOLS = [
           accountIdOrName: { type: 'string', description: 'Required for update or delete' },
           name: { type: 'string', description: 'Account display name' },
           type: { type: 'string', enum: ['Live', 'Demo', 'Backtest'] },
-          balance: { type: 'number', description: 'Starting or current balance in currency' },
-          currency: { type: 'string', description: '3-letter currency code, default USD' },
-          propFirm: { type: 'string', description: 'Optional prop firm name' },
+          balance: { type: 'number', description: 'Balance in currency' },
+          currency: { type: 'string', description: '3-letter currency code: USD, EUR, INR, GBP' },
+          firmLabel: { type: 'string', description: 'Optional prop firm label' },
         },
         required: ['action'],
       },
@@ -430,13 +445,17 @@ export const MAVE_TOOLS = [
           strategyIdOrName: { type: 'string', description: 'Required for update, archive, duplicate, delete' },
           name: { type: 'string' },
           description: { type: 'string' },
-          market: { type: 'string', description: 'e.g. Futures, FX, Indices, Crypto' },
-          timeframe: { type: 'string', description: 'e.g. 1m, 5m, 15m, 1H' },
+          direction: { type: 'string', enum: ['Long', 'Short'] },
+          timeframe: { type: 'string', description: 'e.g. 1m, 5m, 15m, 1h, 4h, D' },
+          symbols: { type: 'array', items: { type: 'string' }, description: 'Instruments e.g. ["NQ", "ES"]' },
+          sessions: { type: 'array', items: { type: 'string' }, description: 'Sessions e.g. ["NY AM", "London"]' },
+          targetRR: { type: 'number' },
+          riskPerTrade: { type: 'number' },
           rules: {
-            type: 'array',
-            items: { type: 'string' },
-            description: 'Checklist rules for the playbook',
+            type: 'string',
+            description: 'Playbook rules text (also accepts array of rule strings)',
           },
+          color: { type: 'string', description: 'Hex color from #F59E0B, #4C8BF5, #35C4A1, #FF5C5C, #A78BFA, #6C7686' },
         },
         required: ['action'],
       },
@@ -446,14 +465,16 @@ export const MAVE_TOOLS = [
     type: 'function',
     function: {
       name: 'manage_tags',
-      description: 'List, create, or delete trade tags.',
+      description: 'List, create, or delete custom trade tags.',
       parameters: {
         type: 'object',
         properties: {
           action: { type: 'string', enum: ['list', 'create', 'delete'] },
           tagIdOrName: { type: 'string', description: 'Required for delete' },
           name: { type: 'string', description: 'Tag name when creating' },
-          color: { type: 'string', description: 'Optional hex color when creating' },
+          category: { type: 'string', enum: ['setup', 'mistake', 'condition'] },
+          tone: { type: 'string', enum: ['positive', 'neutral', 'mistake'] },
+          color: { type: 'string', description: 'Hex color (#F59E0B, #4C8BF5, #35C4A1, #FF5C5C, #A78BFA, #6C7686)' },
         },
         required: ['action'],
       },
@@ -469,13 +490,14 @@ export const MAVE_TOOLS = [
         properties: {
           date: { type: 'string', description: 'YYYY-MM-DD (defaults to today)' },
           readOnly: { type: 'boolean', description: 'If true, reads the date entry without modifying it' },
-          bias: { type: 'string', description: 'Market bias e.g. Bullish, Bearish, Neutral' },
+          bias: { type: 'string', enum: ['bullish', 'bearish', 'neutral', 'range', ''], description: 'Market bias' },
           watchlist: { type: 'array', items: { type: 'string' } },
           keyLevels: {
             type: 'array',
             items: {
               type: 'object',
               properties: {
+                id: { type: 'string' },
                 symbol: { type: 'string' },
                 label: { type: 'string' },
                 price: { type: 'string' },
@@ -486,7 +508,7 @@ export const MAVE_TOOLS = [
           morningPlan: { type: 'string' },
           eodReview: { type: 'string' },
           lessons: { type: 'string' },
-          disciplineRating: { type: 'number', description: '1-5 rating' },
+          disciplineRating: { type: 'number', description: '1-5 integer rating' },
           checklistChecks: { type: 'object', description: 'Map of checklistItemId -> boolean' },
         },
       },
@@ -503,13 +525,14 @@ export const MAVE_TOOLS = [
           action: { type: 'string', enum: ['list', 'create', 'open', 'open_replay', 'update', 'delete'] },
           sessionIdOrName: { type: 'string', description: 'Session ID or partial name' },
           name: { type: 'string' },
-          type: { type: 'string', enum: ['personal', 'prop'] },
+          type: { type: 'string', enum: ['standard', 'prop'] },
+          currency: { type: 'string', description: '3-letter currency e.g. USD' },
           instruments: { type: 'array', items: { type: 'string' } },
-          interval: { type: 'string', description: 'e.g. 1m, 5m, 15m, 1h' },
+          interval: { type: 'string', enum: ['1m', '5m', '15m', '1h', '4h', '1d'] },
           fromDate: { type: 'string', description: 'YYYY-MM-DD' },
           toDate: { type: 'string', description: 'YYYY-MM-DD' },
           startingBalance: { type: 'number' },
-          status: { type: 'string', enum: ['active', 'concluded'] },
+          status: { type: 'string', enum: ['active', 'completed', 'archived'] },
         },
         required: ['action'],
       },
@@ -519,17 +542,22 @@ export const MAVE_TOOLS = [
     type: 'function',
     function: {
       name: 'manage_alerts',
-      description: 'List, create, toggle enabled/disabled, or delete price/indicator alert rules.',
+      description: 'List, create, toggle enabled/disabled, or delete price/indicator/GEX/risk alert rules.',
       parameters: {
         type: 'object',
         properties: {
           action: { type: 'string', enum: ['list', 'create', 'toggle', 'delete'] },
-          ruleId: { type: 'string' },
+          ruleId: { type: 'string', description: 'Rule ID or rule name/symbol for toggle/delete' },
+          name: { type: 'string', description: 'Descriptive name for the alert rule' },
           enabled: { type: 'boolean' },
           symbol: { type: 'string' },
-          condition: { type: 'string', enum: ['above', 'below', 'crosses'] },
+          conditionType: {
+            type: 'string',
+            enum: ALERT_CONDITION_TYPES,
+            description: 'Condition type e.g. price_above, price_below, price_cross_above, price_cross_below, gex_touch',
+          },
           threshold: { type: 'number' },
-          note: { type: 'string' },
+          tolerance: { type: 'number' },
         },
         required: ['action'],
       },
@@ -544,7 +572,7 @@ export const MAVE_TOOLS = [
         type: 'object',
         properties: {
           action: { type: 'string', enum: ['list', 'mark_read', 'mark_all_read', 'clear_read'] },
-          notificationId: { type: 'string' },
+          notificationId: { type: 'string', description: 'Notification ID or "latest"' },
           unreadOnly: { type: 'boolean' },
         },
         required: ['action'],
@@ -689,6 +717,10 @@ export const MAVE_TOOLS = [
   },
 ];
 
+/* ============================================================================
+   Entity & Schema Normalization Helpers
+   ============================================================================ */
+
 function resolveAccountMatch(accounts, query) {
   if (!query || !Array.isArray(accounts)) return null;
   const q = String(query).trim().toLowerCase();
@@ -711,6 +743,172 @@ function resolveByIdOrName(items, query) {
   );
 }
 
+export function resolveTradeTarget(trades, query) {
+  if (!Array.isArray(trades) || trades.length === 0) return null;
+  const raw = String(query || '').trim();
+  if (!raw) return null;
+
+  const exact = trades.find((t) => String(t.id).toLowerCase() === raw.toLowerCase());
+  if (exact) return exact;
+
+  const q = raw.toLowerCase();
+  const sorted = [...trades].sort(
+    (a, b) =>
+      String(b.date || '').localeCompare(String(a.date || '')) ||
+      String(b.entryTime || '').localeCompare(String(a.entryTime || ''))
+  );
+
+  let pool = sorted;
+  const symMatch = raw.toUpperCase().match(/\b(MNQ|MES|MYM|M2K|NQ|ES|YM|RTY|GC|CL|SI|XAUUSD|XAGUSD|EURUSD|GBPUSD|USDJPY|BTCUSD|ETHUSD|SPY|QQQ|SPX)\b/);
+  if (symMatch) {
+    pool = pool.filter((t) => String(t.symbol || '').toUpperCase().includes(symMatch[1]));
+  }
+  if (/\b(win|winner|winning)\b/i.test(q)) {
+    pool = pool.filter((t) => Number(t.pnl ?? 0) > 0);
+  } else if (/\b(loss|loser|losing)\b/i.test(q)) {
+    pool = pool.filter((t) => Number(t.pnl ?? 0) < 0);
+  }
+  if (/\btoday\b/i.test(q)) {
+    const today = new Date().toISOString().slice(0, 10);
+    pool = pool.filter((t) => String(t.date) === today);
+  }
+
+  if (/\b(last|latest|recent|previous|newest)\b/i.test(q) || symMatch) {
+    return pool[0] || null;
+  }
+
+  return (
+    sorted.find((t) => String(t.notes || '').toLowerCase().includes(q)) ||
+    sorted.find((t) => String(t.symbol || '').toLowerCase() === q) ||
+    null
+  );
+}
+
+export function resolveTagInputs({ tagIds = [], behaviorTags = [] } = {}, userTags = []) {
+  const customTagIds = [];
+  const resolvedBehavior = new Set(normalizeBehaviorTags(behaviorTags));
+
+  const customList = Array.isArray(userTags) ? userTags : [];
+  for (const item of Array.isArray(tagIds) ? tagIds : []) {
+    const raw = String(item || '').trim();
+    if (!raw) continue;
+    const customMatch =
+      customList.find((t) => String(t.id).toLowerCase() === raw.toLowerCase()) ||
+      customList.find((t) => String(t.name || '').toLowerCase() === raw.toLowerCase()) ||
+      customList.find((t) => String(t.name || '').toLowerCase().includes(raw.toLowerCase()));
+    if (customMatch) {
+      if (!customTagIds.includes(customMatch.id)) customTagIds.push(customMatch.id);
+      continue;
+    }
+    const beh = normalizeBehaviorTags([raw]);
+    if (beh.length > 0) {
+      beh.forEach((b) => resolvedBehavior.add(b));
+      continue;
+    }
+    if (raw.length <= 64 && !customTagIds.includes(raw)) {
+      customTagIds.push(raw);
+    }
+  }
+
+  return {
+    customTagIds,
+    behaviorTags: [...resolvedBehavior],
+  };
+}
+
+export function normalizeAlertCondition(conditionOrType, legacyCondition) {
+  const raw = String(conditionOrType || legacyCondition || 'price_above').trim().toLowerCase();
+  if (ALERT_CONDITION_TYPES.includes(raw)) return raw;
+  if (raw === 'above' || raw === 'gt' || raw === '>') return 'price_above';
+  if (raw === 'below' || raw === 'lt' || raw === '<') return 'price_below';
+  if (raw === 'crosses' || raw === 'cross_above' || raw === 'cross') return 'price_cross_above';
+  if (raw === 'cross_below') return 'price_cross_below';
+  if (raw === 'gex' || raw === 'gex_touch') return 'gex_touch';
+  if (raw === 'vwap_above') return 'vwap_cross_above';
+  if (raw === 'vwap_below') return 'vwap_cross_below';
+  return 'price_above';
+}
+
+function snapColorHex(hex, palette, fallback) {
+  const valid = palette.map((c) => c.hex.toUpperCase());
+  const candidate = String(hex || '').trim().toUpperCase();
+  if (valid.includes(candidate)) return candidate;
+  return fallback;
+}
+
+function normalizeNotebookBias(raw) {
+  const val = String(raw || '').trim().toLowerCase();
+  if (!val) return '';
+  if (NOTEBOOK_BIASES.includes(val)) return val;
+  if (val.includes('bull') || val.includes('long')) return 'bullish';
+  if (val.includes('bear') || val.includes('short')) return 'bearish';
+  if (val.includes('range') || val.includes('chop')) return 'range';
+  return 'neutral';
+}
+
+function normalizeNotebookKeyLevels(levels) {
+  if (!Array.isArray(levels)) return [];
+  const now = Date.now().toString(36);
+  return levels
+    .filter((lvl) => lvl && (lvl.label || lvl.price != null))
+    .slice(0, 40)
+    .map((lvl, idx) => ({
+      id: String(lvl.id || `mave_${now}_${idx}`).trim().slice(0, 64),
+      symbol: String(lvl.symbol || '').trim().toUpperCase().slice(0, 20),
+      label: String(lvl.label || `Level ${idx + 1}`).trim().slice(0, 80),
+      price: String(lvl.price ?? '0').trim().slice(0, 32),
+      note: String(lvl.note || '').trim().slice(0, 240),
+    }));
+}
+
+function normalizeStrategySessions(sessions) {
+  if (!Array.isArray(sessions)) return [];
+  const out = [];
+  for (const s of sessions) {
+    const q = String(s || '').trim().toLowerCase();
+    const hit = STRATEGY_SESSIONS.find((valid) => valid.toLowerCase() === q || valid.toLowerCase().includes(q));
+    if (hit && !out.includes(hit)) out.push(hit);
+  }
+  return out;
+}
+
+function clampBacktestDates(fromDate, toDate, interval, availabilityList = [], instruments = ['NQ']) {
+  const maxDays = BACKTEST_INTERVAL_MAX_DAYS[interval] || 186;
+  const primarySym = String(instruments?.[0] || 'NQ').toUpperCase();
+  const avail = Array.isArray(availabilityList)
+    ? availabilityList.find(
+        (a) =>
+          String(a.symbol || '').toUpperCase() === primarySym &&
+          (!a.interval || a.interval === interval)
+      ) || availabilityList.find((a) => String(a.symbol || '').toUpperCase() === primarySym)
+    : null;
+
+  let to = toDate || avail?.latestDate || new Date().toISOString().slice(0, 10);
+  let from =
+    fromDate ||
+    avail?.earliestDate ||
+    new Date(Date.parse(`${to}T00:00:00Z`) - Math.min(30, maxDays - 1) * 86400_000)
+      .toISOString()
+      .slice(0, 10);
+
+  if (avail?.earliestDate && from < avail.earliestDate) from = avail.earliestDate;
+  if (avail?.latestDate && to > avail.latestDate) to = avail.latestDate;
+  if (from > to) {
+    from = new Date(Date.parse(`${to}T00:00:00Z`) - Math.min(14, maxDays - 1) * 86400_000)
+      .toISOString()
+      .slice(0, 10);
+  }
+
+  const diffDays = Math.round((Date.parse(`${to}T00:00:00Z`) - Date.parse(`${from}T00:00:00Z`)) / 86400_000) + 1;
+  if (diffDays > maxDays) {
+    from = new Date(Date.parse(`${to}T00:00:00Z`) - (maxDays - 1) * 86400_000)
+      .toISOString()
+      .slice(0, 10);
+  }
+
+  return { fromDate: from, toDate: to };
+}
+
 export async function executeMaveTool(name, args = {}, runtime) {
   const {
     navigate,
@@ -721,6 +919,8 @@ export async function executeMaveTool(name, args = {}, runtime) {
     setActiveAccountId,
     trades = [],
     strategies = [],
+    tags = [],
+    backtestSessions = [],
     appState,
     updateSettings,
     resetSettings,
@@ -733,30 +933,37 @@ export async function executeMaveTool(name, args = {}, runtime) {
 
   switch (name) {
     case 'navigate_to_page': {
-      const rawPath = String(args.path || '/journal').trim();
-      const normalized = rawPath.startsWith('/') ? rawPath : `/${rawPath}`;
-      const match =
-        APP_PAGE_REGISTRY.find((p) => (p.exact ? p.path === normalized : normalized === p.path)) ||
-        APP_PAGE_REGISTRY.find((p) => !p.exact && normalized.startsWith(p.path));
+      const dest = resolveDestination(args.path, {
+        query: args.query || '',
+        backtestSessions,
+        getPageAccess,
+      });
 
-      if (match && typeof getPageAccess === 'function') {
-        const access = getPageAccess(match.key);
-        if (access && access.canVisit === false) {
-          return {
-            ok: false,
-            error: `${match.label} is currently unavailable (${access.message || access.state || 'restricted'}).`,
-          };
-        }
+      if (!dest.ok) {
+        return { ok: false, error: dest.error };
       }
 
-      const fullPath = args.query
-        ? `${normalized}?${String(args.query).replace(/^\?/, '')}`
-        : normalized;
-      navigate(fullPath);
+      if (dest.kind === 'modal') {
+        openModal?.(dest.tool, { ...args, ...(dest.params || {}) });
+        return {
+          ok: true,
+          summary: `Opened ${dest.label}`,
+        };
+      }
+
+      markMaveNavigation();
+      navigate(dest.fullPath);
+
+      if (dest.pageAction) {
+        await executePageAction(dest.pageAction.action, dest.pageAction.params, null, { waitMs: 1800 }).catch(
+          () => {}
+        );
+      }
+
       return {
         ok: true,
-        summary: `Opened ${match?.label || normalized}`,
-        navigatedTo: fullPath,
+        summary: `Opened ${dest.label}`,
+        navigatedTo: dest.fullPath,
       };
     }
 
@@ -891,7 +1098,9 @@ export async function executeMaveTool(name, args = {}, runtime) {
             date: t.date,
             symbol: t.symbol,
             direction: t.direction,
+            pnl: t.netPnl ?? t.pnl ?? 0,
             score: +Number(t.score || 0).toFixed(2),
+            executionScore: t.executionScore ?? null,
             session: t.session,
             notes: t.notes || '',
           })),
@@ -907,6 +1116,10 @@ export async function executeMaveTool(name, args = {}, runtime) {
       const matchedStrategy = args.strategyNameOrId
         ? resolveByIdOrName(strategies, args.strategyNameOrId)
         : null;
+      const resolvedTags = resolveTagInputs(
+        { tagIds: args.tagIds, behaviorTags: args.behaviorTags },
+        tags
+      );
 
       const today = new Date().toISOString().slice(0, 10);
       const nowTime = new Date().toTimeString().slice(0, 5);
@@ -924,9 +1137,10 @@ export async function executeMaveTool(name, args = {}, runtime) {
         ...(args.takeProfit != null ? { takeProfit: Number(args.takeProfit) } : {}),
         ...(args.initialRiskAmount != null ? { initialRiskAmount: Number(args.initialRiskAmount) } : {}),
         ...(args.commission != null ? { commission: Number(args.commission) } : {}),
-        ...(args.executionScore != null ? { executionScore: Number(args.executionScore) } : {}),
+        ...(args.executionScore != null ? { executionScore: Math.min(5, Math.max(1, Math.round(Number(args.executionScore)))) } : {}),
         ...(matchedStrategy ? { strategyId: matchedStrategy.id } : {}),
-        ...(Array.isArray(args.tagIds) ? { tagIds: args.tagIds } : {}),
+        ...(resolvedTags.customTagIds.length > 0 ? { customTagIds: resolvedTags.customTagIds } : {}),
+        ...(resolvedTags.behaviorTags.length > 0 ? { behaviorTags: resolvedTags.behaviorTags } : {}),
         notes: args.notes || '',
       };
 
@@ -942,65 +1156,119 @@ export async function executeMaveTool(name, args = {}, runtime) {
     }
 
     case 'update_trade': {
-      const patch = {};
-      if (args.notes !== undefined) patch.notes = args.notes;
-      if (args.executionScore !== undefined) patch.executionScore = Number(args.executionScore);
-      if (args.pnl !== undefined) patch.pnl = Number(args.pnl);
-      if (args.symbol !== undefined) patch.symbol = String(args.symbol).toUpperCase();
-      if (args.direction !== undefined) patch.direction = args.direction;
-      if (args.strategyId !== undefined) patch.strategyId = args.strategyId;
-      if (Array.isArray(args.tagIds)) patch.tagIds = args.tagIds;
+      const matchedStrategy = args.strategyId ? resolveByIdOrName(strategies, args.strategyId) : null;
+      const resolvedTags = resolveTagInputs(
+        { tagIds: args.tagIds, behaviorTags: args.behaviorTags },
+        tags
+      );
 
       if (Array.isArray(args.tradeIds) && args.tradeIds.length > 0) {
-        const res = await bulkUpdateTrades({ tradeIds: args.tradeIds, patch });
+        const bulkPayload = { tradeIds: args.tradeIds };
+        let hasBulkFields = false;
+        if (args.strategyId !== undefined) {
+          bulkPayload.strategyId = matchedStrategy ? matchedStrategy.id : args.strategyId || null;
+          hasBulkFields = true;
+        }
+        if (args.executionScore !== undefined) {
+          bulkPayload.executionScore = Math.min(5, Math.max(1, Math.round(Number(args.executionScore))));
+          hasBulkFields = true;
+        }
+        if (resolvedTags.customTagIds.length > 0) {
+          bulkPayload.addCustomTagIds = resolvedTags.customTagIds;
+          hasBulkFields = true;
+        }
+        if (resolvedTags.behaviorTags.length > 0) {
+          bulkPayload.addBehaviorTags = resolvedTags.behaviorTags;
+          hasBulkFields = true;
+        }
+
+        if (hasBulkFields) {
+          await bulkUpdateTrades(bulkPayload);
+        }
+
+        const directPatch = {};
+        if (args.notes !== undefined) directPatch.notes = args.notes;
+        if (args.pnl !== undefined) directPatch.pnl = Number(args.pnl);
+        if (args.symbol !== undefined) directPatch.symbol = String(args.symbol).toUpperCase();
+        if (args.direction !== undefined) directPatch.direction = args.direction;
+        if (Object.keys(directPatch).length > 0) {
+          await Promise.all(args.tradeIds.map((id) => updateTrade(id, directPatch)));
+        }
+
         await queryClient.invalidateQueries({ queryKey: tradesKeys.all });
         await queryClient.invalidateQueries({ queryKey: strategiesKeys.all });
         return {
           ok: true,
           summary: `Updated ${args.tradeIds.length} trades`,
-          result: res,
         };
       }
 
-      if (!args.tradeId) {
-        return { ok: false, error: 'Provide tradeId or tradeIds to update.' };
+      const targetTrade = resolveTradeTarget(trades, args.tradeId);
+      if (!targetTrade) {
+        return { ok: false, error: `Could not find a trade matching "${args.tradeId || 'selection'}".` };
       }
 
-      const updated = await updateTrade(args.tradeId, patch);
+      const patch = {};
+      if (args.notes !== undefined) patch.notes = args.notes;
+      if (args.executionScore !== undefined) {
+        patch.executionScore = Math.min(5, Math.max(1, Math.round(Number(args.executionScore))));
+      }
+      if (args.pnl !== undefined) patch.pnl = Number(args.pnl);
+      if (args.symbol !== undefined) patch.symbol = String(args.symbol).toUpperCase();
+      if (args.direction !== undefined) patch.direction = args.direction;
+      if (args.strategyId !== undefined) patch.strategyId = matchedStrategy ? matchedStrategy.id : args.strategyId;
+      if (resolvedTags.customTagIds.length > 0) {
+        const prev = Array.isArray(targetTrade.customTagIds) ? targetTrade.customTagIds : [];
+        patch.customTagIds = [...new Set([...prev, ...resolvedTags.customTagIds])];
+      }
+      if (resolvedTags.behaviorTags.length > 0) {
+        const prev = Array.isArray(targetTrade.behaviorTags) ? targetTrade.behaviorTags : [];
+        patch.behaviorTags = [...new Set([...prev, ...resolvedTags.behaviorTags])];
+      }
+
+      const updated = await updateTrade(targetTrade.id, patch);
       await queryClient.invalidateQueries({ queryKey: tradesKeys.all });
       await queryClient.invalidateQueries({ queryKey: strategiesKeys.all });
       return {
         ok: true,
-        summary: `Updated trade ${args.tradeId}`,
+        summary: `Updated ${targetTrade.symbol || 'trade'} (${targetTrade.date || targetTrade.id})`,
         trade: updated,
       };
     }
 
     case 'delete_trade': {
-      await deleteTrade(args.tradeId);
+      const targetTrade = resolveTradeTarget(trades, args.tradeId);
+      const idToDelete = targetTrade?.id || args.tradeId;
+      if (!idToDelete) {
+        return { ok: false, error: 'Could not identify which trade to delete.' };
+      }
+      await deleteTrade(idToDelete);
       await queryClient.invalidateQueries({ queryKey: tradesKeys.all });
       await queryClient.invalidateQueries({ queryKey: accountsKeys.all });
       return {
         ok: true,
-        summary: `Deleted trade ${args.tradeId}`,
+        summary: targetTrade
+          ? `Deleted ${targetTrade.symbol} ${targetTrade.direction} (${targetTrade.date})`
+          : `Deleted trade ${idToDelete}`,
       };
     }
 
     case 'manage_account': {
       if (args.action === 'create') {
+        const rawCurr = String(args.currency || 'USD').toUpperCase();
+        const currency = CURRENCIES.includes(rawCurr) ? rawCurr : 'USD';
         const acc = await createAccount(null, {
           name: String(args.name || 'New Account').trim(),
-          type: args.type || 'Demo',
-          balance: Number(args.balance ?? 50000),
-          initialBalance: Number(args.balance ?? 50000),
-          currency: String(args.currency || 'USD').toUpperCase(),
-          ...(args.propFirm ? { propFirm: args.propFirm } : {}),
+          type: ['Live', 'Demo', 'Backtest'].includes(args.type) ? args.type : 'Demo',
+          balance: Math.max(0, Number(args.balance ?? 50000)),
+          currency,
+          ...(args.firmLabel ? { riskProfile: { enabled: true, firmLabel: args.firmLabel } } : {}),
         });
         await queryClient.invalidateQueries({ queryKey: accountsKeys.all });
         if (acc?.id) setActiveAccountId(acc.id);
         return {
           ok: true,
-          summary: `Created account "${acc?.name || args.name}" ($${Number(args.balance ?? 0).toLocaleString()})`,
+          summary: `Created account "${acc?.name || args.name}" ($${Number(args.balance ?? 50000).toLocaleString()})`,
           account: acc,
         };
       }
@@ -1011,12 +1279,14 @@ export async function executeMaveTool(name, args = {}, runtime) {
       }
 
       if (args.action === 'update') {
-        const patch = {};
-        if (args.name !== undefined) patch.name = String(args.name).trim();
-        if (args.type !== undefined) patch.type = args.type;
-        if (args.balance !== undefined) patch.balance = Number(args.balance);
-        if (args.currency !== undefined) patch.currency = String(args.currency).toUpperCase();
-        if (args.propFirm !== undefined) patch.propFirm = args.propFirm;
+        const patch = {
+          name: args.name !== undefined ? String(args.name).trim() : target.name,
+          type: ['Live', 'Demo', 'Backtest'].includes(args.type) ? args.type : target.type,
+          balance: args.balance !== undefined ? Math.max(0, Number(args.balance)) : Number(target.balance ?? 0),
+          currency: args.currency !== undefined
+            ? (CURRENCIES.includes(String(args.currency).toUpperCase()) ? String(args.currency).toUpperCase() : target.currency || 'USD')
+            : target.currency || 'USD',
+        };
         const updated = await updateAccount(target.id, patch);
         await queryClient.invalidateQueries({ queryKey: accountsKeys.all });
         return {
@@ -1040,14 +1310,30 @@ export async function executeMaveTool(name, args = {}, runtime) {
     }
 
     case 'manage_strategy': {
+      const normalizedRules = Array.isArray(args.rules)
+        ? args.rules.map((r) => `- ${String(r).trim()}`).join('\n')
+        : typeof args.rules === 'string'
+          ? args.rules
+          : undefined;
+
       if (args.action === 'create') {
-        const strat = await createStrategy({
-          name: String(args.name || 'New Playbook').trim(),
-          description: args.description || '',
-          market: args.market || 'Futures',
-          timeframe: args.timeframe || '5m',
-          rules: Array.isArray(args.rules) ? args.rules : [],
-        });
+        const payload = {
+          name: String(args.name || 'New Playbook').trim().slice(0, 80),
+          description: String(args.description || '').slice(0, 2000),
+          rules: (normalizedRules || '').slice(0, 5000),
+          color: snapColorHex(args.color, STRATEGY_COLORS, '#F59E0B'),
+          ...(args.direction === 'Long' || args.direction === 'Short' ? { direction: args.direction } : {}),
+          ...(args.timeframe ? { timeframe: String(args.timeframe).trim().slice(0, 20) } : {}),
+          ...(Array.isArray(args.symbols) && args.symbols.length
+            ? { symbols: args.symbols.map((s) => String(s).trim().toUpperCase()).slice(0, 15) }
+            : {}),
+          ...(Array.isArray(args.sessions) && args.sessions.length
+            ? { sessions: normalizeStrategySessions(args.sessions) }
+            : {}),
+          ...(args.targetRR != null && Number(args.targetRR) > 0 ? { targetRR: Number(args.targetRR) } : {}),
+          ...(args.riskPerTrade != null && Number(args.riskPerTrade) > 0 ? { riskPerTrade: Number(args.riskPerTrade) } : {}),
+        };
+        const strat = await createStrategy(payload);
         await queryClient.invalidateQueries({ queryKey: strategiesKeys.all });
         return {
           ok: true,
@@ -1063,11 +1349,19 @@ export async function executeMaveTool(name, args = {}, runtime) {
 
       if (args.action === 'update') {
         const patch = {};
-        if (args.name !== undefined) patch.name = args.name;
-        if (args.description !== undefined) patch.description = args.description;
-        if (args.market !== undefined) patch.market = args.market;
-        if (args.timeframe !== undefined) patch.timeframe = args.timeframe;
-        if (Array.isArray(args.rules)) patch.rules = args.rules;
+        if (args.name !== undefined) patch.name = String(args.name).trim().slice(0, 80);
+        if (args.description !== undefined) patch.description = String(args.description).slice(0, 2000);
+        if (normalizedRules !== undefined) patch.rules = normalizedRules.slice(0, 5000);
+        if (args.timeframe !== undefined) patch.timeframe = String(args.timeframe).trim().slice(0, 20);
+        if (args.direction === 'Long' || args.direction === 'Short') patch.direction = args.direction;
+        if (Array.isArray(args.symbols)) {
+          patch.symbols = args.symbols.map((s) => String(s).trim().toUpperCase()).slice(0, 15);
+        }
+        if (Array.isArray(args.sessions)) patch.sessions = normalizeStrategySessions(args.sessions);
+        if (args.targetRR != null && Number(args.targetRR) > 0) patch.targetRR = Number(args.targetRR);
+        if (args.riskPerTrade != null && Number(args.riskPerTrade) > 0) patch.riskPerTrade = Number(args.riskPerTrade);
+        if (args.color) patch.color = snapColorHex(args.color, STRATEGY_COLORS, '#F59E0B');
+
         const updated = await updateStrategy(target.id, patch);
         await queryClient.invalidateQueries({ queryKey: strategiesKeys.all });
         return { ok: true, summary: `Updated playbook "${updated?.name || target.name}"`, strategy: updated };
@@ -1100,9 +1394,14 @@ export async function executeMaveTool(name, args = {}, runtime) {
         return { ok: true, summary: `Found ${currentTags.length} tags`, tags: currentTags };
       }
       if (args.action === 'create') {
+        const category = CUSTOM_TAG_CATEGORY_IDS.includes(args.category) ? args.category : 'setup';
+        const tone = CUSTOM_TAG_TONES.includes(args.tone) ? args.tone : 'neutral';
+        const color = snapColorHex(args.color, CUSTOM_TAG_COLORS, '#F59E0B');
         const tag = await createTag({
-          name: String(args.name || 'Tag').trim(),
-          ...(args.color ? { color: args.color } : {}),
+          name: String(args.name || 'Tag').trim().slice(0, 40),
+          category,
+          tone,
+          color,
         });
         await queryClient.invalidateQueries({ queryKey: tagsKeys.all });
         return { ok: true, summary: `Created tag "${tag?.name || args.name}"`, tag };
@@ -1129,22 +1428,35 @@ export async function executeMaveTool(name, args = {}, runtime) {
       if (args.readOnly) {
         return { ok: true, summary: `Read notebook entry for ${date}`, entry: existing };
       }
+
+      const rawWatchlist = args.watchlist !== undefined ? args.watchlist : existing.watchlist || [];
+      const watchlist = (Array.isArray(rawWatchlist) ? rawWatchlist : [])
+        .map((w) => String(w || '').trim().slice(0, 20))
+        .filter(Boolean)
+        .slice(0, 20);
+
+      const rawLevels = args.keyLevels !== undefined ? args.keyLevels : existing.keyLevels || [];
+      const rawRating =
+        args.disciplineRating !== undefined ? Number(args.disciplineRating) : existing.disciplineRating;
+      const disciplineRating =
+        rawRating != null && Number.isFinite(rawRating)
+          ? Math.min(5, Math.max(1, Math.round(rawRating)))
+          : null;
+
       const nextPayload = {
-        bias: args.bias !== undefined ? args.bias : existing.bias || '',
-        watchlist: args.watchlist !== undefined ? args.watchlist : existing.watchlist || [],
-        keyLevels: args.keyLevels !== undefined ? args.keyLevels : existing.keyLevels || [],
-        morningPlan: args.morningPlan !== undefined ? args.morningPlan : existing.morningPlan || '',
-        eodReview: args.eodReview !== undefined ? args.eodReview : existing.eodReview || '',
-        lessons: args.lessons !== undefined ? args.lessons : existing.lessons || '',
-        disciplineRating:
-          args.disciplineRating !== undefined
-            ? Number(args.disciplineRating)
-            : existing.disciplineRating ?? null,
+        bias: normalizeNotebookBias(args.bias !== undefined ? args.bias : existing.bias || ''),
+        watchlist,
+        keyLevels: normalizeNotebookKeyLevels(rawLevels),
+        morningPlan: String(args.morningPlan !== undefined ? args.morningPlan : existing.morningPlan || '').slice(0, 10000),
+        eodReview: String(args.eodReview !== undefined ? args.eodReview : existing.eodReview || '').slice(0, 10000),
+        lessons: String(args.lessons !== undefined ? args.lessons : existing.lessons || '').slice(0, 5000),
+        disciplineRating,
         checklistChecks:
           args.checklistChecks !== undefined
             ? { ...(existing.checklistChecks || {}), ...args.checklistChecks }
             : existing.checklistChecks || {},
       };
+
       const entry = await upsertNotebookEntry(date, nextPayload);
       await queryClient.invalidateQueries({ queryKey: notebookKeys.all });
       return {
@@ -1160,19 +1472,57 @@ export async function executeMaveTool(name, args = {}, runtime) {
         return { ok: true, summary: `Loaded ${sessions.length} backtest sessions`, sessions };
       }
       if (args.action === 'create') {
-        const session = await createBacktestSession({
-          name: String(args.name || 'Mave Replay Session').trim(),
-          type: args.type || 'personal',
-          instruments: Array.isArray(args.instruments) && args.instruments.length ? args.instruments : ['NQ'],
-          interval: args.interval || '5m',
-          fromDate: args.fromDate || new Date(Date.now() - 30 * 86400_000).toISOString().slice(0, 10),
-          toDate: args.toDate || new Date().toISOString().slice(0, 10),
-          startingBalance: Number(args.startingBalance ?? 50000),
-        });
+        const instruments =
+          Array.isArray(args.instruments) && args.instruments.length
+            ? args.instruments.map((s) => String(s).trim().toUpperCase())
+            : ['NQ'];
+        const interval = ['1m', '5m', '15m', '1h', '4h', '1d'].includes(args.interval)
+          ? args.interval
+          : '5m';
+        const availability = await getBacktestAvailability().catch(() => []);
+        const { fromDate, toDate } = clampBacktestDates(
+          args.fromDate,
+          args.toDate,
+          interval,
+          availability,
+          instruments
+        );
+        const sessionType = args.type === 'prop' ? 'prop' : 'standard';
+        const startingBalance = Math.max(100, Number(args.startingBalance ?? 50000));
+        const rawCurr = String(args.currency || 'USD').trim().toUpperCase().slice(0, 3);
+        const currency = rawCurr.length === 3 ? rawCurr : 'USD';
+
+        const payload = {
+          name: String(args.name || 'Mave Replay Session').trim().slice(0, 80),
+          type: sessionType,
+          currency,
+          instruments,
+          interval,
+          fromDate,
+          toDate,
+          startingBalance,
+          ...(sessionType === 'prop'
+            ? {
+                propFirmConfig: {
+                  firmName: 'Topstep',
+                  accountSize: startingBalance,
+                  profitTargetMode: 'pct',
+                  profitTargetPct: 6,
+                  maxDailyLossMode: 'pct',
+                  maxDailyLossPct: 2.5,
+                  maxTotalLossMode: 'pct',
+                  maxTotalLossPct: 5,
+                  minTradingDays: 5,
+                },
+              }
+            : {}),
+        };
+
+        const session = await createBacktestSession(payload);
         await queryClient.invalidateQueries({ queryKey: backtestKeys.all });
         return {
           ok: true,
-          summary: `Created backtest session "${session?.name || args.name}"`,
+          summary: `Created backtest session "${session?.name || args.name}" (${fromDate} to ${toDate})`,
           session,
         };
       }
@@ -1183,17 +1533,21 @@ export async function executeMaveTool(name, args = {}, runtime) {
       }
 
       if (args.action === 'open') {
+        markMaveNavigation();
         navigate(`/backtester/${target.id}`);
         return { ok: true, summary: `Opened backtest dashboard for "${target.name}"` };
       }
       if (args.action === 'open_replay') {
+        markMaveNavigation();
         navigate(`/backtester/${target.id}/replay`);
         return { ok: true, summary: `Launched replay chart for "${target.name}"` };
       }
       if (args.action === 'update') {
         const patch = {};
-        if (args.name !== undefined) patch.name = args.name;
-        if (args.status !== undefined) patch.status = args.status;
+        if (args.name !== undefined) patch.name = String(args.name).trim().slice(0, 80);
+        if (args.status !== undefined) {
+          patch.status = args.status === 'concluded' ? 'completed' : args.status;
+        }
         const updated = await updateBacktestSession(target.id, patch);
         await queryClient.invalidateQueries({ queryKey: backtestKeys.all });
         return { ok: true, summary: `Updated session "${target.name}"`, session: updated };
@@ -1207,44 +1561,74 @@ export async function executeMaveTool(name, args = {}, runtime) {
     }
 
     case 'manage_alerts': {
+      const data = await apiJson('/api/alerts');
+      const rules = Array.isArray(data?.rules) ? data.rules : [];
+
       if (args.action === 'list') {
-        const data = await apiJson('/api/alerts');
-        const rules = Array.isArray(data?.rules) ? data.rules : [];
         return { ok: true, summary: `Found ${rules.length} alert rules`, rules };
       }
       if (args.action === 'create') {
-        const created = await apiJson('/api/alerts/rules', {
+        const sym = String(args.symbol || 'NQ').trim().toUpperCase().slice(0, 30);
+        const conditionType = normalizeAlertCondition(args.conditionType, args.condition);
+        const threshold = Number(args.threshold ?? 0);
+        const autoName = String(
+          args.name || `${sym || 'Desk'} ${conditionType.replace(/_/g, ' ')} ${threshold}`
+        )
+          .trim()
+          .slice(0, 80);
+
+        const res = await apiJson('/api/alerts/rules', {
           method: 'POST',
           body: JSON.stringify({
-            symbol: String(args.symbol || 'NQ').toUpperCase(),
-            condition: args.condition || 'above',
-            threshold: Number(args.threshold),
-            note: args.note || '',
+            name: autoName,
+            symbol: sym,
+            conditionType,
+            threshold,
+            ...(args.tolerance != null && Number(args.tolerance) > 0
+              ? { tolerance: Number(args.tolerance) }
+              : {}),
+            enabled: args.enabled ?? true,
           }),
         });
         await queryClient.invalidateQueries({ queryKey: ['alerts'] });
         return {
           ok: true,
-          summary: `Alert set: ${String(args.symbol).toUpperCase()} ${args.condition} ${args.threshold}`,
-          alert: created,
+          summary: `Alert created: "${autoName}"`,
+          alert: res?.rule || res,
         };
       }
+
+      const targetRule =
+        resolveByIdOrName(rules, args.ruleId) ||
+        (args.symbol
+          ? rules.find((r) => String(r.symbol || '').toUpperCase() === String(args.symbol).trim().toUpperCase())
+          : null);
+
       if (args.action === 'toggle') {
-        if (!args.ruleId) return { ok: false, error: 'Provide ruleId to toggle.' };
-        const updated = await apiJson(`/api/alerts/rules/${encodeURIComponent(args.ruleId)}`, {
+        if (!targetRule) {
+          return { ok: false, error: `Could not find alert rule matching "${args.ruleId || args.symbol || ''}".` };
+        }
+        const nextEnabled = typeof args.enabled === 'boolean' ? args.enabled : !targetRule.enabled;
+        const updated = await apiJson(`/api/alerts/rules/${encodeURIComponent(targetRule.id)}`, {
           method: 'PATCH',
-          body: JSON.stringify({ enabled: args.enabled ?? true }),
+          body: JSON.stringify({ enabled: nextEnabled }),
         });
         await queryClient.invalidateQueries({ queryKey: ['alerts'] });
-        return { ok: true, summary: `Updated alert ${args.ruleId}`, alert: updated };
+        return {
+          ok: true,
+          summary: `${nextEnabled ? 'Enabled' : 'Paused'} alert "${targetRule.name}"`,
+          alert: updated?.rule || updated,
+        };
       }
       if (args.action === 'delete') {
-        if (!args.ruleId) return { ok: false, error: 'Provide ruleId to delete.' };
-        await apiJson(`/api/alerts/rules/${encodeURIComponent(args.ruleId)}`, {
+        if (!targetRule) {
+          return { ok: false, error: `Could not find alert rule matching "${args.ruleId || args.symbol || ''}".` };
+        }
+        await apiJson(`/api/alerts/rules/${encodeURIComponent(targetRule.id)}`, {
           method: 'DELETE',
         });
         await queryClient.invalidateQueries({ queryKey: ['alerts'] });
-        return { ok: true, summary: `Deleted alert ${args.ruleId}` };
+        return { ok: true, summary: `Deleted alert "${targetRule.name}"` };
       }
       return { ok: false, error: `Unknown alert action: ${args.action}` };
     }
@@ -1255,8 +1639,13 @@ export async function executeMaveTool(name, args = {}, runtime) {
         return { ok: true, summary: `Loaded ${list.length} notifications`, notifications: list };
       }
       if (args.action === 'mark_read') {
-        if (!args.notificationId) return { ok: false, error: 'Provide notificationId.' };
-        await markRead(args.notificationId);
+        let targetId = args.notificationId;
+        if (!targetId || String(targetId).toLowerCase() === 'latest') {
+          const list = await fetchNotifications({ unreadOnly: true, limit: 5 });
+          targetId = list[0]?.id;
+        }
+        if (!targetId) return { ok: false, error: 'No matching unread notification found.' };
+        await markRead(targetId);
         await queryClient.invalidateQueries({ queryKey: notificationKeys.all });
         return { ok: true, summary: 'Marked notification as read' };
       }
@@ -1310,6 +1699,7 @@ export async function executeMaveTool(name, args = {}, runtime) {
               .includes(q)
         );
         if (!match) return { ok: false, error: `Conversation "${args.targetNameOrId}" not found.` };
+        markMaveNavigation();
         navigate(`/personal/chats?c=${encodeURIComponent(match.id)}`);
         return { ok: true, summary: `Opened chat with ${match.title || match.peer?.username || match.id}` };
       }
@@ -1326,7 +1716,10 @@ export async function executeMaveTool(name, args = {}, runtime) {
         if (!friend) return { ok: false, error: `Friend "${args.targetNameOrId}" not found.` };
         const conv = await createConversation(friend.id);
         await queryClient.invalidateQueries({ queryKey: chatKeys.conversations() });
-        if (conv?.id) navigate(`/personal/chats?c=${encodeURIComponent(conv.id)}`);
+        if (conv?.id) {
+          markMaveNavigation();
+          navigate(`/personal/chats?c=${encodeURIComponent(conv.id)}`);
+        }
         return { ok: true, summary: `Opened DM with ${friend.displayName || friend.username}`, conversation: conv };
       }
 

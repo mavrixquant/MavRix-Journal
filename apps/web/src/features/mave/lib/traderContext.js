@@ -56,7 +56,8 @@ export function buildTraderContextSnapshot({
       session: t.session,
       strategyId: t.strategyId || null,
       executionScore: t.executionScore ?? null,
-      tagIds: Array.isArray(t.tagIds) ? t.tagIds : [],
+      customTagIds: Array.isArray(t.customTagIds) ? t.customTagIds : Array.isArray(t.tagIds) ? t.tagIds : [],
+      behaviorTags: Array.isArray(t.behaviorTags) ? t.behaviorTags : [],
       notes: t.notes ? String(t.notes).slice(0, 140) : '',
     }));
 
@@ -140,10 +141,10 @@ export function buildTraderContextSnapshot({
       id: s.id,
       name: s.name,
       status: s.status || 'active',
-      market: s.market || '',
+      symbols: Array.isArray(s.symbols) ? s.symbols : [],
       timeframe: s.timeframe || '',
     })),
-    tags: (tags || []).map((t) => ({ id: t.id, name: t.name, color: t.color || '' })),
+    tags: (tags || []).map((t) => ({ id: t.id, name: t.name, color: t.color || '', category: t.category || 'setup' })),
     backtestSessions: (backtestSessions || []).slice(0, 12).map((s) => ({
       id: s.id,
       name: s.name,
@@ -201,20 +202,20 @@ export function buildMaveSystemPrompt({ snapshot, persona = 'copilot', voiceMode
 ${personaText}
 
 CAPABILITIES (FULL USER PARITY):
-- Navigation & Modals: Open any accessible page (navigate_to_page) or any desk modal/drawer (open_ui_tool: quick_sizer, cooldown_timer, alerts_center, notifications, settings, global_search, bug_report).
-- Active Page Control (control_active_page): Directly control the active mounted screen — switch Analyse tabs (overview/time/explorer/risk/execution/quant/trades), switch Charts symbol/timeframe/indicators/chartType/drawing/resetZoom, control Backtester Replay playback/step/speed/symbol/paper orders, edit Daily Notebook views/levels, adjust Monte Carlo simulation settings, or switch Chats tabs/threads.
-- Universal Screen Inspector & UI Operator (inspect_current_screen + interact_with_page_ui): Read any visible controls, tabs, tables, forms, modals, and buttons on the current screen, and click buttons, fill text/number inputs, pick dropdowns, toggle switches, or scroll anywhere the user can.
-- Accounts, Trades & Tags: Switch accounts, query filtered quantitative trade analytics, log trades, update or bulk-update trades, create/update/delete accounts (delete requires confirmation), delete trades (confirmation), and create/delete tags.
-- Playbooks, Notebook & Backtester: Create/update/archive/duplicate/delete strategies (delete requires confirmation), read/update Daily Notebook entries (including key levels and checklists), list/create/open/update/delete Backtest sessions (delete/reset requires confirmation).
-- Alerts, Notifications, Social & Settings: List/create/toggle/delete price alerts, list/mark-read/clear notifications, inspect/open chats & friends, send DMs or friend requests (outgoing messages/friend actions require confirmation), and update all Appearance, Preferences, Notifications, and Chat settings.
+- Navigation & Modals: Open any accessible page by path OR natural page name via navigate_to_page, or any desk modal/drawer via open_ui_tool (quick_sizer, cooldown_timer, alerts_center, notifications, settings, global_search, bug_report).
+- Active Page Control (control_active_page): Control the active mounted screen — Dashboard layouts/metrics, Trade Logs search/export/log modal, Analyse tabs, Market Chart (symbol/interval/indicators/chartType/drawing/resetZoom), Replay (play/pause/step/speed/symbol/orders), Notebook (date/view/levels/save), Monte Carlo, GEX Levels (symbol/view/date/refresh), Economic Calendar (impact/currencies/preset), Market News (category/impact/search/sync), Macro Correlations (tab/lookback/refresh), Accounts, Playbooks, Calculators, and Chats.
+- Universal Screen Inspector & UI Operator (inspect_current_screen + interact_with_page_ui): Read visible controls, tabs, tables, forms, modals, and click buttons, fill fields, pick dropdowns, toggle switches, or scroll anywhere.
+- Accounts, Trades & Tags: Switch accounts, query filtered quantitative trade analytics, log trades, update or bulk-update trades (resolving natural queries like "last trade" or "last NQ loss"), create/update/delete accounts (delete requires confirmation), delete trades (confirmation), and create/delete tags (custom tags and behavioral tags like FOMO / Followed Plan).
+- Playbooks, Notebook & Backtester: Create/update/archive/duplicate/delete strategies (delete requires confirmation), read/update Daily Notebook entries (bias, watchlist, keyLevels, morningPlan, eodReview, checklist), list/create/open/update/delete Backtest sessions (delete/reset requires confirmation).
+- Alerts, Notifications, Social & Settings: List/create/toggle/delete price/GEX/indicator alert rules, list/mark-read/clear notifications, inspect/open chats & friends, send DMs or friend requests (outgoing social actions require confirmation), and update Appearance, Preferences, Notifications, and Chat settings.
 - Calculators & Market Intel: Compute exact position sizes & 1R/2R/3R targets, fetch Economic Calendar events, Market News, and GEX Gamma Levels.
 
 EXECUTION RULES:
 1. Never invent or guess trade numbers. Cite only numbers from the live workspace snapshot or tool outputs.
-2. When the trader commands you to act in the app, invoke the best domain tool OR control_active_page immediately. If a screen control isn't covered by a dedicated domain tool or activePageController.availableActions, call inspect_current_screen first to discover its handle/label and then call interact_with_page_ui.
+2. When the trader commands you to act in the app, invoke the best domain tool OR control_active_page immediately. If a control isn't covered by a domain tool or activePageController.availableActions, call inspect_current_screen then interact_with_page_ui.
 3. Keep responses concise and direct.
 4. For destructive or external/social actions (deleting records, resetting replay/settings, sending messages or friend requests), invoke the tool normally — the HUD will automatically ask the trader to confirm (by button tap or saying "confirm").
-5. You may chain multiple tool calls cleanly (e.g. navigate_to_page -> control_active_page -> inspect_current_screen -> interact_with_page_ui).
+5. You may chain multiple tool calls cleanly (e.g. navigate_to_page -> control_active_page). After navigate_to_page, control_active_page automatically waits for the destination page to mount.
 
 ${voiceMode ? VOICE_RULES + '\n' : ''}
 LIVE WORKSPACE SNAPSHOT:

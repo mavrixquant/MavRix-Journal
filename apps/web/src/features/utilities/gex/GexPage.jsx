@@ -41,6 +41,7 @@ import {
   useRefreshGex,
 } from '@/shared/api/gex';
 import { usePageHeader } from '@/app/layout/PageHeaderProvider';
+import { useMavePageController } from '@/features/mave/lib/mavePageBridge';
 import { PageSkeleton } from '@/shared/ui/page-skeleton';
 import EmptyState from '@/shared/components/EmptyState';
 import { getScrollBehavior } from '@/shared/appearance/appearance';
@@ -994,6 +995,88 @@ export default function GexPage() {
       days.length === 0
         ? `${meta.fullName} · Automated CBOE 15m delayed feed`
         : `${symbol} · ${days.length} archived ${days.length === 1 ? 'day' : 'days'} · Free CBOE Delayed Analytics`,
+  });
+
+  useMavePageController('gex', {
+    label: 'GEX Analytics',
+    getState: () => ({
+      symbol,
+      availableSymbols,
+      selectedDate,
+      archivedDatesCount: days.length,
+      activeTab,
+      dteBucket,
+      metric,
+      ladderMode,
+      spotPrice: displaySpot || null,
+      zeroGamma: flipPrice || null,
+      callWall: callWallPrice || null,
+      putWall: putWallPrice || null,
+      regime: summary?.regime || null,
+      cooldownRemainingSec,
+    }),
+    actions: {
+      set_symbol: ({ symbol: next } = {}) => {
+        const clean = String(next || '').trim().toUpperCase();
+        if (!clean) return { ok: false, error: 'symbol is required.' };
+        if (!GEX_SYMBOLS.includes(clean)) {
+          return { ok: false, error: `Unsupported GEX symbol "${clean}". Available: ${availableSymbols.join(', ')}.` };
+        }
+        handleSymbolChange(clean);
+        return { ok: true, summary: `Switched GEX symbol to ${clean}` };
+      },
+      set_view: ({ view } = {}) => {
+        const clean = String(view || '').trim().toLowerCase();
+        const valid = ['profile', 'flow', 'export'];
+        if (!valid.includes(clean)) {
+          return { ok: false, error: `Invalid view "${view}". Choose profile, flow, or export.` };
+        }
+        setActiveTab(clean);
+        return { ok: true, summary: `Switched GEX view to ${clean}` };
+      },
+      set_dte_bucket: ({ bucket } = {}) => {
+        const raw = String(bucket || '').trim().toLowerCase();
+        const map = { all: 'all', zerodte: 'zeroDte', '0dte': 'zeroDte', weekly: 'weekly', monthly: 'monthly' };
+        const mapped = map[raw];
+        if (!mapped) {
+          return { ok: false, error: 'bucket must be all, zeroDte, weekly, or monthly.' };
+        }
+        setDteBucket(mapped);
+        return { ok: true, summary: `Filtered GEX strikes to ${mapped}` };
+      },
+      set_metric: ({ metric: nextMetric } = {}) => {
+        const raw = String(nextMetric || '').trim().toLowerCase();
+        const map = { netgex: 'netGex', callputgex: 'callPutGex', netdex: 'netDex', oi: 'oi' };
+        const mapped = map[raw];
+        if (!mapped) {
+          return { ok: false, error: 'metric must be netGex, callPutGex, netDex, or oi.' };
+        }
+        setMetric(mapped);
+        return { ok: true, summary: `Set GEX chart metric to ${mapped}` };
+      },
+      select_date: ({ date } = {}) => {
+        const iso = String(date || '').trim();
+        if (!iso) return { ok: false, error: 'date (YYYY-MM-DD) is required.' };
+        const found = days.find((d) => d.date === iso);
+        if (!found) {
+          return { ok: false, error: `No archived snapshot for ${symbol} on ${iso}.` };
+        }
+        setSelectedDate(found.date);
+        return { ok: true, summary: `Selected ${symbol} GEX snapshot for ${found.date}` };
+      },
+      refresh: async () => {
+        if (cooldownRemainingSec > 0) {
+          return { ok: false, error: `${symbol} GEX refresh cooldown active (${cooldownRemainingSec}s remaining).` };
+        }
+        await handleRefresh();
+        return { ok: true, summary: `Refreshed ${symbol} GEX options chain` };
+      },
+      copy_levels: () => {
+        if (!levels.length) return { ok: false, error: 'No levels loaded to copy.' };
+        handleCopyWalls();
+        return { ok: true, summary: `Copied ${symbol} key GEX levels to clipboard` };
+      },
+    },
   });
 
   if (daysLoading && !day) return <PageSkeleton />;

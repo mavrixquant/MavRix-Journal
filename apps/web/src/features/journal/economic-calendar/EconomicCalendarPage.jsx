@@ -12,6 +12,7 @@ import { useAuth } from '@/app/providers/AuthProvider';
 import { useDashboardAccount } from '@/app/providers/useDashboardAccount';
 import { isProUser } from '@/features/plan/PlanGate';
 import { useNewsAudit } from '@/shared/api/proFeatures';
+import { useMavePageController } from '@/features/mave/lib/mavePageBridge';
 
 import { useCalendarFilters } from './hooks/useCalendarFilters';
 import CalendarFilters from './components/CalendarFilters';
@@ -371,6 +372,80 @@ export default function EconomicCalendarPage() {
     : 'Live releases · CPI · NFP · FOMC · central banks';
 
   usePageHeader({ title: 'Economic Calendar', subtitle: subText });
+
+  useMavePageController('economic_calendar', {
+    label: 'Economic Calendar',
+    getState: () => ({
+      from: filters.from,
+      to: filters.to,
+      rangePreset: filters.rangePreset,
+      currencies: filters.currencies,
+      impacts: filters.impacts,
+      eventsCount: events.length,
+      upcomingCount: upcoming.length,
+      nextEvent: nextEvent ? { title: nextEvent.title, currency: nextEvent.currency, impact: nextEvent.impact } : null,
+      forensicsOpen,
+    }),
+    actions: {
+      set_impact: ({ impacts } = {}) => {
+        const raw = Array.isArray(impacts) ? impacts : impacts ? [impacts] : [];
+        const valid = ['high', 'medium', 'low'];
+        const clean = raw.map((v) => String(v || '').trim().toLowerCase()).filter((v) => valid.includes(v));
+        if (raw.length === 1 && String(raw[0]).toLowerCase() === 'all') {
+          filters.clearImpacts();
+          return { ok: true, summary: 'Showing all impact levels' };
+        }
+        filters.setImpacts(clean.length >= 3 ? [] : clean);
+        return { ok: true, summary: clean.length ? `Filtered calendar to ${clean.join(', ')} impact` : 'Showing all impact levels' };
+      },
+      set_currencies: ({ currencies: nextList } = {}) => {
+        if (nextList === 'all') {
+          filters.clearCurrencies();
+          return { ok: true, summary: 'Cleared currency filter (showing all)' };
+        }
+        const raw = Array.isArray(nextList) ? nextList : nextList ? [nextList] : [];
+        const clean = [...new Set(raw.map((c) => String(c || '').trim().toUpperCase()).filter(Boolean))];
+        filters.setCurrencies(clean);
+        return { ok: true, summary: clean.length ? `Filtered calendar currencies to ${clean.join(', ')}` : 'Showing all currencies' };
+      },
+      set_preset: ({ preset, from, to } = {}) => {
+        if (from && to) {
+          filters.setCustomRange(from, to);
+          return { ok: true, summary: `Set calendar range to ${from} -> ${to}` };
+        }
+        const key = String(preset || 'today').trim().toLowerCase();
+        const nowDate = new Date();
+        if (key === 'today') {
+          filters.goToToday();
+          return { ok: true, summary: 'Set calendar range to Today' };
+        }
+        if (key === 'tomorrow') {
+          const tmr = new Date(nowDate);
+          tmr.setDate(tmr.getDate() + 1);
+          const iso = toIso(tmr);
+          filters.setCustomRange(iso, iso);
+          return { ok: true, summary: 'Set calendar range to Tomorrow' };
+        }
+        if (key === 'week' || key === 'this_week' || key === 'next_7d') {
+          const end = new Date(nowDate);
+          end.setDate(end.getDate() + 7);
+          filters.setCustomRange(toIso(nowDate), toIso(end));
+          return { ok: true, summary: 'Set calendar range to next 7 days' };
+        }
+        return { ok: false, error: 'preset must be today, tomorrow, or week (or provide from/to dates).' };
+      },
+      toggle_forensics: ({ open } = {}) => {
+        setForensicsOpen((prev) => (typeof open === 'boolean' ? open : !prev));
+        return { ok: true, summary: 'Toggled News-Day P&L Forensics panel' };
+      },
+      reset_filters: () => {
+        filters.goToToday();
+        filters.useDefaultCurrencies();
+        filters.clearImpacts();
+        return { ok: true, summary: 'Reset Economic Calendar filters to defaults' };
+      },
+    },
+  });
 
   const nextBlackout = newsAuditQuery.data?.nextBlackoutEvent;
   const inBlackoutZone = nextBlackout && Math.abs(nextBlackout.minutesAway) <= 30;

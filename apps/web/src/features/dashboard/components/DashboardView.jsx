@@ -3,7 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { Pencil, Plus, Wallet, TrendingUp, Share2 } from 'lucide-react';
 
 import { useAuth } from '@/app/providers/AuthProvider';
-import { useAppContext } from '@/app/providers/AppProvider';
+import { useAppContext, actions } from '@/app/providers/AppProvider';
 import { useDashboardAccount } from '@/app/providers/useDashboardAccount';
 import { usePageHeader } from '@/app/layout/PageHeaderProvider';
 import { useAccounts } from '@/shared/api/accounts';
@@ -13,6 +13,7 @@ import Portal from '@/shared/components/Portal';
 import ShareModal from '@/shared/reports/ShareModal';
 import RiskGuardianStrip from '@/shared/components/RiskGuardianStrip';
 import { resolveActiveAccount } from '@/shared/trading/portfolio';
+import { useMavePageController } from '@/features/mave/lib/mavePageBridge';
 
 import { useEnrichedTrades } from '@/features/dashboard/hooks/useEnrichedTrades';
 import { useUserLayouts } from '@/features/dashboard/hooks/useUserLayouts';
@@ -44,7 +45,7 @@ function Skeleton() {
 export default function DashboardView({ kind, header = null }) {
   const navigate = useNavigate();
   const { user } = useAuth();
-  const { state } = useAppContext();
+  const { state, dispatch } = useAppContext();
   const { accountId } = useDashboardAccount();
   const { isLoading: accountsLoading } = useAccounts();
   const isBacktest = kind === 'backtest';
@@ -114,6 +115,58 @@ export default function DashboardView({ kind, header = null }) {
       document.removeEventListener('keydown', handleKeyDown);
     };
   }, [fabOpen]);
+
+  useMavePageController(isBacktest ? 'backtest_dashboard' : 'journal_dashboard', {
+    label: isBacktest ? 'Backtester Dashboard' : 'Journal Dashboard',
+    getState: () => ({
+      kind,
+      accountName: account?.name || null,
+      activeLayoutId: activeId,
+      availableLayouts: layouts.map((l) => ({ id: l.id, name: l.name })),
+      editMode: editor.editMode,
+      currentR: state.currentR,
+      tradesCount: enriched.enrichedTrades?.length || 0,
+    }),
+    actions: {
+      switch_layout: ({ layout } = {}) => {
+        const q = String(layout || '').trim().toLowerCase();
+        if (!q) {
+          return { ok: false, error: `layout name or id required. Available: ${layouts.map((l) => l.name).join(', ')}.` };
+        }
+        const hit =
+          layouts.find((l) => String(l.id).toLowerCase() === q) ||
+          layouts.find((l) => String(l.name || '').toLowerCase() === q) ||
+          layouts.find((l) => String(l.name || '').toLowerCase().includes(q));
+        if (!hit) {
+          return { ok: false, error: `Layout "${layout}" not found. Available: ${layouts.map((l) => l.name).join(', ')}.` };
+        }
+        setActiveId(hit.id);
+        return { ok: true, summary: `Switched dashboard layout to ${hit.name}` };
+      },
+      enter_edit_mode: () => {
+        editor.enterEdit();
+        return { ok: true, summary: 'Entered dashboard layout customization mode' };
+      },
+      open_share: () => {
+        if (isBacktest) return { ok: false, error: 'Share performance is only available on the Journal Dashboard.' };
+        setShareOpen(true);
+        return { ok: true, summary: 'Opened Share Performance modal' };
+      },
+      open_add_trade: () => {
+        if (isBacktest) return { ok: false, error: 'Use a backtest session replay to place test trades.' };
+        navigate('/journal/logs?addTrade=1');
+        return { ok: true, summary: 'Opened Add Trade dialog' };
+      },
+      set_r_multiple: ({ targetR } = {}) => {
+        const n = Number(targetR);
+        if (![1, 2, 3, 4].includes(n)) {
+          return { ok: false, error: 'targetR must be 1, 2, 3, or 4.' };
+        }
+        dispatch({ type: actions.SET_CURRENT_R, payload: n });
+        return { ok: true, summary: `Set dashboard R-multiple to ${n}R` };
+      },
+    },
+  });
 
   const bootstrapping =
     !user ||

@@ -1,34 +1,10 @@
 // ============================================================================
-// Mave AI Voice Engine
-//  - audioBus:      shared mutable level + spectrum (read by canvas, NO React state)
-//  - Streaming TTS: speaks sentence-by-sentence WHILE the model is still typing
-//  - Recognizer:    push-to-talk + continuous mode with auto-restart
-//  - Wake word:     fuzzy "Hey Mave" matching (handles mis-hearings)
+// Web Speech API wrapper + audio-level bus + Chromium-hardened TTS engine
+//   - Exclusive SpeechRecognition coordinator (awaits real teardown)
+//   - Chromium cancel-settle gap (prevents silent utterance drop) + keepalive
+//   - AudioBus shared with MaveCoreVisualizer & MaveJarvisHUD
 // ============================================================================
 
-export const SPECTRUM_BANDS = 64;
-
-/** Shared, mutable audio state. Written by mic/TTS, read every frame by canvases. */
-export function createAudioBus() {
-  return {
-    level: 0, // 0..1 smoothed loudness
-    spectrum: new Float32Array(SPECTRUM_BANDS), // 0..1 per band
-    source: 'none', // 'mic' | 'tts' | 'none'
-    pulse: 0, // 0..1 impulse (word boundary / loud peak) — decays in renderer
-  };
-}
-
-export function resetAudioBus(bus) {
-  if (!bus) return;
-  bus.level = 0;
-  bus.pulse = 0;
-  bus.source = 'none';
-  bus.spectrum.fill(0);
-}
-
-// ---------------------------------------------------------------------------
-// Support checks & voices
-// ---------------------------------------------------------------------------
 export function isSpeechRecognitionSupported() {
   if (typeof window === 'undefined') return false;
   return Boolean(window.SpeechRecognition || window.webkitSpeechRecognition);
@@ -36,14 +12,33 @@ export function isSpeechRecognitionSupported() {
 
 export function isSpeechSynthesisSupported() {
   if (typeof window === 'undefined') return false;
-  return 'speechSynthesis' in window && typeof SpeechSynthesisUtterance !== 'undefined';
+  return 'speechSynthesis' in window && typeof window.SpeechSynthesisUtterance !== 'undefined';
+}
+
+export function getVoiceCapabilities() {
+  const srSupported = isSpeechRecognitionSupported();
+  const ttsSupported = isSpeechSynthesisSupported();
+  const voices = ttsSupported ? listEnglishVoices() : [];
+  const micSupported =
+    typeof navigator !== 'undefined' && Boolean(navigator.mediaDevices?.getUserMedia);
+  return {
+    speechRecognitionSupported: srSupported,
+    speechSynthesisSupported: ttsSupported,
+    microphoneSupported: micSupported,
+    englishVoiceCount: voices.length,
+    defaultVoiceName: voices[0]?.name || '',
+  };
 }
 
 export function listEnglishVoices() {
   if (!isSpeechSynthesisSupported()) return [];
-  const voices = window.speechSynthesis.getVoices() || [];
-  const english = voices.filter((v) => /^en/i.test(v.lang));
-  return english.length > 0 ? english : voices;
+  try {
+    const all = window.speechSynthesis.getVoices() || [];
+    const english = all.filter((v) => String(v.lang || '').toLowerCase().startsWith('en'));
+    return (english.length > 0 ? english : all).slice(0, 40);
+  } catch {
+    return [];
+  }
 }
 
 export function pickPreferredVoice(voiceURI = '') {
@@ -53,155 +48,280 @@ export function pickPreferredVoice(voiceURI = '') {
     const exact = voices.find((v) => v.voiceURI === voiceURI);
     if (exact) return exact;
   }
-  const priority = [
+  const scores = [
     /google uk english male/i,
-    /microsoft (ryan|guy|davis|christopher).*online/i,
     /daniel/i,
+    /arthur/i,
+    /oliver/i,
     /ryan/i,
     /guy/i,
-    /google us english/i,
-    /aria/i,
-    /samantha/i,
     /natural/i,
+    /google us english/i,
+    /samantha/i,
+    /aria/i,
   ];
-  for (const re of priority) {
-    const match = voices.find((v) => re.test(v.name));
-    if (match) return match;
+  for (const re of scores) {
+    const hit = voices.find((v) => re.test(v.name));
+    if (hit) return hit;
   }
   return voices[0];
 }
 
-// ---------------------------------------------------------------------------
-// Text cleanup for speech
-// ---------------------------------------------------------------------------
-export function stripMarkdownForSpeech(raw) {
-  if (!raw) return '';
-  return String(raw)
-    .replace(/```[\s\S]*?```/g, ' Code block omitted. ')
+// ---------- Shared audio telemetry bus (read directly inside rAF loops) ----------
+export const SPECTRUM_BANDS = 64;
+
+export function createAudioBus() {
+  return {
+    level: 0, // 0..1 smoothed amplitude
+    raw: 0, // 0..1 instantaneous
+    source: 'idle', // 'idle' | 'mic' | 'tts'
+    spectrum: new Float32Array(SPECTRUM_BANDS),
+    tts: null, // { gen, events }
+    lastSpeechEndedAt: 0,
+  };
+}
+
+export function resetAudioBus(bus) {
+  if (!bus) return;
+  bus.raw = 0;
+  bus.level = 0;
+  bus.source = 'idle';
+  bus.spectrum.fill(0);
+}
+
+/**
+ * Samples microphone audio softly for the visualizer spectrum without claiming
+ * exclusive hardware locks that could disrupt SpeechRecognition.
+ */
+export async function createMicLevelMonitor(bus) {
+  if (typeof navigator === 'undefined' || !navigator.mediaDevices?.getUserMedia || !bus) {
+    return () => {};
+  }
+  let ctx = null;
+  let stream = null;
+  let raf = 0;
+  let stopped = false;
+
+  try {
+    stream = await navigator.mediaDevices.getUserMedia({
+      audio: {
+        echoCancellation: true,
+        noiseSuppression: true,
+        autoGainControl: true,
+      },
+    });
+    if (stopped) {
+      stream.getTracks().forEach((t) => t.stop());
+      return () => {};
+    }
+    const AC = window.AudioContext || window.webkitAudioContext;
+    if (!AC) {
+      stream.getTracks().forEach((t) => t.stop());
+      return () => {};
+    }
+    ctx = new AC();
+    if (ctx.state === 'suspended') {
+      await ctx.resume().catch(() => {});
+    }
+    const src = ctx.createMediaStreamSource(stream);
+    const analyser = ctx.createAnalyser();
+    analyser.fftSize = 256;
+    analyser.smoothingTimeConstant = 0.72;
+    src.connect(analyser);
+    const timeBuf = new Uint8Array(analyser.fftSize);
+    const freqBuf = new Uint8Array(analyser.frequencyBinCount);
+    const bins = Math.min(48, freqBuf.length);
+
+    const tick = () => {
+      if (stopped) return;
+      analyser.getByteTimeDomainData(timeBuf);
+      analyser.getByteFrequencyData(freqBuf);
+
+      let sum = 0;
+      for (let i = 0; i < timeBuf.length; i += 1) {
+        const d = (timeBuf[i] - 128) / 128;
+        sum += d * d;
+      }
+      const rms = Math.min(1, Math.sqrt(sum / timeBuf.length) * 4.2);
+      bus.raw = rms;
+      bus.level = bus.level * 0.48 + rms * 0.52;
+      bus.source = 'mic';
+
+      const step = Math.max(1, Math.floor(bins / SPECTRUM_BANDS));
+      for (let i = 0; i < SPECTRUM_BANDS; i += 1) {
+        const idx = Math.min(bins - 1, Math.floor((i * bins) / SPECTRUM_BANDS));
+        let acc = 0;
+        for (let k = 0; k < step; k += 1) {
+          acc += freqBuf[Math.min(bins - 1, idx + k)] || 0;
+        }
+        const norm = Math.min(1, (acc / (step * 255)) * 1.45);
+        bus.spectrum[i] = bus.spectrum[i] * 0.45 + norm * 0.55;
+      }
+      raf = requestAnimationFrame(tick);
+    };
+    raf = requestAnimationFrame(tick);
+  } catch {
+    // Graceful fallback: recognition still works without live mic spectrum
+    return () => {};
+  }
+
+  return () => {
+    stopped = true;
+    if (raf) cancelAnimationFrame(raf);
+    try {
+      stream?.getTracks().forEach((t) => t.stop());
+    } catch {
+      // ignore
+    }
+    try {
+      ctx?.close?.();
+    } catch {
+      // ignore
+    }
+    if (bus.source === 'mic') resetAudioBus(bus);
+  };
+}
+
+function driveTtsEnvelope(bus, speakingRef) {
+  if (!bus) return () => {};
+  let raf = 0;
+  let stopped = false;
+  let lastWordPulse = 0;
+  let syllPhase = Math.random() * 10;
+
+  const tick = (now) => {
+    if (stopped) return;
+    if (!speakingRef.active) {
+      bus.raw = 0;
+      bus.level *= 0.82;
+      for (let i = 0; i < SPECTRUM_BANDS; i += 1) bus.spectrum[i] *= 0.82;
+      if (bus.level < 0.01) bus.level = 0;
+      raf = requestAnimationFrame(tick);
+      return;
+    }
+
+    if (speakingRef.wordHit) {
+      lastWordPulse = now;
+      speakingRef.wordHit = false;
+    }
+
+    const sinceWord = now - lastWordPulse;
+    const t = now * 0.001 + syllPhase;
+    const cadence =
+      0.42 +
+      0.24 * Math.sin(t * 9.5) +
+      0.16 * Math.sin(t * 16.3 + 1.2) +
+      (sinceWord < 150 ? 0.25 * (1 - sinceWord / 150) : 0);
+
+    const target = Math.max(0.14, Math.min(1, cadence));
+    bus.raw = target;
+    bus.level = bus.level * 0.5 + target * 0.5;
+    bus.source = 'tts';
+
+    for (let i = 0; i < SPECTRUM_BANDS; i += 1) {
+      const f = i / SPECTRUM_BANDS;
+      const formant =
+        Math.exp(-Math.pow((f - 0.14) / 0.1, 2)) * (0.7 + 0.3 * Math.sin(t * 11 + i)) +
+        Math.exp(-Math.pow((f - 0.36) / 0.14, 2)) * (0.55 + 0.35 * Math.cos(t * 17 - i * 0.3)) +
+        Math.exp(-Math.pow((f - 0.68) / 0.18, 2)) * (0.3 + 0.25 * Math.sin(t * 23 + i));
+      const v = Math.min(1, Math.max(0.05, formant * target));
+      bus.spectrum[i] = bus.spectrum[i] * 0.48 + v * 0.52;
+    }
+
+    raf = requestAnimationFrame(tick);
+  };
+  raf = requestAnimationFrame(tick);
+
+  return () => {
+    stopped = true;
+    if (raf) cancelAnimationFrame(raf);
+    if (bus.source === 'tts') resetAudioBus(bus);
+  };
+}
+
+// ---------- Text preparation for natural speech ----------
+export function prepareSpeechText(text) {
+  return String(text || '')
+    .replace(/```[\s\S]*?```/g, ' Code snippet omitted. ')
     .replace(/`([^`]+)`/g, '$1')
-    .replace(/\[([^\]]+)\]\([^)]+\)/g, '$1')
-    .replace(/https?:\/\/\S+/g, '')
-    .replace(/^#{1,6}\s+/gm, '')
     .replace(/\*\*([^*]+)\*\*/g, '$1')
-    .replace(/(^|\s)[*_~>-]{1,3}(?=\s)/g, ' ')
-    .replace(/[*_~]/g, '')
-    .replace(/\|/g, ', ')
+    .replace(/\*([^*]+)\*/g, '$1')
+    .replace(/^#{1,6}\s*/gm, '')
+    .replace(/^\s*[-*•]\s+/gm, '')
+    .replace(/^\s*\d+[.)]\s+/gm, '')
+    .replace(/\[([^\]]+)\]\([^)]+\)/g, '$1')
+    .replace(/\$([0-9,]+(?:\.[0-9]+)?)/g, '$1 dollars')
+    .replace(/\b([0-9]+(?:\.[0-9]+)?)%/g, '$1 percent')
+    .replace(/\s*\|\s*/g, ', ')
+    .replace(/[·•—]/g, ', ')
     .replace(/\s+/g, ' ')
     .trim();
 }
 
-/** Splits an over-long sentence on commas / words so each utterance stays short (Chrome TTS stalls on long ones). */
-function hardSplit(text, maxLen) {
-  if (text.length <= maxLen) return [text];
-  const out = [];
-  let buf = '';
-  for (const piece of text.split(/(?<=[,;:])\s+/)) {
-    if ((buf + ' ' + piece).trim().length <= maxLen) {
-      buf = (buf + ' ' + piece).trim();
-      continue;
-    }
-    if (buf) out.push(buf);
-    if (piece.length <= maxLen) {
-      buf = piece;
-    } else {
-      let sub = '';
-      for (const w of piece.split(/\s+/)) {
-        if ((sub + ' ' + w).trim().length <= maxLen) sub = (sub + ' ' + w).trim();
-        else {
-          if (sub) out.push(sub);
-          sub = w;
-        }
-      }
-      buf = sub;
-    }
+let activeSpeechCancelToken = 0;
+let lastCancelAt = 0;
+let ttsKeepAliveTimer = null;
+
+function stopTtsKeepAlive() {
+  if (ttsKeepAliveTimer) {
+    clearInterval(ttsKeepAliveTimer);
+    ttsKeepAliveTimer = null;
   }
-  if (buf) out.push(buf);
-  return out;
 }
 
-const SENTENCE_END_RE = /[.!?]+["')\]]*(?:\s+|$)|\n+/g;
-
-/**
- * Pulls complete sentences from a streaming buffer.
- * Returns { chunks, rest }. Unclosed ``` code fences are held back until closed.
- */
-function takeSpeakable(buffer, { final = false, minLen = 28, maxLen = 200 } = {}) {
-  let safe = buffer;
-  let held = '';
-  const fenceCount = (buffer.match(/```/g) || []).length;
-  if (fenceCount % 2 === 1) {
-    if (final) {
-      safe = buffer.slice(0, buffer.lastIndexOf('```'));
-    } else {
-      const at = buffer.lastIndexOf('```');
-      safe = buffer.slice(0, at);
-      held = buffer.slice(at);
-    }
-  }
-
-  // Collapse complete code blocks FIRST so newlines inside them can't split a fence apart
-  safe = safe.replace(/```[\s\S]*?```/g, ' Code block omitted. ');
-
-  const chunks = [];
-  let cursor = 0;
-  let pending = '';
-  let m;
-  SENTENCE_END_RE.lastIndex = 0;
-  while ((m = SENTENCE_END_RE.exec(safe)) !== null) {
-    const endIdx = m.index + m[0].length;
-    // A boundary at the very end of the buffer might be mid-number ("21450." + "5"): wait for more text
-    if (!final && endIdx >= safe.length && !/\s$/.test(m[0])) break;
-    pending += safe.slice(cursor, endIdx);
-    cursor = endIdx;
-    const cleaned = stripMarkdownForSpeech(pending);
-    if (cleaned.length >= minLen) {
-      chunks.push(...hardSplit(cleaned, maxLen));
-      pending = '';
-    }
-  }
-  let rest = pending + safe.slice(cursor);
-
-  if (final) {
-    const cleaned = stripMarkdownForSpeech(rest);
-    if (cleaned) chunks.push(...hardSplit(cleaned, maxLen));
-    rest = '';
-  } else if (rest.length > maxLen * 1.6) {
-    // Long run with no sentence end — flush at a word boundary so speech starts promptly
-    const cut = rest.lastIndexOf(' ', maxLen);
-    if (cut > 40) {
-      const cleaned = stripMarkdownForSpeech(rest.slice(0, cut));
-      if (cleaned) chunks.push(...hardSplit(cleaned, maxLen));
-      rest = rest.slice(cut);
-    }
-  }
-  return { chunks, rest: rest + held };
-}
-
-// ---------------------------------------------------------------------------
-// Streaming TTS
-// ---------------------------------------------------------------------------
-let activeStreamer = null;
-
-export function stopSpeaking() {
-  if (activeStreamer) {
-    activeStreamer.cancel();
-    activeStreamer = null;
-  }
-  if (isSpeechSynthesisSupported()) {
+function startTtsKeepAlive() {
+  stopTtsKeepAlive();
+  if (!isSpeechSynthesisSupported()) return;
+  // Defeats Chromium's 15-second silent pause bug on long utterances
+  ttsKeepAliveTimer = setInterval(() => {
     try {
-      window.speechSynthesis.cancel();
+      const synth = window.speechSynthesis;
+      if (synth?.speaking && !synth.paused) {
+        synth.pause();
+        synth.resume();
+      }
     } catch {
       // ignore
     }
+  }, 9500);
+}
+
+export function stopSpeaking() {
+  activeSpeechCancelToken += 1;
+  stopTtsKeepAlive();
+  if (!isSpeechSynthesisSupported()) return;
+  try {
+    if (window.speechSynthesis.speaking || window.speechSynthesis.pending) {
+      lastCancelAt = performance.now();
+    }
+    window.speechSynthesis.cancel();
+  } catch {
+    // ignore
   }
 }
 
+function findBoundary(buf) {
+  if (buf.length < 24) return -1;
+  const re = /[.!?](?:\s|$)/g;
+  let m;
+  let last = -1;
+  while ((m = re.exec(buf)) !== null) {
+    if (m.index >= 12) last = m.index + 1;
+  }
+  if (last !== -1) return last;
+  if (buf.length >= 130) {
+    const comma = buf.lastIndexOf(',', 125);
+    if (comma >= 40) return comma + 1;
+    const space = buf.lastIndexOf(' ', 125);
+    if (space >= 40) return space;
+  }
+  return -1;
+}
+
 /**
- * Creates a streaming speaker.
- *   const s = createSpeechStreamer({ bus, onStart, onEnd })
- *   s.push(delta)   // call as tokens arrive
- *   s.finish()      // no more text is coming; onEnd fires after the queue drains
- *   s.cancel()      // hard stop (onEnd NOT fired)
+ * Streams LLM output into Web Speech Synthesis sentence-by-sentence.
+ * Includes Chromium cancel-settle gap, queue reset for mid-stream model
+ * failovers, and keepalive heartbeat.
  */
 export function createSpeechStreamer({
   rate = 1.06,
@@ -211,466 +331,532 @@ export function createSpeechStreamer({
   onStart,
   onEnd,
 } = {}) {
-  stopSpeaking();
-
-  const supported = isSpeechSynthesisSupported();
-  const voice = supported ? pickPreferredVoice(voiceURI) : null;
+  const token = activeSpeechCancelToken;
   const queue = [];
-  const keepAlive = new Set(); // hold refs: Chrome GCs utterances and drops onend
   let buffer = '';
-  let finished = false;
-  let cancelled = false;
   let speaking = false;
+  let finished = false;
   let started = false;
   let ended = false;
-  let watchdog = null;
-  let envRaf = 0;
-  let envTarget = 0;
-  let t0 = performance.now();
+  let pumpTimer = null;
+  const speakingRef = { active: false, wordHit: false };
+  const stopEnv = driveTtsEnvelope(bus, speakingRef);
 
-  // Speech timeline for the HUD captions (read-only telemetry, does not affect playback).
-  const ttsLog = bus ? { gen: ((bus.tts && bus.tts.gen) || 0) + 1, events: [] } : null;
+  const ttsGen = ((bus?.tts?.gen ?? 0) + 1) | 0;
+  const ttsLog = bus ? { gen: ttsGen, events: [] } : null;
   if (bus) bus.tts = ttsLog;
 
-  const api = {
-    get isActive() {
-      return !cancelled && !ended;
-    },
-    get hasSpoken() {
-      return started;
-    },
-  };
+  const isDead = () => ended || token !== activeSpeechCancelToken;
 
-  // ----- synthetic envelope so the HUD "talks" in sync with the voice -----
-  const envTick = () => {
-    if (cancelled || ended) return;
-    const t = (performance.now() - t0) / 1000;
-    if (bus) {
-      bus.source = 'tts';
-      envTarget *= 0.9;
-      const base = speaking ? 0.3 + 0.18 * Math.abs(Math.sin(t * 7.1) * Math.cos(t * 3.3)) : 0;
-      const lvl = Math.min(1, base + envTarget);
-      bus.level += (lvl - bus.level) * 0.35;
-      bus.pulse = Math.max(bus.pulse * 0.9, envTarget);
-      for (let i = 0; i < SPECTRUM_BANDS; i += 1) {
-        const x = i / SPECTRUM_BANDS;
-        const bell = 0.35 + 0.65 * Math.sin(Math.PI * Math.min(1, x * 1.15 + 0.05));
-        const n = 0.5 + 0.5 * Math.sin(i * 1.7 + t * 9.3) * Math.cos(i * 0.6 - t * 4.1);
-        const target = speaking ? Math.min(1, bus.level * (0.45 + 0.9 * n) * bell * 1.25) : 0;
-        bus.spectrum[i] += (target - bus.spectrum[i]) * 0.4;
-      }
-    }
-    envRaf = requestAnimationFrame(envTick);
-  };
-
-  const stopEnv = () => {
-    if (envRaf) cancelAnimationFrame(envRaf);
-    envRaf = 0;
-    if (bus && bus.source === 'tts') resetAudioBus(bus);
-  };
-
-  const complete = () => {
-    if (ended || cancelled) return;
+  const closeOut = () => {
+    if (ended) return;
     ended = true;
-    speaking = false;
-    clearTimeout(watchdog);
+    if (pumpTimer) {
+      clearTimeout(pumpTimer);
+      pumpTimer = null;
+    }
+    stopTtsKeepAlive();
+    speakingRef.active = false;
     stopEnv();
-    if (activeStreamer === api) activeStreamer = null;
-    onEnd?.();
+    if (bus) bus.lastSpeechEndedAt = performance.now();
+    if (token === activeSpeechCancelToken) onEnd?.();
   };
 
   const pump = () => {
-    if (cancelled || ended) return;
-    if (speaking) return;
-    const next = queue.shift();
-    if (!next) {
-      if (finished) complete();
+    if (isDead() || speaking) return;
+    if (!isSpeechSynthesisSupported()) {
+      closeOut();
       return;
     }
-    if (!supported) {
+    if (queue.length === 0) {
+      if (finished) closeOut();
+      return;
+    }
+
+    // Chromium silently drops .speak() if called in the same tick right after .cancel()
+    const sinceCancel = performance.now() - lastCancelAt;
+    if (sinceCancel >= 0 && sinceCancel < 60) {
+      if (!pumpTimer) {
+        pumpTimer = setTimeout(() => {
+          pumpTimer = null;
+          pump();
+        }, Math.max(15, 65 - sinceCancel));
+      }
+      return;
+    }
+
+    const chunk = queue.shift();
+    if (!chunk) {
       pump();
       return;
     }
 
-    const utt = new SpeechSynthesisUtterance(next);
-    if (voice) utt.voice = voice;
-    utt.rate = Math.min(1.6, Math.max(0.7, Number(rate) || 1.06));
-    utt.pitch = Math.min(1.4, Math.max(0.6, Number(pitch) || 0.98));
-    keepAlive.add(utt);
     speaking = true;
+    let settled = false;
+    let watchdog = null;
+    let startWatchdog = null;
 
-    let advanced = false;
-    const advance = () => {
-      if (advanced) return;
-      advanced = true;
-      ttsLog?.events.push({ t: 'end', at: performance.now() });
+    const done = () => {
+      if (settled) return;
+      settled = true;
       clearTimeout(watchdog);
-      keepAlive.delete(utt);
+      clearTimeout(startWatchdog);
+      stopTtsKeepAlive();
       speaking = false;
-      if (!cancelled) pump();
+      speakingRef.active = false;
+      ttsLog?.events.push({ t: 'end', at: performance.now() });
+      if (!isDead()) pump();
     };
-
-    utt.onstart = () => {
-      if (cancelled) return;
-      ttsLog?.events.push({ t: 'start', text: next, at: performance.now() });
-      if (!started) {
-        started = true;
-        if (!envRaf) {
-          t0 = performance.now();
-          envRaf = requestAnimationFrame(envTick);
-        }
-        onStart?.();
-      }
-    };
-    utt.onboundary = (e) => {
-      if (!e || !e.name || e.name === 'word') ttsLog?.events.push({ t: 'word', ci: e && e.charIndex ? e.charIndex : 0, at: performance.now() });
-      envTarget = Math.min(1, 0.55 + Math.random() * 0.45);
-    };
-    utt.onend = advance;
-    utt.onerror = advance;
-
-    // Watchdog: if the engine never fires onend (known Chrome/Android bug), move on.
-    const estimateMs = (next.length * 85) / utt.rate + 3500;
-    clearTimeout(watchdog);
-    watchdog = setTimeout(() => {
-      try {
-        window.speechSynthesis.cancel();
-      } catch {
-        // ignore
-      }
-      advance();
-    }, estimateMs);
 
     try {
-      window.speechSynthesis.resume?.();
+      const utt = new window.SpeechSynthesisUtterance(chunk);
+      const voice = pickPreferredVoice(voiceURI);
+      if (voice) utt.voice = voice;
+      utt.lang = voice?.lang || 'en-US';
+      utt.rate = Math.max(0.7, Math.min(1.5, Number(rate) || 1.06));
+      utt.pitch = Math.max(0.7, Math.min(1.3, Number(pitch) || 0.98));
+
+      utt.onstart = () => {
+        clearTimeout(startWatchdog);
+        if (isDead()) {
+          stopSpeaking();
+          done();
+          return;
+        }
+        speakingRef.active = true;
+        ttsLog?.events.push({ t: 'start', text: chunk, at: performance.now() });
+        startTtsKeepAlive();
+        if (!started) {
+          started = true;
+          onStart?.();
+        }
+      };
+      utt.onboundary = (ev) => {
+        if (ev.name === 'word') {
+          speakingRef.wordHit = true;
+          ttsLog?.events.push({ t: 'word', ci: ev.charIndex, at: performance.now() });
+        }
+      };
+      utt.onend = done;
+      utt.onerror = done;
+
+      // Fast detection if browser engine ignores .speak() without firing onstart
+      startWatchdog = setTimeout(() => {
+        if (!settled && !speakingRef.active && !window.speechSynthesis?.speaking) {
+          done();
+        }
+      }, 2200);
+
+      const estMs = Math.max(4000, chunk.length * 115 + 3000);
+      watchdog = setTimeout(done, estMs);
+
       window.speechSynthesis.speak(utt);
     } catch {
-      advance();
+      done();
     }
   };
 
-  api.push = (delta) => {
-    if (cancelled || ended || finished || !delta) return;
-    buffer += delta;
-    const { chunks, rest } = takeSpeakable(buffer, { final: false });
-    buffer = rest;
-    if (chunks.length) {
-      queue.push(...chunks);
-      pump();
-    }
-  };
-
-  api.finish = () => {
-    if (cancelled || ended || finished) return;
-    finished = true;
-    const { chunks } = takeSpeakable(buffer, { final: true });
-    buffer = '';
-    if (chunks.length) queue.push(...chunks);
-    if (!speaking && queue.length === 0) complete();
-    else pump();
-  };
-
-  api.cancel = () => {
-    if (cancelled) return;
-    cancelled = true;
-    clearTimeout(watchdog);
-    stopEnv();
-    queue.length = 0;
-    keepAlive.clear();
-    if (activeStreamer === api) activeStreamer = null;
-  };
-
-  activeStreamer = api;
-  return api;
-}
-
-/** Convenience: speak a complete string. Returns the streamer (call .cancel() to stop). */
-export function speakText(text, opts = {}) {
-  const s = createSpeechStreamer(opts);
-  s.push(String(text || ''));
-  s.finish();
-  return s;
-}
-
-// ---------------------------------------------------------------------------
-// Microphone level + spectrum monitor
-// ---------------------------------------------------------------------------
-export async function createMicLevelMonitor(bus) {
-  if (typeof window === 'undefined' || !navigator.mediaDevices?.getUserMedia) {
-    return () => {};
-  }
-
-  let stream = null;
-  let audioCtx = null;
-  let rafId = 0;
-  let stopped = false;
-
-  const cleanup = () => {
-    stopped = true;
-    if (rafId) cancelAnimationFrame(rafId);
-    rafId = 0;
-    if (stream) {
-      stream.getTracks().forEach((t) => {
+  return {
+    push(delta) {
+      if (isDead() || !delta) return;
+      buffer += String(delta);
+      let cut;
+      while ((cut = findBoundary(buffer)) !== -1) {
+        const clean = prepareSpeechText(buffer.slice(0, cut));
+        buffer = buffer.slice(cut);
+        if (clean) {
+          queue.push(clean);
+          pump();
+        }
+      }
+    },
+    /** Discards buffered speech on mid-stream provider failover without ending session */
+    reset() {
+      if (isDead()) return;
+      buffer = '';
+      queue.length = 0;
+      if (pumpTimer) {
+        clearTimeout(pumpTimer);
+        pumpTimer = null;
+      }
+      stopTtsKeepAlive();
+      if (isSpeechSynthesisSupported()) {
         try {
-          t.stop();
+          if (window.speechSynthesis.speaking || window.speechSynthesis.pending) {
+            lastCancelAt = performance.now();
+            window.speechSynthesis.cancel();
+          }
         } catch {
           // ignore
         }
-      });
-      stream = null;
-    }
-    if (audioCtx) {
-      try {
-        audioCtx.close();
-      } catch {
-        // ignore
       }
-      audioCtx = null;
-    }
-    if (bus && bus.source === 'mic') resetAudioBus(bus);
-  };
-
-  try {
-    stream = await navigator.mediaDevices.getUserMedia({
-      audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true },
-    });
-    if (stopped) {
-      cleanup();
-      return () => {};
-    }
-    const AudioCtx = window.AudioContext || window.webkitAudioContext;
-    if (!AudioCtx) {
-      cleanup();
-      return () => {};
-    }
-    audioCtx = new AudioCtx();
-    if (audioCtx.state === 'suspended') await audioCtx.resume().catch(() => {});
-    const source = audioCtx.createMediaStreamSource(stream);
-    const analyser = audioCtx.createAnalyser();
-    analyser.fftSize = 256; // 128 bins
-    analyser.smoothingTimeConstant = 0.7;
-    source.connect(analyser);
-    const data = new Uint8Array(analyser.frequencyBinCount);
-    const usable = Math.floor(data.length * 0.75); // ignore very-high-freq noise
-
-    const tick = () => {
-      if (stopped) return;
-      analyser.getByteFrequencyData(data);
-      let sum = 0;
-      for (let i = 0; i < usable; i += 1) sum += data[i];
-      const avg = sum / (usable * 255);
-      const lvl = Math.min(1, avg * 3);
+      speaking = false;
+      speakingRef.active = false;
       if (bus) {
-        bus.source = 'mic';
-        if (lvl - bus.level > 0.12) bus.pulse = Math.min(1, lvl);
-        bus.level += (lvl - bus.level) * 0.45;
-        for (let i = 0; i < SPECTRUM_BANDS; i += 1) {
-          const idx = Math.min(usable - 1, Math.floor((i / SPECTRUM_BANDS) * usable));
-          const v = Math.min(1, (data[idx] / 255) * 1.7);
-          bus.spectrum[i] += (v - bus.spectrum[i]) * 0.5;
-        }
+        const nextGen = ((bus?.tts?.gen ?? 0) + 1) | 0;
+        bus.tts = { gen: nextGen, events: [] };
       }
-      rafId = requestAnimationFrame(tick);
-    };
-    tick();
-  } catch {
-    // Mic denied / unavailable — recognizer reports its own error
-  }
-
-  return cleanup;
+    },
+    finish() {
+      if (isDead()) return;
+      finished = true;
+      const tail = prepareSpeechText(buffer);
+      buffer = '';
+      if (tail) queue.push(tail);
+      pump();
+    },
+    cancel() {
+      if (ended) return;
+      queue.length = 0;
+      buffer = '';
+      stopSpeaking();
+      closeOut();
+    },
+  };
 }
 
-// ---------------------------------------------------------------------------
-// Speech recognition
-// ---------------------------------------------------------------------------
-const FATAL_RECOGNITION_ERRORS = new Set(['not-allowed', 'service-not-allowed', 'audio-capture']);
+const DEFAULT_WAKE_WORDS = ['hey mave', 'hello mave', 'hi mave', 'okay mave', 'ok mave', 'mave'];
+
+export function parseCustomWakePhrases(raw) {
+  return String(raw || '')
+    .split(/[,;\n]+/)
+    .map((s) => s.trim().replace(/\s+/g, ' '))
+    .filter((s) => s.length >= 2 && s.length <= 48);
+}
+
+export function extractWakeCommand(transcript, customPhraseRaw = '') {
+  const lower = String(transcript || '')
+    .toLowerCase()
+    .replace(/[.,!?]+/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+  if (!lower) return { matched: false, command: '' };
+
+  const customList = parseCustomWakePhrases(customPhraseRaw).map((s) =>
+    s
+      .toLowerCase()
+      .replace(/[.,!?]+/g, ' ')
+      .replace(/\s+/g, ' ')
+      .trim()
+  );
+
+  // Common voice recognition mis-transcriptions of "Hey Mave" / "Hi Mave"
+  const builtInAliases = [
+    ...DEFAULT_WAKE_WORDS,
+    'hey maeve',
+    'hi maeve',
+    'hello maeve',
+    'hey made',
+    'hey may',
+    'hey wave',
+  ];
+
+  const phrases = [...new Set([...customList, ...builtInAliases])].filter(Boolean);
+  phrases.sort((a, b) => b.length - a.length);
+
+  for (const w of phrases) {
+    const escaped = w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    const re = new RegExp(`(?:^|\\s)${escaped}(?:\\s+(.*))?$`, 'i');
+    const match = lower.match(re);
+    if (match) {
+      const rest = (match[1] || '').trim();
+      return { matched: true, command: rest };
+    }
+  }
+  return { matched: false, command: '' };
+}
+
+/** Recognizes quick spoken yes/no answers to a confirmation prompt. */
+export function parseVoiceConfirmation(transcript) {
+  const t = String(transcript || '')
+    .toLowerCase()
+    .replace(/[^a-z\s']/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+  if (!t) return null;
+  if (/^(yes|yeah|yep|yup|confirm|confirmed|go ahead|do it|proceed|approve|ok|okay|sure|send it)$/.test(t)) {
+    return true;
+  }
+  if (/^(no|nope|nah|cancel|stop|abort|dont|don't|never mind|nevermind|reject|decline)$/.test(t)) {
+    return false;
+  }
+  if (/\b(confirm|approve|go ahead|do it|proceed|yes)\b/.test(t) && !/\b(don't|dont|not|no|cancel)\b/.test(t)) {
+    return true;
+  }
+  if (/\b(cancel|abort|never mind|nevermind|no thanks)\b/.test(t)) {
+    return false;
+  }
+  return null;
+}
+
+/** Recognizes "stop / stand down / never mind" to exit live conversation. */
+export function isDismissPhrase(transcript) {
+  const t = String(transcript || '')
+    .toLowerCase()
+    .replace(/[^a-z\s]/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+  return /^(stop|cancel|never mind|nevermind|stand down|that's all|thats all|done|goodbye|bye|exit|close|shut up)$/.test(
+    t
+  );
+}
+
+// ============================================================================
+// Exclusive SpeechRecognition Coordinator
+// Guarantees only ONE SpeechRecognition instance owns the microphone at a time,
+// awaiting genuine teardown before starting any subsequent session.
+// ============================================================================
+
+let activeRecognizerEntry = null;
+let teardownPromise = Promise.resolve();
+
+function releaseCurrentRecognizer() {
+  const current = activeRecognizerEntry;
+  if (!current) return teardownPromise;
+  activeRecognizerEntry = null;
+  current.forceStop();
+  return teardownPromise;
+}
 
 /**
- * Starts a SpeechRecognition session.
- *   continuous=false → push-to-talk, ends itself after the user pauses
- *   continuous=true  → stays alive & auto-restarts (wake-word mode)
- * Returns a stop() function.
+ * Starts a Web Speech API recognition session (wake-word continuous or command).
+ * Automatically waits for any previous recognizer to finish tearing down.
  */
 export function startSpeechSession({
   continuous = false,
   lang = 'en-US',
+  pauseGraceMs = 0,
   onInterim,
   onFinal,
   onError,
   onEnd,
 } = {}) {
-  const Ctor =
+  const SR =
     typeof window !== 'undefined' && (window.SpeechRecognition || window.webkitSpeechRecognition);
-  if (!Ctor) {
-    onError?.('Speech recognition is not supported in this browser.', 'unsupported');
-    return () => {};
+  if (!SR) {
+    onError?.('Speech recognition is only supported in Chromium browsers (Chrome, Edge, Brave).', 'unsupported');
+    return { stop: () => {}, finish: () => {} };
   }
 
   let stopped = false;
-  let gotFinal = false;
-  let lastInterim = '';
   let recognition = null;
   let restartTimer = null;
-  let rapidFailures = 0;
-  let lastStartAt = 0;
+  let graceTimer = null;
+  let resolveTeardown = null;
+  let lastError = null;
+  let lastInterim = '';
+  let accumulatedFinals = '';
+  let endedAtList = [];
 
-  const begin = () => {
-    if (stopped) return;
-    recognition = new Ctor();
-    recognition.continuous = Boolean(continuous);
+  const myTeardown = new Promise((resolve) => {
+    resolveTeardown = resolve;
+  });
+  const finishTeardown = () => {
+    if (resolveTeardown) {
+      const r = resolveTeardown;
+      resolveTeardown = null;
+      r();
+    }
+  };
+
+  const cleanupEntry = () => {
+    if (activeRecognizerEntry === entry) {
+      activeRecognizerEntry = null;
+    }
+    finishTeardown();
+  };
+
+  const emitAccumulatedAndEnd = () => {
+    const combined = [accumulatedFinals, lastInterim].filter(Boolean).join(' ').trim();
+    cleanupEntry();
+    if (accumulatedFinals.trim()) {
+      onFinal?.(accumulatedFinals.trim());
+    }
+    onEnd?.({ lastInterim: combined, hadFinal: Boolean(accumulatedFinals.trim()) });
+  };
+
+  const createAndStart = () => {
+    if (stopped) {
+      cleanupEntry();
+      return;
+    }
+    recognition = new SR();
+    recognition.continuous = Boolean(continuous || pauseGraceMs > 0);
     recognition.interimResults = true;
     recognition.lang = lang;
     recognition.maxAlternatives = 1;
-    lastStartAt = Date.now();
 
     recognition.onresult = (event) => {
+      if (stopped) return;
+      if (graceTimer) {
+        clearTimeout(graceTimer);
+        graceTimer = null;
+      }
+
       let interim = '';
-      let finalText = '';
       for (let i = event.resultIndex; i < event.results.length; i += 1) {
         const res = event.results[i];
-        const transcript = res[0]?.transcript || '';
-        if (res.isFinal) finalText += transcript;
-        else interim += transcript;
+        const text = res[0]?.transcript || '';
+        if (res.isFinal) {
+          const clean = text.trim();
+          if (clean) {
+            if (continuous) {
+              onFinal?.(clean);
+            } else if (pauseGraceMs > 0) {
+              accumulatedFinals = [accumulatedFinals, clean].filter(Boolean).join(' ').trim();
+            } else {
+              accumulatedFinals = clean;
+              onFinal?.(clean);
+            }
+          }
+        } else {
+          interim += text;
+        }
       }
-      if (interim) {
-        lastInterim = interim.trim();
-        onInterim?.(lastInterim);
-      }
-      if (finalText.trim()) {
-        gotFinal = true;
-        lastInterim = '';
-        onFinal?.(finalText.trim());
+
+      lastInterim = interim.trim();
+      const display = [accumulatedFinals, lastInterim].filter(Boolean).join(' ').trim();
+      if (display) onInterim?.(display);
+
+      // In dictation/grace mode, finalize cleanly after quiet pause following final segment
+      if (!continuous && pauseGraceMs > 0 && accumulatedFinals && !lastInterim) {
+        graceTimer = setTimeout(() => {
+          if (stopped) return;
+          stopped = true;
+          try {
+            recognition?.stop();
+          } catch {
+            // ignore
+          }
+          emitAccumulatedAndEnd();
+        }, pauseGraceMs);
       }
     };
 
     recognition.onerror = (event) => {
       const code = event?.error || 'unknown';
+      lastError = code;
       if (code === 'aborted') return;
-      if (code === 'no-speech') {
-        if (!continuous) onError?.('No speech detected. Tap the core and try again.', code);
-        return;
-      }
-      const readable =
-        code === 'not-allowed' || code === 'service-not-allowed'
-          ? 'Microphone access is blocked. Allow microphone permission for this site in your browser.'
-          : code === 'audio-capture'
-            ? 'No microphone was found. Connect a microphone and try again.'
-            : code === 'network'
-              ? 'Voice recognition needs an internet connection (browser speech service unreachable).'
-              : `Voice recognition error: ${code}`;
-      if (FATAL_RECOGNITION_ERRORS.has(code)) stopped = true;
-      onError?.(readable, code);
+      if (code === 'no-speech' && continuous) return;
+      if (code === 'no-speech' && pauseGraceMs > 0 && accumulatedFinals) return;
+      const map = {
+        'not-allowed': 'Microphone permission denied. Allow mic access for MavRix in browser site settings.',
+        'service-not-allowed': 'Browser speech service is blocked in this environment.',
+        'audio-capture': 'No working microphone input detected.',
+        network: 'Speech recognition requires an active internet connection.',
+        'no-speech': 'Did not hear anything. Tap the mic and speak clearly.',
+      };
+      onError?.(map[code] || `Voice input error: ${code}`, code);
     };
 
     recognition.onend = () => {
-      if (continuous && !stopped) {
-        // Browsers end continuous sessions every ~60s of silence: quietly restart.
-        rapidFailures = Date.now() - lastStartAt < 1200 ? rapidFailures + 1 : 0;
-        if (rapidFailures >= 6) {
-          stopped = true;
-          onError?.('Wake-word listening keeps stopping. Re-enable it in Setup.', 'restart-loop');
-          onEnd?.({ manual: false, gotFinal, lastInterim: '' });
-          return;
-        }
-        restartTimer = setTimeout(begin, 250 + rapidFailures * 300);
+      if (stopped) {
+        cleanupEntry();
         return;
       }
-      onEnd?.({ manual: stopped, gotFinal, lastInterim });
+
+      if (continuous) {
+        if (lastError === 'not-allowed' || lastError === 'service-not-allowed' || lastError === 'audio-capture') {
+          cleanupEntry();
+          return;
+        }
+        const now = Date.now();
+        endedAtList = [...endedAtList.filter((t) => now - t < 5000), now];
+        if (endedAtList.length >= 6) {
+          onError?.('Wake-word listener stopped after repeated browser restarts.', 'restart-loop');
+          cleanupEntry();
+          return;
+        }
+        lastError = null;
+        restartTimer = setTimeout(() => {
+          if (!stopped) createAndStart();
+        }, 320);
+        return;
+      }
+
+      // If browser ended naturally while collecting pause-grace dictation, return accumulated text
+      if (pauseGraceMs > 0 && (accumulatedFinals || lastInterim)) {
+        stopped = true;
+        emitAccumulatedAndEnd();
+        return;
+      }
+
+      cleanupEntry();
+      onEnd?.({ lastInterim, hadFinal: Boolean(accumulatedFinals) });
     };
 
     try {
       recognition.start();
-    } catch (err) {
-      if (!continuous) onError?.(err?.message || 'Could not start voice recognition.', 'start');
-    }
-  };
-
-  begin();
-
-  return () => {
-    if (stopped) return;
-    stopped = true;
-    clearTimeout(restartTimer);
-    try {
-      recognition?.stop();
     } catch {
-      // ignore
+      cleanupEntry();
+      if (!stopped) {
+        onError?.('Could not start microphone listening. Wait a moment and try again.', 'start-failed');
+      }
     }
   };
-}
 
-// ---------------------------------------------------------------------------
-// Wake word + spoken intents
-// ---------------------------------------------------------------------------
-const NAME = '(?:mave|maeve|maive|mayve|mabe|may\\s?v|mavis)';
-const WAKE_ANYWHERE_RE = new RegExp(
-  `\\b(?:hey|hi|hello|ok|okay|yo)[\\s,.;:!?]+${NAME}\\b[\\s,.:!?-]*(.*)$`,
-  'i'
-);
-const WAKE_START_RE = new RegExp(`^${NAME}\\b[\\s,.:!?-]*(.*)$`, 'i');
+  const entry = {
+    forceStop: () => {
+      stopped = true;
+      if (restartTimer) clearTimeout(restartTimer);
+      if (graceTimer) clearTimeout(graceTimer);
+      try {
+        recognition?.abort();
+      } catch {
+        // ignore
+      }
+      setTimeout(finishTeardown, 320);
+    },
+  };
 
-function escapeRegExp(str) {
-  return String(str).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-}
+  const prevTeardown = releaseCurrentRecognizer();
+  activeRecognizerEntry = entry;
+  teardownPromise = myTeardown;
 
-export function parseCustomWakePhrases(raw) {
-  return String(raw || '')
-    .split(/[\n,;]+/)
-    .map((s) => s.trim())
-    .filter((s) => s.replace(/[^\p{L}\p{N}]/gu, '').length >= 2);
-}
-
-function buildCustomWakeRegex(phrase) {
-  const words = String(phrase || '')
-    .trim()
-    .split(/[^\p{L}\p{N}']+/u)
-    .filter(Boolean)
-    .map(escapeRegExp);
-  if (!words.length) return null;
-  const body = words.join('[\\s,.;:!?-]+');
-  return new RegExp(
-    `(?:^|\\s|[^\\p{L}\\p{N}])(?:${body})(?=$|\\s|[^\\p{L}\\p{N}])[\\s,.:!?-]*(.*)$`,
-    'iu'
-  );
-}
-
-export function extractWakeCommand(transcript, customWakePhrase = '') {
-  const trimmed = String(transcript || '').trim();
-  if (!trimmed) return { matched: false, command: '' };
-
-  const customList = parseCustomWakePhrases(customWakePhrase);
-  for (const phrase of customList) {
-    const re = buildCustomWakeRegex(phrase);
-    if (!re) continue;
-    const cm = trimmed.match(re);
-    if (cm) {
-      return { matched: true, command: (cm[1] || '').trim(), wakePhrase: phrase };
+  Promise.race([
+    prevTeardown,
+    new Promise((r) => setTimeout(r, 350)),
+  ]).then(() => {
+    if (stopped || activeRecognizerEntry !== entry) {
+      cleanupEntry();
+      return;
     }
-  }
+    createAndStart();
+  });
 
-  const m = trimmed.match(WAKE_ANYWHERE_RE) || trimmed.match(WAKE_START_RE);
-  if (!m) return { matched: false, command: '' };
-  return { matched: true, command: (m[1] || '').trim() };
+  const controller = {
+    stop: () => {
+      if (stopped) return;
+      stopped = true;
+      if (restartTimer) clearTimeout(restartTimer);
+      if (graceTimer) clearTimeout(graceTimer);
+      if (activeRecognizerEntry === entry) activeRecognizerEntry = null;
+      try {
+        recognition?.abort();
+      } catch {
+        // ignore
+      }
+      setTimeout(finishTeardown, 220);
+    },
+    /** Gracefully finishes current push-to-talk capture and submits what was heard */
+    finish: () => {
+      if (stopped) return;
+      stopped = true;
+      if (restartTimer) clearTimeout(restartTimer);
+      if (graceTimer) clearTimeout(graceTimer);
+      if (activeRecognizerEntry === entry) activeRecognizerEntry = null;
+      try {
+        recognition?.stop();
+      } catch {
+        // ignore
+      }
+      emitAccumulatedAndEnd();
+    },
+  };
+
+  // Backwards compatibility if a caller invokes stopFn() directly or calls .stop()
+  const stopFn = () => controller.stop();
+  stopFn.stop = controller.stop;
+  stopFn.finish = controller.finish;
+  return stopFn;
 }
-
-const DISMISS_RE =
-  /^(?:ok(?:ay)?[\s,]+)?(?:stop|cancel|never\s?mind|that'?s all|that is all|thanks?(?:\s+mave)?|thank you(?:\s+mave)?|goodbye|bye|go to sleep|sleep|dismiss|quiet)[\s.!?]*$/i;
-
-export function isDismissPhrase(text) {
-  return DISMISS_RE.test(String(text || '').trim());
-}
-
-const CONFIRM_YES_RE =
-  /^(?:yes(?:\s+(?:please|confirm|proceed|do it))?|confirm|proceed|approve|approved|go ahead|do it|execute|affirmative)[\s.!?]*$/i;
-const CONFIRM_NO_RE =
-  /^(?:no(?:\s+(?:thanks|cancel))?|cancel|abort|don'?t|do not|stop|never\s?mind|decline|reject)[\s.!?]*$/i;
-
-/** Returns true/false if the spoken utterance clearly confirms or cancels a pending prompt, else null. */
-export function parseVoiceConfirmation(text) {
-  const clean = String(text || '').trim();
-  if (!clean) return null;
-  if (CONFIRM_YES_RE.test(clean)) return true;
-  if (CONFIRM_NO_RE.test(clean)) return false;
-  return null;
-}
-

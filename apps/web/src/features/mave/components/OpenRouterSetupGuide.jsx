@@ -1,5 +1,6 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import {
+  Activity,
   AlertTriangle,
   CheckCircle2,
   ExternalLink,
@@ -7,6 +8,7 @@ import {
   EyeOff,
   KeyRound,
   Loader2,
+  Mic,
   ShieldCheck,
   Sparkles,
   Trash2,
@@ -16,14 +18,23 @@ import {
 import {
   AI_PROVIDERS,
   getProviderMeta,
+  testProviderDiagnostics,
   verifyProviderKey,
 } from '../lib/aiProviders';
-import { parseCustomWakePhrases } from '../lib/voiceEngine';
+import {
+  createAudioBus,
+  createMicLevelMonitor,
+  createSpeechStreamer,
+  getVoiceCapabilities,
+  parseCustomWakePhrases,
+} from '../lib/voiceEngine';
 
 export default function OpenRouterSetupGuide({
   config,
   onUpdateConfig,
   availableVoices = [],
+  focusSection = '',
+  onFocusSectionConsumed,
   onClose,
 }) {
   const activeProvider = config.activeProvider || 'openrouter';
@@ -33,6 +44,16 @@ export default function OpenRouterSetupGuide({
   const [testing, setTesting] = useState(false);
   const [testResult, setTestResult] = useState(null);
   const [testError, setTestError] = useState('');
+  const [diagRunning, setDiagRunning] = useState(false);
+  const [diagReport, setDiagReport] = useState(null);
+  const diagRef = useRef(null);
+
+  useEffect(() => {
+    if (focusSection === 'diagnostics' && diagRef.current) {
+      diagRef.current.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+      onFocusSectionConsumed?.();
+    }
+  }, [focusSection, onFocusSectionConsumed]);
 
   const currentKey = String(config[meta.keyField] || '');
 
@@ -78,6 +99,58 @@ export default function OpenRouterSetupGuide({
     } finally {
       setTesting(false);
     }
+  };
+
+  const handleRunDiagnostics = async () => {
+    setDiagRunning(true);
+    try {
+      const caps = getVoiceCapabilities();
+      let micStatus = caps.microphoneSupported ? 'Permission needed or unavailable' : 'Unsupported in browser';
+      let micOk = false;
+      if (caps.microphoneSupported) {
+        try {
+          const tempBus = createAudioBus();
+          const stop = await createMicLevelMonitor(tempBus);
+          await new Promise((r) => setTimeout(r, 120));
+          stop?.();
+          micOk = true;
+          micStatus = 'Mic stream active';
+        } catch {
+          micOk = false;
+          micStatus = 'Mic blocked or no device';
+        }
+      }
+
+      const configuredProviders = AI_PROVIDERS.filter((p) =>
+        Boolean(String(config[p.keyField] || '').trim())
+      );
+      const providerChecks = await Promise.all(
+        configuredProviders.map((p) =>
+          testProviderDiagnostics(p.id, String(config[p.keyField] || '').trim())
+        )
+      );
+
+      setDiagReport({
+        checkedAt: new Date().toLocaleTimeString(),
+        caps,
+        micOk,
+        micStatus,
+        providerChecks,
+      });
+    } finally {
+      setDiagRunning(false);
+    }
+  };
+
+  const handleTestVoiceSample = () => {
+    const voice = config.voice || {};
+    const s = createSpeechStreamer({
+      rate: voice.rate ?? 1.06,
+      pitch: voice.pitch ?? 0.98,
+      voiceURI: voice.voiceURI || '',
+    });
+    s.push('Mave voice telemetry is online.');
+    s.finish();
   };
 
   const autoSpeak = Boolean(config.voice?.autoSpeak);
@@ -514,6 +587,81 @@ export default function OpenRouterSetupGuide({
             </div>
           )}
         </div>
+      </section>
+
+      <section className="mave-setup-section" ref={diagRef}>
+        <div className="mave-setup-head">
+          <div>
+            <h3 className="mave-setup-title">System &amp; Voice Diagnostics</h3>
+            <p className="mave-setup-sub">
+              Verify browser speech recognition, TTS audio output, microphone capture, and live provider routes.
+            </p>
+          </div>
+          <Activity size={16} className="mave-accent-icon" />
+        </div>
+
+        <div className="mave-diag-actions">
+          <button
+            type="button"
+            onClick={handleRunDiagnostics}
+            disabled={diagRunning}
+            className="mave-btn-primary"
+          >
+            {diagRunning ? <Loader2 size={14} className="mave-spin" /> : <Activity size={14} />}
+            <span>{diagRunning ? 'Checking...' : 'Run Diagnostics'}</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={handleTestVoiceSample}
+            className="mave-btn-ghost"
+          >
+            <Mic size={14} />
+            <span>Test Voice Output</span>
+          </button>
+        </div>
+
+        {diagReport && (
+          <div className="mave-diag-list">
+            <div className="mave-diag-row">
+              <span className="mave-diag-key">Speech Recognition</span>
+              <span className={`mave-diag-val ${diagReport.caps.speechRecognitionSupported ? 'is-ok' : 'is-err'}`}>
+                {diagReport.caps.speechRecognitionSupported ? 'Supported' : 'Requires Chromium browser'}
+              </span>
+            </div>
+            <div className="mave-diag-row">
+              <span className="mave-diag-key">Voice Synthesis</span>
+              <span className={`mave-diag-val ${diagReport.caps.speechSynthesisSupported ? 'is-ok' : 'is-err'}`}>
+                {diagReport.caps.speechSynthesisSupported
+                  ? `${diagReport.caps.englishVoiceCount} voices ready`
+                  : 'TTS unsupported'}
+              </span>
+            </div>
+            <div className="mave-diag-row">
+              <span className="mave-diag-key">Microphone</span>
+              <span className={`mave-diag-val ${diagReport.micOk ? 'is-ok' : 'is-err'}`}>
+                {diagReport.micStatus}
+              </span>
+            </div>
+            {diagReport.providerChecks.length === 0 ? (
+              <div className="mave-diag-row">
+                <span className="mave-diag-key">AI Providers</span>
+                <span className="mave-diag-val">No API keys saved yet</span>
+              </div>
+            ) : (
+              diagReport.providerChecks.map((pc) => (
+                <div key={pc.providerId} className="mave-diag-row">
+                  <span className="mave-diag-key">{pc.name}</span>
+                  <span className={`mave-diag-val ${pc.ok ? 'is-ok' : 'is-err'}`}>
+                    {pc.ok
+                      ? `Online · ${pc.latencyMs}ms · ${pc.routedModel}`
+                      : `Failed (${pc.latencyMs}ms) · ${pc.error}`}
+                  </span>
+                </div>
+              ))
+            )}
+          </div>
+        )}
       </section>
 
       {onClose && (

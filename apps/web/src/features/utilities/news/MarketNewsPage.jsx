@@ -14,6 +14,7 @@ import { usePageHeader } from '@/app/layout/PageHeaderProvider';
 import { useAuth } from '@/app/providers/AuthProvider';
 import { useMarketNews, useNewsStatus, useSyncMarketNews } from '@/shared/api/news';
 import EmptyState from '@/shared/components/EmptyState';
+import { useMavePageController } from '@/features/mave/lib/mavePageBridge';
 
 const CATEGORIES = [
   { id: 'all', label: 'All Wire' },
@@ -446,10 +447,63 @@ export default function MarketNewsPage() {
       toast.success(
         `News feeds synced · ${res?.created ?? 0} new headline${res?.created === 1 ? '' : 's'}`
       );
+      return res;
     } catch (err) {
       toast.error(err?.message || 'Failed to sync market news');
+      throw err;
     }
   };
+
+  useMavePageController('market_news', {
+    label: 'Market News',
+    getState: () => ({
+      category,
+      impact,
+      searchQuery: searchInput,
+      itemsCount: items.length,
+      highImpact24h,
+      availableCategories: CATEGORIES.map((c) => c.id),
+      availableImpacts: IMPACTS.map((i) => i.id),
+    }),
+    actions: {
+      set_category: ({ category: nextCat } = {}) => {
+        const clean = String(nextCat || '').trim().toLowerCase();
+        const match = CATEGORIES.find((c) => c.id === clean || c.label.toLowerCase() === clean);
+        if (!match) {
+          return { ok: false, error: `Unknown category "${nextCat}". Valid: ${CATEGORIES.map((c) => c.id).join(', ')}.` };
+        }
+        setCategory(match.id);
+        return { ok: true, summary: `Filtered Market News to ${match.label}` };
+      },
+      set_impact: ({ impact: nextImp } = {}) => {
+        const clean = String(nextImp || '').trim().toLowerCase();
+        const match = IMPACTS.find((i) => i.id === clean);
+        if (!match) {
+          return { ok: false, error: `Unknown impact "${nextImp}". Valid: all, high, medium, low.` };
+        }
+        setImpact(match.id);
+        return { ok: true, summary: `Filtered Market News impact to ${match.label}` };
+      },
+      set_search: ({ query: q = '' } = {}) => {
+        const val = String(q || '');
+        setSearchInput(val);
+        setDebouncedQ(val.trim());
+        return { ok: true, summary: val.trim() ? `Searched Market News for "${val.trim()}"` : 'Cleared Market News search' };
+      },
+      sync_news: async () => {
+        if (!isAdmin) {
+          await newsQuery.refetch();
+          return { ok: true, summary: 'Refreshed Market News feed' };
+        }
+        await handleSyncNow();
+        return { ok: true, summary: 'Synced Market News wire feeds' };
+      },
+      reset_filters: () => {
+        handleResetFilters();
+        return { ok: true, summary: 'Reset Market News filters' };
+      },
+    },
+  });
 
   return (
     <>

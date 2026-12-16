@@ -802,24 +802,36 @@ export async function streamProviderChat({
   tools,
   temperature = 0.35,
   maxTokens = 1600,
+  requireTools = false,
   signal,
   onDelta,
+  onReset,
 }) {
   const meta = getProviderMeta(provider);
   const cleanKey = normalizeApiKey(apiKey, meta.name);
+  const hasTools = Array.isArray(tools) && tools.length > 0;
 
   if (provider === 'openrouter') {
     const candidates = await discoverOpenRouterModels(cleanKey, {
       preferFree: openRouterPreferFree,
     });
     const cached = getCachedWorkingModel('openrouter');
-    const ordered = cached
+    const ordered = (cached
       ? [cached, ...candidates.filter((c) => c !== cached)]
-      : candidates;
+      : candidates
+    ).slice(0, 8);
 
     let lastError = null;
-    for (const modelId of ordered.slice(0, 8)) {
-      for (const useTools of Array.isArray(tools) && tools.length > 0 ? [true, false] : [false]) {
+    const passes = hasTools ? (requireTools ? [true] : [true, false]) : [false];
+
+    for (const useTools of passes) {
+      for (const modelId of ordered) {
+        let emittedDelta = false;
+        const trackedOnDelta = (d, full) => {
+          emittedDelta = true;
+          onDelta?.(d, full);
+        };
+
         const payload = {
           model: modelId,
           messages,
@@ -842,20 +854,21 @@ export async function streamProviderChat({
             throw new Error(msg);
           }
           lastError = msg;
-          // If tool schema rejected, retry same model without tools; otherwise advance to next model
-          if (useTools && /tool|function/i.test(msg)) {
-            continue;
-          }
-          break;
+          continue;
         }
 
-        const result = await parseOpenAiSseStream(res, modelId, onDelta);
-        if (result.content || (result.toolCalls && result.toolCalls.length > 0)) {
-          workingModelCache.set('openrouter', result.model || modelId);
-          return result;
+        try {
+          const result = await parseOpenAiSseStream(res, modelId, trackedOnDelta);
+          if (result.content || (result.toolCalls && result.toolCalls.length > 0)) {
+            workingModelCache.set('openrouter', result.model || modelId);
+            return { ...result, usedTools: useTools };
+          }
+          lastError = `${modelId} returned an empty response.`;
+        } catch (streamErr) {
+          if (streamErr?.name === 'AbortError') throw streamErr;
+          if (emittedDelta) onReset?.();
+          lastError = streamErr?.message || `${modelId} stream failed.`;
         }
-        lastError = `${modelId} returned an empty response.`;
-        break;
       }
     }
     throw new Error(lastError || 'No OpenRouter model succeeded for this request.');
@@ -863,13 +876,24 @@ export async function streamProviderChat({
 
   if (provider === 'nvidia') {
     const discovered = await discoverNvidiaModels(cleanKey, signal);
+    const slice = discovered.slice(0, 12);
     let lastError = null;
+    const passes = hasTools ? (requireTools ? [true] : [true, false]) : [false];
 
-    for (const candidate of discovered.slice(0, 12)) {
-      const toolPasses =
-        Array.isArray(tools) && tools.length > 0 ? [true, false] : [false];
+    for (const useTools of passes) {
+      for (const candidate of slice) {
+        if (useTools && candidate.supportsTools === false) {
+          // Prefer tool-capable models first on tool pass; still try if none marked
+          const anyMarkedTools = slice.some((c) => c.supportsTools);
+          if (anyMarkedTools) continue;
+        }
 
-      for (const useTools of toolPasses) {
+        let emittedDelta = false;
+        const trackedOnDelta = (d, full) => {
+          emittedDelta = true;
+          onDelta?.(d, full);
+        };
+
         const payload = {
           model: candidate.id,
           messages,
@@ -895,24 +919,20 @@ export async function streamProviderChat({
             throw new Error(msg);
           }
           lastError = msg;
-          if (useTools && /tool|function/i.test(msg)) {
-            continue;
-          }
-          break;
+          continue;
         }
 
         try {
-          const result = await parseOpenAiSseStream(res, candidate.id, onDelta);
+          const result = await parseOpenAiSseStream(res, candidate.id, trackedOnDelta);
           if (result.content || (result.toolCalls && result.toolCalls.length > 0)) {
             workingModelCache.set('nvidia', candidate.id);
-            return result;
+            return { ...result, usedTools: useTools };
           }
           lastError = `NVIDIA NIM (${candidate.id}) returned an empty stream.`;
-          break;
         } catch (streamErr) {
           if (streamErr?.name === 'AbortError') throw streamErr;
+          if (emittedDelta) onReset?.();
           lastError = streamErr?.message || `NVIDIA NIM (${candidate.id}) stream failed.`;
-          break;
         }
       }
     }
@@ -922,15 +942,20 @@ export async function streamProviderChat({
 
   if (provider === 'google') {
     const discovered = await discoverGoogleModels(cleanKey, signal);
+    const slice = discovered.slice(0, 8);
     let lastError = null;
+    const passes = hasTools ? (requireTools ? [true] : [true, false]) : [false];
 
-    for (const candidate of discovered.slice(0, 8)) {
-      const toolPasses =
-        Array.isArray(tools) && tools.length > 0 && candidate.supportsTools
-          ? [true, false]
-          : [false];
+    for (const useTools of passes) {
+      for (const candidate of slice) {
+        if (useTools && !candidate.supportsTools) continue;
 
-      for (const useTools of toolPasses) {
+        let emittedDelta = false;
+        const trackedOnDelta = (d, full) => {
+          emittedDelta = true;
+          onDelta?.(d, full);
+        };
+
         const body = buildGeminiPayload({
           messages,
           tools: useTools ? tools : [],
@@ -959,24 +984,20 @@ export async function streamProviderChat({
             throw new Error(msg);
           }
           lastError = msg;
-          if (useTools && /tool|function|declaration|schema/i.test(msg)) {
-            continue;
-          }
-          break;
+          continue;
         }
 
         try {
-          const result = await parseGeminiSseStream(res, candidate.id, onDelta);
+          const result = await parseGeminiSseStream(res, candidate.id, trackedOnDelta);
           if (result.content || (result.toolCalls && result.toolCalls.length > 0)) {
             workingModelCache.set('google', candidate.id);
-            return result;
+            return { ...result, usedTools: useTools };
           }
           lastError = `Google AI (${candidate.id}) returned an empty response.`;
-          break;
         } catch (streamErr) {
           if (streamErr?.name === 'AbortError') throw streamErr;
+          if (emittedDelta) onReset?.();
           lastError = streamErr?.message || `Google AI (${candidate.id}) stream failed.`;
-          break;
         }
       }
     }
@@ -985,4 +1006,31 @@ export async function streamProviderChat({
   }
 
   throw new Error(`Unsupported AI provider: ${provider}`);
+}
+
+export async function testProviderDiagnostics(providerId, apiKey) {
+  const started = typeof performance !== 'undefined' ? performance.now() : Date.now();
+  const meta = getProviderMeta(providerId);
+  try {
+    const info = await verifyProviderKey(providerId, apiKey);
+    const ended = typeof performance !== 'undefined' ? performance.now() : Date.now();
+    return {
+      ok: true,
+      providerId,
+      name: meta.name,
+      latencyMs: Math.max(1, Math.round(ended - started)),
+      routedModel: info.routedModel || getCachedWorkingModel(providerId) || 'auto',
+      modelCount: info.modelCount || null,
+      supportsTools: true,
+    };
+  } catch (err) {
+    const ended = typeof performance !== 'undefined' ? performance.now() : Date.now();
+    return {
+      ok: false,
+      providerId,
+      name: meta.name,
+      latencyMs: Math.max(1, Math.round(ended - started)),
+      error: err?.message || 'Verification failed.',
+    };
+  }
 }

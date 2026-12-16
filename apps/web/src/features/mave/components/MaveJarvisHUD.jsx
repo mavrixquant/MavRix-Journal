@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Infinity as LiveIcon, Maximize2, Mic, MicOff, Minimize2, Square, X } from 'lucide-react';
+import { History, Infinity as LiveIcon, Maximize2, Mic, MicOff, Minimize2, Square, X } from 'lucide-react';
 
 import MaveCoreVisualizer from './MaveCoreVisualizer';
 import { SPECTRUM_BANDS, parseCustomWakePhrases } from '../lib/voiceEngine';
@@ -126,7 +126,7 @@ function alignChunk(chunkText, capNorm, from) {
   return { words: cw, map };
 }
 
-function MovieCaptions({ text, status, bus }) {
+function MovieCaptions({ text, replyId = '', status, bus }) {
   const words = useMemo(() => {
     const c = cleanForCaption(text);
     return c ? c.split(' ') : [];
@@ -136,7 +136,7 @@ function MovieCaptions({ text, status, bus }) {
   const wordsRef = useRef(words);
   const statusRef = useRef(status);
   const busRef = useRef(bus);
-  const headRef = useRef('');
+  const replyIdRef = useRef(replyId);
   // speech tracking
   const trk = useRef({ gen: -1, read: 0, chunk: null, next: 0, pos: -1, msPerChar: 62, boundaries: false });
   const [view, setView] = useState({ page: 0, word: 0 });
@@ -145,20 +145,20 @@ function MovieCaptions({ text, status, bus }) {
   statusRef.current = status;
   busRef.current = bus;
 
-  // A brand-new reply restarts the caption track.
+  // Every distinct replyId resets caption pagination and word alignment atomically.
   useEffect(() => {
-    const head = words.slice(0, 4).join(' ');
-    const prev = headRef.current;
-    if (!head) {
-      headRef.current = '';
-      Object.assign(trk.current, { chunk: null, next: 0, pos: -1 });
-    } else if (prev && !head.startsWith(prev.slice(0, Math.min(head.length, prev.length)))) {
-      headRef.current = head;
-      Object.assign(trk.current, { chunk: null, next: 0, pos: -1 });
-    } else if (words.length >= 4 || !prev) {
-      headRef.current = head;
+    if (replyIdRef.current !== replyId || !words.length) {
+      replyIdRef.current = replyId;
+      Object.assign(trk.current, {
+        gen: busRef.current?.tts?.gen ?? -1,
+        read: 0,
+        chunk: null,
+        next: 0,
+        pos: -1,
+      });
+      setView({ page: 0, word: 0 });
     }
-  }, [words]);
+  }, [replyId, words.length]);
 
   useEffect(() => {
     const id = setInterval(() => {
@@ -248,7 +248,7 @@ function MovieCaptions({ text, status, bus }) {
   return (
     <p className="mave-jarvis-reply" aria-label={slice.join(' ')}>
       <span className="mave-jarvis-tag">MAVE</span>
-      <span className="mave-jarvis-page" key={`${range[0]}-${headRef.current}`}>
+      <span className="mave-jarvis-page" key={`${replyId}-${range[0]}`}>
         {slice.map((word, i) => (
           <span key={`${range[0]}-${i}`} className={i < activeIdx ? 'is-said' : i === activeIdx ? 'is-now' : 'is-next'}>
             {word}{' '}
@@ -268,10 +268,12 @@ function MaveJarvisFull({
   status = 'idle',
   bus,
   reducedMotion = false,
+  replyId = '',
   userText = '',
   errorText = '',
   assistantText = '',
   isStreaming = false,
+  recentTurns = [],
   perf = null,
   accountName = '',
   pageLabel = '',
@@ -285,6 +287,8 @@ function MaveJarvisFull({
   onOpenSetup,
   onToggleLive,
   onCoreTap,
+  onHoldStart,
+  onHoldEnd,
   onStop,
   onToggleCompact,
   onClose,
@@ -296,6 +300,8 @@ function MaveJarvisFull({
   const statusRef = useRef(status);
   const reducedRef = useRef(reducedMotion);
   const busRef = useRef(bus);
+  const spaceHeldRef = useRef(false);
+  const [showHistory, setShowHistory] = useState(false);
   const clock = useClock();
 
   useEffect(() => {
@@ -308,17 +314,44 @@ function MaveJarvisFull({
     busRef.current = bus;
   }, [bus]);
 
-  // Esc closes the HUD
+  // Esc closes history or HUD; hold Space for push-to-talk
   useEffect(() => {
-    const onKey = (e) => {
+    const isEditable = (el) => {
+      if (!el) return false;
+      const tag = el.tagName?.toLowerCase();
+      return tag === 'input' || tag === 'textarea' || tag === 'select' || el.isContentEditable;
+    };
+    const onKeyDown = (e) => {
       if (e.key === 'Escape') {
         e.preventDefault();
-        onClose?.();
+        if (showHistory) setShowHistory(false);
+        else onClose?.();
+        return;
+      }
+      if (e.code === 'Space' && !e.repeat && !isEditable(e.target) && onHoldStart) {
+        e.preventDefault();
+        spaceHeldRef.current = true;
+        onHoldStart();
       }
     };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, [onClose]);
+    const onKeyUp = (e) => {
+      if (e.code === 'Space' && spaceHeldRef.current) {
+        e.preventDefault();
+        spaceHeldRef.current = false;
+        onHoldEnd?.();
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    window.addEventListener('keyup', onKeyUp);
+    return () => {
+      window.removeEventListener('keydown', onKeyDown);
+      window.removeEventListener('keyup', onKeyUp);
+      if (spaceHeldRef.current) {
+        spaceHeldRef.current = false;
+        onHoldEnd?.();
+      }
+    };
+  }, [onClose, onHoldStart, onHoldEnd, showHistory]);
 
   // ---------------------------------------------------------------------
   // Canvas renderer
@@ -956,25 +989,24 @@ function MaveJarvisFull({
     hasReply &&
     !pendingConfirm &&
     !errorText &&
-    hasKey &&
     !listening &&
     (status !== 'thinking' || isStreaming);
   const firstCustomWake = parseCustomWakePhrases(customWakePhrase)[0] || '';
   const hint = errorText
     ? errorText
-    : !hasKey
-      ? 'Add an AI provider key in Setup to talk to Mave.'
-      : listening
-        ? 'Go ahead, I’m listening.'
-        : status === 'thinking'
-          ? 'Processing your request.'
-          : busy
-            ? 'Tap the core to interrupt.'
+    : listening
+      ? 'Go ahead, I’m listening. Release Space or pause to send.'
+      : status === 'thinking'
+        ? 'Processing your request.'
+        : busy
+          ? 'Tap the core to interrupt.'
+          : !hasKey
+            ? 'Voice workspace commands ready — add an AI key in Setup for full analysis.'
             : wakeEnabled
               ? firstCustomWake
-                ? `Say “Hey / Hello / Hi Mave”, “${firstCustomWake}”, or tap the core.`
-                : 'Say “Hey Mave”, “Hello Mave”, “Hi Mave” or tap the core.'
-              : 'Tap the core to speak.';
+                ? `Say “Hey Mave”, “${firstCustomWake}”, hold Space, or tap core.`
+                : 'Say “Hey Mave”, hold Space, or tap the core.'
+              : 'Tap the core, hold Space, or press Alt+V to speak.';
 
   const net = perf ? perf.netPerformance : 0;
   const money = (v) =>
@@ -1026,6 +1058,18 @@ function MaveJarvisFull({
             {hh}:{mm}
             <small>:{ss}</small>
           </span>
+          {recentTurns.length > 0 && (
+            <button
+              type="button"
+              className={`mave-jarvis-close${showHistory ? ' is-active' : ''}`}
+              onClick={() => setShowHistory((v) => !v)}
+              title="Recent turns"
+              aria-label="Toggle recent conversation history"
+              aria-expanded={showHistory}
+            >
+              <History size={16} />
+            </button>
+          )}
           {onToggleCompact && (
             <button
               type="button"
@@ -1042,6 +1086,25 @@ function MaveJarvisFull({
           </button>
         </div>
       </header>
+
+      {showHistory && recentTurns.length > 0 && (
+        <aside className="mave-jarvis-history" aria-label="Recent turns">
+          <div className="mave-jarvis-history-head">
+            <span>Recent Turns</span>
+            <button type="button" onClick={() => setShowHistory(false)} aria-label="Close recent turns">
+              <X size={13} />
+            </button>
+          </div>
+          <div className="mave-jarvis-history-list">
+            {recentTurns.map((m) => (
+              <div key={m.id} className={`mave-jarvis-history-item is-${m.role}`}>
+                <span>{m.role === 'user' ? 'YOU' : 'MAVE'}</span>
+                <p>{cleanForCaption(m.content)}</p>
+              </div>
+            ))}
+          </div>
+        </aside>
+      )}
 
       {perf && (
         <aside className="mave-jarvis-side is-left" aria-label="Account telemetry">
@@ -1127,7 +1190,7 @@ function MaveJarvisFull({
             </div>
           </div>
         ) : showCaptions ? (
-          <MovieCaptions text={assistantText} status={status} bus={bus} />
+          <MovieCaptions text={assistantText} replyId={replyId} status={status} bus={bus} />
         ) : (
           <div className="mave-jarvis-hint-wrap">
             <p className={`mave-jarvis-hint${errorText ? ' is-error' : ''}`}>{hint}</p>
@@ -1186,10 +1249,12 @@ function MaveJarvisCompact({
   bus,
   reducedMotion = false,
   topOffset = 78,
+  replyId = '',
   userText = '',
   errorText = '',
   assistantText = '',
   isStreaming = false,
+  recentTurns = [],
   accountName = '',
   pageLabel = '',
   liveMode = false,
@@ -1205,16 +1270,19 @@ function MaveJarvisCompact({
   onToggleCompact,
   onClose,
 }) {
+  const [showHistory, setShowHistory] = useState(false);
+
   useEffect(() => {
     const onKey = (e) => {
       if (e.key === 'Escape') {
         e.preventDefault();
-        onClose?.();
+        if (showHistory) setShowHistory(false);
+        else onClose?.();
       }
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [onClose]);
+  }, [onClose, showHistory]);
 
   const hasReply = Boolean(cleanForCaption(assistantText));
   const listening = status === 'listening';
@@ -1223,28 +1291,27 @@ function MaveJarvisCompact({
     hasReply &&
     !pendingConfirm &&
     !errorText &&
-    hasKey &&
     !listening &&
     (status !== 'thinking' || isStreaming);
 
   const firstCustomWake = parseCustomWakePhrases(customWakePhrase)[0] || '';
   const hint = errorText
     ? errorText
-    : !hasKey
-      ? 'Add an AI provider key in Setup to talk to Mave.'
-      : listening
-        ? 'Listening… speak your command.'
-        : status === 'thinking'
-          ? 'Reasoning…'
-          : status === 'acting'
-            ? 'Operating workspace…'
-            : busy
-              ? 'Tap mic to interrupt.'
+    : listening
+      ? 'Listening… speak your command.'
+      : status === 'thinking'
+        ? 'Reasoning…'
+        : status === 'acting'
+          ? 'Operating workspace…'
+          : busy
+            ? 'Tap mic to interrupt.'
+            : !hasKey
+              ? 'Compact HUD · Voice commands ready · Add AI key in Setup for analysis.'
               : wakeEnabled
                 ? firstCustomWake
                   ? `Compact HUD · Say “${firstCustomWake}” / “Hi Mave” or tap mic.`
                   : 'Compact HUD · Say “Hey / Hello / Hi Mave” or tap mic.'
-                : 'Compact HUD · Tap mic to speak.';
+                : 'Compact HUD · Tap mic or Alt+V to speak.';
 
   const contextMeta = [accountName, pageLabel || 'Workspace'].filter(Boolean).join(' · ');
 
@@ -1276,6 +1343,18 @@ function MaveJarvisCompact({
         </div>
 
         <div className="mave-jvc-head-actions">
+          {recentTurns.length > 0 && (
+            <button
+              type="button"
+              className={`mave-jvc-icon-btn${showHistory ? ' is-active' : ''}`}
+              onClick={() => setShowHistory((v) => !v)}
+              title="Recent turns"
+              aria-label="Toggle recent turns"
+              aria-expanded={showHistory}
+            >
+              <History size={15} />
+            </button>
+          )}
           <button
             type="button"
             className="mave-jvc-icon-btn"
@@ -1298,49 +1377,62 @@ function MaveJarvisCompact({
       </header>
 
       <div className="mave-jvc-body" aria-live="polite">
-        {userText && (
-          <p className="mave-jvc-user">
-            <span>YOU</span> {userText}
-          </p>
-        )}
-
-        {pendingConfirm ? (
-          <div className="mave-jarvis-confirm mave-jvc-confirm" role="alertdialog" aria-label="Confirm action">
-            <p>{pendingConfirm.prompt}</p>
-            <div className="mave-jarvis-confirm-actions">
-              <button
-                type="button"
-                className="mave-jarvis-pill is-danger"
-                onClick={() => onConfirmDecision?.(true)}
-              >
-                Confirm
-              </button>
-              <button
-                type="button"
-                className="mave-jarvis-pill"
-                onClick={() => onConfirmDecision?.(false)}
-              >
-                Cancel
-              </button>
-            </div>
-          </div>
-        ) : showCaptions ? (
-          <div className="mave-jvc-captions">
-            <MovieCaptions text={assistantText} status={status} bus={bus} />
+        {showHistory && recentTurns.length > 0 ? (
+          <div className="mave-jvc-history">
+            {recentTurns.map((m) => (
+              <div key={m.id} className={`mave-jarvis-history-item is-${m.role}`}>
+                <span>{m.role === 'user' ? 'YOU' : 'MAVE'}</span>
+                <p>{cleanForCaption(m.content)}</p>
+              </div>
+            ))}
           </div>
         ) : (
-          <div className="mave-jvc-hint-wrap">
-            <p className={`mave-jvc-hint${errorText ? ' is-error' : ''}`}>{hint}</p>
-            {(errorText || !hasKey) && onOpenSetup && (
-              <button
-                type="button"
-                className="mave-jarvis-pill mave-jarvis-setup-btn"
-                onClick={onOpenSetup}
-              >
-                <span>Open Setup</span>
-              </button>
+          <>
+            {userText && (
+              <p className="mave-jvc-user">
+                <span>YOU</span> {userText}
+              </p>
             )}
-          </div>
+
+            {pendingConfirm ? (
+              <div className="mave-jarvis-confirm mave-jvc-confirm" role="alertdialog" aria-label="Confirm action">
+                <p>{pendingConfirm.prompt}</p>
+                <div className="mave-jarvis-confirm-actions">
+                  <button
+                    type="button"
+                    className="mave-jarvis-pill is-danger"
+                    onClick={() => onConfirmDecision?.(true)}
+                  >
+                    Confirm
+                  </button>
+                  <button
+                    type="button"
+                    className="mave-jarvis-pill"
+                    onClick={() => onConfirmDecision?.(false)}
+                  >
+                    Cancel
+                  </button>
+                </div>
+              </div>
+            ) : showCaptions ? (
+              <div className="mave-jvc-captions">
+                <MovieCaptions text={assistantText} replyId={replyId} status={status} bus={bus} />
+              </div>
+            ) : (
+              <div className="mave-jvc-hint-wrap">
+                <p className={`mave-jvc-hint${errorText ? ' is-error' : ''}`}>{hint}</p>
+                {(errorText || !hasKey) && onOpenSetup && (
+                  <button
+                    type="button"
+                    className="mave-jarvis-pill mave-jarvis-setup-btn"
+                    onClick={onOpenSetup}
+                  >
+                    <span>Open Setup</span>
+                  </button>
+                )}
+              </div>
+            )}
+          </>
         )}
       </div>
 

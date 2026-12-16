@@ -1,100 +1,22 @@
-import { useEffect, useRef } from 'react';
-
 // ============================================================================
 // Mave Page Bridge & Universal Safe UI Automation Engine
-//  - React Page Controller Registry (useMavePageController)
+//  - React Page Controller Registry (re-exported from @/shared/lib/mavePageRegistry)
 //  - Live Screen Inspector (inspectCurrentScreen)
 //  - Safe UI Interactor (performUiAction: click, fill, select, toggle, scroll)
 // Strictly excludes [data-mave-ui="true"] and password/secret inputs.
 // ============================================================================
 
-const controllers = new Map();
-const listeners = new Set();
+import { getActivePageControllerState } from '@/shared/lib/mavePageRegistry';
 
-function notifyListeners() {
-  for (const fn of listeners) {
-    try {
-      fn();
-    } catch {
-      // ignore subscriber errors
-    }
-  }
-}
-
-export function registerMavePageController(pageId, getter) {
-  if (!pageId || typeof getter !== 'function') return () => {};
-  controllers.set(pageId, getter);
-  notifyListeners();
-  return () => {
-    if (controllers.get(pageId) === getter) {
-      controllers.delete(pageId);
-      notifyListeners();
-    }
-  };
-}
-
-export function subscribeMavePageBridge(fn) {
-  if (typeof fn !== 'function') return () => {};
-  listeners.add(fn);
-  return () => listeners.delete(fn);
-}
-
-/**
- * Hook for any workspace page to expose its live state and imperative actions
- * to Mave without causing re-renders or stale closures.
- */
-export function useMavePageController(pageId, descriptor) {
-  const ref = useRef(descriptor);
-  ref.current = descriptor;
-
-  useEffect(() => {
-    if (!pageId) return undefined;
-    return registerMavePageController(pageId, () => ref.current || {});
-  }, [pageId]);
-}
-
-export function getActivePageControllerState() {
-  const entries = [];
-  for (const [pageId, getter] of controllers.entries()) {
-    try {
-      const desc = getter() || {};
-      const state = typeof desc.getState === 'function' ? desc.getState() : desc.state || {};
-      const actionNames = desc.actions ? Object.keys(desc.actions) : [];
-      entries.push({ pageId, label: desc.label || pageId, state, availableActions: actionNames });
-    } catch {
-      // ignore
-    }
-  }
-  return entries.length ? entries[entries.length - 1] : null;
-}
-
-export async function executePageAction(actionName, params = {}, preferredPageId = null) {
-  const list = Array.from(controllers.entries()).reverse();
-  for (const [pageId, getter] of list) {
-    if (preferredPageId && pageId !== preferredPageId) continue;
-    try {
-      const desc = getter() || {};
-      const fn = desc.actions?.[actionName];
-      if (typeof fn === 'function') {
-        const res = await fn(params);
-        if (res && typeof res === 'object') {
-          return { ok: res.ok !== false, pageId, ...res };
-        }
-        return { ok: true, pageId, summary: `${actionName} completed` };
-      }
-    } catch (err) {
-      return { ok: false, pageId, error: err?.message || `Page action ${actionName} failed.` };
-    }
-  }
-
-  const active = getActivePageControllerState();
-  return {
-    ok: false,
-    error: active
-      ? `Action "${actionName}" is not available on "${active.pageId}". Available: ${active.availableActions.join(', ') || 'none'}.`
-      : `No page controller mounted for action "${actionName}". Try inspect_current_screen and interact_with_page_ui instead.`,
-  };
-}
+export {
+  markMaveNavigation,
+  registerMavePageController,
+  subscribeMavePageBridge,
+  useMavePageController,
+  getActivePageControllerState,
+  waitForPageControllerAction,
+  executePageAction,
+} from '@/shared/lib/mavePageRegistry';
 
 // ---------------------------------------------------------------------------
 // Safe DOM Inspection & UI Interaction

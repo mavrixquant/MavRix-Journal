@@ -103,6 +103,8 @@ export function useCalendarFilters() {
 
     currencies,
     impacts,
+    setCurrencies,
+    setImpacts,
     toggleCurrency,
     clearCurrencies,
     useDefaultCurrencies,

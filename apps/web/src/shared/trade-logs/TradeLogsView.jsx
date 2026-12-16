@@ -33,6 +33,7 @@ import { enrichTradesFromDB } from '@/shared/trading/enrich';
 import { resolveActiveAccount } from '@/shared/trading/portfolio';
 import { tradeTimeToUtcSeconds } from '@/shared/trading/tradeTime';
 import { resolveTimezone } from '@/shared/format/datetime';
+import { useMavePageController } from '@/shared/lib/mavePageRegistry';
 import RiskGuardianStrip from '@/shared/components/RiskGuardianStrip';
 import ShareModal from '@/shared/reports/ShareModal';
 import BrokerConnectModal from '@/shared/brokers/BrokerConnectModal';
@@ -1358,6 +1359,88 @@ export default function TradeLogsView({
     ],
     [dynamicKeys, isPortfolio]
   );
+
+  useMavePageController('trade_logs', {
+    label: isBacktest ? 'Backtest Logs' : 'Trade Logs',
+    getState: () => ({
+      accountName: selectedAccount?.name || null,
+      isBacktest,
+      isPortfolio,
+      totalTrades: enrichedTrades.length,
+      filteredTrades: filteredTrades.length,
+      selectedCount: selectedIds.size,
+      resultFilter,
+      dirFilter,
+      behaviorFilter,
+      strategyFilter,
+      symbolFilter,
+      scoreFilter,
+      availableSymbols: symbolOptions,
+    }),
+    actions: {
+      set_filters: ({ result, direction, behavior, strategy, symbol, score } = {}) => {
+        if (result !== undefined) {
+          const r = String(result).toLowerCase();
+          if (['all', 'wins', 'losses'].includes(r)) setResultFilter(r);
+        }
+        if (direction !== undefined) {
+          const d = String(direction).toLowerCase();
+          setDirFilter(d === 'long' ? 'Long' : d === 'short' ? 'Short' : 'all');
+        }
+        if (behavior !== undefined) {
+          const b = String(behavior).toLowerCase();
+          if (['all', 'clean', 'mistakes'].includes(b)) setBehaviorFilter(b);
+        }
+        if (strategy !== undefined) {
+          const q = String(strategy).toLowerCase();
+          if (q === 'all' || q === '__untagged__') setStrategyFilter(q);
+          else {
+            const hit = strategies.find((s) => s.id === strategy || s.name.toLowerCase() === q || s.name.toLowerCase().includes(q));
+            if (hit) setStrategyFilter(hit.id);
+          }
+        }
+        if (symbol !== undefined) {
+          const s = String(symbol).trim().toUpperCase();
+          setSymbolFilter(s === 'ALL' ? 'all' : s);
+        }
+        if (score !== undefined) {
+          setScoreFilter(String(score));
+        }
+        return { ok: true, summary: 'Updated trade log filters' };
+      },
+      open_add_trade: () => {
+        if (isPortfolio) return { ok: false, error: 'Switch to a specific account to add a trade.' };
+        setEditingTrade(null);
+        setAddTradeOpen(true);
+        return { ok: true, summary: `Opened Add ${isBacktest ? 'Test' : 'Trade'} dialog` };
+      },
+      open_share: () => {
+        if (isBacktest) return { ok: false, error: 'Share reports are only available for Journal accounts.' };
+        setShareState({ mode: 'performance' });
+        return { ok: true, summary: 'Opened Share Report modal' };
+      },
+      open_export: () => {
+        if (enrichedTrades.length === 0) return { ok: false, error: 'No trades available to export.' };
+        setExportOpen(true);
+        return { ok: true, summary: 'Opened Export modal' };
+      },
+      open_upload: () => {
+        if (isPortfolio) return { ok: false, error: 'Switch to a specific account to import trades.' };
+        setUploadOpen(true);
+        return { ok: true, summary: 'Opened Trade Import modal' };
+      },
+      reset_filters: () => {
+        setResultFilter('all');
+        setDirFilter('all');
+        setBehaviorFilter('all');
+        setStrategyFilter('all');
+        setTagFilter('all');
+        setSymbolFilter('all');
+        setScoreFilter('all');
+        return { ok: true, summary: 'Cleared all trade log filters' };
+      },
+    },
+  });
 
   if (loading) return <PageSkeleton />;
 

@@ -15,6 +15,7 @@ import EmptyState from '@/shared/components/EmptyState';
 import Portal from '@/shared/components/Portal';
 import { PageSkeleton } from '@/shared/ui/page-skeleton';
 import { usePageHeader } from '@/app/layout/PageHeaderProvider';
+import { useMavePageController } from '@/features/mave/lib/mavePageBridge';
 
 import StrategyFormModal from '@/shared/strategies/StrategyFormModal';
 import AutoTagRulesPanel from './components/AutoTagRulesPanel';
@@ -133,6 +134,66 @@ export default function StrategiesPage() {
     { label: 'Delete', icon: <FaTrash />, danger: true, onClick: () => setDeleteTarget(s) },
   ];
 
+  useMavePageController('strategies', {
+    label: 'Playbooks & Strategies',
+    getState: () => ({
+      range,
+      status,
+      query,
+      sort,
+      view,
+      totalStrategies: strategies.length,
+      visibleCount: rows.length,
+      availableSorts: SORTS.map((s) => s.id),
+    }),
+    actions: {
+      set_status_filter: ({ status: nextStatus } = {}) => {
+        const clean = String(nextStatus || '').trim().toLowerCase();
+        if (!['all', 'active', 'paused', 'archived'].includes(clean)) {
+          return { ok: false, error: 'status must be all, active, paused, or archived.' };
+        }
+        setStatus(clean);
+        return { ok: true, summary: `Filtered playbooks to ${clean}` };
+      },
+      set_range: ({ range: nextRange } = {}) => {
+        const clean = String(nextRange || '').trim();
+        if (!clean) return { ok: false, error: 'range is required (e.g. all, 7d, 30d, 90d, ytd).' };
+        setRange(clean);
+        return { ok: true, summary: `Set playbooks range to ${clean}` };
+      },
+      set_sort: ({ sort: nextSort } = {}) => {
+        const clean = String(nextSort || '').trim().toLowerCase();
+        const hit = SORTS.find((s) => s.id.toLowerCase() === clean || s.label.toLowerCase() === clean);
+        if (!hit) {
+          return { ok: false, error: `Unknown sort "${nextSort}". Valid: ${SORTS.map((s) => s.id).join(', ')}.` };
+        }
+        setSort(hit.id);
+        return { ok: true, summary: `Sorted playbooks by ${hit.label}` };
+      },
+      set_view_mode: ({ view: nextView } = {}) => {
+        const clean = String(nextView || '').trim().toLowerCase();
+        if (!['cards', 'table'].includes(clean)) {
+          return { ok: false, error: 'view must be cards or table.' };
+        }
+        setViewMode(clean);
+        return { ok: true, summary: `Switched playbooks view to ${clean}` };
+      },
+      set_search: ({ query: q = '' } = {}) => {
+        const val = String(q || '');
+        setQuery(val);
+        return { ok: true, summary: val.trim() ? `Searched playbooks for "${val.trim()}"` : 'Cleared playbooks search' };
+      },
+      open_create_strategy: ({ fromTemplates = false } = {}) => {
+        if (fromTemplates) {
+          setTemplateOpen(true);
+          return { ok: true, summary: 'Opened Strategy Templates gallery' };
+        }
+        openNew();
+        return { ok: true, summary: 'Opened New Playbook editor' };
+      },
+    },
+  });
+
   if (isLoading) return <PageSkeleton />;
 
   const hasAny = strategies.length > 0;
@@ -216,8 +277,8 @@ export default function StrategiesPage() {
             const st = statsById[s.id];
             return (
               <article key={s.id} className={`sx-card is-${s.status}`} style={{ '--sx-c': s.color }} tabIndex={0} role="link"
-                onClick={() => navigate(`/manage/strategies/${s.id}`)}
-                onKeyDown={(e) => { if (e.key === 'Enter') navigate(`/manage/strategies/${s.id}`); }}>
+                onClick={() => navigate(`/journal/strategies/${s.id}`)}
+                onKeyDown={(e) => { if (e.key === 'Enter') navigate(`/journal/strategies/${s.id}`); }}>
                 <header className="sx-card-head">
                   <span className="sx-card-dot" />
                   <h3>{s.name}</h3>
@@ -268,7 +329,7 @@ export default function StrategiesPage() {
               {rows.map((s) => {
                 const st = statsById[s.id];
                 return (
-                  <tr key={s.id} style={{ '--sx-c': s.color }} onClick={() => navigate(`/manage/strategies/${s.id}`)}>
+                  <tr key={s.id} style={{ '--sx-c': s.color }} onClick={() => navigate(`/journal/strategies/${s.id}`)}>
                     <td><span className="sx-name-cell"><i />{s.pinned && <FaStar size={10} className="sx-pin-ico" />}{s.name}</span></td>
                     <td><StatusPill status={s.status} /></td>
                     <td className="r">{st?.n ?? 0}</td>

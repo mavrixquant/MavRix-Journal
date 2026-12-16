@@ -190,7 +190,91 @@
   cursor: pointer;
   transition: background 0.15s, color 0.15s;
 }
-.mave-jarvis-close:hover { background: rgb(var(--jv-p)); color: #02101c; }
+.mave-jarvis-close:hover,
+.mave-jarvis-close.is-active { background: rgb(var(--jv-p)); color: #02101c; }
+
+/* ---------- recent turns popover ---------- */
+.mave-jarvis-history {
+  position: absolute;
+  top: 76px;
+  right: 34px;
+  z-index: 5;
+  width: min(360px, calc(100vw - 48px));
+  max-height: 55vh;
+  display: flex;
+  flex-direction: column;
+  background: rgba(3, 12, 22, 0.94);
+  border: 1px solid var(--jv-line);
+  clip-path: polygon(10px 0, 100% 0, 100% calc(100% - 10px), calc(100% - 10px) 100%, 0 100%, 0 10px);
+  backdrop-filter: blur(12px);
+}
+.mave-jarvis-history-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 10px 14px;
+  border-bottom: 1px solid rgba(var(--jv-p), 0.22);
+  font-family: var(--jv-mono);
+  font-size: 10.5px;
+  letter-spacing: 0.22em;
+  text-transform: uppercase;
+  color: rgb(var(--jv-p));
+}
+.mave-jarvis-history-head button {
+  background: transparent;
+  border: 0;
+  color: var(--jv-dim);
+  cursor: pointer;
+  display: grid;
+  place-items: center;
+  padding: 2px;
+}
+.mave-jarvis-history-head button:hover {
+  color: #fff;
+}
+.mave-jarvis-history-list,
+.mave-jvc-history {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  overflow-y: auto;
+  padding: 10px 12px;
+}
+.mave-jvc-history {
+  max-height: 220px;
+  padding: 2px 2px 4px;
+}
+.mave-jarvis-history-item {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  padding: 7px 9px;
+  border-left: 2px solid rgba(var(--jv-p), 0.35);
+  background: rgba(var(--jv-p), 0.04);
+}
+.mave-jarvis-history-item.is-user {
+  border-left-color: rgba(var(--jv-s), 0.65);
+  background: rgba(var(--jv-s), 0.04);
+}
+.mave-jarvis-history-item span {
+  font-family: var(--jv-mono);
+  font-size: 9px;
+  letter-spacing: 0.2em;
+  color: rgb(var(--jv-p));
+}
+.mave-jarvis-history-item.is-user span {
+  color: rgb(var(--jv-s));
+}
+.mave-jarvis-history-item p {
+  margin: 0;
+  font-size: 12px;
+  line-height: 1.45;
+  color: var(--jv-text);
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
 
 /* ---------- side panels ---------- */
 .mave-jarvis-side {
@@ -644,7 +728,8 @@
   cursor: pointer;
   transition: background 0.14s, color 0.14s;
 }
-.mave-jvc-icon-btn:hover {
+.mave-jvc-icon-btn:hover,
+.mave-jvc-icon-btn.is-active {
   background: rgb(var(--jv-p));
   color: #02101c;
 }

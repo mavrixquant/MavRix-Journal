@@ -21,6 +21,7 @@ import LoadingOverlay from '@/shared/components/LoadingOverlay';
 import EmptyState from '@/shared/components/EmptyState';
 import { usePageHeader } from '@/app/layout/PageHeaderProvider';
 import { useAuth } from '@/app/providers/AuthProvider';
+import { useMavePageController } from '@/features/mave/lib/mavePageBridge';
 
 import { useAccounts, deleteAccount } from '@/shared/api/accounts';
 import { getTrades, deleteTradesByAccountId, tradesKeys } from '@/shared/api/trades';
@@ -133,6 +134,51 @@ export default function AccountsPage() {
   usePageHeader({
     title: 'Portfolio Accounts',
     subtitle: 'Monitor account capital',
+  });
+
+  useMavePageController('accounts', {
+    label: 'Accounts',
+    getState: () => ({
+      selectedType,
+      availableTypes: FILTERS,
+      accountsCount: accounts.length,
+      accountNames: accounts.map((a) => `${a.name} (${a.type})`),
+      brokerWizardOpen,
+    }),
+    actions: {
+      set_type_filter: ({ type } = {}) => {
+        const clean = String(type || '').trim().toLowerCase();
+        const match = FILTERS.find((f) => f.toLowerCase() === clean);
+        if (!match) {
+          return { ok: false, error: `Invalid account type "${type}". Choose All, Live, Demo, or Backtest.` };
+        }
+        setSelectedType(match);
+        return { ok: true, summary: `Filtered accounts to ${match}` };
+      },
+      open_add_account: () => {
+        openCreate();
+        return { ok: true, summary: 'Opened New Account dialog' };
+      },
+      open_broker_connect: () => {
+        setBrokerWizardOpen(true);
+        return { ok: true, summary: 'Opened Connect Broker wizard' };
+      },
+      sync_account: async ({ account } = {}) => {
+        const q = String(account || '').trim().toLowerCase();
+        const syncable = accounts.filter((a) => a.brokerLink?.id && a.brokerLink.provider !== 'webhook_bridge');
+        const target = q
+          ? syncable.find((a) => a.id.toLowerCase() === q || a.name.toLowerCase() === q || a.name.toLowerCase().includes(q))
+          : syncable[0];
+        if (!target) {
+          return {
+            ok: false,
+            error: q ? `No broker-linked syncable account matching "${account}".` : 'No broker-linked accounts available to sync.',
+          };
+        }
+        await handleQuickSync(target);
+        return { ok: true, summary: `Triggered broker sync for ${target.name}` };
+      },
+    },
   });
 
   const metrics = useQueries({

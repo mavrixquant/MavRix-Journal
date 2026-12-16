@@ -21,6 +21,7 @@ import {
   useLiveFxStrength,
   useMacroCorrelations,
 } from '@/shared/api/proFeatures';
+import { useMavePageController } from '@/features/mave/lib/mavePageBridge';
 
 import './MacroCorrelationsPage.css';
 
@@ -448,6 +449,80 @@ export default function MacroCorrelationsPage() {
   };
 
   const topDiv = topDivergences[0];
+
+  useMavePageController('macro_correlations', {
+    label: 'Currency Strength & Macro Matrix',
+    getState: () => ({
+      fxMode,
+      presetKey,
+      selectedCurrency,
+      lookbackDays,
+      matrixMode,
+      activeSyms,
+      strongestCurrency: strongest?.currency || null,
+      weakestCurrency: weakest?.currency || null,
+      topDivergence: topDiv ? `${topDiv.pair} (${topDiv.bias})` : null,
+      isPro,
+    }),
+    actions: {
+      set_mode: ({ mode } = {}) => {
+        const clean = String(mode || '').trim().toLowerCase();
+        if (!['live', 'simulator'].includes(clean)) {
+          return { ok: false, error: 'mode must be live or simulator.' };
+        }
+        setFxMode(clean);
+        return { ok: true, summary: `Switched FX Strength mode to ${clean}` };
+      },
+      set_preset: ({ preset } = {}) => {
+        const clean = String(preset || '').trim().toLowerCase();
+        if (!PAIR_PRESETS[clean]) {
+          return { ok: false, error: `Unknown preset "${preset}". Valid: ${Object.keys(PAIR_PRESETS).join(', ')}.` };
+        }
+        setFxMode('simulator');
+        applyPreset(clean);
+        return { ok: true, summary: `Applied ${clean} FX simulator preset` };
+      },
+      set_lookback: ({ days } = {}) => {
+        const n = Number(days);
+        if (![20, 60, 120].includes(n)) {
+          return { ok: false, error: 'lookback days must be 20, 60, or 120.' };
+        }
+        setLookbackDays(n);
+        return { ok: true, summary: `Set correlation matrix lookback to ${n}D` };
+      },
+      set_matrix_mode: ({ mode } = {}) => {
+        const clean = String(mode || '').trim().toLowerCase();
+        if (!['auto', 'benchmark'].includes(clean)) {
+          return { ok: false, error: 'matrix mode must be auto or benchmark.' };
+        }
+        setMatrixMode(clean);
+        return { ok: true, summary: `Set correlation source to ${clean}` };
+      },
+      select_currency: ({ currency } = {}) => {
+        if (!currency) {
+          setSelectedCurrency(null);
+          return { ok: true, summary: 'Cleared selected currency highlight' };
+        }
+        const code = String(currency).trim().toUpperCase();
+        if (!CURRENCY_LABELS[code]) {
+          return { ok: false, error: `Unknown currency "${code}". Valid: ${Object.keys(CURRENCY_LABELS).join(', ')}.` };
+        }
+        setSelectedCurrency(code);
+        return { ok: true, summary: `Highlighted ${code} in FX strength & pairs` };
+      },
+      refresh_fx: async () => {
+        await handleRefreshFx();
+        return { ok: true, summary: 'Refreshed live FX strength feed' };
+      },
+      log_bias_to_notebook: async () => {
+        if (topDivergences.length === 0) {
+          return { ok: false, error: 'No FX divergence data available to log.' };
+        }
+        await handlePushTopPairToNotebook();
+        return { ok: true, summary: `Logged ${topDivergences[0].pair} strength bias to Today's Notebook` };
+      },
+    },
+  });
 
   return (
     <div className="mcm-root">
