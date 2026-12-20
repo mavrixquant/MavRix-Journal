@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { toast } from 'sonner';
+import { computeSpreadSlippagePrice } from '@mavrix/shared';
 import { evaluatePropRules } from '../../lib/propRules';
 import { checkFill, newTradeId, unrealisedPnl } from '../../lib/replayMath';
 import { checkOrderFill, deriveOrderType, isOpenPosition, isPending, orderLabel } from '../../lib/orders';
@@ -83,6 +84,7 @@ export function countTradesForReset(trades) {
 export default function useReplayEngine({
   session, symbol, bars, trades, tz,
   createTrade, updateTrade, deleteTrade, updateSession,
+  scaleInTrade, partialCloseTrade,
   onConcluded, precision = 2,
 }) {
   const last = bars.length - 1;
@@ -196,7 +198,14 @@ export default function useReplayEngine({
     if (!currentBar) return 0;
     return openPositions
       .filter((t) => t.symbol === symbol)
-      .reduce((s, t) => s + unrealisedPnl(t, currentBar.close) - (Number(t.commission) || 0), 0);
+      .reduce(
+        (s, t) =>
+          s +
+          unrealisedPnl(t, currentBar.close) +
+          (Number(t.realizedPartialPnl) || 0) -
+          (Number(t.commission) || 0),
+        0,
+      );
   }, [openPositions, currentBar, symbol]);
 
   const prop = useMemo(() => {
@@ -207,10 +216,22 @@ export default function useReplayEngine({
   }, [session, trades, tz, currentBar, openPnl]);
 
   /* --------------------------------- closing --------------------------------- */
-  const closePosition = useCallback(async (trade, price, utcSec, reason = 'manual') => {
+  const closePosition = useCallback(async (trade, rawPrice, utcSec, reason = 'manual') => {
     if (closingRef.current.has(trade.tradeId)) return null;
     closingRef.current.add(trade.tradeId);
     try {
+      const sim = sessionRef.current?.simulationConfig;
+      const shouldSlip = reason === 'manual' || reason === 'sl' || reason === 'conclude' || reason === 'prop_breach';
+      const price = shouldSlip && (sim?.spreadTicks || sim?.slippageTicks)
+        ? computeSpreadSlippagePrice({
+            side: trade.side,
+            action: 'exit',
+            rawPrice,
+            symbol: trade.symbol,
+            spreadTicks: sim.spreadTicks || 0,
+            slippageTicks: sim.slippageTicks || 0,
+          })
+        : rawPrice;
       return await updateTrade({
         tradeId: trade.tradeId,
         patch: {
@@ -270,11 +291,15 @@ export default function useReplayEngine({
         }
       }
 
-      // 2) Live positions: stop / target.
+      // 2) Live positions: Auto-BE, Trailing Stop, and SL / TP hits.
       // Use pre-indexed trades for O(symbol_trades) instead of O(all_trades) per bar.
       const opens = symTrades.open.filter((x) => !closingRef.current.has(x.tradeId));
-      for (const pos of opens) {
-        if (toMs(pos.entryTime) / 1000 >= bar.utc) continue; // never fill on/before the entry bar
+      for (const rawPos of opens) {
+        if (toMs(rawPos.entryTime) / 1000 >= bar.utc) continue; // never fill on/before the entry bar
+        let pos = rawPos;
+        const isLong = pos.side !== 'short';
+
+        // Check SL / TP first using existing stops before updating trailing on bar extreme
         const fill = checkFill(pos, bar);
         if (fill) {
           setIdx(i);
@@ -290,11 +315,39 @@ export default function useReplayEngine({
           }
           return;
         }
+
+        // Apply Auto-Breakeven & Trailing Stop rules if configured and position survived this bar
+        const autoPatch = {};
+        const slDist = Number(pos.slPoints) || (pos.stopLoss ? Math.abs(Number(pos.entryPrice) - Number(pos.stopLoss)) : 0);
+        if (pos.breakevenR > 0 && !pos.breakevenTriggered && slDist > 0) {
+          const favMove = isLong ? bar.high - Number(pos.entryPrice) : Number(pos.entryPrice) - bar.low;
+          if (favMove >= Number(pos.breakevenR) * slDist) {
+            autoPatch.stopLoss = Number(pos.entryPrice);
+            autoPatch.breakevenTriggered = true;
+            pos = { ...pos, stopLoss: autoPatch.stopLoss, breakevenTriggered: true };
+            toast.info('Auto-Breakeven armed', { description: `${pos.symbol} stop moved to ${pos.entryPrice}` });
+          }
+        }
+        if (pos.trailingStopPoints > 0) {
+          const prevPeak = pos.peakPrice != null ? Number(pos.peakPrice) : Number(pos.entryPrice);
+          const nextPeak = isLong ? Math.max(prevPeak, bar.high) : Math.min(prevPeak, bar.low);
+          const trailPx = Number((isLong ? nextPeak - Number(pos.trailingStopPoints) : nextPeak + Number(pos.trailingStopPoints)).toFixed(precisionRef.current));
+          const curSl = pos.stopLoss != null ? Number(pos.stopLoss) : null;
+          const isBetter = curSl == null || (isLong ? trailPx > curSl : trailPx < curSl);
+          if (nextPeak !== prevPeak || isBetter) {
+            autoPatch.peakPrice = nextPeak;
+            if (isBetter) autoPatch.stopLoss = trailPx;
+            pos = { ...pos, ...autoPatch };
+          }
+        }
+        if (Object.keys(autoPatch).length > 0) {
+          updateTrade({ tradeId: pos.tradeId, patch: autoPatch }).catch(() => {});
+        }
       }
 
       if (opens.length && s?.type === 'prop') {
         const floating = opens.reduce(
-          (sum, p) => sum + unrealisedPnl(p, bar.close) - (Number(p.commission) || 0), 0,
+          (sum, p) => sum + unrealisedPnl(p, bar.close) + (Number(p.realizedPartialPnl) || 0) - (Number(p.commission) || 0), 0,
         );
         const res = evaluatePropRules(s, tradesRef.current, {
           tz: tzRef.current, nowMs: bar.utc * 1000, openPnl: floating,
@@ -372,16 +425,29 @@ export default function useReplayEngine({
       const orderType = deriveOrderType({
         side: o.side, entry: o.entry, last: bar.close, precision: precisionRef.current,
       });
+      const sim = s?.simulationConfig;
+      const entryPrice = orderType === 'market'
+        ? computeSpreadSlippagePrice({
+            side: o.side,
+            action: 'entry',
+            rawPrice: bar.close,
+            symbol: symbolRef.current,
+            spreadTicks: sim?.spreadTicks || 0,
+            slippageTicks: sim?.slippageTicks || 0,
+          })
+        : o.entry;
       const trade = await createTrade({
         tradeId: newTradeId(),
         symbol: symbolRef.current,
         side: o.side,
         entryTime: new Date(bar.utc * 1000).toISOString(),
-        entryPrice: orderType === 'market' ? bar.close : o.entry,
+        entryPrice,
         orderType,
         quantity: o.quantity,
         stopLoss: o.stopLoss ?? null,
         takeProfit: o.takeProfit ?? null,
+        ...(o.breakevenR != null ? { breakevenR: o.breakevenR } : {}),
+        ...(o.trailingStopPoints != null ? { trailingStopPoints: o.trailingStopPoints } : {}),
       });
       saveCursor();
       return trade;
@@ -456,6 +522,100 @@ export default function useReplayEngine({
       setBusy(false);
     }
   }, [closePosition, saveCursor]);
+
+  const scaleIn = useCallback(async (trade, { addQuantity }) => {
+    const bar = barsRef.current[idxRef.current];
+    const s = sessionRef.current;
+    if (!bar) throw new Error('No price available yet.');
+    if (!s || s.status !== 'active') throw new Error('This session is closed.');
+    if (!scaleInTrade) throw new Error('Scale-in handler missing.');
+    setPlaying(false);
+    setBusy(true);
+    try {
+      const sim = s?.simulationConfig;
+      const price = computeSpreadSlippagePrice({
+        side: trade.side,
+        action: 'entry',
+        rawPrice: bar.close,
+        symbol: trade.symbol,
+        spreadTicks: sim?.spreadTicks || 0,
+        slippageTicks: sim?.slippageTicks || 0,
+      });
+      const res = await scaleInTrade({
+        tradeId: trade.tradeId,
+        addQuantity: Number(addQuantity),
+        price,
+        time: new Date(bar.utc * 1000).toISOString(),
+      });
+      saveCursor();
+      return res;
+    } finally {
+      setBusy(false);
+    }
+  }, [scaleInTrade, saveCursor]);
+
+  const partialClose = useCallback(async (trade, { closeQuantity, reason = 'partial' }) => {
+    const bar = barsRef.current[idxRef.current];
+    const s = sessionRef.current;
+    if (!bar) throw new Error('No price available yet.');
+    if (!s || s.status !== 'active') throw new Error('This session is closed.');
+    if (!partialCloseTrade) throw new Error('Partial close handler missing.');
+    setPlaying(false);
+    setBusy(true);
+    try {
+      const sim = s?.simulationConfig;
+      const price = computeSpreadSlippagePrice({
+        side: trade.side,
+        action: 'exit',
+        rawPrice: bar.close,
+        symbol: trade.symbol,
+        spreadTicks: sim?.spreadTicks || 0,
+        slippageTicks: sim?.slippageTicks || 0,
+      });
+      const res = await partialCloseTrade({
+        tradeId: trade.tradeId,
+        closeQuantity: Number(closeQuantity),
+        price,
+        time: new Date(bar.utc * 1000).toISOString(),
+        reason,
+      });
+      saveCursor();
+      return res;
+    } finally {
+      setBusy(false);
+    }
+  }, [partialCloseTrade, saveCursor]);
+
+  const moveToBreakeven = useCallback(async (trade) => {
+    const s = sessionRef.current;
+    if (!s || s.status !== 'active') throw new Error('This session is closed.');
+    setBusy(true);
+    try {
+      return await updateTrade({
+        tradeId: trade.tradeId,
+        patch: { stopLoss: Number(trade.entryPrice), breakevenTriggered: true },
+      });
+    } finally {
+      setBusy(false);
+    }
+  }, [updateTrade]);
+
+  const setAutomation = useCallback(async (trade, { breakevenR, trailingStopPoints }) => {
+    const s = sessionRef.current;
+    if (!s || s.status !== 'active') throw new Error('This session is closed.');
+    setBusy(true);
+    try {
+      return await updateTrade({
+        tradeId: trade.tradeId,
+        patch: {
+          ...(breakevenR !== undefined ? { breakevenR } : {}),
+          ...(trailingStopPoints !== undefined ? { trailingStopPoints } : {}),
+        },
+      });
+    } finally {
+      setBusy(false);
+    }
+  }, [updateTrade]);
 
   /* ----------------------------- end of session ----------------------------- */
   const finishSession = useCallback(async (reason, status = 'completed') => {
@@ -547,6 +707,7 @@ export default function useReplayEngine({
     step, jumpToTime, advanceTo, reset,
     openPosition, openPositions, pendingOrder, pendingOrders, openPnl, prop,
     placeOrder, cancelOrder, closeManual, conclude, updateSLTP, updatePending,
+    scaleIn, partialClose, moveToBreakeven, setAutomation,
     busy, writable,
   };
 }

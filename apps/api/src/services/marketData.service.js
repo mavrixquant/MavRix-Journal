@@ -9,6 +9,7 @@ import { getQuote as getCryptoQuote } from '../lib/marketData/cryptoProvider.js'
 import { getQuote as getDukascopyQuote } from '../lib/marketData/dukascopyProvider.js';
 import { getQuote as getAlpacaQuote } from '../lib/marketData/alpacaProvider.js';
 import { getQuote as getTwelveDataQuote } from '../lib/marketData/twelveDataProvider.js';
+import { getQuote as getStooqQuote } from '../lib/marketData/stooqProvider.js';
 
 const PROVIDER_QUOTE_FNS = {
   yahoo: getYahooQuote,
@@ -18,6 +19,7 @@ const PROVIDER_QUOTE_FNS = {
   dukascopy: getDukascopyQuote,
   alpaca: getAlpacaQuote,
   twelvedata: getTwelveDataQuote,
+  stooq: getStooqQuote,
 };
 
 function pickQuoteFn(provider) {

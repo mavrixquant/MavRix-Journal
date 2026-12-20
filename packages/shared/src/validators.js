@@ -97,6 +97,8 @@ export const RESERVED_TRADE_FIELD_KEYS = new Set([
   'accountName',
   'accountCurrency',
   'attachmentsCount',
+  'executionLegs',
+  'optionsDetails',
 ]);
 
 export function isUnsafeDynamicKey(key) {
@@ -304,6 +306,69 @@ const tradeBaseFields = {
     z.record(z.string().min(1).max(64), z.boolean())
   ).optional().default({}),
 };
+
+export const EXECUTION_LEG_TYPES = ['entry', 'scale_in', 'scale_out', 'exit'];
+export const EXECUTION_LEG_SIDES = ['buy', 'sell'];
+export const OPTIONS_STRATEGY_TYPES = [
+  'single',
+  'vertical',
+  'iron_condor',
+  'straddle',
+  'strangle',
+  'calendar',
+  'butterfly',
+  'covered',
+  'custom',
+];
+export const OPTIONS_TYPES = ['call', 'put'];
+export const OPTIONS_SIDES = ['long', 'short'];
+export const OPTIONS_STATUSES = ['open', 'closed', 'expired', 'assigned', 'exercised'];
+
+export const tradeExecutionLegSchema = z.object({
+  id: z.string().trim().min(1).max(64).optional(),
+  legType: z.enum(EXECUTION_LEG_TYPES).default('entry'),
+  side: z.enum(EXECUTION_LEG_SIDES).default('buy'),
+  quantity: z.number().finite().positive(),
+  price: z.number().finite().nonnegative(),
+  fee: z.number().finite().nonnegative().optional().default(0),
+  executedAt: z.string().trim().max(40).optional().default(''),
+  externalFillId: z.string().trim().max(120).nullable().optional(),
+  notes: z.string().trim().max(240).optional().default(''),
+});
+
+export const optionsTradeDetailSchema = z.object({
+  id: z.string().trim().min(1).max(64).optional(),
+  legIndex: z.number().int().min(0).max(16).optional().default(0),
+  strategyType: z.enum(OPTIONS_STRATEGY_TYPES).default('single'),
+  optionType: z.enum(OPTIONS_TYPES).default('call'),
+  side: z.enum(OPTIONS_SIDES).default('long'),
+  strike: z.number().finite().positive(),
+  expiration: z.string().trim().regex(/^\d{4}-\d{2}-\d{2}$/, 'Expiration must be YYYY-MM-DD'),
+  contracts: z.number().finite().positive().optional().default(1),
+  entryPremium: nullableNonNegNumber.optional(),
+  exitPremium: nullableNonNegNumber.optional(),
+  iv: nullableNonNegNumber.optional(),
+  delta: nullableFiniteNumber.optional(),
+  gamma: nullableFiniteNumber.optional(),
+  theta: nullableFiniteNumber.optional(),
+  vega: nullableFiniteNumber.optional(),
+  status: z.enum(OPTIONS_STATUSES).optional().default('open'),
+  assignmentTradeId: z.string().trim().max(64).nullable().optional(),
+});
+
+export const tradeLegsUpsertSchema = z.object({
+  legs: z.array(tradeExecutionLegSchema).max(100),
+  recalculateTrade: z.boolean().optional().default(true),
+});
+
+export const tradeOptionsUpsertSchema = z.object({
+  optionsDetails: z.array(optionsTradeDetailSchema).max(16),
+});
+
+export const pdfImportRequestSchema = z.object({
+  fileName: z.string().trim().min(1).max(200).optional().default('statement.pdf'),
+  base64Data: z.string().min(16).max(15_000_000, 'PDF exceeds 10MB upload limit'),
+});
 
 export const tradeSchema = z
   .object(tradeBaseFields)
@@ -659,7 +724,18 @@ export const checklistReorderSchema = z.object({
 // ---------------------------------------------------------------------------
 // Direct Broker Auto Sync
 // ---------------------------------------------------------------------------
-export const BROKER_PROVIDER_ENUM = z.enum(['projectx', 'ibkr_flex', 'webhook_bridge', 'tradovate']);
+export const BROKER_PROVIDER_ENUM = z.enum([
+  'projectx',
+  'ibkr_flex',
+  'webhook_bridge',
+  'tradovate',
+  'oanda',
+  'ctrader',
+  'schwab',
+  'tastytrade',
+  'rithmic',
+  'tradovate_prop',
+]);
 
 export const brokerCredentialsSchema = z.record(
   z.string().trim().min(1).max(64),

@@ -1,5 +1,5 @@
 // Small inline SVG icons for tools / chart types that lucide doesn't cover reliably.
-import { MousePointer2, Minus, MoveUpRight, Square, Ruler, TrendingUp } from 'lucide-react';
+import { MousePointer2, Minus, MoveUpRight, Square, Ruler, TrendingUp, BarChartHorizontal, MessageSquare, Brush } from 'lucide-react';
 
 const S = { width: 15, height: 15, viewBox: '0 0 16 16', fill: 'none', stroke: 'currentColor', strokeWidth: 1.4, strokeLinecap: 'round', strokeLinejoin: 'round' };
 
@@ -9,6 +9,24 @@ function TrendIcon() {
       <path d="M3 12.5 13 3.5" />
       <circle cx="3" cy="12.5" r="1.6" fill="currentColor" stroke="none" />
       <circle cx="13" cy="3.5" r="1.6" fill="currentColor" stroke="none" />
+    </svg>
+  );
+}
+function ChannelIcon() {
+  return (
+    <svg {...S} aria-hidden>
+      <path d="M2 10.5 12 2.5" />
+      <path d="M4 13.5 14 5.5" />
+      <path d="M3 12 13 4" strokeDasharray="1.5 2" strokeOpacity=".6" />
+    </svg>
+  );
+}
+function PitchforkIcon() {
+  return (
+    <svg {...S} aria-hidden>
+      <path d="M3 13 13 3" />
+      <path d="M3 8.5 10.5 1" />
+      <path d="M7.5 13.5 15 6" />
     </svg>
   );
 }
@@ -36,9 +54,14 @@ export function ToolIcon({ id }) {
     case 'hline': return <Minus size={15} />;
     case 'trend': return <TrendIcon />;
     case 'ray': return <MoveUpRight size={15} />;
+    case 'channel': return <ChannelIcon />;
+    case 'pitchfork': return <PitchforkIcon />;
     case 'rect': return <Square size={14} />;
     case 'fib': return <FibIcon />;
+    case 'frvp': return <BarChartHorizontal size={15} />;
     case 'rr': return <RiskRewardIcon />;
+    case 'callout': return <MessageSquare size={14} />;
+    case 'brush': return <Brush size={14} />;
     case 'measure': return <Ruler size={15} />;
     default: return <TrendingUp size={15} />;
   }

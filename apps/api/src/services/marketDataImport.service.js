@@ -27,6 +27,7 @@ import { getBars as getCryptoBars } from '../lib/marketData/cryptoProvider.js';
 import { getBars as getDukascopyBars } from '../lib/marketData/dukascopyProvider.js';
 import { getBars as getAlpacaBars } from '../lib/marketData/alpacaProvider.js';
 import { getBars as getTwelveDataBars } from '../lib/marketData/twelveDataProvider.js';
+import { getBars as getStooqBars } from '../lib/marketData/stooqProvider.js';
 
 // ---------------------------------------------------------------------------
 // Provider configuration
@@ -40,6 +41,7 @@ const PROVIDER_FETCHERS = {
   dukascopy: getDukascopyBars,
   alpaca: getAlpacaBars,
   twelvedata: getTwelveDataBars,
+  stooq: getStooqBars,
 };
 
 // Provider preference by symbol category (fallback if resolveSymbol is unavailable)
@@ -48,8 +50,8 @@ const PROVIDER_PREFERENCE = {
   crypto: ['crypto', 'yahoo'],
   forex: ['biquote', 'dukascopy', 'alphavantage', 'yahoo'],
   metals: ['biquote', 'dukascopy', 'alphavantage'],
-  indices: ['yahoo', 'dukascopy'],
-  equities: ['yahoo'],
+  indices: ['yahoo', 'dukascopy', 'stooq'],
+  equities: ['yahoo', 'stooq'],
 };
 
 // Days per chunk — sized so a provider call never exceeds its page limit

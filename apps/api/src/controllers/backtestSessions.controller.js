@@ -60,3 +60,21 @@ export async function removeTrade(req, res, next) {
     res.json(await svc.deleteTrade(req.userId, req.params.id, req.params.tradeId));
   } catch (e) { next(e); }
 }
+
+export async function scaleInTrade(req, res, next) {
+  try {
+    res.json({ trade: await svc.scaleInTrade(req.userId, req.params.id, req.params.tradeId, req.body) });
+  } catch (e) { next(e); }
+}
+
+export async function partialCloseTrade(req, res, next) {
+  try {
+    res.json({ trade: await svc.partialCloseTrade(req.userId, req.params.id, req.params.tradeId, req.body) });
+  } catch (e) { next(e); }
+}
+
+export async function listEvents(req, res, next) {
+  try {
+    res.json({ events: await svc.listSessionEvents(req.userId, req.params.id) });
+  } catch (e) { next(e); }
+}

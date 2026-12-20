@@ -18,6 +18,7 @@ import {
 import { SymbolSelect } from '@/shared/symbols';
 import UnifiedTagPicker from './UnifiedTagPicker';
 import PlaybookChecklistField from './PlaybookChecklistField';
+import VoiceNoteButton from '@/shared/pwa/VoiceNoteButton';
 
 
 function resolveSLPoints(rawSl) {
@@ -132,6 +133,7 @@ const RESERVED_TRADE_KEYS = new Set([
   'strategy', 'mae', 'mfe', 'slPoints', 'entryPrice', 'exitPrice', 'takeProfit',
   'stopLoss', 'initialStopLoss', 'initialRiskAmount', 'slippagePoints', 'mfeSource', 'maeSource',
   'source', 'externalBrokerId', 'parentTradeGroupId', 'attachmentsCount',
+  'executionLegs', 'optionsDetails',
   'pnl', 'quantity', 'commission', 'notes',
   'behaviorTags', 'customTagIds', 'executionScore', 'playbookChecks', 'dynamic', 'createdAt', 'updatedAt',
 ]);
@@ -607,12 +609,16 @@ function CustomColumnField({ name, config, value, onChange, disabled }) {
 }
 
 
-export default function AddTradeModal({ isOpen, onClose, account, trade = null, currentR = 1 }) {
+export default function AddTradeModal({ isOpen, onClose, account, trade = null, currentR = 1, initialDraft = null }) {
   const isEdit = !!trade;
   const isBacktest = account?.type === 'Backtest';
 
   const [form, setForm] = useState(EMPTY);
   const [custom, setCustom] = useState({});
+  const [executionLegs, setExecutionLegs] = useState([]);
+  const [optionsDetails, setOptionsDetails] = useState([]);
+  const [showLegsPanel, setShowLegsPanel] = useState(false);
+  const [showOptionsPanel, setShowOptionsPanel] = useState(false);
   const [error, setError] = useState('');
   const [strategyModalOpen, setStrategyModalOpen] = useState(false);
 
@@ -697,18 +703,47 @@ export default function AddTradeModal({ isOpen, onClose, account, trade = null, 
         initialCustom[k] = v != null && v !== '—' ? String(v) : '';
       });
       setCustom(initialCustom);
+      const legs = Array.isArray(trade.executionLegs) ? trade.executionLegs : [];
+      const opts = Array.isArray(trade.optionsDetails) ? trade.optionsDetails : [];
+      setExecutionLegs(legs);
+      setOptionsDetails(opts);
+      setShowLegsPanel(legs.length > 0);
+      setShowOptionsPanel(opts.length > 0);
     } else {
+      const now = new Date();
+      const todayIso = now.toISOString().slice(0, 10);
+      const nowHhmm = now.toTimeString().slice(0, 5);
       setForm({
         ...EMPTY,
         sl: '',
+        ...(initialDraft
+          ? {
+              date: initialDraft.date || todayIso,
+              entryTime: initialDraft.entryTime || nowHhmm,
+              exitTime: initialDraft.exitTime || nowHhmm,
+              direction: initialDraft.direction || 'Long',
+              symbol: initialDraft.symbol || '',
+              entryPrice: initialDraft.entryPrice != null ? String(initialDraft.entryPrice) : '',
+              exitPrice: initialDraft.exitPrice != null ? String(initialDraft.exitPrice) : '',
+              stopLoss: initialDraft.stopLoss != null ? String(initialDraft.stopLoss) : '',
+              takeProfit: initialDraft.takeProfit != null ? String(initialDraft.takeProfit) : '',
+              quantity: initialDraft.quantity != null ? String(initialDraft.quantity) : '1',
+              pnl: initialDraft.pnl != null ? String(initialDraft.pnl) : '0',
+              notes: initialDraft.notes || '',
+            }
+          : {}),
       });
       const initialCustom = {};
       customKeys.forEach((k) => { initialCustom[k] = ''; });
       setCustom(initialCustom);
+      setExecutionLegs([]);
+      setOptionsDetails([]);
+      setShowLegsPanel(false);
+      setShowOptionsPanel(false);
     }
 
     setError('');
-  }, [isOpen, isEdit, trade, account, customKeys, isBacktest]);
+  }, [isOpen, isEdit, trade, account, customKeys, isBacktest, initialDraft]);
 
   if (!isOpen || !account) return null;
 
@@ -806,6 +841,42 @@ export default function AddTradeModal({ isOpen, onClose, account, trade = null, 
           slippagePoints: form.slippagePoints === '' ? null : Number(form.slippagePoints),
           commission: commissionValue,
         };
+
+    if (executionLegs.length > 0) {
+      payload.executionLegs = executionLegs.map((l) => ({
+        legType: l.legType || 'entry',
+        side: l.side || 'buy',
+        quantity: Math.max(0.0001, Number(l.quantity) || 1),
+        price: Math.max(0, Number(l.price) || 0),
+        fee: Math.max(0, Number(l.fee) || 0),
+        executedAt: l.executedAt || '',
+        notes: l.notes || '',
+      }));
+    } else if (isEdit) {
+      payload.executionLegs = [];
+    }
+
+    if (optionsDetails.length > 0) {
+      payload.optionsDetails = optionsDetails.map((o, idx) => ({
+        legIndex: idx,
+        strategyType: o.strategyType || 'single',
+        optionType: o.optionType || 'call',
+        side: o.side || 'long',
+        strike: Math.max(0.01, Number(o.strike) || 100),
+        expiration: o.expiration || form.date || '2026-12-18',
+        contracts: Math.max(0.01, Number(o.contracts) || 1),
+        entryPremium: o.entryPremium === '' || o.entryPremium == null ? null : Number(o.entryPremium),
+        exitPremium: o.exitPremium === '' || o.exitPremium == null ? null : Number(o.exitPremium),
+        iv: o.iv === '' || o.iv == null ? null : Number(o.iv),
+        delta: o.delta === '' || o.delta == null ? null : Number(o.delta),
+        gamma: o.gamma === '' || o.gamma == null ? null : Number(o.gamma),
+        theta: o.theta === '' || o.theta == null ? null : Number(o.theta),
+        vega: o.vega === '' || o.vega == null ? null : Number(o.vega),
+        status: o.status || 'open',
+      }));
+    } else if (isEdit) {
+      payload.optionsDetails = [];
+    }
 
     Object.entries(custom).forEach(([k, v]) => {
       if (RESERVED_TRADE_KEYS.has(k)) return;
@@ -1299,7 +1370,14 @@ export default function AddTradeModal({ isOpen, onClose, account, trade = null, 
               </div>
 
               <div>
-                <label className="at-label">Notes</label>
+                <div className="at-section-head" style={{ marginBottom: 6 }}>
+                  <label className="at-label" style={{ marginBottom: 0 }}>Notes</label>
+                  <VoiceNoteButton
+                    onTranscript={(txt) =>
+                      set('notes', form.notes ? `${form.notes} ${txt}` : txt)
+                    }
+                  />
+                </div>
                 <textarea
                   className="at-textarea"
                   placeholder="Optional - trade context, lessons learned..."
@@ -1308,6 +1386,239 @@ export default function AddTradeModal({ isOpen, onClose, account, trade = null, 
                   disabled={saving}
                 />
               </div>
+
+              {!isBacktest && (
+                <>
+                  <div className="at-section">
+                    <div className="at-section-head">
+                      <span className="at-section-title">
+                        Execution Fill Legs ({executionLegs.length})
+                      </span>
+                      <div className="flex items-center gap-2">
+                        {executionLegs.length > 0 && (
+                          <button
+                            type="button"
+                            className="at-btn"
+                            style={{ height: 26, padding: '0 8px', fontSize: 10 }}
+                            onClick={() => {
+                              const entries = executionLegs.filter((l) => l.legType === 'entry' || l.legType === 'scale_in');
+                              const exits = executionLegs.filter((l) => l.legType === 'exit' || l.legType === 'scale_out');
+                              const eQty = entries.reduce((s, l) => s + (Number(l.quantity) || 0), 0);
+                              const xQty = exits.reduce((s, l) => s + (Number(l.quantity) || 0), 0);
+                              const fees = executionLegs.reduce((s, l) => s + (Number(l.fee) || 0), 0);
+                              if (eQty > 0) {
+                                const avgE = entries.reduce((s, l) => s + Number(l.price) * Number(l.quantity), 0) / eQty;
+                                set('entryPrice', avgE.toFixed(4));
+                                set('quantity', String(eQty));
+                              }
+                              if (xQty > 0) {
+                                const avgX = exits.reduce((s, l) => s + Number(l.price) * Number(l.quantity), 0) / xQty;
+                                set('exitPrice', avgX.toFixed(4));
+                              }
+                              if (fees > 0) set('commission', fees.toFixed(2));
+                            }}
+                          >
+                            Apply Weighted Avg
+                          </button>
+                        )}
+                        <button
+                          type="button"
+                          className="at-btn"
+                          style={{ height: 26, padding: '0 8px', fontSize: 10 }}
+                          onClick={() => {
+                            setShowLegsPanel((v) => !v);
+                            if (executionLegs.length === 0) {
+                              setExecutionLegs([
+                                { legType: 'entry', side: form.direction === 'Short' ? 'sell' : 'buy', quantity: Number(form.quantity) || 1, price: Number(form.entryPrice) || 0, fee: 0, executedAt: form.entryTime || '' },
+                              ]);
+                            }
+                          }}
+                        >
+                          {showLegsPanel ? 'Hide Legs' : '+ Add Fill Legs'}
+                        </button>
+                      </div>
+                    </div>
+
+                    {showLegsPanel && (
+                      <div className="space-y-2">
+                        {executionLegs.map((leg, idx) => (
+                          <div key={idx} className="grid grid-cols-6 gap-1.5 items-center">
+                            <select
+                              className="at-select"
+                              value={leg.legType}
+                              onChange={(e) => setExecutionLegs((prev) => prev.map((x, i) => (i === idx ? { ...x, legType: e.target.value } : x)))}
+                            >
+                              <option value="entry">Entry</option>
+                              <option value="scale_in">Scale In</option>
+                              <option value="scale_out">Partial TP</option>
+                              <option value="exit">Final Exit</option>
+                            </select>
+                            <select
+                              className="at-select"
+                              value={leg.side}
+                              onChange={(e) => setExecutionLegs((prev) => prev.map((x, i) => (i === idx ? { ...x, side: e.target.value } : x)))}
+                            >
+                              <option value="buy">Buy</option>
+                              <option value="sell">Sell</option>
+                            </select>
+                            <input
+                              type="number"
+                              step="any"
+                              className="at-input"
+                              placeholder="Qty"
+                              value={leg.quantity}
+                              onChange={(e) => setExecutionLegs((prev) => prev.map((x, i) => (i === idx ? { ...x, quantity: e.target.value } : x)))}
+                            />
+                            <input
+                              type="number"
+                              step="any"
+                              className="at-input"
+                              placeholder="Price"
+                              value={leg.price}
+                              onChange={(e) => setExecutionLegs((prev) => prev.map((x, i) => (i === idx ? { ...x, price: e.target.value } : x)))}
+                            />
+                            <input
+                              type="number"
+                              step="0.01"
+                              className="at-input"
+                              placeholder="Fee $"
+                              value={leg.fee}
+                              onChange={(e) => setExecutionLegs((prev) => prev.map((x, i) => (i === idx ? { ...x, fee: e.target.value } : x)))}
+                            />
+                            <button
+                              type="button"
+                              className="at-btn at-btn-cancel"
+                              style={{ height: 34, padding: '0 8px' }}
+                              onClick={() => setExecutionLegs((prev) => prev.filter((_, i) => i !== idx))}
+                            >
+                              Remove
+                            </button>
+                          </div>
+                        ))}
+                        <button
+                          type="button"
+                          className="at-btn"
+                          style={{ height: 28, fontSize: 11 }}
+                          onClick={() => setExecutionLegs((prev) => [...prev, { legType: 'scale_out', side: form.direction === 'Short' ? 'buy' : 'sell', quantity: 1, price: Number(form.exitPrice) || 0, fee: 0, executedAt: form.exitTime || '' }])}
+                        >
+                          <FaPlus size={10} /> Add Execution Fill
+                        </button>
+                      </div>
+                    )}
+                  </div>
+
+                  <div className="at-section">
+                    <div className="at-section-head">
+                      <span className="at-section-title">
+                        Multi-Leg Options &amp; Greeks ({optionsDetails.length})
+                      </span>
+                      <button
+                        type="button"
+                        className="at-btn"
+                        style={{ height: 26, padding: '0 8px', fontSize: 10 }}
+                        onClick={() => {
+                          setShowOptionsPanel((v) => !v);
+                          if (optionsDetails.length === 0) {
+                            setOptionsDetails([
+                              { strategyType: 'vertical', optionType: 'call', side: 'long', strike: 100, expiration: form.date || '2026-12-18', contracts: Number(form.quantity) || 1, entryPremium: '', exitPremium: '', iv: '', delta: '', gamma: '', theta: '', vega: '', status: 'open' },
+                            ]);
+                          }
+                        }}
+                      >
+                        {showOptionsPanel ? 'Hide Options' : '+ Add Option Legs'}
+                      </button>
+                    </div>
+
+                    {showOptionsPanel && (
+                      <div className="space-y-2.5">
+                        {optionsDetails.map((opt, idx) => (
+                          <div key={idx} className="rounded-lg border border-white/10 bg-black/30 p-2.5 space-y-2">
+                            <div className="grid grid-cols-5 gap-1.5">
+                              <select
+                                className="at-select"
+                                value={opt.strategyType}
+                                onChange={(e) => setOptionsDetails((prev) => prev.map((x, i) => (i === idx ? { ...x, strategyType: e.target.value } : x)))}
+                              >
+                                <option value="single">Single</option>
+                                <option value="vertical">Vertical</option>
+                                <option value="iron_condor">Iron Condor</option>
+                                <option value="straddle">Straddle</option>
+                                <option value="strangle">Strangle</option>
+                                <option value="calendar">Calendar</option>
+                                <option value="butterfly">Butterfly</option>
+                                <option value="covered">Covered</option>
+                              </select>
+                              <select
+                                className="at-select"
+                                value={opt.side}
+                                onChange={(e) => setOptionsDetails((prev) => prev.map((x, i) => (i === idx ? { ...x, side: e.target.value } : x)))}
+                              >
+                                <option value="long">Long</option>
+                                <option value="short">Short</option>
+                              </select>
+                              <select
+                                className="at-select"
+                                value={opt.optionType}
+                                onChange={(e) => setOptionsDetails((prev) => prev.map((x, i) => (i === idx ? { ...x, optionType: e.target.value } : x)))}
+                              >
+                                <option value="call">Call</option>
+                                <option value="put">Put</option>
+                              </select>
+                              <input
+                                type="number"
+                                step="any"
+                                className="at-input"
+                                placeholder="Strike"
+                                value={opt.strike}
+                                onChange={(e) => setOptionsDetails((prev) => prev.map((x, i) => (i === idx ? { ...x, strike: e.target.value } : x)))}
+                              />
+                              <input
+                                type="date"
+                                className="at-input"
+                                value={opt.expiration}
+                                onChange={(e) => setOptionsDetails((prev) => prev.map((x, i) => (i === idx ? { ...x, expiration: e.target.value } : x)))}
+                              />
+                            </div>
+                            <div className="grid grid-cols-6 gap-1.5">
+                              <input type="number" step="any" className="at-input" placeholder="IV %" value={opt.iv ?? ''} onChange={(e) => setOptionsDetails((prev) => prev.map((x, i) => (i === idx ? { ...x, iv: e.target.value } : x)))} />
+                              <input type="number" step="any" className="at-input" placeholder="Delta" value={opt.delta ?? ''} onChange={(e) => setOptionsDetails((prev) => prev.map((x, i) => (i === idx ? { ...x, delta: e.target.value } : x)))} />
+                              <input type="number" step="any" className="at-input" placeholder="Theta" value={opt.theta ?? ''} onChange={(e) => setOptionsDetails((prev) => prev.map((x, i) => (i === idx ? { ...x, theta: e.target.value } : x)))} />
+                              <input type="number" step="any" className="at-input" placeholder="Contracts" value={opt.contracts ?? 1} onChange={(e) => setOptionsDetails((prev) => prev.map((x, i) => (i === idx ? { ...x, contracts: e.target.value } : x)))} />
+                              <select
+                                className="at-select"
+                                value={opt.status || 'open'}
+                                onChange={(e) => setOptionsDetails((prev) => prev.map((x, i) => (i === idx ? { ...x, status: e.target.value } : x)))}
+                              >
+                                <option value="open">Open</option>
+                                <option value="closed">Closed</option>
+                                <option value="expired">Expired</option>
+                                <option value="assigned">Assigned</option>
+                                <option value="exercised">Exercised</option>
+                              </select>
+                              <button
+                                type="button"
+                                className="at-btn at-btn-cancel"
+                                style={{ height: 34, padding: '0 8px' }}
+                                onClick={() => setOptionsDetails((prev) => prev.filter((_, i) => i !== idx))}
+                              >
+                                Del
+                              </button>
+                            </div>
+                          </div>
+                        ))}
+                        <button
+                          type="button"
+                          className="at-btn"
+                          style={{ height: 28, fontSize: 11 }}
+                          onClick={() => setOptionsDetails((prev) => [...prev, { strategyType: prev[0]?.strategyType || 'vertical', optionType: 'call', side: 'short', strike: 105, expiration: form.date || '2026-12-18', contracts: 1, status: 'open' }])}
+                        >
+                          <FaPlus size={10} /> Add Option Leg
+                        </button>
+                      </div>
+                    )}
+                  </div>
+                </>
+              )}
 
               {customKeys.length > 0 && (
                 <div className="at-section">

@@ -27,5 +27,8 @@
   },
   "devDependencies": {
     "vite-plugin-pwa": "^2.0.0"
+  },
+  "dependencies": {
+    "pdfjs-dist": "^6.5.438"
   }
 }

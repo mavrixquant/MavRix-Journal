@@ -2,7 +2,7 @@ import {
   LayoutDashboard, Users, Wallet, TrendingUp,
   Calendar, Radio, MessageSquare, Layers, Brain,
   MessagesSquare, ScrollText, Settings, Activity,
-  Stethoscope, Bug, Database, Rocket, SlidersHorizontal,
+  Stethoscope, Bug, Database, Rocket, SlidersHorizontal, KeyRound,
 } from 'lucide-react';
 
 export const ADMIN_NAV = [
@@ -15,11 +15,12 @@ export const ADMIN_NAV = [
   {
     section: 'Manage',
     items: [
-      { to: '/admin/users',      label: 'Users',      icon: Users },
-      { to: '/admin/accounts',   label: 'Accounts',   icon: Wallet },
-      { to: '/admin/trades',     label: 'Trades',     icon: TrendingUp },
-      { to: '/admin/strategies', label: 'Strategies', icon: Brain },
-      { to: '/admin/groups',     label: 'Channels',     icon: MessagesSquare },
+      { to: '/admin/users',      label: 'Users',            icon: Users },
+      { to: '/admin/promos',     label: 'Promos & Billing', icon: KeyRound },
+      { to: '/admin/accounts',   label: 'Accounts',         icon: Wallet },
+      { to: '/admin/trades',     label: 'Trades',           icon: TrendingUp },
+      { to: '/admin/strategies', label: 'Strategies',       icon: Brain },
+      { to: '/admin/groups',     label: 'Channels',         icon: MessagesSquare },
     ],
   },
   {

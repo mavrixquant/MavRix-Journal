@@ -23,6 +23,7 @@ import { usePageAccess } from '@/app/providers/usePageAccess';
 import TraderQuickToolsModal from '@/shared/components/TraderQuickToolsModal';
 import AlertsCenterModal from '@/features/alerts/AlertsCenterModal';
 import OfflineIndicator from '@/shared/components/OfflineIndicator';
+import MobileFieldCompanion from '@/shared/pwa/MobileFieldCompanion';
 import MaveOverlay from '@/features/mave/MaveOverlay';
 
 const STORAGE_KEY = 'mavrix:sidebar:collapsed';
@@ -33,6 +34,7 @@ const STORABLE_PREFIXES = [
   '/backtester',
   '/manage',
   '/utilities',
+  '/mentor',
   '/personal',
 ];
 
@@ -317,6 +319,8 @@ export default function AppLayout() {
           />
 
           <OfflineIndicator />
+
+          <MobileFieldCompanion accountId={accountId} />
 
           <ChangelogModal />
 

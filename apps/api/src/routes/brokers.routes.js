@@ -47,10 +47,17 @@ brokersRoutes.post(
   brokersController.ingestWebhook
 );
 
+// Public OAuth2 redirect callback (validated via state + HttpOnly nonce cookie)
+brokersRoutes.get('/oauth/:provider/callback', brokersController.oauthCallback);
+brokersRoutes.get('/oauth/:provider/callback/', brokersController.oauthCallback);
+
 // Authenticated user routes
 brokersRoutes.use(requireAuth, requireVerified);
 
 brokersRoutes.get('/providers', brokersController.catalog);
+brokersRoutes.get('/bridge-templates', brokersController.bridgeTemplates);
+brokersRoutes.post('/oauth/:provider/start', requirePro, connectLimiter, brokersController.startOAuth);
+brokersRoutes.post('/oauth/exchange', requirePro, connectLimiter, brokersController.redeemOAuthResult);
 brokersRoutes.get('/connections', brokersController.listConnections);
 brokersRoutes.get('/links/:id/runs', brokersController.listRuns);
 brokersRoutes.delete('/connections/:id', brokersController.removeConnection);

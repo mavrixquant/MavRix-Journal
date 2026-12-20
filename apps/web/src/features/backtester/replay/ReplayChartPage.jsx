@@ -13,9 +13,12 @@ import { useMavePageController } from '@/features/mave/lib/mavePageBridge';
 import { resolveTimezone } from '@/shared/format/datetime';
 import { useMarketCatalog } from '@/shared/api/marketData';
 import {
-  useBacktestSession, useBacktestTrades, useCreateBacktestTrade, useUpdateBacktestTrade,
+  useBacktestSession, useBacktestTrades, useBacktestEvents,
+  useCreateBacktestTrade, useUpdateBacktestTrade,
   useDeleteBacktestTrade, useUpdateBacktestSession,
+  useScaleInBacktestTrade, usePartialCloseBacktestTrade,
 } from '@/shared/api/backtestSessions';
+import { BACKTEST_INTERVALS } from '@mavrix/shared';
 import { createHistoryStack, isEditableTarget, showUndoToast } from '@/shared/lib/undo';
 import DrawingToolbar from '@/shared/charts/DrawingToolbar';
 import { CSS as MK_CSS } from '@/shared/charts/chartStyles';
@@ -83,9 +86,14 @@ export default function ReplayChartPage() {
     enabled: !!session && !!catalog,
   });
 
+  const eventsQ = useBacktestEvents(sessionId, { enabled: !!session });
+  const newsEvents = eventsQ.data || EMPTY;
+
   const createM = useCreateBacktestTrade(sessionId);
   const updateM = useUpdateBacktestTrade(sessionId);
   const deleteM = useDeleteBacktestTrade(sessionId);
+  const scaleInM = useScaleInBacktestTrade(sessionId);
+  const partialCloseM = usePartialCloseBacktestTrade(sessionId);
   const sessionM = useUpdateBacktestSession();
 
   const engine = useReplayEngine({
@@ -94,12 +102,17 @@ export default function ReplayChartPage() {
     updateTrade: updateM.mutateAsync,
     deleteTrade: deleteM.mutateAsync,
     updateSession: sessionM.mutateAsync,
+    scaleInTrade: scaleInM.mutateAsync,
+    partialCloseTrade: partialCloseM.mutateAsync,
     precision,
     onConcluded: (reason) => {
       toast(reason === 'prop_breach' ? 'Session ended: prop rule breached.' : 'Session concluded.');
       navigate(`/backtester/${sessionId}`);
     },
   });
+
+  const [splitCount, setSplitCount] = useState(1);
+  const [secondaryViews, setSecondaryViews] = useState(['1h', '4h']);
 
   /* ------------------------------ ui state ------------------------------ */
   const [panelOpen, setPanelOpen] = useState(true);
@@ -488,6 +501,8 @@ export default function ReplayChartPage() {
             indicators={indicators} onToggleIndicator={toggleIndicator} onClearIndicators={clearIndicators}
             indicatorsOpen={indOpen} onIndicatorsOpenChange={setIndOpen}
             bars={barsQ.bars}
+            splitCount={splitCount} onSplitCount={setSplitCount}
+            newsEvents={newsEvents}
           />
 
           <div className="mk-body">
@@ -501,21 +516,69 @@ export default function ReplayChartPage() {
 
             <div className="mk-stage">
               {loading && <div className="mk-bar"><i /></div>}
-              <ReplayChart
-                ref={chartRef}
-                sessionId={session.id} symbol={symbol}
-                baseInterval={session.interval} viewInterval={view}
-                bars={barsQ.bars} idx={engine.idx} trades={trades} tz={tz} precision={precision}
-                engine={engine}
-                onSelectTrade={setSelectedTradeId}
-                onOhlcChange={setCrosshairOhlc}
-                chartProps={{
-                  tool, onToolChange: setTool, magnet,
-                  drawings: hideDrawings ? EMPTY : drawings, onDrawingsChange: setDrawings,
-                  selectedId, onSelect: setSelectedId, drawColor,
-                  enabledIndicators: indicators, onToggleIndicator: toggleIndicator, showVolume: true,
-                }}
-              />
+              <div className={`rp-panes${splitCount > 1 ? ` is-split-${splitCount}` : ''}`}>
+                <div className="rp-pane rp-pane-main">
+                  <ReplayChart
+                    ref={chartRef}
+                    sessionId={session.id} symbol={symbol}
+                    baseInterval={session.interval} viewInterval={view}
+                    bars={barsQ.bars} idx={engine.idx} trades={trades} tz={tz} precision={precision}
+                    engine={engine}
+                    newsEvents={newsEvents}
+                    onSelectTrade={setSelectedTradeId}
+                    onOhlcChange={setCrosshairOhlc}
+                    chartProps={{
+                      tool, onToolChange: setTool, magnet,
+                      drawings: hideDrawings ? EMPTY : drawings, onDrawingsChange: setDrawings,
+                      selectedId, onSelect: setSelectedId, drawColor,
+                      enabledIndicators: indicators, onToggleIndicator: toggleIndicator, showVolume: true,
+                    }}
+                  />
+                </div>
+                {splitCount >= 2 && [0, ...(splitCount === 3 ? [1] : [])].map((paneIdx) => {
+                  const tf = secondaryViews[paneIdx] || (paneIdx === 0 ? '1h' : '4h');
+                  return (
+                    <div key={paneIdx} className="rp-pane">
+                      <div className="rp-pane-head">
+                        <span>HTF Sync</span>
+                        <select
+                          aria-label={`Secondary pane ${paneIdx + 1} timeframe`}
+                          value={tf}
+                          onChange={(e) => setSecondaryViews((prev) => {
+                            const next = prev.slice();
+                            next[paneIdx] = e.target.value;
+                            return next;
+                          })}
+                        >
+                          {BACKTEST_INTERVALS.filter((i) => i !== '1d').map((i) => (
+                            <option key={i} value={i}>{i.toUpperCase()}</option>
+                          ))}
+                        </select>
+                      </div>
+                      <ReplayChart
+                        sessionId={`${session.id}-htf-${paneIdx}`}
+                        symbol={symbol}
+                        baseInterval={session.interval}
+                        viewInterval={tf}
+                        bars={barsQ.bars}
+                        idx={engine.idx}
+                        trades={trades}
+                        tz={tz}
+                        precision={precision}
+                        engine={engine}
+                        newsEvents={newsEvents}
+                        onSelectTrade={setSelectedTradeId}
+                        chartProps={{
+                          tool: 'cursor',
+                          drawings: EMPTY,
+                          enabledIndicators: indicators,
+                          showVolume: false,
+                        }}
+                      />
+                    </div>
+                  );
+                })}
+              </div>
 
               {session.type === 'prop' && <PropHud prop={engine.prop} currency={session.currency} />}
 

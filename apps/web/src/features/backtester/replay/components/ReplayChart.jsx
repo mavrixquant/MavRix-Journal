@@ -15,7 +15,7 @@ const EMPTY = [];
  */
 const ReplayChart = forwardRef(function ReplayChart({
   sessionId, symbol, baseInterval, viewInterval, bars, idx, trades, tz, precision,
-  chartProps, onSelectTrade, onOhlcChange, engine, showTrades: _showTrades = true,
+  chartProps, onSelectTrade, onOhlcChange, engine, newsEvents = EMPTY, showTrades: _showTrades = true,
 }, ref) {
   const isDaily = baseInterval === '1d';
 
@@ -105,8 +105,8 @@ const ReplayChart = forwardRef(function ReplayChart({
       let pnl = null;
       if (!pend) {
         pnl = closed
-          ? (Number(t.pnl) || 0) - (Number(t.commission) || 0)
-          : unrealisedPnl(t, currentClose) - (Number(t.commission) || 0);
+          ? (Number(t.pnl) || 0) + (Number(t.realizedPartialPnl) || 0) + (Number(t.swapAccrued) || 0) - (Number(t.commission) || 0)
+          : unrealisedPnl(t, currentClose) + (Number(t.realizedPartialPnl) || 0) - (Number(t.commission) || 0);
       }
       const win = pnl == null || !Number.isFinite(pnl) ? null : pnl >= 0;
       const label = pend
@@ -152,9 +152,25 @@ const ReplayChart = forwardRef(function ReplayChart({
       });
     }
 
+    // Historical Economic Calendar markers strictly <= current replay bar timestamp
+    const curUtc = idx >= 0 && bars[idx] ? bars[idx].utc : -Infinity;
+    for (const ev of newsEvents) {
+      if (ev.utcSec > curUtc) continue;
+      const evIdx = snapToBar(displayBars, ev.utcSec);
+      if (evIdx < 0) continue;
+      const evBar = displayBars[evIdx];
+      marks.push({
+        time: evBar.time,
+        position: 'aboveBar',
+        shape: 'square',
+        color: ev.impact === 'High' ? '#F45866' : '#E4B45A',
+        text: `${ev.currency} ${ev.title.slice(0, 14)}`,
+      });
+    }
+
     marks.sort((a, b) => a.time - b.time);
     return { markers: marks, boxes: bx };
-  }, [trades, displayBars, symbol, isDaily, currentClose, precision]);
+  }, [trades, displayBars, symbol, isDaily, currentClose, precision, newsEvents, bars, idx]);
 
   return (
     <CandlestickChart

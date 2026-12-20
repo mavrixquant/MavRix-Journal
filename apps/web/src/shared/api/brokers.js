@@ -13,6 +13,28 @@ export async function getBrokerCatalog() {
   return apiJson('/api/brokers/providers');
 }
 
+export async function getBridgeTemplates({ webhookUrl, token } = {}) {
+  const qs = new URLSearchParams();
+  if (webhookUrl) qs.set('webhookUrl', webhookUrl);
+  if (token) qs.set('token', token);
+  const query = qs.toString();
+  return apiJson(`/api/brokers/bridge-templates${query ? `?${query}` : ''}`);
+}
+
+export async function startBrokerOAuth(provider) {
+  return apiJson(`/api/brokers/oauth/${encodeURIComponent(provider)}/start`, {
+    method: 'POST',
+    body: JSON.stringify({ openerOrigin: window.location.origin }),
+  });
+}
+
+export async function redeemBrokerOAuth(resultKey) {
+  return apiJson('/api/brokers/oauth/exchange', {
+    method: 'POST',
+    body: JSON.stringify({ resultKey }),
+  });
+}
+
 export async function getBrokerConnections() {
   const data = await apiJson('/api/brokers/connections');
   return data.connections || [];

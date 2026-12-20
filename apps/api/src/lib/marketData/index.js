@@ -18,6 +18,7 @@ export { getBars as getDukascopyBars, getQuote as getDukascopyQuote, DUKASCOPY_S
 export { getBars as getAlpacaBars, getQuote as getAlpacaQuote, isAlpacaConfigured } from './alpacaProvider.js';
 export { getBars as getTwelveDataBars, getQuote as getTwelveDataQuote, isTwelveDataConfigured } from './twelveDataProvider.js';
 export { getLatestFxQuote as getFrankfurterQuote, getDailySeries as getFrankfurterDailySeries } from './frankfurterProvider.js';
+export { getBars as getStooqBars, getQuote as getStooqQuote, STOOQ_SYMBOL_MAP } from './stooqProvider.js';
 
 export { getStats as getQueueStats } from './queue.js';
 export { size as cacheSize, clearAll as clearCache } from './cache.js';

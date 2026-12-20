@@ -104,6 +104,29 @@ export async function clearColumnValue(accountId, columnName, { value }) {
   );
 }
 
+export async function upsertTradeLegs(tradeId, { legs, recalculateTrade = true }) {
+  const data = await apiJson(`/api/trades/${encodeURIComponent(tradeId)}/legs`, {
+    method: 'PUT',
+    body: JSON.stringify({ legs, recalculateTrade }),
+  });
+  return data.trade;
+}
+
+export async function upsertTradeOptions(tradeId, { optionsDetails }) {
+  const data = await apiJson(`/api/trades/${encodeURIComponent(tradeId)}/options`, {
+    method: 'PUT',
+    body: JSON.stringify({ optionsDetails }),
+  });
+  return data.trade;
+}
+
+export async function parsePdfStatement({ fileName, base64Data }) {
+  return apiJson('/api/imports/pdf', {
+    method: 'POST',
+    body: JSON.stringify({ fileName, base64Data }),
+  });
+}
+
 
 export function useTrades(accountId, { refetchInterval } = {}) {
   const sseFallback = useSSEFallback();

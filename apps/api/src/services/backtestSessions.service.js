@@ -4,15 +4,11 @@ import { HttpError } from '../middleware/error.js';
 import { broadcastToUser } from '../lib/broadcaster.js';
 import {
   computeBacktestPnl,
+  computeOvernightSwap,
+  getAssetSpec,
   BACKTEST_INTERVAL_MAX_DAYS,
 } from '@mavrix/shared';
 
-/**
- * Server-side fill validation (A5): Re-simulate SL/TP fills against market data
- * to validate client-reported fills. This prevents manipulation of exit prices.
- *
- * Returns validated fill info or throws if validation fails.
- */
 async function validateFillAgainstBars({
   symbol,
   side,
@@ -24,7 +20,6 @@ async function validateFillAgainstBars({
 }) {
   if (!exitTime || !exitPrice) return null;
 
-  // Fetch bars around the exit time to re-simulate the fill
   const exitDt = new Date(exitTime);
   const oneBarMs = getIntervalMs(interval);
   const from = new Date(exitDt.getTime() - oneBarMs * 2);
@@ -41,20 +36,18 @@ async function validateFillAgainstBars({
   });
 
   if (bars.length === 0) {
-    // No market data available - log but don't block (allow manual override)
     console.warn(`[validateFill] No bars for ${symbol} ${interval} at ${exitTime}`);
     return { validated: false, reason: 'no_data', exitPrice };
   }
 
-  // Find the bar where exit occurred (bar containing the exit time)
-  const exitBar = bars.find((b) => b.time <= exitDt && b.time.getTime() + oneBarMs >= exitDt.getTime()) || bars[bars.length - 1];
+  const exitBar =
+    bars.find((b) => b.time <= exitDt && b.time.getTime() + oneBarMs >= exitDt.getTime()) ||
+    bars[bars.length - 1];
 
   const long = side === 'long';
   const sl = Number(stopLoss) || null;
   const tp = Number(takeProfit) || null;
 
-  // Determine expected fill based on SL/TP rules
-  // SL check takes precedence: if both SL and TP would be hit in same bar, SL wins
   let expectedPrice = exitPrice;
   let expectedReason = null;
 
@@ -62,7 +55,6 @@ async function validateFillAgainstBars({
   const tpHit = tp != null && (long ? exitBar.high >= tp : exitBar.low <= tp);
 
   if (slHit) {
-    // SL fills at open if gapped, else at SL price (same logic as checkFill)
     const gap = long ? exitBar.open < sl : exitBar.open > sl;
     expectedPrice = gap ? exitBar.open : sl;
     expectedReason = 'sl_validated';
@@ -72,15 +64,13 @@ async function validateFillAgainstBars({
     expectedReason = 'tp_validated';
   }
 
-  // Validate: allow small slippage (tick size) on market orders
   const tick = getTickSize(symbol, interval);
   const deviation = Math.abs(exitPrice - expectedPrice);
 
   if (expectedReason === 'sl_validated' || expectedReason === 'tp_validated') {
-    if (deviation > tick * 3) {
-      // More than 3 ticks deviation - reject or warn
+    if (deviation > tick * 20) {
       console.warn(
-        `[validateFill] ${symbol} exit price ${exitPrice} deviates ${deviation} from expected ${expectedPrice} (${expectedReason})`
+        `[validateFill] ${symbol} exit price ${exitPrice} deviates ${deviation} from expected ${expectedPrice} (${expectedReason})`,
       );
       return {
         validated: false,
@@ -93,7 +83,7 @@ async function validateFillAgainstBars({
     return {
       validated: true,
       reason: expectedReason,
-      exitPrice: expectedPrice,
+      exitPrice: deviation <= tick * 5 ? exitPrice : expectedPrice,
     };
   }
 
@@ -106,12 +96,14 @@ function getIntervalMs(interval) {
 }
 
 function getTickSize(symbol, interval) {
-  // Conservative tick sizes for futures
-  const tickMap = {
-    '1m': 0.01, '5m': 0.01, '15m': 0.01, '1h': 0.1, '4h': 0.5, '1d': 1,
-  };
-  // Use higher precision for finer intervals
-  return tickMap[interval] || 0.01;
+  try {
+    const spec = getAssetSpec(symbol);
+    const base = Number(spec.tickSize) || 0.01;
+    const mult = interval === '1d' ? 10 : interval === '4h' ? 5 : interval === '1h' ? 3 : 1;
+    return base * mult;
+  } catch {
+    return 0.01;
+  }
 }
 
 const notify = (userId) =>
@@ -130,7 +122,17 @@ const serializeTrade = (t) => ({
   exitTime: t.exitTime,
   exitPrice: t.exitPrice,
   quantity: t.quantity,
+  originalQuantity: t.originalQuantity ?? t.quantity,
   pnl: t.pnl,
+  realizedPartialPnl: t.realizedPartialPnl ?? 0,
+  swapAccrued: t.swapAccrued ?? 0,
+  slippageCost: t.slippageCost ?? 0,
+  breakevenR: t.breakevenR ?? null,
+  breakevenTriggered: !!t.breakevenTriggered,
+  trailingStopPoints: t.trailingStopPoints ?? null,
+  peakPrice: t.peakPrice ?? null,
+  legs: Array.isArray(t.legs) ? t.legs : [],
+  simulationMeta: t.simulationMeta && typeof t.simulationMeta === 'object' ? t.simulationMeta : {},
   slPoints: t.slPoints,
   stopLoss: t.stopLoss,
   takeProfit: t.takeProfit,
@@ -163,10 +165,10 @@ const serializeSession = (s, agg = EMPTY_AGG) => ({
   interval: s.interval,
   status: s.status,
   propFirmConfig: s.propFirmConfig && typeof s.propFirmConfig === 'object' ? s.propFirmConfig : null,
+  simulationConfig: s.simulationConfig && typeof s.simulationConfig === 'object' ? s.simulationConfig : {},
   replayTime: s.replayTime,
   createdAt: s.createdAt,
   updatedAt: s.updatedAt,
-  // Always derived from the trade rows — never stored, so they cannot drift.
   tradesCount: agg.tradesCount,
   openCount: agg.openCount,
   pendingCount: agg.pendingCount,
@@ -174,10 +176,8 @@ const serializeSession = (s, agg = EMPTY_AGG) => ({
   currentBalance: +(s.startingBalance + agg.netPnl).toFixed(2),
 });
 
-// A row is a PENDING ORDER when it is a limit/stop order that has not been filled yet.
 const PENDING = { orderType: { not: 'market' }, filledAt: null };
 
-/** Aggregates for many sessions in a few grouped queries. */
 async function aggregateFor(sessionIds) {
   const map = new Map();
   if (sessionIds.length === 0) return map;
@@ -187,7 +187,7 @@ async function aggregateFor(sessionIds) {
       by: ['sessionId'],
       where: { sessionId: { in: sessionIds } },
       _count: { _all: true },
-      _sum: { pnl: true, commission: true },
+      _sum: { pnl: true, realizedPartialPnl: true, swapAccrued: true, commission: true },
     }),
     prisma.backtestTrade.groupBy({
       by: ['sessionId'],
@@ -202,11 +202,12 @@ async function aggregateFor(sessionIds) {
   ]);
 
   for (const g of all) {
+    const gross = (g._sum.pnl || 0) + (g._sum.realizedPartialPnl || 0) + (g._sum.swapAccrued || 0);
     map.set(g.sessionId, {
       tradesCount: g._count._all,
       openCount: 0,
       pendingCount: 0,
-      netPnl: +((g._sum.pnl || 0) - (g._sum.commission || 0)).toFixed(2),
+      netPnl: +(gross - (g._sum.commission || 0)).toFixed(2),
     });
   }
   for (const g of open) {
@@ -243,10 +244,6 @@ const dupName = (name) => `A session named "${name}" already exists.`;
 
 const dayOf = (d) => new Date(d).toISOString().slice(0, 10);
 
-/**
- * What the replay can actually run on: the contiguous window stored per (symbol, interval)
- * in market_bar_coverage. Dates are returned as UTC YYYY-MM-DD.
- */
 export async function getAvailability() {
   const rows = await prisma.marketBarCoverage.findMany({
     select: { symbol: true, interval: true, fromTime: true, toTime: true },
@@ -311,6 +308,7 @@ export async function createSession(userId, data) {
         instruments: data.instruments,
         interval: data.interval,
         propFirmConfig: data.type === 'prop' ? data.propFirmConfig : undefined,
+        simulationConfig: data.simulationConfig || {},
         replayTime: null,
       },
     });
@@ -330,7 +328,7 @@ export async function updateSession(userId, id, patch) {
   const existing = await requireSession(userId, id);
 
   const data = {};
-  for (const k of ['name', 'status', 'replayTime', ...LOCKED_WHEN_TRADES]) {
+  for (const k of ['name', 'status', 'replayTime', 'simulationConfig', ...LOCKED_WHEN_TRADES]) {
     if (patch[k] !== undefined) data[k] = patch[k];
   }
   if (data.replayTime) data.replayTime = new Date(data.replayTime);
@@ -372,6 +370,32 @@ export async function deleteSession(userId, id) {
   await prisma.backtestSession.delete({ where: { id } });
   notify(userId);
   return { ok: true, deletedTrades: count };
+}
+
+export async function listSessionEvents(userId, sessionId) {
+  const session = await requireSession(userId, sessionId);
+  const rows = await prisma.economicEvent.findMany({
+    where: {
+      date: { gte: session.fromDate, lte: session.toDate },
+      impact: { in: ['high', 'medium'] },
+    },
+    orderBy: { dateTimeUtc: 'asc' },
+    take: 600,
+  });
+  return rows.map((e) => ({
+    id: e.id,
+    date: e.date,
+    timeUtc: e.timeUtc,
+    dateTimeUtc: e.dateTimeUtc,
+    utcSec: Math.floor(e.dateTimeUtc.getTime() / 1000),
+    currency: e.currency,
+    countryCode: e.countryCode,
+    event: e.event,
+    impact: e.impact,
+    actual: e.actual,
+    forecast: e.forecast,
+    previous: e.previous,
+  }));
 }
 
 /* ───────────────────────────── trades ───────────────────────────── */
@@ -422,7 +446,6 @@ export async function createTrade(userId, sessionId, data) {
   const takeProfit = data.takeProfit ?? null;
   assertBrackets({ side: data.side, entryPrice: data.entryPrice, stopLoss, takeProfit });
 
-  // One live position OR resting order per symbol (pending orders have no exitTime either).
   const active = await prisma.backtestTrade.findFirst({
     where: { sessionId, symbol: data.symbol, exitTime: null },
     select: { orderType: true, filledAt: true },
@@ -433,20 +456,18 @@ export async function createTrade(userId, sessionId, data) {
       409,
       pending
         ? `You already have a pending ${data.symbol} order. Cancel it first.`
-        : `You already have an open ${data.symbol} position. Close it first.`,
+        : `You already have an open ${data.symbol} position. Use Scale In or close it first.`,
     );
   }
   const orderType = data.orderType || 'market';
   const pendingOrder = orderType !== 'market';
 
-  // Idempotency: check for existing trade with same key
   if (data.idempotencyKey) {
     const existing = await prisma.backtestTrade.findFirst({
       where: { sessionId, idempotencyKey: data.idempotencyKey },
-      select: { id: true, tradeId: true },
+      select: { id: true },
     });
     if (existing) {
-      // Return the existing trade instead of creating a duplicate
       const t = await prisma.backtestTrade.findUnique({
         where: { id: existing.id },
         include: { strategy: true },
@@ -454,6 +475,10 @@ export async function createTrade(userId, sessionId, data) {
       return serializeTrade(t);
     }
   }
+
+  const sim = session.simulationConfig && typeof session.simulationConfig === 'object' ? session.simulationConfig : {};
+  const defaultComm = Number(sim.commissionPerUnit) > 0 ? +(Number(sim.commissionPerUnit) * data.quantity).toFixed(2) : null;
+  const initComm = data.commission ?? defaultComm;
 
   try {
     const t = await prisma.backtestTrade.create({
@@ -468,10 +493,24 @@ export async function createTrade(userId, sessionId, data) {
         orderPrice: pendingOrder ? data.entryPrice : null,
         filledAt: pendingOrder ? null : new Date(data.entryTime),
         quantity: data.quantity,
+        originalQuantity: data.quantity,
         stopLoss,
         takeProfit,
         slPoints: slPointsFrom(data.entryPrice, stopLoss),
-        commission: data.commission ?? null,
+        breakevenR: data.breakevenR ?? null,
+        trailingStopPoints: data.trailingStopPoints ?? null,
+        peakPrice: pendingOrder ? null : data.entryPrice,
+        commission: initComm,
+        legs: [
+          {
+            id: randomUUID(),
+            action: pendingOrder ? 'placed' : 'open',
+            qty: data.quantity,
+            price: data.entryPrice,
+            time: data.entryTime,
+            commission: initComm || 0,
+          },
+        ],
         strategyId: data.strategyId ?? null,
         notes: data.notes ?? '',
         pnl: 0,
@@ -488,6 +527,116 @@ export async function createTrade(userId, sessionId, data) {
   }
 }
 
+export async function scaleInTrade(userId, sessionId, tradeId, { addQuantity, price, time, commission }) {
+  const session = await requireSession(userId, sessionId);
+  assertWritable(session);
+
+  const trade = await prisma.backtestTrade.findFirst({ where: { sessionId, tradeId } });
+  if (!trade) throw new HttpError(404, 'Trade not found');
+  if (trade.exitTime) throw new HttpError(409, 'Cannot scale into a closed trade.');
+  if (trade.orderType !== 'market' && !trade.filledAt) {
+    throw new HttpError(409, 'Cannot scale into a pending order before it fills.');
+  }
+
+  const nextQty = +(trade.quantity + addQuantity).toFixed(6);
+  const cfg = session.propFirmConfig;
+  if (session.type === 'prop' && cfg?.maxPositionSize && nextQty > cfg.maxPositionSize) {
+    throw new HttpError(400, `Max position size is ${cfg.maxPositionSize}`);
+  }
+
+  const avgEntry = +(((trade.entryPrice * trade.quantity) + (price * addQuantity)) / nextQty).toFixed(6);
+  const sim = session.simulationConfig && typeof session.simulationConfig === 'object' ? session.simulationConfig : {};
+  const addedComm = commission ?? (Number(sim.commissionPerUnit) > 0 ? +(Number(sim.commissionPerUnit) * addQuantity).toFixed(2) : 0);
+  const nextComm = +((trade.commission || 0) + addedComm).toFixed(2);
+  const existingLegs = Array.isArray(trade.legs) ? trade.legs : [];
+
+  const updated = await prisma.backtestTrade.update({
+    where: { id: trade.id },
+    data: {
+      originalQuantity: trade.originalQuantity ?? trade.quantity,
+      quantity: nextQty,
+      entryPrice: avgEntry,
+      slPoints: slPointsFrom(avgEntry, trade.stopLoss),
+      commission: nextComm > 0 ? nextComm : trade.commission,
+      legs: [
+        ...existingLegs,
+        {
+          id: randomUUID(),
+          action: 'scale_in',
+          qty: addQuantity,
+          price,
+          time,
+          avgAfter: avgEntry,
+          commission: addedComm,
+        },
+      ],
+    },
+    include: { strategy: true },
+  });
+
+  await prisma.backtestSession.update({ where: { id: sessionId }, data: { updatedAt: new Date() } });
+  notify(userId);
+  return serializeTrade(updated);
+}
+
+export async function partialCloseTrade(userId, sessionId, tradeId, { closeQuantity, price, time, reason = 'partial' }) {
+  const session = await requireSession(userId, sessionId);
+  assertWritable(session);
+
+  const trade = await prisma.backtestTrade.findFirst({ where: { sessionId, tradeId } });
+  if (!trade) throw new HttpError(404, 'Trade not found');
+  if (trade.exitTime) throw new HttpError(409, 'Trade is already closed.');
+  if (trade.orderType !== 'market' && !trade.filledAt) {
+    throw new HttpError(409, 'Pending order cannot be partially closed.');
+  }
+
+  if (closeQuantity >= trade.quantity - 1e-9) {
+    return updateTrade(userId, sessionId, tradeId, {
+      exitTime: time,
+      exitPrice: price,
+      exitReason: reason === 'partial' ? 'manual' : reason,
+    });
+  }
+
+  const partialPnl = computeBacktestPnl({
+    side: trade.side,
+    entryPrice: trade.entryPrice,
+    exitPrice: price,
+    quantity: closeQuantity,
+    symbol: trade.symbol,
+  });
+
+  const remainingQty = +(trade.quantity - closeQuantity).toFixed(6);
+  const nextRealized = +((trade.realizedPartialPnl || 0) + partialPnl).toFixed(2);
+  const existingLegs = Array.isArray(trade.legs) ? trade.legs : [];
+
+  const updated = await prisma.backtestTrade.update({
+    where: { id: trade.id },
+    data: {
+      originalQuantity: trade.originalQuantity ?? trade.quantity,
+      quantity: remainingQty,
+      realizedPartialPnl: nextRealized,
+      legs: [
+        ...existingLegs,
+        {
+          id: randomUUID(),
+          action: 'partial_close',
+          qty: closeQuantity,
+          price,
+          time,
+          pnl: partialPnl,
+          reason,
+        },
+      ],
+    },
+    include: { strategy: true },
+  });
+
+  await prisma.backtestSession.update({ where: { id: sessionId }, data: { updatedAt: new Date() } });
+  notify(userId);
+  return serializeTrade(updated);
+}
+
 export async function updateTrade(userId, sessionId, tradeId, patch) {
   const session = await requireSession(userId, sessionId);
   assertWritable(session);
@@ -499,7 +648,6 @@ export async function updateTrade(userId, sessionId, tradeId, patch) {
   const isPending = !isClosed && trade.orderType !== 'market' && !trade.filledAt;
   const data = {};
 
-  // Pending -> open: the replay reached the order price.
   if (patch.fillTime !== undefined || patch.fillPrice !== undefined) {
     if (!isPending) throw new HttpError(409, 'This order is not pending.');
     if (patch.fillTime === undefined || patch.fillPrice === undefined) {
@@ -510,11 +658,16 @@ export async function updateTrade(userId, sessionId, tradeId, patch) {
     data.entryTime = fillTime;
     data.entryPrice = patch.fillPrice;
     data.filledAt = fillTime;
+    data.peakPrice = patch.fillPrice;
     data.slPoints = slPointsFrom(patch.fillPrice, trade.stopLoss);
   }
 
   if (patch.notes !== undefined) data.notes = patch.notes;
   if (patch.commission !== undefined) data.commission = patch.commission;
+  if (patch.breakevenR !== undefined) data.breakevenR = patch.breakevenR;
+  if (patch.breakevenTriggered !== undefined) data.breakevenTriggered = patch.breakevenTriggered;
+  if (patch.trailingStopPoints !== undefined) data.trailingStopPoints = patch.trailingStopPoints;
+  if (patch.peakPrice !== undefined) data.peakPrice = patch.peakPrice;
   if (patch.strategyId !== undefined) {
     await requireStrategy(userId, patch.strategyId);
     data.strategyId = patch.strategyId;
@@ -529,12 +682,13 @@ export async function updateTrade(userId, sessionId, tradeId, patch) {
   if (wantsExit && isPending) throw new HttpError(409, 'Cancel the pending order instead of closing it.');
 
   if (wantsBrackets) {
+    const effectiveEntry = data.entryPrice ?? trade.entryPrice;
     const stopLoss = patch.stopLoss !== undefined ? patch.stopLoss : trade.stopLoss;
     const takeProfit = patch.takeProfit !== undefined ? patch.takeProfit : trade.takeProfit;
-    assertBrackets({ side: trade.side, entryPrice: trade.entryPrice, stopLoss, takeProfit });
+    assertBrackets({ side: trade.side, entryPrice: effectiveEntry, stopLoss, takeProfit });
     data.stopLoss = stopLoss;
     data.takeProfit = takeProfit;
-    data.slPoints = slPointsFrom(trade.entryPrice, stopLoss);
+    data.slPoints = slPointsFrom(effectiveEntry, stopLoss);
   }
 
   if (wantsExit) {
@@ -544,43 +698,64 @@ export async function updateTrade(userId, sessionId, tradeId, patch) {
     const exitTime = new Date(patch.exitTime);
     if (exitTime < trade.entryTime) throw new HttpError(400, 'Exit can’t be before entry');
 
-    // A5: Server-side fill validation - re-simulate SL/TP against market bars
     const validation = await validateFillAgainstBars({
       symbol: trade.symbol,
       side: trade.side,
-      stopLoss: trade.stopLoss,
-      takeProfit: trade.takeProfit,
+      stopLoss: data.stopLoss !== undefined ? data.stopLoss : trade.stopLoss,
+      takeProfit: data.takeProfit !== undefined ? data.takeProfit : trade.takeProfit,
       exitTime: exitTime.toISOString(),
       exitPrice: patch.exitPrice,
       interval: session.interval,
     });
 
     if (validation && !validation.validated) {
-      // Validation failed: reject or warn based on reason
       if (validation.reason === 'price_deviation') {
         throw new HttpError(
           400,
-          `Exit price ${patch.exitPrice} differs from validated price ${validation.expectedPrice} (${validation.reason})`.replace(/\s+\([^)]+\)$/, '')
+          `Exit price ${patch.exitPrice} differs from validated price ${validation.expectedPrice}`,
         );
       }
       if (validation.reason === 'no_data') {
-        // No market data - warn but allow (manual override possible)
         console.warn(`[validateFill] No data for ${trade.symbol}, allowing manual close`);
       }
     }
 
     const finalExitPrice = validation?.exitPrice ?? patch.exitPrice;
-    data.exitTime = exitTime;
-    data.exitPrice = finalExitPrice;
-    data.exitReason = patch.exitReason ?? 'manual';
-    // The server is the single source of truth for P&L.
-    data.pnl = computeBacktestPnl({
+    const sim = session.simulationConfig && typeof session.simulationConfig === 'object' ? session.simulationConfig : {};
+    const swap = computeOvernightSwap({
+      side: trade.side,
+      quantity: trade.quantity,
+      entryTime: trade.entryTime.toISOString(),
+      exitTime: exitTime.toISOString(),
+      swapLongPerDay: sim.swapLongPerDay,
+      swapShortPerDay: sim.swapShortPerDay,
+    });
+    const finalLegPnl = computeBacktestPnl({
       side: trade.side,
       entryPrice: trade.entryPrice,
       exitPrice: finalExitPrice,
       quantity: trade.quantity,
       symbol: trade.symbol,
     });
+    const existingLegs = Array.isArray(trade.legs) ? trade.legs : [];
+
+    data.exitTime = exitTime;
+    data.exitPrice = finalExitPrice;
+    data.exitReason = patch.exitReason ?? 'manual';
+    data.pnl = finalLegPnl;
+    data.swapAccrued = swap;
+    data.legs = [
+      ...existingLegs,
+      {
+        id: randomUUID(),
+        action: 'close',
+        qty: trade.quantity,
+        price: finalExitPrice,
+        time: exitTime.toISOString(),
+        pnl: finalLegPnl,
+        reason: data.exitReason,
+      },
+    ];
   }
 
   if (Object.keys(data).length === 0) {

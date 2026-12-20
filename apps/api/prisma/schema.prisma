@@ -92,6 +92,14 @@ model User {
   userKillzones      UserKillzone[]
   cryptoConnections  CryptoExchangeConnection[]
   tradeAnnotations   TradeAnnotation[]
+  promoRedemptions   PromoRedemption[]
+  billingSubscription BillingSubscription?
+  paperAccounts      PaperAccount[]
+  corporateActions   CorporateAction[]
+  publicProfile      PublicProfile?
+  cohortsOwned       CoachCohort[]     @relation("CohortCoach")
+  cohortMemberships  CoachMember[]     @relation("CohortStudent")
+  drillsAssigned     CoachDrill[]      @relation("DrillTarget")
 
   @@index([role])
   @@index([plan])
@@ -163,10 +171,12 @@ model Trade {
   createdAt          DateTime @default(now())
   updatedAt          DateTime @updatedAt
 
-  account     Account           @relation(fields: [accountId], references: [id], onDelete: Cascade)
-  strategy    Strategy?         @relation(fields: [strategyId], references: [id], onDelete: SetNull)
-  attachments TradeAttachment[]
-  annotations TradeAnnotation[]
+  account        Account              @relation(fields: [accountId], references: [id], onDelete: Cascade)
+  strategy       Strategy?            @relation(fields: [strategyId], references: [id], onDelete: SetNull)
+  attachments    TradeAttachment[]
+  annotations    TradeAnnotation[]
+  executionLegs  TradeExecutionLeg[]
+  optionsDetails OptionsTradeDetail[]
 
   @@unique([accountId, tradeId])
   @@index([accountId])
@@ -175,6 +185,53 @@ model Trade {
   @@index([parentTradeGroupId])
   @@index([strategyId])
   @@map("trades")
+}
+
+model TradeExecutionLeg {
+  id             String   @id @default(cuid())
+  tradeId        String
+  legType        String   @default("entry") // entry | scale_in | scale_out | exit
+  side           String   @default("buy") // buy | sell
+  quantity       Float
+  price          Float
+  fee            Float    @default(0)
+  executedAt     String   @default("")
+  externalFillId String?
+  notes          String   @default("")
+  createdAt      DateTime @default(now())
+
+  trade Trade @relation(fields: [tradeId], references: [id], onDelete: Cascade)
+
+  @@index([tradeId])
+  @@map("trade_execution_legs")
+}
+
+model OptionsTradeDetail {
+  id                String   @id @default(cuid())
+  tradeId           String
+  legIndex          Int      @default(0)
+  strategyType      String   @default("single") // single | vertical | iron_condor | straddle | strangle | calendar | butterfly | covered | custom
+  optionType        String   @default("call") // call | put
+  side              String   @default("long") // long | short
+  strike            Float
+  expiration        String
+  contracts         Float    @default(1)
+  entryPremium      Float?
+  exitPremium       Float?
+  iv                Float?
+  delta             Float?
+  gamma             Float?
+  theta             Float?
+  vega              Float?
+  status            String   @default("open") // open | closed | expired | assigned | exercised
+  assignmentTradeId String?
+  createdAt         DateTime @default(now())
+  updatedAt         DateTime @updatedAt
+
+  trade Trade @relation(fields: [tradeId], references: [id], onDelete: Cascade)
+
+  @@index([tradeId])
+  @@map("options_trade_details")
 }
 
 model UserLayout {
@@ -679,6 +736,7 @@ model BacktestSession {
   interval        String    @default("5m")
   status          String    @default("active") // active | completed | archived
   propFirmConfig  Json?
+  simulationConfig Json     @default("{}")
   replayTime      DateTime?
   createdAt       DateTime  @default(now())
   updatedAt       DateTime  @updatedAt
@@ -700,24 +758,34 @@ model BacktestTrade {
   side            String // 'long' | 'short'
   entryTime       DateTime
   entryPrice      Float
-  exitTime        DateTime?
-  exitPrice       Float?
-  quantity        Float
-  pnl             Float     @default(0)
-  slPoints        Float?
-  takeProfit      Float?
-  stopLoss        Float?
-  commission      Float?
-  exitReason      String? // manual | sl | tp | prop_breach | conclude
-  orderType       String    @default("market") // market | limit | stop
-  orderPrice      Float?                        // resting price of a pending order
-  filledAt        DateTime?                     // set when a pending order triggers
-  strategyId      String?
-  notes           String    @default("")
-  dynamic         Json      @default("{}")
-  idempotencyKey  String?   @unique // Client-generated key to prevent duplicate submissions
-  createdAt       DateTime  @default(now())
-  updatedAt       DateTime  @updatedAt
+  exitTime           DateTime?
+  exitPrice          Float?
+  quantity           Float
+  originalQuantity   Float?
+  pnl                Float     @default(0)
+  realizedPartialPnl Float     @default(0)
+  slPoints           Float?
+  takeProfit         Float?
+  stopLoss           Float?
+  commission         Float?
+  swapAccrued        Float     @default(0)
+  slippageCost       Float     @default(0)
+  breakevenR         Float?
+  breakevenTriggered Boolean   @default(false)
+  trailingStopPoints Float?
+  peakPrice          Float?
+  legs               Json      @default("[]")
+  simulationMeta     Json      @default("{}")
+  exitReason         String? // manual | sl | tp | prop_breach | conclude | partial
+  orderType          String    @default("market") // market | limit | stop
+  orderPrice         Float?                        // resting price of a pending order
+  filledAt           DateTime?                     // set when a pending order triggers
+  strategyId         String?
+  notes              String    @default("")
+  dynamic            Json      @default("{}")
+  idempotencyKey     String?   @unique // Client-generated key to prevent duplicate submissions
+  createdAt          DateTime  @default(now())
+  updatedAt          DateTime  @updatedAt
 
   session  BacktestSession @relation(fields: [sessionId], references: [id], onDelete: Cascade)
   strategy Strategy?       @relation(fields: [strategyId], references: [id], onDelete: SetNull)
@@ -1126,4 +1194,216 @@ model MarketNewsItem {
   @@index([category, publishedAt])
   @@index([impact, publishedAt])
   @@map("market_news_items")
+}
+
+// ---------------------------------------------------------------------------
+// Wave 1: Free-Resource Billing, Promo Codes & Upgrade Intent Tracking
+// ---------------------------------------------------------------------------
+model PromoCode {
+  id           String    @id @default(cuid())
+  code         String    @unique
+  plan         String    @default("pro")
+  durationDays Int?
+  maxUses      Int       @default(1)
+  usedCount    Int       @default(0)
+  expiresAt    DateTime?
+  isActive     Boolean   @default(true)
+  note         String    @default("")
+  createdById  String?
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+
+  redemptions PromoRedemption[]
+
+  @@index([isActive, expiresAt])
+  @@map("promo_codes")
+}
+
+model PromoRedemption {
+  id          String   @id @default(cuid())
+  promoCodeId String
+  userId      String
+  redeemedAt  DateTime @default(now())
+
+  promoCode PromoCode @relation(fields: [promoCodeId], references: [id], onDelete: Cascade)
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([promoCodeId, userId])
+  @@index([userId])
+  @@map("promo_redemptions")
+}
+
+model BillingSubscription {
+  id                 String    @id @default(cuid())
+  userId             String    @unique
+  provider           String    @default("manual_admin") // manual_admin | promo_code | stripe_stub | razorpay_stub
+  tier               String    @default("free")         // free | pro
+  status             String    @default("active")       // active | trialing | pending_activation | canceled | expired
+  billingCycle       String    @default("monthly")      // monthly | annual | lifetime
+  externalCustomerId String?
+  externalSubId      String?
+  trialEndsAt        DateTime?
+  currentPeriodEnd   DateTime?
+  promoCodeUsed      String?
+  requestedTier      String?
+  requestNote        String?
+  requestedAt        DateTime?
+  metadata           Json      @default("{}")
+  createdAt          DateTime  @default(now())
+  updatedAt          DateTime  @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([status, tier])
+  @@map("billing_subscriptions")
+}
+
+// ---------------------------------------------------------------------------
+// Wave 3: Paper Execution, Corporate Actions, Public Trader Profile & Coaching
+// ---------------------------------------------------------------------------
+model PaperAccount {
+  id                String   @id @default(cuid())
+  userId            String
+  name              String   @default("Live Paper Desk")
+  balance           Float    @default(100000)
+  startingBalance   Float    @default(100000)
+  currency          String   @default("USD")
+  linkedAccountId   String?
+  commissionPerUnit Float    @default(0)
+  createdAt         DateTime @default(now())
+  updatedAt         DateTime @updatedAt
+
+  user   User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  orders PaperOrder[]
+
+  @@unique([userId, name])
+  @@index([userId])
+  @@map("paper_accounts")
+}
+
+model PaperOrder {
+  id             String    @id @default(cuid())
+  paperAccountId String
+  userId         String
+  symbol         String
+  side           String    // long | short
+  orderType      String    @default("market") // market | limit | stop
+  status         String    @default("open")   // pending | open | closed | canceled
+  quantity       Float
+  requestedPrice Float?
+  entryPrice     Float?
+  exitPrice      Float?
+  stopLoss       Float?
+  takeProfit     Float?
+  realizedPnl    Float     @default(0)
+  commission     Float     @default(0)
+  notes          String    @default("")
+  openedAt       DateTime?
+  closedAt       DateTime?
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
+
+  paperAccount PaperAccount @relation(fields: [paperAccountId], references: [id], onDelete: Cascade)
+
+  @@index([paperAccountId, status])
+  @@index([userId, status])
+  @@map("paper_orders")
+}
+
+model CorporateAction {
+  id             String   @id @default(cuid())
+  userId         String
+  symbol         String
+  actionType     String   // split | reverse_split | rollover
+  ratio          Float?   // e.g. 4.0 for 4:1 split, 0.1 for 1:10 reverse split
+  rollAdjustment Float?   // price adjustment points for futures contract rollover
+  effectiveDate  String   // YYYY-MM-DD
+  notes          String   @default("")
+  appliedCount   Int      @default(0)
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, symbol])
+  @@map("corporate_actions")
+}
+
+model PublicProfile {
+  id                 String   @id @default(cuid())
+  userId             String   @unique
+  handle             String   @unique
+  displayName        String   @default("")
+  bio                String   @default("")
+  isPublic           Boolean  @default(false)
+  showDollarAmounts  Boolean  @default(false)
+  hideNotes          Boolean  @default(true)
+  verifiedAccountIds Json     @default("[]")
+  createdAt          DateTime @default(now())
+  updatedAt          DateTime @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([handle])
+  @@map("public_profiles")
+}
+
+model CoachCohort {
+  id          String   @id @default(cuid())
+  coachUserId String
+  name        String
+  description String   @default("")
+  inviteCode  String   @unique
+  maxMembers  Int      @default(50)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  coach   User          @relation("CohortCoach", fields: [coachUserId], references: [id], onDelete: Cascade)
+  members CoachMember[]
+  drills  CoachDrill[]
+
+  @@index([coachUserId])
+  @@map("coach_cohorts")
+}
+
+model CoachMember {
+  id       String   @id @default(cuid())
+  cohortId String
+  userId   String
+  role     String   @default("student") // student | assistant
+  status   String   @default("active")
+  joinedAt DateTime @default(now())
+
+  cohort CoachCohort @relation(fields: [cohortId], references: [id], onDelete: Cascade)
+  user   User        @relation("CohortStudent", fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([cohortId, userId])
+  @@index([userId])
+  @@map("coach_members")
+}
+
+model CoachDrill {
+  id            String    @id @default(cuid())
+  cohortId      String
+  coachUserId   String
+  targetUserId  String?
+  title         String
+  instructions  String    @default("")
+  dueDate       String?
+  symbol        String?
+  minScore      Int?
+  status        String    @default("assigned") // assigned | submitted | graded
+  studentNotes  String    @default("")
+  grade         String?   // A+ | A | B | C | D or numeric
+  coachFeedback String    @default("")
+  gradedAt      DateTime?
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+
+  cohort CoachCohort @relation(fields: [cohortId], references: [id], onDelete: Cascade)
+  target User?       @relation("DrillTarget", fields: [targetUserId], references: [id], onDelete: SetNull)
+
+  @@index([cohortId])
+  @@index([targetUserId])
+  @@map("coach_drills")
 }

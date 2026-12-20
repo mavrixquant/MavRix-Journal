@@ -675,6 +675,51 @@ export default function TradeReviewDrawer({
                   </div>
                 </div>
 
+                {Array.isArray(trade.executionLegs) && trade.executionLegs.length > 0 && (
+                  <div className="trd-field">
+                    <span className="trd-label">Execution Fill Legs ({trade.executionLegs.length})</span>
+                    <div className="space-y-1">
+                      {trade.executionLegs.map((leg, i) => (
+                        <div
+                          key={leg.id || i}
+                          className="flex items-center justify-between gap-2 rounded-lg border border-white/10 bg-[#07080B] px-3 py-1.5 font-mono text-[11px]"
+                        >
+                          <span className="uppercase text-[#E4B45A]">{leg.legType.replace('_', ' ')}</span>
+                          <span className={leg.side === 'buy' ? 'text-[#18D49E]' : 'text-[#FB7185]'}>{leg.side.toUpperCase()}</span>
+                          <span>{leg.quantity} @ {leg.price}</span>
+                          <span className="text-[#9098A9]">{leg.fee ? `Fee $${Number(leg.fee).toFixed(2)}` : ''}</span>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                )}
+
+                {Array.isArray(trade.optionsDetails) && trade.optionsDetails.length > 0 && (
+                  <div className="trd-field">
+                    <span className="trd-label">
+                      Options Structure ({trade.optionsDetails[0]?.strategyType?.replace('_', ' ') || 'single'})
+                    </span>
+                    <div className="space-y-1">
+                      {trade.optionsDetails.map((opt, i) => (
+                        <div
+                          key={opt.id || i}
+                          className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-white/10 bg-[#07080B] px-3 py-1.5 font-mono text-[11px]"
+                        >
+                          <span className={opt.side === 'long' ? 'text-[#18D49E]' : 'text-[#FB7185]'}>
+                            {opt.side.toUpperCase()} {opt.contracts}x {opt.strike}{opt.optionType === 'put' ? 'P' : 'C'} ({opt.expiration})
+                          </span>
+                          <span className="text-[#9098A9]">
+                            {opt.iv != null ? `IV ${opt.iv}% · ` : ''}
+                            {opt.delta != null ? `Δ ${opt.delta} · ` : ''}
+                            {opt.theta != null ? `Θ ${opt.theta} · ` : ''}
+                            <b className="uppercase text-[#E4B45A]">{opt.status}</b>
+                          </span>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                )}
+
                 <div className="trd-field">
                   <label className="trd-label" htmlFor="trd-strategy">Playbook / Strategy</label>
                   <select

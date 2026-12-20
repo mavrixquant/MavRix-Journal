@@ -11,6 +11,9 @@ import { useAccounts } from '@/shared/api/accounts';
 import {
   useTestBrokerConnection,
   useCreateBrokerConnection,
+  startBrokerOAuth,
+  redeemBrokerOAuth,
+  getBridgeTemplates,
 } from '@/shared/api/brokers';
 import {
   useCryptoConnections,
@@ -79,11 +82,15 @@ export default function BrokerConnectModal({
   const [syncIntervalSec, setSyncIntervalSec] = useState(300);
   const [error, setError] = useState('');
   const [connectResult, setConnectResult] = useState(null);
+  const [oauthBusy, setOauthBusy] = useState(false);
+  const [bridgeTemplates, setBridgeTemplates] = useState([]);
+  const [activeBridgeTab, setActiveBridgeTab] = useState('mt5');
 
   const selectedProvider = useMemo(
     () => BROKER_PROVIDERS.find((p) => p.id === providerId) || BROKER_PROVIDERS[0],
     [providerId]
   );
+  const isCommercialStub = selectedProvider?.availability === 'commercial_stub';
 
   // Unlinked Live/Demo MavRix accounts eligible for linking pre-existing CSV accounts
   const linkableAccounts = useMemo(
@@ -128,9 +135,24 @@ export default function BrokerConnectModal({
     setError('');
   };
 
+  useEffect(() => {
+    if (!isOpen || !hasProAccess) return;
+    const isBridgeStep = (providerId === 'webhook_bridge' && step === 1) || (step === 3 && connectResult?.webhookSecrets?.length > 0);
+    if (!isBridgeStep) return;
+    const tok = connectResult?.webhookSecrets?.[0]?.webhookToken || 'YOUR_BRIDGE_BEARER_TOKEN';
+    getBridgeTemplates({
+      webhookUrl: `${API_BASE_URL}/api/brokers/webhook`,
+      token: tok,
+    })
+      .then((res) => {
+        if (Array.isArray(res?.templates)) setBridgeTemplates(res.templates);
+      })
+      .catch(() => {});
+  }, [isOpen, hasProAccess, providerId, step, connectResult]);
+
   if (!isOpen) return null;
 
-  const busy = testMut.isPending || createMut.isPending || createCryptoMut.isPending || syncCryptoMut.isPending;
+  const busy = testMut.isPending || createMut.isPending || createCryptoMut.isPending || syncCryptoMut.isPending || oauthBusy;
 
   const cryptoConnections = cryptoData?.connections || [];
   const liveDemoAccounts = accounts.filter((a) => a.type === 'Live' || a.type === 'Demo');
@@ -284,25 +306,101 @@ export default function BrokerConnectModal({
     }
   };
 
+  const handleOAuthPopup = async () => {
+    if (busy || !selectedProvider?.oauthSupported) return;
+    setError('');
+    setOauthBusy(true);
+
+    let popup = null;
+    try {
+      const init = await startBrokerOAuth(providerId);
+      if (!init?.configured || !init?.authorizeUrl) {
+        setError(init?.reason || 'OAuth client keys are not configured on this server yet — paste your token below.');
+        setOauthBusy(false);
+        return;
+      }
+
+      const w = 540;
+      const h = 680;
+      const left = Math.max(0, Math.round(window.screenX + (window.outerWidth - w) / 2));
+      const top = Math.max(0, Math.round(window.screenY + (window.outerHeight - h) / 2));
+      popup = window.open(
+        init.authorizeUrl,
+        `mavrix_oauth_${providerId}`,
+        `width=${w},height=${h},left=${left},top=${top},resizable=yes,scrollbars=yes`
+      );
+      if (!popup) {
+        setError('Popup was blocked by the browser. Allow popups for this site or paste your access token below.');
+        setOauthBusy(false);
+        return;
+      }
+
+      const apiOrigin = (() => {
+        try {
+          return new URL(API_BASE_URL).origin;
+        } catch {
+          return window.location.origin;
+        }
+      })();
+
+      await new Promise((resolve, reject) => {
+        const cleanup = () => {
+          window.removeEventListener('message', onMessage);
+          clearInterval(pollTimer);
+        };
+        const onMessage = async (event) => {
+          if (event.origin !== apiOrigin && event.origin !== window.location.origin) return;
+          const data = event.data;
+          if (!data || data.type !== 'mavrix:broker-oauth') return;
+          cleanup();
+          if (!data.ok || !data.resultKey) {
+            reject(new Error(data.error || 'OAuth authorization canceled'));
+            return;
+          }
+          try {
+            const creds = await redeemBrokerOAuth(data.resultKey);
+            setCredentials((prev) => ({
+              ...prev,
+              accessToken: creds.accessToken,
+              ...(creds.refreshToken ? { refreshToken: creds.refreshToken } : {}),
+            }));
+            toast.success(`${selectedProvider.shortName} authorized via OAuth`);
+            resolve();
+          } catch (err) {
+            reject(err);
+          }
+        };
+
+        const pollTimer = setInterval(() => {
+          if (popup && popup.closed) {
+            cleanup();
+            reject(new Error('OAuth popup closed before completing authorization'));
+          }
+        }, 500);
+
+        window.addEventListener('message', onMessage);
+      });
+    } catch (err) {
+      setError(err?.message || 'Could not complete OAuth sign-in');
+    } finally {
+      setOauthBusy(false);
+      try {
+        if (popup && !popup.closed) popup.close();
+      } catch {}
+    }
+  };
+
+  const downloadTemplateFile = (tpl) => {
+    const blob = new Blob([tpl.code], { type: 'text/plain;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = tpl.filename;
+    a.click();
+    URL.revokeObjectURL(url);
+  };
+
   const webhookEndpoint = `${API_BASE_URL}/api/brokers/webhook`;
-  const samplePayload = JSON.stringify(
-    {
-      trade: {
-        externalTradeId: 'mt5_deal_991827',
-        symbol: 'XAUUSD',
-        direction: 'Long',
-        openedAt: '2026-03-10T13:30:00Z',
-        closedAt: '2026-03-10T14:12:00Z',
-        entryPrice: 2910.5,
-        exitPrice: 2918.2,
-        quantity: 1.0,
-        pnl: 770.0,
-        commission: 7.0,
-      },
-    },
-    null,
-    2
-  );
 
   return (
     <Portal>
@@ -573,16 +671,28 @@ export default function BrokerConnectModal({
                   <div className="brk-provider-grid">
                     {BROKER_PROVIDERS.map((p) => {
                       const active = p.id === providerId;
+                      const isStub = p.availability === 'commercial_stub';
                       return (
                         <button
                           key={p.id}
                           type="button"
-                          className={`brk-provider-card ${active ? 'is-selected' : ''}`}
+                          className={`brk-provider-card ${active ? 'is-selected' : ''} ${isStub ? 'opacity-80' : ''}`}
                           onClick={() => handleSelectProvider(p.id)}
                         >
-                          <div className="brk-provider-title">{p.name}</div>
+                          <div className="flex items-center justify-between gap-2">
+                            <div className="brk-provider-title">{p.name}</div>
+                            <span
+                              className="rounded px-1.5 py-0.5 text-[9px] font-semibold uppercase tracking-wider"
+                              style={{
+                                background: isStub ? 'rgba(245,158,11,0.14)' : 'rgba(16,185,129,0.14)',
+                                color: isStub ? '#F59E0B' : '#10B981',
+                              }}
+                            >
+                              {isStub ? 'Vendor License' : p.oauthSupported ? 'Free OAuth' : 'Free Sync'}
+                            </span>
+                          </div>
                           <div className="brk-provider-meta">
-                            {p.category} · {p.authMethod === 'webhook' ? 'Push Webhook' : 'Direct API'}
+                            {p.category} · {p.authMethod === 'webhook' ? 'Push Webhook' : p.oauthSupported ? 'OAuth2 / Token' : isStub ? 'Vendor Slot' : 'Direct API'}
                           </div>
                           <div className="brk-provider-desc">{p.summary}</div>
                         </button>
@@ -591,61 +701,110 @@ export default function BrokerConnectModal({
                   </div>
                 </div>
 
-                <div>
-                  <label className="brk-section-label" htmlFor="brk-display-name">
-                    Connection Nickname
-                  </label>
-                  <input
-                    id="brk-display-name"
-                    type="text"
-                    className="brk-input"
-                    value={displayName}
-                    onChange={(e) => setDisplayName(e.target.value)}
-                    placeholder={`e.g. Main ${selectedProvider.shortName} Login`}
-                    maxLength={120}
-                  />
-                </div>
-
-                <div className="brk-grid-2">
-                  {selectedProvider.fields.map((field) => (
-                    <div key={field.key}>
-                      <label className="brk-section-label" htmlFor={`brk-f-${field.key}`}>
-                        {field.label}
-                      </label>
-                      {field.type === 'select' ? (
-                        <select
-                          id={`brk-f-${field.key}`}
-                          className="brk-input brk-select"
-                          value={credentials[field.key] ?? field.defaultValue ?? ''}
-                          onChange={(e) =>
-                            setCredentials((prev) => ({ ...prev, [field.key]: e.target.value }))
-                          }
-                          required={field.required}
-                        >
-                          {field.options.map((opt) => (
-                            <option key={opt.value} value={opt.value}>
-                              {opt.label}
-                            </option>
-                          ))}
-                        </select>
-                      ) : (
-                        <input
-                          id={`brk-f-${field.key}`}
-                          type={field.type === 'password' ? 'password' : field.type === 'number' ? 'number' : 'text'}
-                          className="brk-input"
-                          value={credentials[field.key] ?? ''}
-                          onChange={(e) =>
-                            setCredentials((prev) => ({ ...prev, [field.key]: e.target.value }))
-                          }
-                          placeholder={field.placeholder}
-                          required={field.required}
-                          min={field.type === 'number' ? '0' : undefined}
-                          step={field.type === 'number' ? '0.01' : undefined}
-                        />
-                      )}
+                {isCommercialStub ? (
+                  <div className="rounded-xl border border-amber-500/30 bg-amber-500/10 p-4 space-y-3">
+                    <div className="text-sm font-semibold text-amber-300">
+                      {selectedProvider.name} — Commercial Vendor API Slot
                     </div>
-                  ))}
-                </div>
+                    <p className="text-xs leading-relaxed text-[#D1D5DB]">
+                      {selectedProvider.feeNotice}
+                    </p>
+                    <div className="flex flex-wrap gap-2">
+                      <button
+                        type="button"
+                        className="brk-btn-primary"
+                        style={{ height: 32, padding: '0 12px' }}
+                        onClick={() => handleSelectProvider('webhook_bridge')}
+                      >
+                        Switch to Free MT4/MT5/NT8 Bridge
+                      </button>
+                      <button
+                        type="button"
+                        className="brk-btn"
+                        style={{ height: 32, padding: '0 12px' }}
+                        onClick={onClose}
+                      >
+                        Upload PDF / CSV Instead
+                      </button>
+                    </div>
+                  </div>
+                ) : (
+                  <>
+                    <div>
+                      <label className="brk-section-label" htmlFor="brk-display-name">
+                        Connection Nickname
+                      </label>
+                      <input
+                        id="brk-display-name"
+                        type="text"
+                        className="brk-input"
+                        value={displayName}
+                        onChange={(e) => setDisplayName(e.target.value)}
+                        placeholder={`e.g. Main ${selectedProvider.shortName} Login`}
+                        maxLength={120}
+                      />
+                    </div>
+
+                    {selectedProvider.oauthSupported && (
+                      <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-emerald-500/25 bg-emerald-500/5 px-3 py-2.5">
+                        <div className="text-xs text-[#D1D5DB]">
+                          Authorize {selectedProvider.shortName} in a popup window, or paste your API/session token manually below.
+                        </div>
+                        <button
+                          type="button"
+                          className="brk-btn-primary"
+                          style={{ height: 32, padding: '0 12px' }}
+                          disabled={busy}
+                          onClick={handleOAuthPopup}
+                        >
+                          <FaPlug size={11} />
+                          {oauthBusy ? 'Waiting for OAuth…' : `Connect ${selectedProvider.shortName} via OAuth`}
+                        </button>
+                      </div>
+                    )}
+
+                    <div className="brk-grid-2">
+                      {selectedProvider.fields.map((field) => (
+                        <div key={field.key}>
+                          <label className="brk-section-label" htmlFor={`brk-f-${field.key}`}>
+                            {field.label}
+                          </label>
+                          {field.type === 'select' ? (
+                            <select
+                              id={`brk-f-${field.key}`}
+                              className="brk-input brk-select"
+                              value={credentials[field.key] ?? field.defaultValue ?? ''}
+                              onChange={(e) =>
+                                setCredentials((prev) => ({ ...prev, [field.key]: e.target.value }))
+                              }
+                              required={field.required}
+                            >
+                              {field.options.map((opt) => (
+                                <option key={opt.value} value={opt.value}>
+                                  {opt.label}
+                                </option>
+                              ))}
+                            </select>
+                          ) : (
+                            <input
+                              id={`brk-f-${field.key}`}
+                              type={field.type === 'password' ? 'password' : field.type === 'number' ? 'number' : 'text'}
+                              className="brk-input"
+                              value={credentials[field.key] ?? ''}
+                              onChange={(e) =>
+                                setCredentials((prev) => ({ ...prev, [field.key]: e.target.value }))
+                              }
+                              placeholder={field.placeholder}
+                              required={field.required}
+                              min={field.type === 'number' ? '0' : undefined}
+                              step={field.type === 'number' ? '0.01' : undefined}
+                            />
+                          )}
+                        </div>
+                      ))}
+                    </div>
+                  </>
+                )}
 
                 <details className="brk-guide">
                   <summary>How to get {selectedProvider.shortName} credentials</summary>
@@ -665,10 +824,12 @@ export default function BrokerConnectModal({
                   <button type="button" className="brk-btn" onClick={onClose} disabled={busy}>
                     Cancel
                   </button>
-                  <button type="submit" className="brk-btn-primary" disabled={busy}>
-                    <FaPlug size={11} />
-                    {testMut.isPending ? 'Verifying…' : 'Test & Continue'}
-                  </button>
+                  {!isCommercialStub && (
+                    <button type="submit" className="brk-btn-primary" disabled={busy}>
+                      <FaPlug size={11} />
+                      {testMut.isPending ? 'Verifying…' : 'Test & Continue'}
+                    </button>
+                  )}
                 </div>
               </div>
             </form>
@@ -943,12 +1104,55 @@ export default function BrokerConnectModal({
                         </button>
                       </div>
                     ))}
-                    <div>
-                      <span className="brk-section-label">Sample EA / NinjaTrader JSON Payload</span>
-                      <div className="brk-codebox">
-                        <pre>{samplePayload}</pre>
+                    {bridgeTemplates.length > 0 && (
+                      <div>
+                        <span className="brk-section-label">Ready-to-Run Terminal Scripts &amp; TradeLocker/DXtrade Webhook Kit</span>
+                        <div className="flex flex-wrap gap-1.5 mb-2">
+                          {bridgeTemplates.map((tpl) => (
+                            <button
+                              key={tpl.id}
+                              type="button"
+                              className={`brk-btn ${activeBridgeTab === tpl.id ? 'border-[#E4B45A] text-[#E4B45A]' : ''}`}
+                              style={{ height: 28, padding: '0 10px', fontSize: 11 }}
+                              onClick={() => setActiveBridgeTab(tpl.id)}
+                            >
+                              {tpl.id.toUpperCase()}
+                            </button>
+                          ))}
+                        </div>
+                        {(() => {
+                          const tpl = bridgeTemplates.find((t) => t.id === activeBridgeTab) || bridgeTemplates[0];
+                          return (
+                            <div className="space-y-2">
+                              <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-[#9CA3AF]">
+                                <span>{tpl.title}</span>
+                                <div className="flex gap-1.5">
+                                  <button
+                                    type="button"
+                                    className="brk-btn"
+                                    style={{ height: 26, padding: '0 8px', fontSize: 11 }}
+                                    onClick={() => copyText(tpl.code, tpl.title)}
+                                  >
+                                    <FaCopy size={10} /> Copy Code
+                                  </button>
+                                  <button
+                                    type="button"
+                                    className="brk-btn-primary"
+                                    style={{ height: 26, padding: '0 10px', fontSize: 11 }}
+                                    onClick={() => downloadTemplateFile(tpl)}
+                                  >
+                                    Download {tpl.filename}
+                                  </button>
+                                </div>
+                              </div>
+                              <div className="brk-codebox" style={{ maxHeight: 200, overflow: 'auto' }}>
+                                <pre style={{ margin: 0, fontSize: 11 }}>{tpl.code}</pre>
+                              </div>
+                            </div>
+                          );
+                        })()}
                       </div>
-                    </div>
+                    )}
                   </div>
                 )}
               </div>

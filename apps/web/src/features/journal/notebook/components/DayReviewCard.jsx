@@ -2,6 +2,7 @@ import { Link } from 'react-router-dom';
 import { ArrowUpRight } from 'lucide-react';
 import { computePlaybookAdherence, getBehaviorTagMeta } from '@mavrix/shared';
 import { fmtMoney, toneColor } from '@/features/dashboard/components/viz/format';
+import VoiceNoteButton from '@/shared/pwa/VoiceNoteButton';
 
 function resolveTagToneColor(tone) {
   if (tone === 'mistake') return 'var(--nb-loss)';
@@ -279,9 +280,16 @@ export default function DayReviewCard({
 
         <div className="nb-review-grid">
           <div className="nb-field-group">
-            <label htmlFor="nb-eod-review" className="nb-label">
-              End-of-Day Reflection
-            </label>
+            <div className="nb-label-row">
+              <label htmlFor="nb-eod-review" className="nb-label">
+                End-of-Day Reflection
+              </label>
+              <VoiceNoteButton
+                onTranscript={(txt) =>
+                  onChange({ eodReview: eodReview ? `${eodReview} ${txt}` : txt })
+                }
+              />
+            </div>
             <textarea
               id="nb-eod-review"
               className="nb-textarea"

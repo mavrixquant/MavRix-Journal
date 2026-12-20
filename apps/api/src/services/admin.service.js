@@ -2,7 +2,7 @@ import { prisma } from '../lib/prisma.js';
 import { HttpError } from '../middleware/error.js';
 import { writeAudit } from '../lib/audit.js';
 import { invalidateSvCache } from '../lib/session.js';
-import { getTotalClientCount, getClientCount } from '../lib/broadcaster.js';
+import { broadcastToUser, getTotalClientCount, getClientCount } from '../lib/broadcaster.js';
 import {
   generateSecureToken,
   generateOtp,
@@ -335,6 +335,28 @@ export async function updateUser(actor, targetId, patch) {
 
   await prisma.user.update({ where: { id: targetId }, data });
   await invalidateSvCache(targetId);
+
+  if (data.plan !== undefined) {
+    if (typeof prisma.billingSubscription?.upsert === 'function') {
+      await prisma.billingSubscription.upsert({
+        where: { userId: targetId },
+        create: {
+          userId: targetId,
+          provider: 'manual_admin',
+          tier: data.plan,
+          status: data.plan === 'pro' ? 'active' : 'expired',
+          billingCycle: 'lifetime',
+        },
+        update: {
+          provider: 'manual_admin',
+          tier: data.plan,
+          status: data.plan === 'pro' ? 'active' : 'expired',
+          requestedTier: null,
+        },
+      }).catch(() => {});
+    }
+    broadcastToUser(targetId, 'invalidate', { keys: [['billing', 'me'], ['auth', 'me']] });
+  }
 
   if (data.email) {
     const fresh = await prisma.user.findUnique({ where: { id: targetId } });

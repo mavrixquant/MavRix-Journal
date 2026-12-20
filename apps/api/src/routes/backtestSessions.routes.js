@@ -4,6 +4,8 @@ import {
   backtestSessionPatchSchema,
   backtestTradeCreateSchema,
   backtestTradePatchSchema,
+  backtestScaleInSchema,
+  backtestPartialCloseSchema,
 } from '@mavrix/shared';
 import { requireAuth, requireVerified, requirePro } from '../middleware/auth.js';
 import { rateLimit } from '../lib/rateLimit.js';
@@ -41,7 +43,10 @@ backtestSessionsRoutes.get('/:id', ctrl.get);
 backtestSessionsRoutes.patch('/:id', sessionWriteLimit, validate(backtestSessionPatchSchema), ctrl.update);
 backtestSessionsRoutes.delete('/:id', sessionWriteLimit, ctrl.remove);
 
+backtestSessionsRoutes.get('/:id/events', ctrl.listEvents);
 backtestSessionsRoutes.get('/:id/trades', ctrl.listTrades);
 backtestSessionsRoutes.post('/:id/trades', tradeWriteLimit, validate(backtestTradeCreateSchema), ctrl.createTrade);
+backtestSessionsRoutes.post('/:id/trades/:tradeId/scale-in', tradeWriteLimit, validate(backtestScaleInSchema), ctrl.scaleInTrade);
+backtestSessionsRoutes.post('/:id/trades/:tradeId/partial-close', tradeWriteLimit, validate(backtestPartialCloseSchema), ctrl.partialCloseTrade);
 backtestSessionsRoutes.patch('/:id/trades/:tradeId', tradeWriteLimit, validate(backtestTradePatchSchema), ctrl.updateTrade);
 backtestSessionsRoutes.delete('/:id/trades/:tradeId', tradeWriteLimit, ctrl.removeTrade);

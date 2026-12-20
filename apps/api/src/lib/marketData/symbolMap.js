@@ -18,6 +18,7 @@
 import { isAlpacaConfigured } from './alpacaProvider.js';
 import { isTwelveDataConfigured } from './twelveDataProvider.js';
 import { DUKASCOPY_SYMBOL_MAP } from './dukascopyProvider.js';
+import { STOOQ_SYMBOL_MAP } from './stooqProvider.js';
 
 export const YAHOO_SYMBOL_MAP = {
   // Micro Futures (CME)
@@ -187,9 +188,12 @@ export function resolveSymbol(internalSymbol, provider = 'auto') {
       return {
         provider: 'yahoo',
         providerSymbol: YAHOO_SYMBOL_MAP[raw],
-        fallbackProviders: DUKASCOPY_SYMBOL_MAP[raw] ? ['dukascopy'] : [],
+        fallbackProviders: [
+          ...(DUKASCOPY_SYMBOL_MAP[raw] ? ['dukascopy'] : []),
+          ...(STOOQ_SYMBOL_MAP[raw] ? ['stooq'] : []),
+        ],
         category: 'indices',
-        note: 'Yahoo index feed, Dukascopy .bi5 historical fallback',
+        note: 'Yahoo index feed, Dukascopy .bi5 & Stooq daily fallbacks',
       };
     }
     if (provider === 'dukascopy' && DUKASCOPY_SYMBOL_MAP[raw]) {
@@ -199,6 +203,15 @@ export function resolveSymbol(internalSymbol, provider = 'auto') {
         fallbackProviders: [],
         category: 'indices',
         note: 'Dukascopy .bi5 historical archive',
+      };
+    }
+    if (provider === 'stooq' && STOOQ_SYMBOL_MAP[raw]) {
+      return {
+        provider: 'stooq',
+        providerSymbol: raw,
+        fallbackProviders: [],
+        category: 'indices',
+        note: 'Stooq daily index archive (keyless)',
       };
     }
   }
@@ -221,9 +234,22 @@ export function resolveSymbol(internalSymbol, provider = 'auto') {
       return {
         provider: 'yahoo',
         providerSymbol: YAHOO_SYMBOL_MAP[raw],
-        fallbackProviders: [...(alpacaReady ? ['alpaca'] : []), ...(tdReady ? ['twelvedata'] : [])],
+        fallbackProviders: [
+          ...(alpacaReady ? ['alpaca'] : []),
+          ...(tdReady ? ['twelvedata'] : []),
+          ...(STOOQ_SYMBOL_MAP[raw] ? ['stooq'] : []),
+        ],
         category: 'equities',
-        note: 'Yahoo Finance keyless equities & ETFs',
+        note: 'Yahoo Finance keyless equities & ETFs (Stooq daily fallback)',
+      };
+    }
+    if (provider === 'stooq' && STOOQ_SYMBOL_MAP[raw]) {
+      return {
+        provider: 'stooq',
+        providerSymbol: raw,
+        fallbackProviders: [],
+        category: 'equities',
+        note: 'Stooq keyless daily equities archive',
       };
     }
     if (provider === 'twelvedata' && tdReady && TWELVE_DATA_SYMBOL_MAP[raw]) {

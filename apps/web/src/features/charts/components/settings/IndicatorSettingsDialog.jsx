@@ -23,11 +23,19 @@ export default function IndicatorSettingsDialog({ indicatorId, onClose }) {
   const bump = () => force((n) => n + 1);
 
   const setParam = (spec, raw) => {
-    const n = Number(raw);
     if (spec.type === 'select') {
       indicatorStore.patch(indicatorId, (o) => ({ ...o, params: { ...(o.params || {}), [spec.key]: raw } }));
       return bump();
     }
+    if (spec.type === 'text') {
+      const check = spec.validate ? spec.validate(raw) : { ok: true };
+      setErrors((e) => ({ ...e, [spec.key]: check.ok ? '' : check.error }));
+      if (check.ok) {
+        indicatorStore.patch(indicatorId, (o) => ({ ...o, params: { ...(o.params || {}), [spec.key]: raw } }));
+      }
+      return bump();
+    }
+    const n = Number(raw);
     const bad = raw === '' || !Number.isFinite(n) || n < spec.min || n > spec.max || (spec.type === 'int' && !Number.isInteger(n));
     setErrors((e) => ({ ...e, [spec.key]: bad ? `${spec.min}–${spec.max}${spec.type === 'int' ? ', whole number' : ''}` : '' }));
     if (!bad) indicatorStore.patch(indicatorId, (o) => ({ ...o, params: { ...(o.params || {}), [spec.key]: n } }));
@@ -69,6 +77,19 @@ export default function IndicatorSettingsDialog({ indicatorId, onClose }) {
               <Row key={spec.key} label={spec.label} htmlFor={id}>
                 {spec.type === 'select' ? (
                   <SelectField id={id} value={params[spec.key]} options={spec.options} onChange={(x) => setParam(spec, x)} />
+                ) : spec.type === 'text' ? (
+                  <>
+                    <input
+                      id={id}
+                      className="cs-input"
+                      type="text"
+                      value={v ?? ''}
+                      placeholder={spec.placeholder || ''}
+                      spellCheck={false}
+                      onChange={(e) => { setDraftVals((d) => ({ ...d, [spec.key]: e.target.value })); setParam(spec, e.target.value); }}
+                    />
+                    {errors[spec.key] && <small style={{ color: '#FF8F8F', fontSize: 11 }}>{errors[spec.key]}</small>}
+                  </>
                 ) : (
                   <>
                     <NumberField
@@ -83,6 +104,9 @@ export default function IndicatorSettingsDialog({ indicatorId, onClose }) {
           })}
           {ind.paramSpecs.length === 0 && <Note>This indicator has no inputs.</Note>}
           {ind.intradayOnly && <Note>Resets every day, so it is only drawn on intraday timeframes.</Note>}
+          {ind.family === 'custom_formula' && (
+            <Note>Allowed fields: close, open, high, low, volume, hl2, hlc3, ohlc4. Functions: sma, ema, rsi, atr, highest, lowest, abs, min, max.</Note>
+          )}
         </>
       )}
 

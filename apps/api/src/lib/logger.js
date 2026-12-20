@@ -62,7 +62,7 @@ export const requestLogger = (req, message, data = {}) => {
     reqId: req.id || req.headers['x-request-id'],
     method: req.method,
     url: req.url,
-    userId: req.user?.id,
+    userId: req.userId ?? req.user?.id,
     namespace: data.namespace || 'request',
     ...data,
   }, message);

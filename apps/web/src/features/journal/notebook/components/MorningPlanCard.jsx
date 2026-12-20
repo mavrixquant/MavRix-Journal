@@ -7,6 +7,7 @@ import {
   Plus,
   X,
 } from 'lucide-react';
+import VoiceNoteButton from '@/shared/pwa/VoiceNoteButton';
 
 const BIAS_OPTIONS = [
   { id: 'bullish', label: 'Bullish', Icon: TrendingUp },
@@ -350,9 +351,16 @@ export default function MorningPlanCard({
         </div>
 
         <div className="nb-field-group">
-          <label htmlFor="nb-morning-plan" className="nb-label">
-            Session Gameplan &amp; Scenarios
-          </label>
+          <div className="nb-label-row">
+            <label htmlFor="nb-morning-plan" className="nb-label">
+              Session Gameplan &amp; Scenarios
+            </label>
+            <VoiceNoteButton
+              onTranscript={(txt) =>
+                handlePlanBodyChange(planBody ? `${planBody} ${txt}` : txt)
+              }
+            />
+          </div>
           <textarea
             id="nb-morning-plan"
             className="nb-textarea"

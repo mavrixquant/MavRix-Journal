@@ -7,6 +7,7 @@ export const backtestKeys = {
   list: (filters) => ['backtest-sessions', 'list', filters || {}],
   detail: (id) => ['backtest-sessions', 'detail', id],
   trades: (id) => ['backtest-sessions', 'trades', id],
+  events: (id) => ['backtest-sessions', 'events', id],
   availability: () => ['backtest-sessions', 'availability'],
 };
 
@@ -59,6 +60,23 @@ export async function updateBacktestTrade(sessionId, tradeId, patch) {
 export const deleteBacktestTrade = (sessionId, tradeId) =>
   apiJson(`/api/backtest-sessions/${enc(sessionId)}/trades/${enc(tradeId)}`, { method: 'DELETE' });
 
+export async function getBacktestEvents(sessionId) {
+  const data = await apiJson(`/api/backtest-sessions/${enc(sessionId)}/events`);
+  return Array.isArray(data?.events) ? data.events : [];
+}
+export async function scaleInBacktestTrade(sessionId, tradeId, payload) {
+  const data = await apiJson(`/api/backtest-sessions/${enc(sessionId)}/trades/${enc(tradeId)}/scale-in`, {
+    method: 'POST', body: JSON.stringify(payload),
+  });
+  return data?.trade ?? null;
+}
+export async function partialCloseBacktestTrade(sessionId, tradeId, payload) {
+  const data = await apiJson(`/api/backtest-sessions/${enc(sessionId)}/trades/${enc(tradeId)}/partial-close`, {
+    method: 'POST', body: JSON.stringify(payload),
+  });
+  return data?.trade ?? null;
+}
+
 /* ── queries ────────────────────────────────────────────────────────── */
 
 export function useBacktestSessions({ status, enabled = true } = {}) {
@@ -109,6 +127,15 @@ export function useBacktestTrades(sessionId, { fresh = false } = {}) {
     staleTime: fresh ? 0 : 15_000,
     refetchOnMount: fresh ? 'always' : true,
     refetchInterval: sseFallback ? 20_000 : false,
+  });
+}
+
+export function useBacktestEvents(sessionId, { enabled = true } = {}) {
+  return useQuery({
+    queryKey: backtestKeys.events(sessionId),
+    queryFn: () => getBacktestEvents(sessionId),
+    enabled: !!sessionId && enabled,
+    staleTime: 60_000,
   });
 }
 
@@ -181,6 +208,28 @@ export function useDeleteBacktestTrade(sessionId) {
     onSuccess: (_res, tradeId) => {
       qc.setQueryData(backtestKeys.trades(sessionId), (old) =>
         (Array.isArray(old) ? old : []).filter((t) => t.tradeId !== tradeId));
+      qc.invalidateQueries({ queryKey: backtestKeys.detail(sessionId) });
+    },
+  });
+}
+
+export function useScaleInBacktestTrade(sessionId) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ tradeId, ...payload }) => scaleInBacktestTrade(sessionId, tradeId, payload),
+    onSuccess: (trade) => {
+      if (trade) qc.setQueryData(backtestKeys.trades(sessionId), (old) => upsertTrade(old, trade));
+      qc.invalidateQueries({ queryKey: backtestKeys.detail(sessionId) });
+    },
+  });
+}
+
+export function usePartialCloseBacktestTrade(sessionId) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ tradeId, ...payload }) => partialCloseBacktestTrade(sessionId, tradeId, payload),
+    onSuccess: (trade) => {
+      if (trade) qc.setQueryData(backtestKeys.trades(sessionId), (old) => upsertTrade(old, trade));
       qc.invalidateQueries({ queryKey: backtestKeys.detail(sessionId) });
     },
   });

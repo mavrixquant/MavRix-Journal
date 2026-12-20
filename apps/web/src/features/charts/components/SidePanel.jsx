@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { ChevronDown, Crosshair, Search, Star, Trash2, X, Minimize2, Maximize2, Briefcase } from 'lucide-react';
+import { ChevronDown, Crosshair, Search, Star, Trash2, X, Minimize2, Maximize2, Briefcase, Eye, EyeOff, Lock, Unlock } from 'lucide-react';
 
 import { useMarketQuotes } from '@/shared/api/marketData';
 import { SymbolIcon } from '@/shared/symbols';
@@ -174,20 +174,46 @@ function TradesTab({ symbol, rows, activeId, onFocus, showTrades, onToggleTrades
 }
 
 /* --------------------------------- Objects ---------------------------------- */
-function ObjectsTab({ drawings, selectedId, onSelect, onRemove, onClear, precision, enabledIndicators, onToggleIndicator }) {
+function ObjectsTab({
+  drawings, selectedId, onSelect, onRemove, onToggleHide, onToggleLock, onClear,
+  precision, enabledIndicators, onToggleIndicator,
+}) {
   const inds = enabledIndicators.map((id) => indicatorStore.resolve(id)).filter(Boolean);
   return (
     <div className="mk-scroll">
       <div className="mk-group-title">Drawings <em>{drawings.length}</em>{drawings.length > 0 && <button type="button" onClick={onClear}>Clear all</button>}</div>
-      {drawings.length === 0 && <div className="mk-note">Use the tools on the left (H, L, Y, B, G, P) to draw. Drag a drawing to move it, or drag its handles to resize. Drawings are saved per symbol.</div>}
+      {drawings.length === 0 && <div className="mk-note">Use the tools on the left (H, L, Y, C, K, B, G, V, P, T, D, M) to draw. Drag a drawing to move it, or drag its handles to resize.</div>}
       {[...drawings].reverse().map((d) => (
-        <div key={d.id} className={`mk-obj${d.id === selectedId ? ' is-active' : ''}`}>
+        <div key={d.id} className={`mk-obj${d.id === selectedId ? ' is-active' : ''}`} style={d.hidden ? { opacity: 0.52 } : undefined}>
           <button type="button" className="mk-obj-main" onClick={() => onSelect(d.id)}>
             <i className="mk-dot" style={{ background: d.color }} />
             <span>{TOOL_BY_ID[d.type]?.label || d.type}</span>
-            <em>{Number(d.pts[0]?.p).toLocaleString('en-US', { minimumFractionDigits: precision, maximumFractionDigits: precision })}</em>
+            <em>{d.pts?.[0]?.p != null ? Number(d.pts[0].p).toLocaleString('en-US', { minimumFractionDigits: precision, maximumFractionDigits: precision }) : '—'}</em>
           </button>
-          <button type="button" className="mk-obj-x" onClick={() => onRemove(d.id)} aria-label="Delete drawing"><Trash2 size={12} /></button>
+          {onToggleHide && (
+            <button
+              type="button"
+              className="mk-obj-x"
+              onClick={() => onToggleHide(d.id)}
+              aria-label={d.hidden ? 'Show drawing' : 'Hide drawing'}
+              title={d.hidden ? 'Show' : 'Hide'}
+            >
+              {d.hidden ? <EyeOff size={12} /> : <Eye size={12} />}
+            </button>
+          )}
+          {onToggleLock && (
+            <button
+              type="button"
+              className="mk-obj-x"
+              style={d.locked ? { color: '#E4B45A' } : undefined}
+              onClick={() => onToggleLock(d.id)}
+              aria-label={d.locked ? 'Unlock drawing' : 'Lock drawing'}
+              title={d.locked ? 'Unlock' : 'Lock'}
+            >
+              {d.locked ? <Lock size={12} /> : <Unlock size={12} />}
+            </button>
+          )}
+          <button type="button" className="mk-obj-x" onClick={() => onRemove(d.id)} aria-label="Delete drawing" title="Delete"><Trash2 size={12} /></button>
         </div>
       ))}
 
@@ -208,7 +234,7 @@ export default function SidePanel({
   tab, onTab, onClose,
   catalog, activeSymbol, onSymbol,
   tradeRows, tradeCount, journalTotal, activeTradeId, onFocusTrade, showTrades, onToggleTrades, showLabels, onToggleLabels,
-  drawings, selectedId, onSelect, onRemoveDrawing, onClearDrawings, precision,
+  drawings, selectedId, onSelect, onRemoveDrawing, onToggleHideDrawing, onToggleLockDrawing, onClearDrawings, precision,
   enabledIndicators, onToggleIndicator,
 }) {
   const tabs = [
@@ -235,7 +261,8 @@ export default function SidePanel({
       )}
       {tab === 'objects' && (
         <ObjectsTab
-          drawings={drawings} selectedId={selectedId} onSelect={onSelect} onRemove={onRemoveDrawing} onClear={onClearDrawings}
+          drawings={drawings} selectedId={selectedId} onSelect={onSelect} onRemove={onRemoveDrawing}
+          onToggleHide={onToggleHideDrawing} onToggleLock={onToggleLockDrawing} onClear={onClearDrawings}
           precision={precision} enabledIndicators={enabledIndicators} onToggleIndicator={onToggleIndicator}
         />
       )}

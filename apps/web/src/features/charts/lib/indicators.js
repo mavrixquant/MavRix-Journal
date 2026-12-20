@@ -6,6 +6,8 @@
 // getters, so anything that already renders `ind.label`, `ind.lines[].color`
 // or calls `ind.calc(bars)` automatically reflects the user's settings.
 import { composeColor, parseColor } from './colorUtil';
+import { evaluateCustomFormula, validateCustomFormula } from './customFormula';
+import { estimateBarDelta } from './orderflow';
 
 const num = (v) => Number(v);
 
@@ -211,6 +213,207 @@ export function heikinAshi(bars) {
   });
 }
 
+export function supertrend(bars, period = 10, mult = 3, upColor = '#18D49E', downColor = '#F45866') {
+  const atrSeries = atr(bars, period);
+  if (!atrSeries.length) return [];
+  const atrMap = new Map(atrSeries.map((x) => [x.time, x.value]));
+  const out = [];
+  let prevUpper = null;
+  let prevLower = null;
+  let trend = 1;
+  for (let i = 1; i < bars.length; i++) {
+    const b = bars[i];
+    const atrVal = atrMap.get(b.time);
+    if (atrVal == null) continue;
+    const hl2 = (num(b.high) + num(b.low)) / 2;
+    const rawUpper = hl2 + mult * atrVal;
+    const rawLower = hl2 - mult * atrVal;
+    const prevClose = num(bars[i - 1].close);
+    const upper = prevUpper != null && (rawUpper < prevUpper || prevClose > prevUpper) ? rawUpper : (prevUpper ?? rawUpper);
+    const lower = prevLower != null && (rawLower > prevLower || prevClose < prevLower) ? rawLower : (prevLower ?? rawLower);
+    const close = num(b.close);
+    if (trend === 1 && close < lower) trend = -1;
+    else if (trend === -1 && close > upper) trend = 1;
+    out.push({
+      time: b.time,
+      value: trend === 1 ? lower : upper,
+      color: trend === 1 ? upColor : downColor,
+    });
+    prevUpper = upper;
+    prevLower = lower;
+  }
+  return out;
+}
+
+export function ichimoku(bars, conv = 9, base = 26, spanB = 52) {
+  const midHL = (idx, len) => {
+    if (idx < len - 1) return null;
+    let hh = -Infinity;
+    let ll = Infinity;
+    for (let j = idx - len + 1; j <= idx; j++) {
+      hh = Math.max(hh, num(bars[j].high));
+      ll = Math.min(ll, num(bars[j].low));
+    }
+    return (hh + ll) / 2;
+  };
+  const tenkan = [];
+  const kijun = [];
+  const spanASeries = [];
+  const spanBSeries = [];
+  for (let i = 0; i < bars.length; i++) {
+    const t = midHL(i, conv);
+    const k = midHL(i, base);
+    const sb = midHL(i, spanB);
+    const time = bars[i].time;
+    if (t != null) tenkan.push({ time, value: t });
+    if (k != null) kijun.push({ time, value: k });
+    if (t != null && k != null) spanASeries.push({ time, value: (t + k) / 2 });
+    if (sb != null) spanBSeries.push({ time, value: sb });
+  }
+  return { tenkan, kijun, spanA: spanASeries, spanB: spanBSeries };
+}
+
+function dayKeyForBar(b) {
+  if (typeof b.time === 'string') return b.time.slice(0, 10);
+  const d = new Date(Number(b.time) * 1000);
+  return Number.isNaN(d.getTime()) ? '0' : d.toISOString().slice(0, 10);
+}
+
+export function pivots(bars, mode = 'classic') {
+  const pp = [];
+  const r1 = [];
+  const s1 = [];
+  const r2 = [];
+  const s2 = [];
+  if (!bars.length) return { pp, r1, s1, r2, s2 };
+
+  const days = [];
+  let cur = null;
+  for (const b of bars) {
+    const dk = dayKeyForBar(b);
+    if (!cur || cur.dk !== dk) {
+      cur = { dk, high: num(b.high), low: num(b.low), close: num(b.close) };
+      days.push(cur);
+    } else {
+      cur.high = Math.max(cur.high, num(b.high));
+      cur.low = Math.min(cur.low, num(b.low));
+      cur.close = num(b.close);
+    }
+  }
+  const byDay = new Map();
+  for (let i = 1; i < days.length; i++) {
+    const p = days[i - 1];
+    const range = p.high - p.low;
+    const pivot = (p.high + p.low + p.close) / 3;
+    if (mode === 'camarilla') {
+      byDay.set(days[i].dk, {
+        pp: pivot,
+        r1: p.close + (range * 1.1) / 4,
+        s1: p.close - (range * 1.1) / 4,
+        r2: p.close + (range * 1.1) / 2,
+        s2: p.close - (range * 1.1) / 2,
+      });
+    } else {
+      byDay.set(days[i].dk, {
+        pp: pivot,
+        r1: 2 * pivot - p.low,
+        s1: 2 * pivot - p.high,
+        r2: pivot + range,
+        s2: pivot - range,
+      });
+    }
+  }
+
+  for (const b of bars) {
+    const lv = byDay.get(dayKeyForBar(b));
+    if (!lv) continue;
+    pp.push({ time: b.time, value: lv.pp });
+    r1.push({ time: b.time, value: lv.r1 });
+    s1.push({ time: b.time, value: lv.s1 });
+    r2.push({ time: b.time, value: lv.r2 });
+    s2.push({ time: b.time, value: lv.s2 });
+  }
+  return { pp, r1, s1, r2, s2 };
+}
+
+export function adr(bars, period = 14) {
+  if (!bars.length) return [];
+  const days = [];
+  let cur = null;
+  for (const b of bars) {
+    const dk = dayKeyForBar(b);
+    if (!cur || cur.dk !== dk) {
+      cur = { dk, high: num(b.high), low: num(b.low) };
+      days.push(cur);
+    } else {
+      cur.high = Math.max(cur.high, num(b.high));
+      cur.low = Math.min(cur.low, num(b.low));
+    }
+  }
+  const adrByDay = new Map();
+  const n = Math.max(1, Math.min(100, Math.round(period)));
+  for (let i = 0; i < days.length; i++) {
+    const start = Math.max(0, i - n + 1);
+    let sum = 0;
+    for (let j = start; j <= i; j++) sum += days[j].high - days[j].low;
+    adrByDay.set(days[i].dk, sum / (i - start + 1));
+  }
+  return bars.map((b) => ({ time: b.time, value: adrByDay.get(dayKeyForBar(b)) ?? 0 }));
+}
+
+export function barEstimatedCvd(bars, upColor = 'rgba(24,212,158,.55)', downColor = 'rgba(244,88,102,.55)') {
+  const v = [];
+  const d = [];
+  let cum = 0;
+  for (const b of bars) {
+    const est = estimateBarDelta(b);
+    cum += est.delta;
+    v.push({ time: b.time, value: cum });
+    d.push({ time: b.time, value: est.delta, color: est.delta >= 0 ? upColor : downColor });
+  }
+  return { v, d };
+}
+
+export function rsiDivergence(bars, period = 14, upColor = '#18D49E', downColor = '#F45866') {
+  const rsiArr = rsi(bars, period);
+  if (rsiArr.length < 10) return { v: rsiArr, sig: [] };
+  const barByTime = new Map(bars.map((b) => [b.time, b]));
+  const aligned = rsiArr.map((r) => ({ ...r, bar: barByTime.get(r.time) })).filter((x) => x.bar);
+  const sig = aligned.map((x) => ({ time: x.time, value: 0, color: 'transparent' }));
+  let lastLowIdx = -1;
+  let lastHighIdx = -1;
+  const w = 3;
+  for (let i = w; i < aligned.length - w; i++) {
+    const curL = num(aligned[i].bar.low);
+    const curH = num(aligned[i].bar.high);
+    let isPivotLow = true;
+    let isPivotHigh = true;
+    for (let k = 1; k <= w; k++) {
+      if (curL > num(aligned[i - k].bar.low) || curL > num(aligned[i + k].bar.low)) isPivotLow = false;
+      if (curH < num(aligned[i - k].bar.high) || curH < num(aligned[i + k].bar.high)) isPivotHigh = false;
+    }
+    if (isPivotLow) {
+      if (lastLowIdx >= 0) {
+        const prevL = num(aligned[lastLowIdx].bar.low);
+        if (curL < prevL && aligned[i].value > aligned[lastLowIdx].value + 1.5) {
+          sig[i] = { time: aligned[i].time, value: 30, color: upColor };
+        }
+      }
+      lastLowIdx = i;
+    }
+    if (isPivotHigh) {
+      if (lastHighIdx >= 0) {
+        const prevH = num(aligned[lastHighIdx].bar.high);
+        if (curH > prevH && aligned[i].value < aligned[lastHighIdx].value - 1.5) {
+          sig[i] = { time: aligned[i].time, value: 85, color: downColor };
+        }
+      }
+      lastHighIdx = i;
+    }
+  }
+  return { v: rsiArr, sig };
+}
+
 /* --------------------------------- families --------------------------------- */
 // A FAMILY is what you pick in the indicator menu (EMA, RSI, …). Every time you add one you get a
 // new INSTANCE with its own inputs and style, so you can have EMA 20, EMA 50 and EMA 200 together.
@@ -365,6 +568,104 @@ const FAMILY_LIST = [
       { k: 'hvl', name: 'HVL', color: '#4DA6FF', width: 2, lineStyle: 'dashed', dash: true },
     ],
     calc: () => ({ gex: [], support: [], resistance: [], oneD: [], hvl: [] }),
+  },
+  {
+    id: 'supertrend', name: 'Supertrend', short: 'ST', desc: 'ATR-based dynamic trend trailing stop.', group: 'Overlays', overlay: true, primary: 'v',
+    paramSpecs: [
+      LEN(10, 2, 200),
+      { key: 'mult', label: 'Multiplier', type: 'float', min: 0.5, max: 10, step: 0.1, def: 3 },
+    ],
+    defaults: { period: 10, mult: 3 },
+    title: (p) => `Supertrend ${p.period}, ${p.mult}`,
+    lines: [{ k: 'v', name: 'Supertrend', color: '#18D49E', width: 2 }],
+    calc: (b, p) => ({ v: supertrend(b, p.period, p.mult) }),
+  },
+  {
+    id: 'ichimoku', name: 'Ichimoku Cloud', short: 'Ichi', desc: 'Tenkan, Kijun & Senkou spans A/B.', group: 'Overlays', overlay: true, primary: 'tenkan',
+    paramSpecs: [
+      { key: 'conv', label: 'Conversion (Tenkan)', type: 'int', min: 2, max: 100, def: 9 },
+      { key: 'base', label: 'Base (Kijun)', type: 'int', min: 5, max: 200, def: 26 },
+      { key: 'spanB', label: 'Leading Span B', type: 'int', min: 10, max: 300, def: 52 },
+    ],
+    defaults: { conv: 9, base: 26, spanB: 52 },
+    title: (p) => `Ichimoku ${p.conv}/${p.base}/${p.spanB}`,
+    lines: [
+      { k: 'tenkan', name: 'Tenkan-sen', color: '#4DA6FF', width: 1.5 },
+      { k: 'kijun', name: 'Kijun-sen', color: '#E4B45A', width: 1.5 },
+      { k: 'spanA', name: 'Senkou A', color: 'rgba(24,212,158,.75)', width: 1 },
+      { k: 'spanB', name: 'Senkou B', color: 'rgba(244,88,102,.75)', width: 1 },
+    ],
+    calc: (b, p) => ichimoku(b, p.conv, p.base, p.spanB),
+  },
+  {
+    id: 'pivots', name: 'Pivot Points', short: 'Piv', desc: 'Daily Classic or Camarilla floor pivots.', group: 'Overlays', overlay: true, primary: 'pp',
+    paramSpecs: [
+      { key: 'mode', label: 'Formula', type: 'select', options: [{ value: 'classic', label: 'Classic' }, { value: 'camarilla', label: 'Camarilla' }] },
+    ],
+    defaults: { mode: 'classic' },
+    title: (p) => `Pivots (${p.mode === 'camarilla' ? 'Camarilla' : 'Classic'})`,
+    lines: [
+      { k: 'pp', name: 'Pivot (PP)', color: '#E4B45A', width: 1.5, lineStyle: 'dashed', dash: true },
+      { k: 'r1', name: 'R1', color: '#F45866', width: 1, lineStyle: 'dotted' },
+      { k: 's1', name: 'S1', color: '#18D49E', width: 1, lineStyle: 'dotted' },
+      { k: 'r2', name: 'R2', color: 'rgba(244,88,102,.6)', width: 1, lineStyle: 'dotted' },
+      { k: 's2', name: 'S2', color: 'rgba(24,212,158,.6)', width: 1, lineStyle: 'dotted' },
+    ],
+    calc: (b, p) => pivots(b, p.mode),
+  },
+  {
+    id: 'adr', name: 'Average Daily Range', short: 'ADR', desc: 'Rolling N-day high-to-low daily range.', group: 'Volatility', overlay: false, primary: 'v', height: 100, rotateColor: true,
+    paramSpecs: [LEN(14, 1, 100)],
+    defaults: { period: 14 },
+    title: (p) => `ADR ${p.period}d`,
+    lines: [{ k: 'v', name: 'ADR', color: '#F6DA98', width: 1.5 }],
+    calc: (b, p) => ({ v: adr(b, p.period) }),
+  },
+  {
+    id: 'cvd', name: 'Bar-Estimated CVD (Free Feed)', short: 'CVD', desc: 'Cumulative delta estimated from free OHLCV candle closes.', group: 'Volume', overlay: false, primary: 'v', height: 120,
+    paramSpecs: [],
+    defaults: {},
+    title: () => 'Bar-Est CVD (Free)',
+    lines: [
+      { k: 'd', name: 'Bar Delta', color: 'rgba(24,212,158,.55)', type: 'hist' },
+      { k: 'v', name: 'Cumulative Delta', color: '#2ED8E6', width: 1.5 },
+    ],
+    calc: (b, _p, hist) => barEstimatedCvd(b, hist?.up, hist?.down),
+  },
+  {
+    id: 'divergence', name: 'RSI Divergence', short: 'Div', desc: 'RSI with automated bullish/bearish swing divergence spikes.', group: 'Oscillators', overlay: false, primary: 'v', height: 125, range: [0, 100],
+    paramSpecs: [LEN(14, 2, 200)],
+    defaults: { period: 14 },
+    title: (p) => `RSI Div ${p.period}`,
+    levels: () => [30, 70],
+    lines: [
+      { k: 'sig', name: 'Divergence Impulse', color: '#18D49E', type: 'hist' },
+      { k: 'v', name: 'RSI', color: '#B388FF', width: 1.5 },
+    ],
+    calc: (b, p, hist) => rsiDivergence(b, p.period, hist?.up || '#18D49E', hist?.down || '#F45866'),
+  },
+  {
+    id: 'custom_formula', name: 'Custom Formula (Safe)', short: 'fx', desc: 'Math expression using close, ema, sma, rsi, atr, highest, lowest.', group: 'Custom', overlay: false, primary: 'v', height: 115, rotateColor: true,
+    paramSpecs: [
+      {
+        key: 'formula',
+        label: 'Expression',
+        type: 'text',
+        placeholder: 'ema(close, 9) - ema(close, 21)',
+        validate: validateCustomFormula,
+        def: 'ema(close, 9) - ema(close, 21)',
+      },
+    ],
+    defaults: { formula: 'ema(close, 9) - ema(close, 21)' },
+    title: (p) => `fx: ${String(p.formula || '').slice(0, 22)}`,
+    lines: [{ k: 'v', name: 'Formula', color: '#E4B45A', width: 1.5 }],
+    calc: (b, p) => {
+      try {
+        return { v: evaluateCustomFormula(p.formula, b) };
+      } catch {
+        return { v: [] };
+      }
+    },
   },
 ];
 

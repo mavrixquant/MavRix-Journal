@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import {
-  Calendar as CalendarIcon, Camera, Check, ChevronDown, Keyboard, LayoutGrid, Maximize2, Minimize2,
-  PanelRightClose, PanelRightOpen, RefreshCw, Undo2, Link2, BookMarked,
+  Activity, Calendar as CalendarIcon, Camera, Check, ChevronDown, Keyboard, LayoutGrid, Maximize2, Minimize2,
+  PanelRightClose, PanelRightOpen, PlayCircle, RefreshCw, Undo2, Link2, BookMarked,
   BellPlus, BarChart2, Layers, Clock, Crosshair,
 } from 'lucide-react';
 
@@ -30,6 +30,8 @@ export default function ChartToolbar({
   showSessionLevels = false, onToggleSessionLevels,
   showKillzones = false, onToggleKillzones,
   anchoredVwapActive = false, anchoredVwapArming = false, onToggleAvwap,
+  showOrderflow = false, onToggleOrderflow,
+  replayActive = false, onToggleReplay,
   onCreateAlert,
   gridMode = '1x1', onGridModeChange,
   syncCrosshair = true, onSyncCrosshair,
@@ -120,6 +122,32 @@ export default function ChartToolbar({
               </button>
             </PopoverContent>
           </Popover>
+
+          {onToggleOrderflow && (
+            <button
+              type="button"
+              className={`mk-btn${showOrderflow ? ' is-on' : ''}`}
+              aria-pressed={showOrderflow}
+              onClick={onToggleOrderflow}
+              title="Free-Feed Orderflow: Live Crypto L2/Tape & OHLCV Footprint"
+            >
+              <Activity size={12} />
+              Orderflow
+            </button>
+          )}
+
+          {onToggleReplay && (
+            <button
+              type="button"
+              className={`mk-btn${replayActive ? ' is-on' : ''}`}
+              aria-pressed={replayActive}
+              onClick={onToggleReplay}
+              title="Toggle inline Bar Replay on this chart"
+            >
+              <PlayCircle size={12} />
+              Replay
+            </button>
+          )}
 
           {onToggleNotebookLevels && (
             <button

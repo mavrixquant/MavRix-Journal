@@ -5,6 +5,7 @@ import {
   detectCorrelatedCopyRisk,
   evaluateLiveAccountRisk,
 } from '@mavrix/shared';
+import { useFloatingPropRisk } from '@/shared/api/wave3';
 
 function fmtMoney(n, currency = 'USD') {
   if (n == null || !Number.isFinite(Number(n))) return '—';
@@ -198,11 +199,20 @@ function ddTypeLabel(t) {
 
 export default function RiskGuardianStrip({ account, trades = [], accounts = [] }) {
   const isPortfolio = Boolean(account?.isPortfolio);
+  const { data: liveRiskData } = useFloatingPropRisk(isPortfolio ? null : account?.id, {
+    enabled: Boolean(account && account.type !== 'Backtest'),
+  });
+
+  const floatingExtraPnl = useMemo(() => {
+    if (!account || isPortfolio) return 0;
+    const match = (liveRiskData?.evaluations || []).find((e) => e.accountId === account.id);
+    return Number(match?.floatingExtraPnl || 0);
+  }, [account, isPortfolio, liveRiskData]);
 
   const singleEval = useMemo(() => {
     if (!account || isPortfolio || account.type === 'Backtest') return null;
-    return evaluateLiveAccountRisk(account, trades);
-  }, [account, isPortfolio, trades]);
+    return evaluateLiveAccountRisk(account, trades, { extraPnl: floatingExtraPnl });
+  }, [account, isPortfolio, trades, floatingExtraPnl]);
 
   const portfolioEval = useMemo(() => {
     if (!account || !isPortfolio) return null;
@@ -391,6 +401,7 @@ export default function RiskGuardianStrip({ account, trades = [], accounts = [] 
             </span>
             <span className="rgs-sub">
               {ddTypeLabel(singleEval.profile.drawdownType)} · Equity {fmtMoney(singleEval.currentEquity, currency)}
+              {floatingExtraPnl !== 0 && ` · Live Float ${fmtSigned(floatingExtraPnl, currency)}`}
             </span>
           </div>
 

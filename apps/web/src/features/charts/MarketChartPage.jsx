@@ -1,14 +1,18 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import { AlertTriangle, RotateCw, X } from 'lucide-react';
+import {
+  AlertTriangle, BellPlus, Camera, Crosshair, FilePlus2, Pause, Play,
+  RotateCw, SkipBack, SkipForward, X,
+} from 'lucide-react';
 
 import { useMarketCatalog, useMarketBars } from '@/shared/api/marketData';
 import { subscribeMarketTicks } from '@/shared/api/sse';
 import { queryClient } from '@/shared/api/queryClient';
+import { useAccounts } from '@/shared/api/accounts';
 import { useJournalTrades } from '@/shared/api/journalTrades';
 import { useGexDay, useGexDays } from '@/shared/api/gex';
 import { useNotebookEntry } from '@/shared/api/notebook';
-import { getUserChartDrawings, saveUserChartDrawings, useSessionLevels } from '@/shared/api/proFeatures';
+import { getUserChartDrawings, saveUserChartDrawings, useAddTradeAttachment, useSessionLevels } from '@/shared/api/proFeatures';
 import { GEX_SYMBOLS, parseGexString, computeSessionLevelsFromBars } from '@mavrix/shared';
 import { getTimezoneOffsetSeconds, toDisplaySeconds, tradeTimeToUtcSeconds } from '@/shared/trading/tradeTime';
 import { dayKey, resolveTimezone } from '@/shared/format/datetime';
@@ -19,6 +23,7 @@ import { useDashboardAccount } from '@/app/providers/useDashboardAccount';
 import { usePageHeader } from '@/app/layout/PageHeaderProvider';
 import { useMavePageController } from '@/features/mave/lib/mavePageBridge';
 import { showUndoToast } from '@/shared/lib/undo';
+import AddTradeModal from '@/shared/trade-logs/AddTradeModal';
 import { toast } from 'sonner';
 
 import CandlestickChart from './components/CandlestickChart';
@@ -29,6 +34,7 @@ import DrawingToolbar from './components/DrawingToolbar';
 import SidePanel from './components/SidePanel';
 import SymbolPalette from './components/SymbolPalette';
 import StatusBar from './components/StatusBar';
+import OrderflowPanel from './components/OrderflowPanel';
 import { CSS } from './lib/chartStyles';
 import { pricePrecision } from './lib/chartTheme';
 import { DRAW_COLORS } from './lib/drawings';
@@ -37,7 +43,10 @@ import { snapToBar } from '../backtester/lib/time';
 const DEFAULT_SYMBOL = 'NQ';
 const DEFAULT_INTERVAL = '1m';
 const INTERVAL_KEYS = { 1: '1m', 2: '5m', 3: '15m', 4: '1h', 5: '4h', 6: '1d' };
-const TOOL_KEYS = { h: 'hline', l: 'trend', y: 'ray', b: 'rect', g: 'fib', p: 'rr', m: 'measure' };
+const TOOL_KEYS = {
+  h: 'hline', l: 'trend', y: 'ray', c: 'channel', k: 'pitchfork',
+  b: 'rect', g: 'fib', v: 'frvp', p: 'rr', t: 'callout', d: 'brush', m: 'measure',
+};
 const DAY = 86400000;
 const EMPTY = [];
 const PRESETS = [
@@ -57,13 +66,10 @@ const SHORTCUTS = [
   ['R', 'Refresh data'],
   ['I', 'Indicators'],
   ['J', 'Show or hide journal trades'],
-  ['H', 'Horizontal line'],
-  ['L', 'Trend line'],
-  ['Y', 'Ray'],
-  ['B', 'Rectangle'],
-  ['G', 'Fib retracement'],
-  ['P', 'Risk / reward position'],
-  ['M', 'Measure'],
+  ['H / L / Y', 'Horizontal line, Trend line, Ray'],
+  ['C / K', 'Parallel channel, Andrews pitchfork'],
+  ['B / G / V', 'Rectangle, Fib retracement, Range Volume Profile'],
+  ['P / T / D / M', 'R:R position, Text callout, Brush, Measure'],
   ['Q', 'Magnet (snap to OHLC)'],
   ['Drag', 'Move a drawing, or drag its handles to resize'],
   ['Del', 'Delete selected drawing'],
@@ -169,6 +175,13 @@ export default function MarketChartPage() {
     });
   }, [chartType, logScale, magnet, gridMode, indicators, panelOpen, panelTab, drawColor, showTrades, showLabels, showNotebookLevels, showVpvr, showTpo, showSessionLevels, showKillzones]);
 
+  const { accounts = [] } = useAccounts();
+  const activeAccount = useMemo(
+    () => accounts.find((a) => a.id === accountId) || { id: accountId, type: 'Live', name: 'Active Account' },
+    [accounts, accountId],
+  );
+  const addTradeAttachment = useAddTradeAttachment();
+
   /* ----------------------------------- UI state ----------------------------------- */
   const [drawer, setDrawer] = useState(false);
   const [full, setFull] = useState(false);
@@ -181,6 +194,14 @@ export default function MarketChartPage() {
   const [focus, setFocus] = useState(null);
   const [activeTradeId, setActiveTradeId] = useState(null);
   const [crosshairOhlc, setCrosshairOhlc] = useState(null);
+  const [showOrderflow, setShowOrderflow] = useState(false);
+  const [replayActive, setReplayActive] = useState(false);
+  const [replayPlaying, setReplayPlaying] = useState(false);
+  const [replaySpeed, setReplaySpeed] = useState(2);
+  const [replayIndex, setReplayIndex] = useState(0);
+  const [ctxMenu, setCtxMenu] = useState(null);
+  const [draftModal, setDraftModal] = useState({ open: false, initialDraft: null });
+  const [snapshotPicker, setSnapshotPicker] = useState(null); // { dataUrl }
   const fullRef = useRef(false);
   fullRef.current = full;
 
@@ -276,6 +297,14 @@ export default function MarketChartPage() {
   const removeDrawing = useCallback((id) => {
     setDrawings(drawingsRef.current.filter((d) => d.id !== id));
     setSelectedId((cur) => (cur === id ? null : cur));
+  }, [setDrawings]);
+
+  const toggleHideDrawing = useCallback((id) => {
+    setDrawings(drawingsRef.current.map((d) => (d.id === id ? { ...d, hidden: !d.hidden } : d)));
+  }, [setDrawings]);
+
+  const toggleLockDrawing = useCallback((id) => {
+    setDrawings(drawingsRef.current.map((d) => (d.id === id ? { ...d, locked: !d.locked } : d)));
   }, [setDrawings]);
 
   const clearDrawings = useCallback(() => {
@@ -388,6 +417,49 @@ export default function MarketChartPage() {
   const fitKey = `${symbol}-${interval}-${fromParam}-${toParam}`;
   const symInfo = catalog?.symbols?.find((s) => s.code === symbol);
   const precision = pricePrecision(symInfo, symbol);
+
+  // Inline Bar Replay slicing
+  useEffect(() => {
+    setReplayActive(false);
+    setReplayPlaying(false);
+  }, [symbol, interval]);
+
+  useEffect(() => {
+    if (!replayActive || !replayPlaying) return undefined;
+    const ms = Math.max(100, Math.round(1000 / Math.max(1, replaySpeed)));
+    const timer = setInterval(() => {
+      setReplayIndex((idx) => {
+        if (idx >= displayBars.length - 1) {
+          setReplayPlaying(false);
+          return idx;
+        }
+        return idx + 1;
+      });
+    }, ms);
+    return () => clearInterval(timer);
+  }, [replayActive, replayPlaying, replaySpeed, displayBars.length]);
+
+  const renderedBars = useMemo(() => {
+    if (!replayActive || !displayBars.length) return displayBars;
+    const clamped = Math.max(1, Math.min(displayBars.length - 1, replayIndex));
+    return displayBars.slice(0, clamped + 1);
+  }, [replayActive, displayBars, replayIndex]);
+
+  const toggleReplay = useCallback(() => {
+    setReplayActive((prev) => {
+      if (prev) {
+        setReplayPlaying(false);
+        return false;
+      }
+      if (displayBars.length < 5) {
+        toast.info('Need at least 5 bars loaded for inline Bar Replay.');
+        return false;
+      }
+      setReplayIndex(Math.max(2, Math.floor(displayBars.length * 0.7)));
+      setReplayPlaying(false);
+      return true;
+    });
+  }, [displayBars.length]);
 
   /* ---------------------------- GEX levels (for GEX indicator) ---------------------------- */
   // GEX is only available for NQ and ES. Resolve the latest uploaded day (newest first) so the
@@ -612,7 +684,7 @@ export default function MarketChartPage() {
   }, [help, tool, selectedId, drawer, palette, undo, setIntervalParam, handleRefresh, toggleFull, removeDrawing]);
 
   /* ------------------------------------ render ------------------------------------ */
-  const isLive = !fromParam;
+  const isLive = !fromParam && !replayActive;
 
   useEffect(() => {
     if (!isLive || gridMode !== '1x1') return undefined;
@@ -623,6 +695,61 @@ export default function MarketChartPage() {
       });
     });
   }, [symbol, isLive, gridMode]);
+
+  useEffect(() => {
+    if (!ctxMenu) return undefined;
+    const close = () => setCtxMenu(null);
+    const onKey = (e) => { if (e.key === 'Escape') setCtxMenu(null); };
+    window.addEventListener('pointerdown', close);
+    window.addEventListener('keydown', onKey);
+    return () => {
+      window.removeEventListener('pointerdown', close);
+      window.removeEventListener('keydown', onKey);
+    };
+  }, [ctxMenu]);
+
+  const buildDraftFromContext = useCallback((ctx) => {
+    const tSec = Number(ctx?.timeSec) || Math.floor(Date.now() / 1000);
+    const d = new Date(tSec * 1000);
+    const date = Number.isNaN(d.getTime()) ? new Date().toISOString().slice(0, 10) : d.toISOString().slice(0, 10);
+    const entryTime = Number.isNaN(d.getTime())
+      ? '09:30'
+      : d.toLocaleTimeString('en-GB', { timeZone: displayTz, hour: '2-digit', minute: '2-digit', hour12: false });
+
+    const rr = ctx?.rrDrawing;
+    if (rr && Array.isArray(rr.pts) && rr.pts.length >= 2) {
+      const entryPrice = Number(rr.pts[0].p);
+      const stopLoss = Number(rr.pts[1].p);
+      const takeProfit = rr.pts[2] ? Number(rr.pts[2].p) : entryPrice + (entryPrice - stopLoss) * 2;
+      const isLong = entryPrice >= stopLoss;
+      return {
+        symbol,
+        date,
+        entryTime,
+        direction: isLong ? 'Long' : 'Short',
+        entryPrice: Number(entryPrice.toFixed(precision)),
+        stopLoss: Number(stopLoss.toFixed(precision)),
+        takeProfit: Number(takeProfit.toFixed(precision)),
+        quantity: 1,
+        notes: 'Logged from chart R:R box.',
+      };
+    }
+    return {
+      symbol,
+      date,
+      entryTime,
+      direction: 'Long',
+      entryPrice: Number(Number(ctx?.price || 0).toFixed(precision)),
+      quantity: 1,
+      notes: 'Drafted from chart price level.',
+    };
+  }, [symbol, displayTz, precision]);
+
+  const recentJournalTrades = useMemo(() => {
+    const symList = journal.filter((t) => String(t.symbol || t.instrument || '').toUpperCase() === symbol);
+    const base = symList.length > 0 ? symList : journal;
+    return [...base].sort((a, b) => String(b.date || '').localeCompare(String(a.date || ''))).slice(0, 12);
+  }, [journal, symbol]);
   useMavePageController('market-chart', {
     label: 'Market Chart',
     getState: () => ({
@@ -780,7 +907,8 @@ export default function MarketChartPage() {
     catalog: catalog?.symbols ?? EMPTY, activeSymbol: symbol, onSymbol: setSymbol,
     tradeRows, tradeCount: tradeRows.length, journalTotal, activeTradeId, onFocusTrade: focusTrade,
     showTrades, onToggleTrades: setShowTrades, showLabels, onToggleLabels: setShowLabels,
-    drawings, selectedId, onSelect: (id) => { setSelectedId(id); setTool('cursor'); }, onRemoveDrawing: removeDrawing, onClearDrawings: clearDrawings,
+    drawings, selectedId, onSelect: (id) => { setSelectedId(id); setTool('cursor'); },
+    onRemoveDrawing: removeDrawing, onToggleHideDrawing: toggleHideDrawing, onToggleLockDrawing: toggleLockDrawing, onClearDrawings: clearDrawings,
     precision, enabledIndicators: indicators, onToggleIndicator: toggleIndicator,
   };
 
@@ -823,6 +951,10 @@ export default function MarketChartPage() {
               if (anchoredVwapTime != null) setAnchoredVwapTime(null);
               else setTool((cur) => (cur === 'avwap' ? 'cursor' : 'avwap'));
             }}
+            showOrderflow={showOrderflow}
+            onToggleOrderflow={() => setShowOrderflow((v) => !v)}
+            replayActive={replayActive}
+            onToggleReplay={toggleReplay}
             onCreateAlert={() => {
               const targetPrice = crosshairOhlc?.close ?? (bars.length ? bars[bars.length - 1].close : undefined);
               window.dispatchEvent(new CustomEvent('mavrix:open-alert', {
@@ -846,6 +978,7 @@ export default function MarketChartPage() {
                 tool={tool} onTool={setTool} magnet={magnet} onMagnet={() => setMagnet((v) => !v)}
                 color={drawColor} onColor={setDrawColor} hidden={hideDrawings} onToggleHidden={() => setHideDrawings((v) => !v)}
                 count={drawings.length} onClear={clearDrawings}
+                onUndo={undo} canUndo={canUndo}
               />
             )}
 
@@ -868,7 +1001,7 @@ export default function MarketChartPage() {
                   {(filling || barsQuery.isFetchingNextPage) && <div className="mk-bar"><i /></div>}
                   <CandlestickChart
                     ref={chartRef}
-                    bars={displayBars} interval={interval} symbol={symbol} precision={precision}
+                    bars={renderedBars} interval={interval} symbol={symbol} precision={precision}
                     chartType={chartType} enabledIndicators={indicators} onToggleIndicator={toggleIndicator}
                     logScale={logScale} magnet={magnet}
                     tool={tool} onToolChange={setTool}
@@ -888,7 +1021,98 @@ export default function MarketChartPage() {
                     sessionLevels={activeSessionLevels}
                     anchoredVwapTime={anchoredVwapTime}
                     onAnchoredVwapChange={setAnchoredVwapTime}
+                    onContextMenu={(info) => setCtxMenu(info)}
                   />
+                  {showOrderflow && (
+                    <OrderflowPanel
+                      symbol={symbol}
+                      bars={renderedBars}
+                      precision={precision}
+                      onClose={() => setShowOrderflow(false)}
+                    />
+                  )}
+                  {replayActive && (
+                    <div
+                      role="region"
+                      aria-label="Inline Bar Replay Controls"
+                      style={{
+                        position: 'absolute',
+                        bottom: 36,
+                        left: '50%',
+                        transform: 'translateX(-50%)',
+                        zIndex: 13,
+                        display: 'flex',
+                        alignItems: 'center',
+                        gap: 8,
+                        padding: '6px 12px',
+                        borderRadius: 11,
+                        background: 'rgba(11,13,18,0.94)',
+                        border: '1px solid rgba(228,180,90,0.35)',
+                        backdropFilter: 'blur(10px)',
+                        boxShadow: '0 14px 36px -12px rgba(0,0,0,0.85)',
+                        fontFamily: "'JetBrains Mono', monospace",
+                        fontSize: 11,
+                        color: '#EEF0F5',
+                        maxWidth: 'calc(100% - 24px)',
+                      }}
+                    >
+                      <button
+                        type="button"
+                        onClick={() => { setReplayPlaying(false); setReplayIndex((i) => Math.max(1, i - 1)); }}
+                        aria-label="Step back 1 bar"
+                        style={{ display: 'inline-flex', padding: 5, borderRadius: 6, border: '1px solid rgba(255,255,255,0.1)', background: 'transparent', color: '#C9CFDA', cursor: 'pointer' }}
+                      >
+                        <SkipBack size={13} />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setReplayPlaying((p) => !p)}
+                        aria-label={replayPlaying ? 'Pause replay' : 'Play replay'}
+                        style={{ display: 'inline-flex', alignItems: 'center', gap: 5, padding: '5px 10px', borderRadius: 6, border: 0, background: '#E4B45A', color: '#060709', fontWeight: 800, cursor: 'pointer' }}
+                      >
+                        {replayPlaying ? <Pause size={12} /> : <Play size={12} />}
+                        {replayPlaying ? 'Pause' : 'Play'}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => { setReplayPlaying(false); setReplayIndex((i) => Math.min(displayBars.length - 1, i + 1)); }}
+                        aria-label="Step forward 1 bar"
+                        style={{ display: 'inline-flex', padding: 5, borderRadius: 6, border: '1px solid rgba(255,255,255,0.1)', background: 'transparent', color: '#C9CFDA', cursor: 'pointer' }}
+                      >
+                        <SkipForward size={13} />
+                      </button>
+                      <input
+                        type="range"
+                        min={1}
+                        max={Math.max(1, displayBars.length - 1)}
+                        value={replayIndex}
+                        onChange={(e) => { setReplayPlaying(false); setReplayIndex(Number(e.target.value)); }}
+                        aria-label="Replay bar position"
+                        style={{ width: 120, accentColor: '#E4B45A' }}
+                      />
+                      <span style={{ color: '#949CAB', fontSize: 10 }}>
+                        {replayIndex + 1}/{displayBars.length}
+                      </span>
+                      <select
+                        value={replaySpeed}
+                        onChange={(e) => setReplaySpeed(Number(e.target.value))}
+                        aria-label="Replay speed"
+                        style={{ background: 'rgba(255,255,255,0.06)', color: '#EEF0F5', border: '1px solid rgba(255,255,255,0.12)', borderRadius: 6, padding: '3px 6px', fontSize: 10.5 }}
+                      >
+                        <option value={1}>1x</option>
+                        <option value={2}>2x</option>
+                        <option value={5}>5x</option>
+                        <option value={10}>10x</option>
+                      </select>
+                      <button
+                        type="button"
+                        onClick={() => { setReplayActive(false); setReplayPlaying(false); }}
+                        style={{ padding: '4px 8px', borderRadius: 6, border: '1px solid rgba(244,88,102,0.35)', background: 'rgba(244,88,102,0.12)', color: '#F45866', fontWeight: 700, cursor: 'pointer' }}
+                      >
+                        Exit
+                      </button>
+                    </div>
+                  )}
                   {showSessionLevels && activeSessionLevels?.orbStats?.breakoutDays > 0 && (
                     <div
                       style={{
@@ -935,7 +1159,7 @@ export default function MarketChartPage() {
           </div>
 
           <StatusBar
-            barCount={bars.length} rangeStats={rangeStats} precision={precision} tz={displayTz}
+            barCount={renderedBars.length} rangeStats={rangeStats} precision={precision} tz={displayTz}
             lastCandle={formatChartTime(lastBarTime, interval, displayTz)} isLive={isLive}
             loadingOlder={barsQuery.isFetchingNextPage} filling={!!filling}
             ohlc={crosshairOhlc} symbol={symbol} interval={interval} chartType={chartType}
@@ -943,6 +1167,160 @@ export default function MarketChartPage() {
         </div>
 
         <SymbolPalette open={palette} onClose={() => setPalette(false)} catalog={catalog?.symbols ?? EMPTY} value={symbol} onPick={setSymbol} />
+
+        {ctxMenu && (
+          <div
+            role="menu"
+            aria-label="Chart context actions"
+            onPointerDown={(e) => e.stopPropagation()}
+            style={{
+              position: 'fixed',
+              left: Math.min(ctxMenu.clientX, window.innerWidth - 250),
+              top: Math.min(ctxMenu.clientY, window.innerHeight - 210),
+              width: 238,
+              zIndex: 3800,
+              padding: 6,
+              borderRadius: 11,
+              background: '#101217',
+              border: '1px solid rgba(255,255,255,0.14)',
+              boxShadow: '0 20px 48px -12px rgba(0,0,0,0.92)',
+            }}
+          >
+            <div className="mk-menu-head">
+              {symbol} @ {Number(ctxMenu.price).toFixed(precision)}
+            </div>
+            <button
+              type="button"
+              className="mk-menu-item"
+              onClick={() => {
+                window.dispatchEvent(new CustomEvent('mavrix:open-alert', {
+                  detail: { symbol, targetPrice: Number(ctxMenu.price.toFixed(precision)) },
+                }));
+                setCtxMenu(null);
+              }}
+            >
+              <BellPlus size={13} />
+              <span>Set Price Alert Here</span>
+            </button>
+            <button
+              type="button"
+              className="mk-menu-item"
+              onClick={() => {
+                if (!isPro) {
+                  toast.info('Anchored VWAP is included with MavRix Pro.');
+                } else {
+                  setAnchoredVwapTime(ctxMenu.barTime || ctxMenu.timeSec);
+                }
+                setCtxMenu(null);
+              }}
+            >
+              <Crosshair size={13} />
+              <span>Anchor VWAP Here</span>
+            </button>
+            <button
+              type="button"
+              className="mk-menu-item"
+              onClick={() => {
+                const draft = buildDraftFromContext(ctxMenu);
+                setDraftModal({ open: true, initialDraft: draft });
+                setCtxMenu(null);
+              }}
+            >
+              <FilePlus2 size={13} />
+              <span>{ctxMenu.rrDrawing ? 'Log Selected R:R to Journal' : 'Log Trade Draft Here'}</span>
+            </button>
+            <button
+              type="button"
+              className="mk-menu-item"
+              onClick={() => {
+                const dataUrl = chartRef.current?.takeSnapshotDataUrl?.();
+                setCtxMenu(null);
+                if (!dataUrl) {
+                  toast.error('Could not capture chart snapshot.');
+                  return;
+                }
+                setSnapshotPicker({ dataUrl });
+              }}
+            >
+              <Camera size={13} />
+              <span>Attach Snapshot to Trade</span>
+            </button>
+          </div>
+        )}
+
+        {snapshotPicker && (
+          <div className="mk-help-scrim" onClick={() => setSnapshotPicker(null)}>
+            <div className="mk-help" role="dialog" aria-label="Attach Snapshot to Trade" onClick={(e) => e.stopPropagation()} style={{ width: 'min(480px, 100%)' }}>
+              <div className="mk-help-head">
+                Attach Snapshot to Trade ({symbol})
+                <button type="button" onClick={() => setSnapshotPicker(null)} aria-label="Close"><X size={13} /></button>
+              </div>
+              <img
+                src={snapshotPicker.dataUrl}
+                alt="Chart snapshot preview"
+                style={{ width: '100%', height: 150, objectFit: 'cover', borderRadius: 8, marginBottom: 12, border: '1px solid rgba(255,255,255,0.1)' }}
+              />
+              {recentJournalTrades.length === 0 ? (
+                <p style={{ fontSize: 12, color: '#949CAB', margin: 0 }}>No journal trades found in the selected account. Log a trade first, or use “Log Trade Draft Here”.</p>
+              ) : (
+                <div style={{ display: 'flex', flexDirection: 'column', gap: 6, maxHeight: 220, overflowY: 'auto' }}>
+                  {recentJournalTrades.map((t) => {
+                    const pnlVal = Number(t.pnl ?? 0);
+                    return (
+                      <button
+                        key={t.id}
+                        type="button"
+                        disabled={addTradeAttachment.isPending}
+                        onClick={async () => {
+                          try {
+                            await addTradeAttachment.mutateAsync({
+                              tradeId: t.id,
+                              payload: {
+                                fileName: `${symbol}-${interval}-${Date.now()}.png`,
+                                mimeType: 'image/png',
+                                dataUrl: snapshotPicker.dataUrl,
+                                caption: `${symbol} ${interval.toUpperCase()} chart snapshot`,
+                              },
+                            });
+                            toast.success(`Attached snapshot to ${t.symbol || symbol} trade (${t.date}).`);
+                            setSnapshotPicker(null);
+                          } catch (err) {
+                            toast.error(err?.message || 'Failed to attach chart snapshot.');
+                          }
+                        }}
+                        style={{
+                          display: 'flex',
+                          alignItems: 'center',
+                          justifyContent: 'space-between',
+                          padding: '8px 10px',
+                          borderRadius: 8,
+                          border: '1px solid rgba(255,255,255,0.08)',
+                          background: 'rgba(255,255,255,0.03)',
+                          color: '#EEF0F5',
+                          cursor: 'pointer',
+                          fontSize: 12,
+                          fontFamily: "'JetBrains Mono', monospace",
+                        }}
+                      >
+                        <span><b>{t.symbol || symbol}</b> · {t.date} {t.entry || t.entryTime || ''}</span>
+                        <span style={{ color: pnlVal >= 0 ? '#18D49E' : '#F45866', fontWeight: 700 }}>
+                          {pnlVal >= 0 ? '+' : '-'}${Math.abs(pnlVal).toFixed(2)}
+                        </span>
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
+          </div>
+        )}
+
+        <AddTradeModal
+          isOpen={draftModal.open}
+          onClose={() => setDraftModal({ open: false, initialDraft: null })}
+          account={activeAccount}
+          initialDraft={draftModal.initialDraft}
+        />
 
         {help && (
           <div className="mk-help-scrim" onClick={() => setHelp(false)}>

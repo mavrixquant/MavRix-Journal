@@ -78,6 +78,10 @@ const MacroCorrelationsPage = lazy(() => import('@/features/utilities/macro/Macr
 const MarketNewsPage = lazy(() => import('@/features/utilities/news/MarketNewsPage'));
 const CalculatorsHubPage = lazy(() => import('@/features/utilities/calculators/CalculatorsHubPage'));
 const CalculatorPage = lazy(() => import('@/features/utilities/calculators/CalculatorPage'));
+const PaperDeskPage = lazy(() => import('@/features/utilities/paper/PaperDeskPage'));
+const TaxAccountingPage = lazy(() => import('@/features/journal/tax/TaxAccountingPage'));
+const PublicTraderProfilePage = lazy(() => import('@/features/public/PublicTraderProfilePage'));
+const CoachCohortsPage = lazy(() => import('@/features/mentor/CoachCohortsPage'));
 
 const ChatsPage = lazy(() => import('@/features/personal/chats/ChatsPage'));
 
@@ -101,6 +105,8 @@ const AdminGexPage          = lazy(() => import('@/features/admin/pages/AdminGex
 const AdminHealthCheckPage  = lazy(() => import('@/features/admin/pages/AdminHealthCheckPage'));
 const AdminBugReportsPage   = lazy(() => import('@/features/admin/pages/AdminBugReportsPage'));
 const AdminMarketDataPage   = lazy(() => import('@/features/admin/pages/AdminMarketDataPage'));
+const AdminPromosPage       = lazy(() => import('@/features/admin/pages/AdminPromosPage'));
+const PricingPage           = lazy(() => import('@/features/plan/PricingPage'));
 
 const LAST_PATH_KEY = 'mavrix:lastPath';
 
@@ -207,6 +213,26 @@ export function AppRoutes() {
         }
       />
 
+      <Route
+        path="/trader/:handle"
+        element={
+          <PageAccessGate pageKey="public.reports" feature="Verified Public Profile" backTo="/">
+            <Suspense fallback={<BootLoader label="Loading verified trader profile" />}>
+              <PublicTraderProfilePage />
+            </Suspense>
+          </PageAccessGate>
+        }
+      />
+
+      <Route
+        path="/pricing"
+        element={
+          <Suspense fallback={<BootLoader label="Loading plans" />}>
+            <PricingPage />
+          </Suspense>
+        }
+      />
+
       <Route path="/login" element={<RequireGuest><Login /></RequireGuest>} />
       <Route
         path="/signup"
@@ -251,6 +277,7 @@ export function AppRoutes() {
         <Route path="system"    element={<AdminSystemPage />} />
         <Route path="calendar"      element={<AdminCalendarPage />} />
         <Route path="gex"           element={<AdminGexPage />} />
+        <Route path="promos"        element={<AdminPromosPage />} />
         <Route path="page-controls" element={<AdminPageControlsPage />} />
         <Route path="settings"      element={<AdminSettingsPage />} />
         <Route path="broadcast"     element={<AdminBroadcastPage />} />
@@ -299,6 +326,14 @@ export function AppRoutes() {
           element={
             <PageAccessGate pageKey="journal.notebook" feature="Notebook">
               <NotebookPage />
+            </PageAccessGate>
+          }
+        />
+        <Route
+          path="/journal/tax"
+          element={
+            <PageAccessGate pageKey="journal.tax" feature="Tax Lots & Splits">
+              <TaxAccountingPage />
             </PageAccessGate>
           }
         />
@@ -426,6 +461,23 @@ export function AppRoutes() {
           element={
             <PageAccessGate pageKey="markets.news" feature="Market News">
               <MarketNewsPage />
+            </PageAccessGate>
+          }
+        />
+        <Route
+          path="/utilities/paper"
+          element={
+            <PageAccessGate pageKey="markets.paper" feature="Live Paper Desk">
+              <PaperDeskPage />
+            </PageAccessGate>
+          }
+        />
+
+        <Route
+          path="/mentor/cohorts"
+          element={
+            <PageAccessGate pageKey="workspace.cohorts" feature="Mentor Coach Hub">
+              <CoachCohortsPage />
             </PageAccessGate>
           }
         />

@@ -109,3 +109,17 @@ export async function clearColumnValue(req, res, next) {
     res.json(result);
   } catch (e) { next(e); }
 }
+
+export async function upsertLegs(req, res, next) {
+  try {
+    const trade = await tradesService.upsertTradeExecutionLegs(req.userId, req.params.id, req.body);
+    res.json({ trade });
+  } catch (e) { next(e); }
+}
+
+export async function upsertOptions(req, res, next) {
+  try {
+    const trade = await tradesService.upsertTradeOptionsDetails(req.userId, req.params.id, req.body);
+    res.json({ trade });
+  } catch (e) { next(e); }
+}

@@ -309,3 +309,134 @@ describe('updateTrade with fill validation', () => {
     expect(clientExitPrice).toBe(expectedPrice); // 44980
   });
 });
+
+vi.mock('../lib/broadcaster.js', () => ({ broadcastToUser: vi.fn() }));
+const { scaleInTrade, partialCloseTrade } = await import('./backtestSessions.service.js');
+
+describe('scaleInTrade & partialCloseTrade (Wave 1 replay mechanics)', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+  });
+
+  it('computes weighted-average entry and appends scale_in leg on scaleInTrade', async () => {
+    mockPrisma.backtestSession.findFirst.mockResolvedValue({
+      id: 's1',
+      userId: 'u1',
+      status: 'active',
+      type: 'standard',
+      instruments: ['NQ'],
+      simulationConfig: { commissionPerUnit: 2 },
+    });
+    mockPrisma.backtestTrade.findFirst.mockResolvedValue({
+      id: 'row1',
+      tradeId: 'bt_1',
+      sessionId: 's1',
+      symbol: 'NQ',
+      side: 'long',
+      entryPrice: 20000,
+      quantity: 2,
+      originalQuantity: 2,
+      stopLoss: 19950,
+      commission: 4,
+      orderType: 'market',
+      filledAt: new Date('2025-02-01T14:30:00Z'),
+      exitTime: null,
+      legs: [{ id: 'l1', action: 'open', qty: 2, price: 20000 }],
+    });
+    mockPrisma.backtestTrade.update.mockImplementation(async ({ data }) => ({
+      id: 'row1',
+      tradeId: 'bt_1',
+      sessionId: 's1',
+      symbol: 'NQ',
+      side: 'long',
+      entryTime: new Date('2025-02-01T14:30:00Z'),
+      stopLoss: 19950,
+      takeProfit: null,
+      orderType: 'market',
+      filledAt: new Date('2025-02-01T14:30:00Z'),
+      exitTime: null,
+      exitPrice: null,
+      pnl: 0,
+      realizedPartialPnl: 0,
+      swapAccrued: 0,
+      slippageCost: 0,
+      strategy: null,
+      notes: '',
+      createdAt: new Date(),
+      updatedAt: new Date(),
+      ...data,
+    }));
+    mockPrisma.backtestSession.update.mockResolvedValue({});
+
+    const updated = await scaleInTrade('u1', 's1', 'bt_1', {
+      addQuantity: 2,
+      price: 20020,
+      time: '2025-02-01T14:35:00Z',
+    });
+
+    expect(updated.quantity).toBe(4);
+    expect(updated.entryPrice).toBe(20010);
+    expect(updated.commission).toBe(8);
+    expect(updated.legs).toHaveLength(2);
+    expect(updated.legs[1].action).toBe('scale_in');
+  });
+
+  it('realizes proportional multi-asset P&L on partialCloseTrade', async () => {
+    mockPrisma.backtestSession.findFirst.mockResolvedValue({
+      id: 's1',
+      userId: 'u1',
+      status: 'active',
+      type: 'standard',
+      instruments: ['EURUSD'],
+      simulationConfig: {},
+    });
+    mockPrisma.backtestTrade.findFirst.mockResolvedValue({
+      id: 'row2',
+      tradeId: 'bt_2',
+      sessionId: 's1',
+      symbol: 'EURUSD',
+      side: 'long',
+      entryPrice: 1.08,
+      quantity: 2, // 2 standard lots -> $100,000 per 1.0 move per lot
+      originalQuantity: 2,
+      realizedPartialPnl: 0,
+      orderType: 'market',
+      filledAt: new Date('2025-02-01T14:30:00Z'),
+      exitTime: null,
+      legs: [{ id: 'l1', action: 'open', qty: 2, price: 1.08 }],
+    });
+    mockPrisma.backtestTrade.update.mockImplementation(async ({ data }) => ({
+      id: 'row2',
+      tradeId: 'bt_2',
+      sessionId: 's1',
+      symbol: 'EURUSD',
+      side: 'long',
+      entryPrice: 1.08,
+      entryTime: new Date('2025-02-01T14:30:00Z'),
+      orderType: 'market',
+      filledAt: new Date('2025-02-01T14:30:00Z'),
+      exitTime: null,
+      exitPrice: null,
+      pnl: 0,
+      swapAccrued: 0,
+      slippageCost: 0,
+      strategy: null,
+      notes: '',
+      createdAt: new Date(),
+      updatedAt: new Date(),
+      ...data,
+    }));
+    mockPrisma.backtestSession.update.mockResolvedValue({});
+
+    const res = await partialCloseTrade('u1', 's1', 'bt_2', {
+      closeQuantity: 1,
+      price: 1.085,
+      time: '2025-02-01T15:00:00Z',
+    });
+
+    expect(res.quantity).toBe(1);
+    expect(res.realizedPartialPnl).toBe(500);
+    expect(res.legs).toHaveLength(2);
+    expect(res.legs[1].action).toBe('partial_close');
+  });
+});

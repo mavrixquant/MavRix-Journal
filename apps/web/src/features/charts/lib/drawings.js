@@ -1,4 +1,5 @@
 import { dashPattern } from './colorUtil';
+import { computeVolumeProfileSummary } from '@mavrix/shared';
 
 // Drawing tools + canvas primitives for lightweight-charts v5.
 //
@@ -17,9 +18,14 @@ export const TOOLS = [
   { id: 'hline', label: 'Horizontal line', key: 'H', pts: 1 },
   { id: 'trend', label: 'Trend line', key: 'L', pts: 2 },
   { id: 'ray', label: 'Ray', key: 'Y', pts: 2 },
+  { id: 'channel', label: 'Parallel channel', key: 'C', pts: 3 },
+  { id: 'pitchfork', label: 'Andrews pitchfork', key: 'K', pts: 3 },
   { id: 'rect', label: 'Rectangle', key: 'B', pts: 2 },
   { id: 'fib', label: 'Fib retracement', key: 'G', pts: 2 },
+  { id: 'frvp', label: 'Fixed-Range Volume Profile', key: 'V', pts: 2 },
   { id: 'rr', label: 'Risk / reward', key: 'P', pts: 2 },
+  { id: 'callout', label: 'Text callout', key: 'T', pts: 2 },
+  { id: 'brush', label: 'Freehand brush', key: 'D', pts: 0 },
   { id: 'measure', label: 'Measure', key: 'M', pts: 2 },
 ];
 
@@ -40,11 +46,16 @@ export const TOOL_HINTS = {
   hline: 'Click a price level.',
   trend: 'Click the start, then the end.',
   ray: 'Click the start, then a second point.',
+  channel: 'Click start, end of trendline, then channel width.',
+  pitchfork: 'Click anchor pivot A, then swing B and swing C.',
   rect: 'Click one corner, then the opposite corner.',
   fib: 'Click the swing start, then the swing end.',
+  frvp: 'Click start bar, then end bar for Fixed-Range Volume Profile.',
   rr: 'Click the entry, then the stop. Drag the target to adjust.',
   rrLong: 'Click the entry price. Drag the stop and target to adjust.',
   rrShort: 'Click the entry price. Drag the stop and target to adjust.',
+  callout: 'Click target bar/price, then click where to place the note.',
+  brush: 'Click and drag to draw freehand on the chart.',
   measure: 'Click a start point, move, then click to finish.',
 };
 
@@ -153,7 +164,14 @@ function pill(ctx, text, x, y, { fg = '#060709', bg = '#E4B45A', align = 'left' 
 // Resolves a drawing into pixel space. Returns null if it can't be placed.
 function resolve(d, env) {
   const { X, Y, W } = env;
-  const pts = d.cursor ? [...d.pts, d.cursor] : d.pts;
+  if (d.type === 'brush') {
+    const raw = d.strokePts || d.pts || [];
+    if (!raw.length) return null;
+    const stroke = raw.map((q) => ({ x: X(q.t), y: Y(q.p), t: q.t, p: q.p })).filter((q) => q.x != null && q.y != null);
+    if (stroke.length < 2) return null;
+    return { px: [stroke[0], stroke[stroke.length - 1]], stroke, W };
+  }
+  const pts = d.cursor ? [...(d.pts || []), d.cursor] : (d.pts || []);
   if (!pts.length) return null;
   const px = pts.map((q) => ({ x: X(q.t), y: Y(q.p), t: q.t, p: q.p }));
   if (px.some((q) => q.x == null || q.y == null)) return null;
@@ -349,6 +367,149 @@ function drawOne(ctx, d, env, { selected = false, ghost = false, hovered = false
     ctx.lineWidth = lw(1.5);
     ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); ctx.stroke();
     if (st.label !== false) pill(ctx, moveText(d.pts[0], d.pts[1] || d.cursor || d.pts[0]), x + w / 2, Math.max(16, y - 14), { bg: c, align: 'center' });
+  } else if (d.type === 'channel' && b) {
+    const c3 = px[2] || b;
+    const dx = b.x - a.x;
+    const dy = b.y - a.y;
+    const slope = Math.abs(dx) > 0.5 ? dy / dx : 0;
+    const baseAtC = a.y + slope * (c3.x - a.x);
+    const offY = c3.y - baseAtC;
+    const a2 = { x: a.x, y: a.y + offY };
+    const b2 = { x: b.x, y: b.y + offY };
+    ctx.fillStyle = withAlpha(color, fillA(0.1));
+    ctx.beginPath();
+    ctx.moveTo(a.x, a.y);
+    ctx.lineTo(b.x, b.y);
+    ctx.lineTo(b2.x, b2.y);
+    ctx.lineTo(a2.x, a2.y);
+    ctx.closePath();
+    ctx.fill();
+    ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(a2.x, a2.y); ctx.lineTo(b2.x, b2.y); ctx.stroke();
+    ctx.save();
+    ctx.setLineDash([4, 4]);
+    ctx.strokeStyle = withAlpha(color, 0.55);
+    ctx.beginPath();
+    ctx.moveTo(a.x, a.y + offY / 2);
+    ctx.lineTo(b.x, b.y + offY / 2);
+    ctx.stroke();
+    ctx.restore();
+    if (selected || ghost) { handle(a); handle(b); if (px[2]) handle(c3); }
+  } else if (d.type === 'pitchfork' && b) {
+    const c3 = px[2] || b;
+    const mid = { x: (b.x + c3.x) / 2, y: (b.y + c3.y) / 2 };
+    const vx = mid.x - a.x;
+    const vy = mid.y - a.y;
+    const scale = Math.max(1.5, (W + Math.abs(a.x)) / Math.max(Math.abs(vx), 12));
+    const extendRay = (origin) => ({ x: origin.x + vx * scale, y: origin.y + vy * scale });
+    const mEnd = extendRay(a);
+    const bEnd = extendRay(b);
+    const cEnd = extendRay(c3);
+    ctx.fillStyle = withAlpha(color, fillA(0.06));
+    ctx.beginPath();
+    ctx.moveTo(b.x, b.y); ctx.lineTo(bEnd.x, bEnd.y);
+    ctx.lineTo(cEnd.x, cEnd.y); ctx.lineTo(c3.x, c3.y);
+    ctx.closePath(); ctx.fill();
+    ctx.beginPath(); ctx.moveTo(b.x, b.y); ctx.lineTo(c3.x, c3.y); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(mEnd.x, mEnd.y); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(b.x, b.y); ctx.lineTo(bEnd.x, bEnd.y); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(c3.x, c3.y); ctx.lineTo(cEnd.x, cEnd.y); ctx.stroke();
+    if (selected || ghost) { handle(a); handle(b); if (px[2]) handle(c3); }
+  } else if (d.type === 'callout' && b) {
+    const text = String(st.text || 'Key Note').trim() || 'Note';
+    ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); ctx.stroke();
+    ctx.save();
+    ctx.setLineDash([]);
+    ctx.fillStyle = color;
+    ctx.beginPath(); ctx.arc(a.x, a.y, 3.5, 0, Math.PI * 2); ctx.fill();
+    ctx.font = "600 11px 'Plus Jakarta Sans', sans-serif";
+    const tw = Math.max(54, ctx.measureText(text).width + 18);
+    const th = 24;
+    const bx = b.x - tw / 2;
+    const by = b.y - th / 2;
+    ctx.fillStyle = 'rgba(11,13,18,.94)';
+    ctx.strokeStyle = color;
+    ctx.lineWidth = lw(1.2);
+    ctx.beginPath();
+    ctx.roundRect(bx, by, tw, th, 7);
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = '#EEF0F5';
+    ctx.textBaseline = 'middle';
+    ctx.textAlign = 'center';
+    ctx.fillText(text, b.x, b.y + 0.5);
+    ctx.restore();
+    if (selected || ghost) { handle(a); handle(b); }
+  } else if (d.type === 'brush' && g.stroke?.length >= 2) {
+    ctx.save();
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
+    ctx.beginPath();
+    ctx.moveTo(g.stroke[0].x, g.stroke[0].y);
+    for (let i = 1; i < g.stroke.length; i++) ctx.lineTo(g.stroke[i].x, g.stroke[i].y);
+    ctx.stroke();
+    ctx.restore();
+    if (selected) { handle(g.stroke[0]); handle(g.stroke[g.stroke.length - 1]); }
+  } else if (d.type === 'frvp' && b) {
+    const x1 = Math.min(a.x, b.x);
+    const x2 = Math.max(a.x, b.x);
+    const boxW = Math.max(18, x2 - x1);
+    const p1 = d.pts[0];
+    const p2 = d.pts[1] || d.cursor || d.pts[0];
+    const tMin = Math.min(p1.t, p2.t) + (env.offset || 0);
+    const tMax = Math.max(p1.t, p2.t) + (env.offset || 0);
+    const rangeBars = (env.bars || []).filter((bar) => {
+      const bt = tNum(bar.time);
+      return bt >= tMin && bt <= tMax;
+    });
+
+    ctx.save();
+    ctx.fillStyle = withAlpha(color, fillA(0.06));
+    ctx.fillRect(x1, 0, boxW, H);
+    ctx.setLineDash([4, 4]);
+    ctx.strokeStyle = withAlpha(color, 0.45);
+    ctx.beginPath();
+    ctx.moveTo(x1, 0); ctx.lineTo(x1, H);
+    ctx.moveTo(x2, 0); ctx.lineTo(x2, H);
+    ctx.stroke();
+    ctx.setLineDash([]);
+
+    const vp = rangeBars.length >= 2 ? computeVolumeProfileSummary(rangeBars, 26) : null;
+    if (vp && vp.bins?.length) {
+      const maxVol = Math.max(1e-9, ...vp.bins.map((bin) => bin.volume));
+      const maxBarW = Math.max(14, boxW * 0.86);
+      for (const bin of vp.bins) {
+        const yTop = Y(bin.priceHigh);
+        const yBot = Y(bin.priceLow);
+        if (yTop == null || yBot == null) continue;
+        const bh = Math.max(2, Math.abs(yBot - yTop) - 1);
+        const by = Math.min(yTop, yBot);
+        const bw = (bin.volume / maxVol) * maxBarW;
+        ctx.fillStyle = bin.inValueArea ? 'rgba(77, 166, 255, 0.36)' : 'rgba(148, 156, 171, 0.16)';
+        ctx.fillRect(x1, by, bw, bh);
+      }
+      const keyLevels = [
+        { price: vp.poc, c: '#E4B45A', lbl: `POC ${fmtP(vp.poc, prec)}`, dashArr: [] },
+        { price: vp.vah, c: '#18D49E', lbl: `VAH ${fmtP(vp.vah, prec)}`, dashArr: [3, 3] },
+        { price: vp.val, c: '#F45866', lbl: `VAL ${fmtP(vp.val, prec)}`, dashArr: [3, 3] },
+      ];
+      for (const kl of keyLevels) {
+        const ky = Y(kl.price);
+        if (ky == null) continue;
+        ctx.strokeStyle = kl.c;
+        ctx.lineWidth = 1.25;
+        ctx.setLineDash(kl.dashArr);
+        ctx.beginPath(); ctx.moveTo(x1, ky); ctx.lineTo(x2, ky); ctx.stroke();
+        ctx.setLineDash([]);
+        if (selected || hovered || kl.lbl.startsWith('POC')) {
+          pill(ctx, kl.lbl, x1 + 4, ky - 10, { bg: 'rgba(11,13,18,.9)', fg: kl.c });
+        }
+      }
+    } else {
+      pill(ctx, 'FRVP (select >=2 bars)', x1 + boxW / 2, Math.min(a.y, b.y), { bg: 'rgba(11,13,18,.9)', fg: color, align: 'center' });
+    }
+    ctx.restore();
+    if (selected || ghost) { handle(a); handle(b); }
   }
   ctx.restore();
   void H;
@@ -356,6 +517,7 @@ function drawOne(ctx, d, env, { selected = false, ghost = false, hovered = false
 
 /* ------------------------------ hit-testing -------------------------------- */
 function hit(d, px, py, env) {
+  if (d.hidden) return false;
   const g = resolve(d, env);
   if (!g) return false;
   const { px: q, W } = g;
@@ -370,6 +532,46 @@ function hit(d, px, py, env) {
       const adx = Math.max(Math.abs(dx), 0.5);
       const k = (W * 2 + Math.abs(a.x)) / adx;
       return distToSeg(px, py, a.x, a.y, a.x + dx * k, a.y + dy * k) <= T;
+    }
+    case 'channel': {
+      if (!b) return false;
+      const c3 = q[2] || b;
+      const dx = b.x - a.x, dy = b.y - a.y;
+      const slope = Math.abs(dx) > 0.5 ? dy / dx : 0;
+      const offY = c3.y - (a.y + slope * (c3.x - a.x));
+      return (
+        distToSeg(px, py, a.x, a.y, b.x, b.y) <= T ||
+        distToSeg(px, py, a.x, a.y + offY, b.x, b.y + offY) <= T
+      );
+    }
+    case 'pitchfork': {
+      if (!b || !q[2]) return false;
+      const c3 = q[2];
+      const mid = { x: (b.x + c3.x) / 2, y: (b.y + c3.y) / 2 };
+      const vx = mid.x - a.x, vy = mid.y - a.y;
+      const scale = Math.max(1.5, (W + Math.abs(a.x)) / Math.max(Math.abs(vx), 12));
+      return (
+        distToSeg(px, py, b.x, b.y, c3.x, c3.y) <= T ||
+        distToSeg(px, py, a.x, a.y, a.x + vx * scale, a.y + vy * scale) <= T ||
+        distToSeg(px, py, b.x, b.y, b.x + vx * scale, b.y + vy * scale) <= T ||
+        distToSeg(px, py, c3.x, c3.y, c3.x + vx * scale, c3.y + vy * scale) <= T
+      );
+    }
+    case 'callout': {
+      if (!b) return false;
+      return distToSeg(px, py, a.x, a.y, b.x, b.y) <= T || (Math.abs(px - b.x) <= 55 && Math.abs(py - b.y) <= 18);
+    }
+    case 'brush': {
+      const s = g.stroke || [];
+      for (let i = 1; i < s.length; i++) {
+        if (distToSeg(px, py, s[i - 1].x, s[i - 1].y, s[i].x, s[i].y) <= T + 2) return true;
+      }
+      return false;
+    }
+    case 'frvp': {
+      if (!b) return false;
+      const x1 = Math.min(a.x, b.x), x2 = Math.max(a.x, b.x);
+      return px >= x1 - T && px <= x2 + T;
     }
     case 'rect': {
       if (!b) return false;
@@ -400,12 +602,17 @@ function hit(d, px, py, env) {
 
 // Draggable anchor handles for a drawing, in pixel space. `i` is the index into d.pts.
 function handlePoints(d, env) {
+  if (d.hidden) return [];
   const g = resolve(d, env);
   if (!g) return [];
   const { px: q, W } = g;
   const a = q[0], b = q[1];
   if (d.type === 'hline') return [{ x: W * 0.5, y: a.y, i: 0 }];
+  if (d.type === 'brush') return [];
   if (!b) return [];
+  if ((d.type === 'channel' || d.type === 'pitchfork') && q[2]) {
+    return [{ x: a.x, y: a.y, i: 0 }, { x: b.x, y: b.y, i: 1 }, { x: q[2].x, y: q[2].y, i: 2 }];
+  }
   if (d.type === 'rr') {
     const c3 = q[2] || null;
     const left = c3 ? a.x : Math.min(a.x, b.x);
@@ -456,6 +663,8 @@ export class DrawingsPrimitive {
     const toIdx = (t) => st.index.toIdx(t + st.offset);
     return {
       W, H, prec: st.precision ?? 2, toIdx,
+      offset: st.offset || 0,
+      bars: st.bars || [],
       X: (t) => ts.logicalToCoordinate(toIdx(t)),
       Y: (p) => series.priceToCoordinate(p),
     };
@@ -468,7 +677,10 @@ export class DrawingsPrimitive {
     target.useMediaCoordinateSpace(({ context: ctx, mediaSize }) => {
       this._size = { width: mediaSize.width, height: mediaSize.height };
       const env = this._env(mediaSize.width, mediaSize.height);
-      for (const d of st.drawings || []) drawOne(ctx, d, env, { selected: d.id === st.selectedId, hovered: d.id === this._hoverId });
+      for (const d of st.drawings || []) {
+        if (d.hidden) continue;
+        drawOne(ctx, d, env, { selected: d.id === st.selectedId, hovered: d.id === this._hoverId });
+      }
       if (st.draft) drawOne(ctx, st.draft, env, { ghost: true });
     });
   }

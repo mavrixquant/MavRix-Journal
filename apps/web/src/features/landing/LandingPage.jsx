@@ -2788,6 +2788,8 @@ function SessionRing({ accent }) {
 
 function GexLevelsCard() {
   const [sym, setSym] = useState('NQ');
+  const [mode, setMode] = useState('chart');
+  const [visibleLvls, setVisibleLvls] = useState(() => new Set(['Call Resistance', 'Gamma Wall', 'HVL Pivot', 'Put Support']));
   const levels =
     sym === 'NQ'
       ? [
@@ -2806,9 +2808,38 @@ function GexLevelsCard() {
           ['0DTE Low', 6000, ORCHID],
           ['Put Support', 5970, WIN],
         ];
+
+  const base = sym === 'NQ' ? 21490 : 6025;
+  const step = sym === 'NQ' ? 22 : 6.5;
+  const candles = useMemo(() => {
+    const offsets = [-1.8, -0.9, -1.3, 0.2, 1.4, 2.3, 1.7, 3.1, 4.1, 3.4, 2.1, 0.8, -0.6, -2.1, -3.4, -1.6, 0.4, 1.9];
+    return offsets.map((o, idx) => {
+      const prev = idx > 0 ? offsets[idx - 1] : o - 0.5;
+      const open = base + prev * step;
+      const close = base + o * step;
+      const high = Math.max(open, close) + step * 0.85;
+      const low = Math.min(open, close) - step * 0.75;
+      return { o: open, h: high, l: low, c: close };
+    });
+  }, [base, step]);
+
+  const toggleLvl = (name) => {
+    setVisibleLvls((prev) => {
+      const next = new Set(prev);
+      if (next.has(name)) next.delete(name);
+      else next.add(name);
+      return next;
+    });
+  };
+
+  const lo = levels[levels.length - 1][1] - step;
+  const hi = levels[0][1] + step;
+  const rg = hi - lo || 1;
+  const Y = (v) => 136 - ((v - lo) / rg) * 124 - 6;
+
   return (
     <div>
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 }}>
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, flexWrap: 'wrap', marginBottom: 10 }}>
         <div className="ld-chips">
           {['NQ', 'ES'].map((s) => (
             <button key={s} type="button" className={`ld-chip ${sym === s ? 'on' : ''}`} onClick={() => setSym(s)}>
@@ -2816,15 +2847,224 @@ function GexLevelsCard() {
             </button>
           ))}
         </div>
-        <span className="ld-label">Sample levels</span>
-      </div>
-      {levels.map(([l, p, c]) => (
-        <div key={l} className="ld-lvl">
-          <span style={{ width: 116, color: 'rgba(242,244,248,.76)' }}>{l}</span>
-          <i style={{ borderColor: c }} />
-          <b style={{ color: c }}>{p.toLocaleString('en-US')}</b>
+        <div className="ld-chips">
+          <button type="button" className={`ld-chip ${mode === 'chart' ? 'on' : ''}`} style={{ fontSize: 10.5, minHeight: 28, padding: '3px 9px' }} onClick={() => setMode('chart')}>
+            Chart Overlay
+          </button>
+          <button type="button" className={`ld-chip ${mode === 'levels' ? 'on' : ''}`} style={{ fontSize: 10.5, minHeight: 28, padding: '3px 9px' }} onClick={() => setMode('levels')}>
+            Ladder
+          </button>
         </div>
-      ))}
+      </div>
+
+      {mode === 'chart' ? (
+        <div style={{ display: 'grid', gap: 8 }}>
+          <div style={{ display: 'flex', gap: 4, flexWrap: 'wrap' }}>
+            {levels.filter(([l]) => !l.startsWith('0DTE')).map(([l, , c]) => {
+              const on = visibleLvls.has(l);
+              return (
+                <button
+                  key={l}
+                  type="button"
+                  onClick={() => toggleLvl(l)}
+                  className="ld-mono"
+                  style={{
+                    fontSize: 10,
+                    padding: '2px 7px',
+                    borderRadius: 5,
+                    border: `1px solid ${on ? c : 'rgba(255,255,255,.1)'}`,
+                    background: on ? hexToRgba(c, 0.14) : 'transparent',
+                    color: on ? c : 'var(--faint)',
+                  }}
+                >
+                  {l.replace(' Resistance', '').replace(' Support', '')}
+                </button>
+              );
+            })}
+          </div>
+          <svg viewBox="0 0 360 140" width="100%" height="142" style={{ borderRadius: 8, border: '1px solid var(--line-soft)', background: 'rgba(255,255,255,.018)' }} aria-label="GEX levels overlay chart">
+            {levels.filter(([l]) => visibleLvls.has(l)).map(([l, p, c]) => (
+              <g key={l}>
+                <line x1="0" x2="310" y1={Y(p)} y2={Y(p)} stroke={c} strokeWidth="1.2" strokeDasharray="4 3" opacity="0.85" />
+                <text x="314" y={Y(p) + 3.5} fill={c} fontSize="9" fontFamily="JetBrains Mono, monospace">
+                  {p.toLocaleString('en-US')}
+                </text>
+              </g>
+            ))}
+            {candles.map((k, idx) => {
+              const x = 10 + idx * 16.5;
+              const up = k.c >= k.o;
+              return (
+                <g key={idx}>
+                  <line x1={x + 4} x2={x + 4} y1={Y(k.h)} y2={Y(k.l)} stroke={up ? WIN : LOSS} strokeWidth="1.2" />
+                  <rect x={x} width="8" y={Y(Math.max(k.o, k.c))} height={Math.max(2, Math.abs(Y(k.o) - Y(k.c)))} fill={up ? WIN : LOSS} rx="1" />
+                </g>
+              );
+            })}
+          </svg>
+        </div>
+      ) : (
+        levels.map(([l, p, c]) => (
+          <div key={l} className="ld-lvl">
+            <span style={{ width: 116, color: 'rgba(242,244,248,.76)' }}>{l}</span>
+            <i style={{ borderColor: c }} />
+            <b style={{ color: c }}>{p.toLocaleString('en-US')}</b>
+          </div>
+        ))
+      )}
+    </div>
+  );
+}
+
+function ReplaySandboxPanel({ accent }) {
+  const candles = useMemo(() => {
+    const r = rng(88421);
+    const out = [];
+    let p = 21460;
+    for (let i = 0; i < 42; i++) {
+      const drift = i > 14 && i < 28 ? 4.2 : i >= 28 ? -2.4 : 1.1;
+      const delta = (r() - 0.47) * 18 + drift;
+      const o = p;
+      const c = o + delta;
+      const h = Math.max(o, c) + 4 + r() * 8;
+      const l = Math.min(o, c) - 4 - r() * 8;
+      out.push({ o, h, l, c });
+      p = c;
+    }
+    return out;
+  }, []);
+
+  const [cursor, setCursor] = useState(18);
+  const [ticket, setTicket] = useState({ side: 'long', entryIdx: 12, slPts: 18, tpPts: 36 });
+  const visible = candles.slice(0, cursor + 1);
+  const currentClose = visible[visible.length - 1]?.c ?? candles[0].c;
+  const entryBar = candles[Math.min(ticket.entryIdx, cursor)] || candles[0];
+  const entryPx = entryBar.c;
+  const isLong = ticket.side === 'long';
+  const slPx = isLong ? entryPx - ticket.slPts : entryPx + ticket.slPts;
+  const tpPx = isLong ? entryPx + ticket.tpPts : entryPx - ticket.tpPts;
+  const diffPts = (currentClose - entryPx) * (isLong ? 1 : -1);
+  const openR = ticket.slPts > 0 ? diffPts / ticket.slPts : 0;
+
+  const mn = Math.min(...visible.map((c) => c.l), slPx) - 6;
+  const mx = Math.max(...visible.map((c) => c.h), tpPx) + 6;
+  const rg = mx - mn || 1;
+  const Y = (v) => 176 - ((v - mn) / rg) * 160 - 8;
+  const bw = 640 / candles.length;
+
+  return (
+    <div className="ld-panel ld-pad" style={{ marginBottom: 22 }}>
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 12, marginBottom: 14 }}>
+        <div>
+          <div className="ld-eyebrow" style={{ marginBottom: 4 }}>Interactive Candle Replay Sandbox · Free Preview</div>
+          <h3 className="ld-panel-title" style={{ marginBottom: 0 }}>Scrub candles bar-by-bar &amp; test an instant Long/Short ticket</h3>
+        </div>
+        <div className="ld-chips">
+          <button
+            type="button"
+            className="ld-chip"
+            onClick={() => setTicket({ side: 'long', entryIdx: cursor, slPts: 18, tpPts: 36 })}
+            style={{ color: WIN, borderColor: hexToRgba(WIN, 0.35) }}
+          >
+            Simulated Long @ Bar {cursor + 1}
+          </button>
+          <button
+            type="button"
+            className="ld-chip"
+            onClick={() => setTicket({ side: 'short', entryIdx: cursor, slPts: 18, tpPts: 36 })}
+            style={{ color: LOSS, borderColor: hexToRgba(LOSS, 0.35) }}
+          >
+            Simulated Short @ Bar {cursor + 1}
+          </button>
+          <button
+            type="button"
+            className="ld-chip on"
+            onClick={() => setCursor((c) => (c >= candles.length - 1 ? 10 : c + 1))}
+          >
+            +1 Bar
+          </button>
+        </div>
+      </div>
+
+      <div className="ld-split-sim" style={{ gap: 18 }}>
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+          <div className="ld-metrics" style={{ gridTemplateColumns: '1fr 1fr' }}>
+            <div className="ld-metric on">
+              <div className="ld-label">Replay Bar</div>
+              <div className="v" style={{ color: accent }}>{cursor + 1} / {candles.length}</div>
+            </div>
+            <div className="ld-metric">
+              <div className="ld-label">Sim P&amp;L ({ticket.side.toUpperCase()})</div>
+              <div className="v" style={{ color: openR >= 0 ? WIN : LOSS }}>{fmtR(openR, 2)}</div>
+            </div>
+            <div className="ld-metric">
+              <div className="ld-label">Entry Price</div>
+              <div className="v">{entryPx.toFixed(1)}</div>
+            </div>
+            <div className="ld-metric">
+              <div className="ld-label">Last Close</div>
+              <div className="v">{currentClose.toFixed(1)}</div>
+            </div>
+          </div>
+
+          <div className="ld-slide" style={{ marginBottom: 4 }}>
+            <div className="ld-slide-top"><span>Replay Bar Scrubber</span><b>{Math.round(((cursor + 1) / candles.length) * 100)}%</b></div>
+            <input
+              className="ld-range"
+              type="range"
+              min={Math.max(4, ticket.entryIdx)}
+              max={candles.length - 1}
+              value={cursor}
+              onChange={(e) => setCursor(Number(e.target.value))}
+              aria-label="Replay candle scrubber"
+            />
+          </div>
+
+          <Link to="/pricing" className="ld-btn ld-secondary ld-btn-sm" style={{ marginTop: 'auto' }}>
+            Unlock Multi-Asset Replay &amp; 3-Pane Split <Icon name="arrow" size={14} />
+          </Link>
+        </div>
+
+        <div style={{ padding: '10px 12px', borderRadius: 12, border: '1px solid var(--line-soft)', background: 'rgba(255,255,255,.018)' }}>
+          <svg viewBox="0 0 640 180" width="100%" height="186" aria-label="Interactive replay candlestick preview">
+            <rect
+              x={ticket.entryIdx * bw}
+              width={Math.max(bw, (cursor - ticket.entryIdx + 1) * bw)}
+              y={Math.min(Y(entryPx), Y(tpPx))}
+              height={Math.max(4, Math.abs(Y(tpPx) - Y(entryPx)))}
+              fill="rgba(24,212,158,.11)"
+              stroke={WIN}
+              strokeDasharray="4 3"
+            />
+            <rect
+              x={ticket.entryIdx * bw}
+              width={Math.max(bw, (cursor - ticket.entryIdx + 1) * bw)}
+              y={Math.min(Y(entryPx), Y(slPx))}
+              height={Math.max(4, Math.abs(Y(slPx) - Y(entryPx)))}
+              fill="rgba(244,88,102,.11)"
+              stroke={LOSS}
+              strokeDasharray="4 3"
+            />
+            <line x1={ticket.entryIdx * bw} x2="640" y1={Y(entryPx)} y2={Y(entryPx)} stroke={accent} strokeWidth="1.4" strokeDasharray="3 3" />
+            {visible.map((k, idx) => {
+              const up = k.c >= k.o;
+              return (
+                <g key={idx}>
+                  <line x1={idx * bw + bw / 2} x2={idx * bw + bw / 2} y1={Y(k.h)} y2={Y(k.l)} stroke={up ? WIN : LOSS} strokeWidth="1.5" />
+                  <rect
+                    x={idx * bw + 2.5}
+                    width={Math.max(3, bw - 5)}
+                    y={Y(Math.max(k.o, k.c))}
+                    height={Math.max(2, Math.abs(Y(k.o) - Y(k.c)))}
+                    fill={up ? WIN : LOSS}
+                    rx="1"
+                  />
+                </g>
+              );
+            })}
+          </svg>
+        </div>
+      </div>
     </div>
   );
 }
@@ -3127,6 +3367,10 @@ export default function Landing() {
             sub="Replay historical candles with SL/TP orders, simulate prop-firm drawdown rules, and run 100k-path Monte Carlo stress tests on your actual edge."
           />
 
+          <div className="ld-reveal">
+            <ReplaySandboxPanel accent={accent} />
+          </div>
+
           <div className="ld-reveal" style={{ marginBottom: 22 }}>
             <RrSimulator accent={accent} />
           </div>
@@ -3277,9 +3521,9 @@ export default function Landing() {
                   <span style={{ fontWeight: i === 0 ? 600 : 400 }}>{f}</span>
                 </div>
               ))}
-              <div style={{ marginTop: 22 }}>
-                <Link to="/signup" className="ld-btn ld-primary" style={{ width: '100%' }}>
-                  Start with Pro access
+              <div style={{ marginTop: 22, display: 'flex', flexDirection: 'column', gap: 10 }}>
+                <Link to="/pricing" className="ld-btn ld-primary" style={{ width: '100%' }}>
+                  Compare Plans &amp; Redeem Code
                 </Link>
               </div>
             </div>

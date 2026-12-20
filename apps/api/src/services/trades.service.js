@@ -51,6 +51,8 @@ const RESERVED = new Set([
   'slippagePoints',
   'mfeSource',
   'maeSource',
+  'executionLegs',
+  'optionsDetails',
 ]);
 
 // Structural or legacy fields that must never be stored in custom dynamic JSON.
@@ -178,10 +180,101 @@ function serialize(t) {
     mfeSource: t.mfeSource || 'manual',
     maeSource: t.maeSource || 'manual',
     attachmentsCount: t._count?.attachments ?? 0,
+    executionLegs: Array.isArray(t.executionLegs)
+      ? t.executionLegs.map((l) => ({
+          id: l.id,
+          legType: l.legType,
+          side: l.side,
+          quantity: l.quantity,
+          price: l.price,
+          fee: l.fee,
+          executedAt: l.executedAt || '',
+          externalFillId: l.externalFillId || null,
+          notes: l.notes || '',
+        }))
+      : [],
+    optionsDetails: Array.isArray(t.optionsDetails)
+      ? t.optionsDetails.map((o) => ({
+          id: o.id,
+          legIndex: o.legIndex,
+          strategyType: o.strategyType,
+          optionType: o.optionType,
+          side: o.side,
+          strike: o.strike,
+          expiration: o.expiration,
+          contracts: o.contracts,
+          entryPremium: o.entryPremium,
+          exitPremium: o.exitPremium,
+          iv: o.iv,
+          delta: o.delta,
+          gamma: o.gamma,
+          theta: o.theta,
+          vega: o.vega,
+          status: o.status,
+          assignmentTradeId: o.assignmentTradeId || null,
+        }))
+      : [],
     ...(t.account ? { accountName: t.account.name, accountCurrency: t.account.currency } : {}),
     createdAt: t.createdAt,
     updatedAt: t.updatedAt,
   };
+}
+
+function summarizeLegsForTrade(legs = []) {
+  const entries = legs.filter((l) => l.legType === 'entry' || l.legType === 'scale_in');
+  const exits = legs.filter((l) => l.legType === 'exit' || l.legType === 'scale_out');
+
+  const entryQty = entries.reduce((sum, l) => sum + (Number(l.quantity) || 0), 0);
+  const exitQty = exits.reduce((sum, l) => sum + (Number(l.quantity) || 0), 0);
+  const totalFee = legs.reduce((sum, l) => sum + (Number(l.fee) || 0), 0);
+
+  const avgEntry = entryQty > 0
+    ? Number((entries.reduce((s, l) => s + Number(l.price) * Number(l.quantity), 0) / entryQty).toFixed(6))
+    : null;
+  const avgExit = exitQty > 0
+    ? Number((exits.reduce((s, l) => s + Number(l.price) * Number(l.quantity), 0) / exitQty).toFixed(6))
+    : null;
+
+  return {
+    entryPrice: avgEntry,
+    exitPrice: avgExit,
+    quantity: entryQty > 0 ? Number(entryQty.toFixed(6)) : exitQty > 0 ? Number(exitQty.toFixed(6)) : null,
+    commission: totalFee > 0 ? Number(totalFee.toFixed(2)) : null,
+  };
+}
+
+function sanitizeLegCreateRows(legs = []) {
+  return (Array.isArray(legs) ? legs : []).map((l) => ({
+    legType: ['entry', 'scale_in', 'scale_out', 'exit'].includes(l.legType) ? l.legType : 'entry',
+    side: l.side === 'sell' ? 'sell' : 'buy',
+    quantity: Math.max(0.0001, Number(l.quantity) || 1),
+    price: Math.max(0, Number(l.price) || 0),
+    fee: Math.max(0, Number(l.fee) || 0),
+    executedAt: String(l.executedAt || '').slice(0, 40),
+    externalFillId: l.externalFillId ? String(l.externalFillId).slice(0, 120) : null,
+    notes: String(l.notes || '').slice(0, 240),
+  }));
+}
+
+function sanitizeOptionCreateRows(optionsDetails = []) {
+  return (Array.isArray(optionsDetails) ? optionsDetails : []).map((o, idx) => ({
+    legIndex: Number.isInteger(Number(o.legIndex)) ? Number(o.legIndex) : idx,
+    strategyType: String(o.strategyType || 'single'),
+    optionType: o.optionType === 'put' ? 'put' : 'call',
+    side: o.side === 'short' ? 'short' : 'long',
+    strike: Math.max(0.01, Number(o.strike) || 1),
+    expiration: String(o.expiration || '2026-12-18').slice(0, 10),
+    contracts: Math.max(0.01, Number(o.contracts) || 1),
+    entryPremium: o.entryPremium != null && Number.isFinite(Number(o.entryPremium)) ? Number(o.entryPremium) : null,
+    exitPremium: o.exitPremium != null && Number.isFinite(Number(o.exitPremium)) ? Number(o.exitPremium) : null,
+    iv: o.iv != null && Number.isFinite(Number(o.iv)) ? Number(o.iv) : null,
+    delta: o.delta != null && Number.isFinite(Number(o.delta)) ? Number(o.delta) : null,
+    gamma: o.gamma != null && Number.isFinite(Number(o.gamma)) ? Number(o.gamma) : null,
+    theta: o.theta != null && Number.isFinite(Number(o.theta)) ? Number(o.theta) : null,
+    vega: o.vega != null && Number.isFinite(Number(o.vega)) ? Number(o.vega) : null,
+    status: String(o.status || 'open'),
+    assignmentTradeId: o.assignmentTradeId ? String(o.assignmentTradeId).slice(0, 64) : null,
+  }));
 }
 
 const notify = (userId, keys) =>
@@ -201,6 +294,8 @@ async function assertTradeOwnership(userId, tradeId) {
     include: {
       strategy: true,
       account: { select: { id: true, name: true, currency: true } },
+      executionLegs: { orderBy: { createdAt: 'asc' } },
+      optionsDetails: { orderBy: { legIndex: 'asc' } },
       _count: { select: { attachments: true } },
     },
   });
@@ -240,6 +335,8 @@ export async function listTrades(userId, { accountId, strategyId } = {}) {
       include: {
         strategy: true,
         account: { select: { id: true, name: true, currency: true } },
+        executionLegs: { orderBy: { createdAt: 'asc' } },
+        optionsDetails: { orderBy: { legIndex: 'asc' } },
         _count: { select: { attachments: true } },
       },
     });
@@ -257,6 +354,8 @@ export async function listTrades(userId, { accountId, strategyId } = {}) {
     orderBy: [{ date: 'desc' }, { entryTime: 'desc' }],
     include: {
       strategy: true,
+      executionLegs: { orderBy: { createdAt: 'asc' } },
+      optionsDetails: { orderBy: { legIndex: 'asc' } },
       _count: { select: { attachments: true } },
     },
   });
@@ -286,13 +385,38 @@ export async function createTrade(userId, payload) {
   await assertTradeLimitAvailable(accountId, 1);
   if (strategyId) await assertStrategyOwnership(userId, strategyId);
 
+  const rawLegs = Array.isArray(payload.executionLegs) ? sanitizeLegCreateRows(payload.executionLegs) : [];
+  const rawOptions = Array.isArray(payload.optionsDetails) ? sanitizeOptionCreateRows(payload.optionsDetails) : [];
   const { reserved, dynamic } = splitTradePayload(payload);
+  delete reserved.executionLegs;
+  delete reserved.optionsDetails;
+
+  if (rawLegs.length > 0) {
+    const legSummary = summarizeLegsForTrade(rawLegs);
+    if (reserved.entryPrice == null && legSummary.entryPrice != null) reserved.entryPrice = legSummary.entryPrice;
+    if (reserved.exitPrice == null && legSummary.exitPrice != null) reserved.exitPrice = legSummary.exitPrice;
+    if (reserved.quantity == null && legSummary.quantity != null) reserved.quantity = legSummary.quantity;
+    if (reserved.commission == null && legSummary.commission != null) reserved.commission = legSummary.commission;
+  }
+
   const tradeId = generateTradeId(reserved);
 
   try {
     const t = await prisma.trade.create({
-      data: { accountId, tradeId, ...reserved, dynamic },
-      include: { strategy: true, _count: { select: { attachments: true } } },
+      data: {
+        accountId,
+        tradeId,
+        ...reserved,
+        dynamic,
+        ...(rawLegs.length > 0 ? { executionLegs: { create: rawLegs } } : {}),
+        ...(rawOptions.length > 0 ? { optionsDetails: { create: rawOptions } } : {}),
+      },
+      include: {
+        strategy: true,
+        executionLegs: { orderBy: { createdAt: 'asc' } },
+        optionsDetails: { orderBy: { legIndex: 'asc' } },
+        _count: { select: { attachments: true } },
+      },
     });
     notify(userId, [['trades', accountId], ['strategies'], ['notebook']]);
     void evaluateAndPushAccountRiskAlerts(userId, accountId).catch(() => {});
@@ -323,11 +447,20 @@ export async function bulkCreateTrades(userId, { accountId, trades, columnConfig
     }
   }
 
+  const nestedExtras = [];
   const prepared = trades.map((raw) => {
+    const rawLegs = Array.isArray(raw.executionLegs) ? sanitizeLegCreateRows(raw.executionLegs) : [];
+    const rawOptions = Array.isArray(raw.optionsDetails) ? sanitizeOptionCreateRows(raw.optionsDetails) : [];
     const { reserved, dynamic } = splitTradePayload(raw);
+    delete reserved.executionLegs;
+    delete reserved.optionsDetails;
+    const tradeId = generateTradeId(reserved);
+    if (rawLegs.length > 0 || rawOptions.length > 0) {
+      nestedExtras.push({ tradeId, rawLegs, rawOptions });
+    }
     return {
       accountId,
-      tradeId: generateTradeId(reserved),
+      tradeId,
       ...reserved,
       dynamic,
     };
@@ -351,6 +484,25 @@ export async function bulkCreateTrades(userId, { accountId, trades, columnConfig
 
   await prisma.$transaction(async (tx) => {
     await tx.trade.createMany({ data: prepared });
+
+    if (nestedExtras.length > 0) {
+      const createdRows = await tx.trade.findMany({
+        where: { accountId, tradeId: { in: nestedExtras.map((e) => e.tradeId) } },
+        select: { id: true, tradeId: true },
+      });
+      const idByTradeId = new Map(createdRows.map((r) => [r.tradeId, r.id]));
+      const legRows = [];
+      const optionRows = [];
+      for (const extra of nestedExtras) {
+        const dbTradeId = idByTradeId.get(extra.tradeId);
+        if (!dbTradeId) continue;
+        for (const l of extra.rawLegs) legRows.push({ ...l, tradeId: dbTradeId });
+        for (const o of extra.rawOptions) optionRows.push({ ...o, tradeId: dbTradeId });
+      }
+      if (legRows.length > 0) await tx.tradeExecutionLeg.createMany({ data: legRows });
+      if (optionRows.length > 0) await tx.optionsTradeDetail.createMany({ data: optionRows });
+    }
+
     if (columnConfigs) {
       await tx.account.update({
         where: { id: accountId },
@@ -372,7 +524,14 @@ export async function updateTrade(userId, id, payload) {
     await assertStrategyOwnership(userId, payload.strategyId);
   }
 
+  const hasLegs = Array.isArray(payload.executionLegs);
+  const hasOptions = Array.isArray(payload.optionsDetails);
+  const rawLegs = hasLegs ? sanitizeLegCreateRows(payload.executionLegs) : [];
+  const rawOptions = hasOptions ? sanitizeOptionCreateRows(payload.optionsDetails) : [];
+
   const { reserved, dynamic } = splitTradePayload(payload);
+  delete reserved.executionLegs;
+  delete reserved.optionsDetails;
 
   const merged = {
     date: reserved.date ?? existing.date,
@@ -387,10 +546,29 @@ export async function updateTrade(userId, id, payload) {
   const nextDynamic = { ...baseDynamic, ...dynamic };
 
   try {
-    const t = await prisma.trade.update({
-      where: { id },
-      data: { ...reserved, tradeId, dynamic: nextDynamic },
-      include: { strategy: true, _count: { select: { attachments: true } } },
+    const t = await prisma.$transaction(async (tx) => {
+      if (hasLegs) {
+        await tx.tradeExecutionLeg.deleteMany({ where: { tradeId: id } });
+      }
+      if (hasOptions) {
+        await tx.optionsTradeDetail.deleteMany({ where: { tradeId: id } });
+      }
+      return tx.trade.update({
+        where: { id },
+        data: {
+          ...reserved,
+          tradeId,
+          dynamic: nextDynamic,
+          ...(hasLegs && rawLegs.length > 0 ? { executionLegs: { create: rawLegs } } : {}),
+          ...(hasOptions && rawOptions.length > 0 ? { optionsDetails: { create: rawOptions } } : {}),
+        },
+        include: {
+          strategy: true,
+          executionLegs: { orderBy: { createdAt: 'asc' } },
+          optionsDetails: { orderBy: { legIndex: 'asc' } },
+          _count: { select: { attachments: true } },
+        },
+      });
     });
     notify(userId, [['trades', existing.accountId], ['strategies'], ['notebook']]);
     return serialize(t);
@@ -400,6 +578,63 @@ export async function updateTrade(userId, id, payload) {
     }
     throw err;
   }
+}
+
+export async function upsertTradeExecutionLegs(userId, id, { legs = [], recalculateTrade = true }) {
+  const existing = await assertTradeOwnership(userId, id);
+  const rows = sanitizeLegCreateRows(legs);
+  const summary = recalculateTrade && rows.length > 0 ? summarizeLegsForTrade(rows) : null;
+
+  const updated = await prisma.$transaction(async (tx) => {
+    await tx.tradeExecutionLeg.deleteMany({ where: { tradeId: id } });
+    return tx.trade.update({
+      where: { id },
+      data: {
+        ...(summary
+          ? {
+              ...(summary.entryPrice != null ? { entryPrice: summary.entryPrice } : {}),
+              ...(summary.exitPrice != null ? { exitPrice: summary.exitPrice } : {}),
+              ...(summary.quantity != null ? { quantity: summary.quantity } : {}),
+              ...(summary.commission != null ? { commission: summary.commission } : {}),
+            }
+          : {}),
+        ...(rows.length > 0 ? { executionLegs: { create: rows } } : {}),
+      },
+      include: {
+        strategy: true,
+        executionLegs: { orderBy: { createdAt: 'asc' } },
+        optionsDetails: { orderBy: { legIndex: 'asc' } },
+        _count: { select: { attachments: true } },
+      },
+    });
+  });
+
+  notify(userId, [['trades', existing.accountId]]);
+  return serialize(updated);
+}
+
+export async function upsertTradeOptionsDetails(userId, id, { optionsDetails = [] }) {
+  const existing = await assertTradeOwnership(userId, id);
+  const rows = sanitizeOptionCreateRows(optionsDetails);
+
+  const updated = await prisma.$transaction(async (tx) => {
+    await tx.optionsTradeDetail.deleteMany({ where: { tradeId: id } });
+    return tx.trade.update({
+      where: { id },
+      data: {
+        ...(rows.length > 0 ? { optionsDetails: { create: rows } } : {}),
+      },
+      include: {
+        strategy: true,
+        executionLegs: { orderBy: { createdAt: 'asc' } },
+        optionsDetails: { orderBy: { legIndex: 'asc' } },
+        _count: { select: { attachments: true } },
+      },
+    });
+  });
+
+  notify(userId, [['trades', existing.accountId]]);
+  return serialize(updated);
 }
 
 export async function bulkUpdateTrades(userId, payload) {

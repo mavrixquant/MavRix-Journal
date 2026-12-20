@@ -19,7 +19,7 @@ import {
 } from 'react-icons/fa';
 import { toast } from 'sonner';
 import Portal from '@/shared/components/Portal';
-import { createTrades } from '@/shared/api/trades';
+import { createTrades, parsePdfStatement } from '@/shared/api/trades';
 import { updateAccountColumnConfigs } from '@/shared/api/accounts';
 import { queryClient } from '@/shared/api/queryClient';
 import { normalizeColumnConfigs } from '@mavrix/shared';
@@ -957,6 +957,60 @@ export default function UploadModal({
     setIsParsing(true);
     setParseError('');
     try {
+      const isPdf = file.name.toLowerCase().endsWith('.pdf') || file.type === 'application/pdf';
+      if (isPdf) {
+        if (file.size > 10 * 1024 * 1024) {
+          throw new Error('PDF statement exceeds 10 MB limit.');
+        }
+        const base64Data = await new Promise((resolve, reject) => {
+          const reader = new FileReader();
+          reader.onerror = () => reject(new Error('Could not read PDF file.'));
+          reader.onload = () => resolve(String(reader.result || ''));
+          reader.readAsDataURL(file);
+        });
+        const pdfRes = await parsePdfStatement({ fileName: file.name, base64Data });
+        const headers = ['date', 'entryTime', 'exitTime', 'direction', 'symbol', 'quantity', 'entryPrice', 'exitPrice', 'commission', 'pnl', 'notes'];
+        const rows = (pdfRes.trades || []).map((t) => ({
+          date: t.date || '',
+          entryTime: t.entryTime || '09:30',
+          exitTime: t.exitTime || '09:30',
+          direction: t.direction || 'Long',
+          symbol: t.symbol || '',
+          quantity: t.quantity != null ? String(t.quantity) : '1',
+          entryPrice: t.entryPrice != null ? String(t.entryPrice) : '',
+          exitPrice: t.exitPrice != null ? String(t.exitPrice) : '',
+          commission: t.commission != null ? String(t.commission) : '0',
+          pnl: t.pnl != null ? String(t.pnl) : '0',
+          notes: t.notes || '',
+          __optionsDetails: Array.isArray(t.optionsDetails) ? t.optionsDetails : null,
+        }));
+        const parsed = {
+          kind: 'pdf',
+          fileName: file.name,
+          headers,
+          rows,
+          sheetNames: [],
+          detectedDelimiter: null,
+          pdfFormatDetected: pdfRes.formatDetected || 'generic',
+        };
+        setRawFile(file);
+        setSourceData(parsed);
+        setRowOverrides({});
+        setSkippedRows(new Set());
+        setPreviewPage(0);
+        setDateFormat('YYYY-MM-DD');
+        setPresetId('auto');
+        const directMap = Object.fromEntries(headers.map((h) => [h, h]));
+        setFieldMap(directMap);
+        setCustomColumnNames({});
+        if (rows.length === 0) {
+          setParseError(pdfRes.warnings?.[0] || 'No structured trade rows found in PDF.');
+        } else {
+          toast.success(`Extracted ${rows.length} trades from PDF (${parsed.pdfFormatDetected})`);
+        }
+        return;
+      }
+
       const nextDelim = opts.delimiter ?? delimiter;
       const parsed = await parseSourceFile(file, {
         delimiter: nextDelim,
@@ -1178,6 +1232,10 @@ export default function UploadModal({
       const deletedSet = new Set(deletedCustomNames);
       const preparedTrades = validation.readyRows.map((row) => {
         const next = { ...row.normalized };
+        const rawSrcRow = sourceData?.rows?.[row.idx - 1];
+        if (rawSrcRow && Array.isArray(rawSrcRow.__optionsDetails) && rawSrcRow.__optionsDetails.length > 0) {
+          next.optionsDetails = rawSrcRow.__optionsDetails;
+        }
         for (const d of customDrafts) {
           if (d.originalName !== d.name && d.originalName in next) {
             next[d.name] = next[d.originalName];
@@ -1308,16 +1366,16 @@ export default function UploadModal({
                     <FaFileUpload />
                   </div>
                   <div className="upl-drop-title">
-                    {sourceData ? `Loaded: ${sourceData.fileName}` : 'Drop a CSV, TSV, Excel, or MT4/MT5 HTML file here'}
+                    {sourceData ? `Loaded: ${sourceData.fileName}` : 'Drop a CSV, TSV, Excel, HTML, or Broker PDF statement here'}
                   </div>
                   <div className="upl-drop-sub">
-                    Supports .csv, .tsv, .txt, .xlsx, and .htm/.html exports from TradingView, MetaTrader 4/5, NinjaTrader, Tradovate, Rithmic, Schwab, IBKR, Coinbase, Binance, or custom spreadsheets (max 10 MB).
+                    Supports .csv, .tsv, .txt, .xlsx, .htm/.html, and selectable-text .pdf statements from IBKR, Schwab, Tradovate, Apex, FTMO, MT4/MT5, NinjaTrader, Coinbase, or Binance (max 10 MB).
                   </div>
                   <input
                     id="upl-universal-file"
                     ref={fileInputRef}
                     type="file"
-                    accept=".csv,.tsv,.txt,.xlsx,.xlsm,.htm,.html"
+                    accept=".csv,.tsv,.txt,.xlsx,.xlsm,.htm,.html,.pdf"
                     style={{ display: 'none' }}
                     onChange={(e) => {
                       const f = e.target.files?.[0];
@@ -1429,7 +1487,9 @@ export default function UploadModal({
                         <div className="upl-field">
                           <span className="upl-label">Statement Type</span>
                           <div className="rounded-lg border border-white/10 bg-black/40 px-3 py-2 font-mono text-xs text-[#E4B45A]">
-                            MT4 / MT5 HTML Statement
+                            {sourceData.kind === 'pdf'
+                              ? `Broker PDF (${sourceData.pdfFormatDetected || 'generic'})`
+                              : 'MT4 / MT5 HTML Statement'}
                           </div>
                         </div>
                       )}

@@ -746,3 +746,62 @@ export function useDeleteRelease() {
 export function useApiVersion() {
   return useVersion();
 }
+
+/* --- Billing & Promo Codes --- */
+export function useAdminPromos() {
+  return useQuery({
+    queryKey: ['admin', 'promos'],
+    queryFn: () => apiJson('/api/admin/promos'),
+    staleTime: 10_000,
+  });
+}
+
+export function useAdminCreatePromo() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (payload) =>
+      apiJson('/api/admin/promos', { method: 'POST', body: JSON.stringify(payload) }),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['admin', 'promos'] }),
+  });
+}
+
+export function useAdminUpdatePromo() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, patch }) =>
+      apiJson(`/api/admin/promos/${encodeURIComponent(id)}`, {
+        method: 'PATCH',
+        body: JSON.stringify(patch),
+      }),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['admin', 'promos'] }),
+  });
+}
+
+export function useAdminDeletePromo() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (id) =>
+      apiJson(`/api/admin/promos/${encodeURIComponent(id)}`, { method: 'DELETE' }),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['admin', 'promos'] }),
+  });
+}
+
+export function useAdminBillingRequests() {
+  return useQuery({
+    queryKey: ['admin', 'billing', 'requests'],
+    queryFn: () => apiJson('/api/admin/billing/requests'),
+    staleTime: 10_000,
+  });
+}
+
+export function useAdminApproveBillingRequest() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (userId) =>
+      apiJson(`/api/admin/billing/requests/${encodeURIComponent(userId)}/approve`, { method: 'POST' }),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ['admin', 'billing', 'requests'] });
+      qc.invalidateQueries({ queryKey: ['admin', 'users'] });
+    },
+  });
+}

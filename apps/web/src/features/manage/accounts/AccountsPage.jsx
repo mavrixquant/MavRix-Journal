@@ -32,6 +32,7 @@ import BrokerConnectModal from '@/shared/brokers/BrokerConnectModal';
 import BrokerSyncDrawer from '@/shared/brokers/BrokerSyncDrawer';
 import AccountFormModal from './AccountFormModal';
 import CashLedgerDrawer from './CashLedgerDrawer';
+import PublicProfileSettingsCard from '@/features/public/PublicProfileSettingsCard';
 import './AccountsPage.css';
 
 const FILTERS = ['All', 'Live', 'Demo', 'Backtest'];
@@ -519,6 +520,8 @@ export default function AccountsPage() {
           account={cashLedgerAccount}
           onClose={() => setCashLedgerAccountId(null)}
         />
+
+        <PublicProfileSettingsCard />
 
         <Alert
           isOpen={deleteAlert.show}

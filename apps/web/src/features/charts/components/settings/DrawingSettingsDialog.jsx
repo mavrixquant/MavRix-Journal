@@ -11,6 +11,8 @@ import { ColorSwatch } from './ColorPalette';
 
 const TITLES = {
   hline: 'Horizontal line', trend: 'Trend line', ray: 'Ray', rect: 'Rectangle',
+  channel: 'Parallel channel', pitchfork: 'Andrews pitchfork',
+  callout: 'Text callout', brush: 'Freehand brush', frvp: 'Fixed-Range Volume Profile',
   fib: 'Fib retracement', rr: 'Position', measure: 'Measure',
 };
 
@@ -104,6 +106,19 @@ export default function DrawingSettingsDialog({
             <Row label={type === 'rect' ? 'Border colour' : 'Colour'}><ColorField value={parseColor(draft.color).hex} onChange={setColor} /></Row>
           )}
 
+          {type === 'callout' && (
+            <Row label="Label text" htmlFor="d-callout-text">
+              <input
+                id="d-callout-text"
+                className="cs-input"
+                type="text"
+                maxLength={80}
+                value={st.text ?? 'Key Note'}
+                onChange={(e) => setStyle({ text: e.target.value })}
+              />
+            </Row>
+          )}
+
           {type !== 'measure' && (
             <>
               <Section>Line</Section>
@@ -112,7 +127,7 @@ export default function DrawingSettingsDialog({
             </>
           )}
 
-          {(type === 'rect' || type === 'fib' || type === 'rr' || type === 'measure') && (
+          {(type === 'rect' || type === 'channel' || type === 'pitchfork' || type === 'frvp' || type === 'fib' || type === 'rr' || type === 'measure') && (
             <Row label="Fill opacity">
               <RangeField
                 value={st.fillOpacity ?? (type === 'rect' ? 0.1 : type === 'rr' ? 0.14 : type === 'fib' ? 0.07 : 0.12)}

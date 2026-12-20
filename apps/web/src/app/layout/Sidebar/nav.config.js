@@ -18,6 +18,9 @@ import {
   FaDiceD20,
   FaGlobe,
   FaNewspaper,
+  FaFileInvoiceDollar,
+  FaPlayCircle,
+  FaUsers,
 } from 'react-icons/fa';
 
 export const SIDEBAR_GROUPS = [
@@ -26,10 +29,11 @@ export const SIDEBAR_GROUPS = [
     label: 'Journal',
     icon: FaBook,
     items: [
-      { to: '/journal',          pageKey: 'journal.dashboard', label: 'Dashboard',  icon: FaThLarge,       end: true },
-      { to: '/journal/logs',     pageKey: 'journal.logs',      label: 'Trade Logs', icon: FaBook },
-      { to: '/journal/analyse',  pageKey: 'journal.analyse',   label: 'Analyse',    icon: FaChartPie },
-      { to: '/journal/notebook', pageKey: 'journal.notebook',  label: 'Notebook',   icon: FaClipboardList },
+      { to: '/journal',          pageKey: 'journal.dashboard', label: 'Dashboard',    icon: FaThLarge,       end: true },
+      { to: '/journal/logs',     pageKey: 'journal.logs',      label: 'Trade Logs',   icon: FaBook },
+      { to: '/journal/analyse',  pageKey: 'journal.analyse',   label: 'Analyse',      icon: FaChartPie },
+      { to: '/journal/notebook', pageKey: 'journal.notebook',  label: 'Notebook',     icon: FaClipboardList },
+      { to: '/journal/tax',      pageKey: 'journal.tax',       label: 'Tax & Splits', icon: FaFileInvoiceDollar },
     ],
   },
   {
@@ -38,6 +42,7 @@ export const SIDEBAR_GROUPS = [
     icon: FaCompass,
     items: [
       { to: '/utilities/chart',    pageKey: 'markets.chart',    label: 'Chart',             icon: FaChartBar,    pro: true },
+      { to: '/utilities/paper',    pageKey: 'markets.paper',    label: 'Paper Desk',        icon: FaPlayCircle },
       { to: '/utilities/sessions', pageKey: 'markets.sessions', label: 'Sessions',          icon: FaClock },
       { to: '/utilities/calendar', pageKey: 'markets.calendar', label: 'Economic Calendar', icon: FaCalendarAlt },
       { to: '/utilities/macro',    pageKey: 'markets.macro',    label: 'Currency & Macro',  icon: FaGlobe },
@@ -62,6 +67,7 @@ export const SIDEBAR_GROUPS = [
     items: [
       { to: '/manage/accounts',   pageKey: 'workspace.accounts',   label: 'Accounts',  icon: FaWallet },
       { to: '/manage/strategies', pageKey: 'workspace.strategies', label: 'Playbooks', icon: FaBrain },
+      { to: '/mentor/cohorts',    pageKey: 'workspace.cohorts',    label: 'Coach Hub', icon: FaUsers },
       { to: '/personal/chats',    pageKey: 'workspace.chats',      label: 'Chats',     icon: FaCommentDots },
     ],
   },

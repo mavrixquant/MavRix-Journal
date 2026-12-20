@@ -4,7 +4,7 @@ git merge dev
 git push origin prod
 git checkout dev
 
-
+cd apps/api
 npx prisma migrate deploy
 npx prisma generate
 npx prisma migrate status

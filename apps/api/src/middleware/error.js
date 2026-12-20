@@ -29,7 +29,7 @@ export const errorHandler = (err, req, res, _next) => {
   if (err.details && !isInternalInProd) body.details = err.details;
 
   if (status >= 500) {
-    logger.error({ err, req: { method: req.method, url: req.url, userId: req.user?.id } }, err.message);
+    logger.error({ err, req: { method: req.method, url: req.url, userId: req.userId ?? req.user?.id } }, err.message);
   }
 
   res.status(status).json(body);

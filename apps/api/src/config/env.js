@@ -141,6 +141,26 @@ export const env = {
     fetchTimeoutMs: Number(process.env.BROKER_FETCH_TIMEOUT_MS || 15_000),
     encryptionKey: optional('BROKER_CREDENTIALS_ENCRYPTION_KEY') || optional('TWO_FACTOR_ENCRYPTION_KEY'),
   },
+
+  brokerOAuth: {
+    appUrl: (process.env.APP_URL || `http://localhost:${Number(process.env.PORT || 4000)}`).replace(/\/+$/, ''),
+    oanda: {
+      clientId: process.env.OANDA_CLIENT_ID || '',
+      clientSecret: process.env.OANDA_CLIENT_SECRET || '',
+    },
+    ctrader: {
+      clientId: process.env.CTRADER_CLIENT_ID || '',
+      clientSecret: process.env.CTRADER_CLIENT_SECRET || '',
+    },
+    schwab: {
+      clientId: process.env.SCHWAB_CLIENT_ID || '',
+      clientSecret: process.env.SCHWAB_CLIENT_SECRET || '',
+    },
+    tastytrade: {
+      clientId: process.env.TASTYTRADE_CLIENT_ID || '',
+      clientSecret: process.env.TASTYTRADE_CLIENT_SECRET || '',
+    },
+  },
 };
 
 // FIXED 2026-11-18 — startup validation for required secrets and config.

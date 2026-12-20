@@ -1,5 +1,5 @@
-import { useEffect, useState } from 'react';
-import { Pause, Play, RotateCcw, StepBack, StepForward, SkipForward } from 'lucide-react';
+import { useEffect, useMemo, useState } from 'react';
+import { CalendarClock, Columns3, Pause, Play, RotateCcw, StepBack, StepForward, SkipForward } from 'lucide-react';
 import { BACKTEST_INTERVALS } from '@mavrix/shared';
 import { tradeTimeToUtcSeconds } from '@/shared/trading/tradeTime';
 import IndicatorMenu from '@/shared/charts/IndicatorMenu';
@@ -41,7 +41,7 @@ function ProgressSlider({ idx, last, min, onCommit, disabled }) {
 export default function ReplayToolbar({
   engine, baseInterval, viewInterval, onViewInterval, tz, currentBar, onArm, tool, disabled, range,
   indicators, onToggleIndicator, onClearIndicators, indicatorsOpen, onIndicatorsOpenChange,
-  bars,
+  bars, splitCount = 1, onSplitCount, newsEvents = [],
 }) {
   const [date, setDate] = useState('');
   const [time, setTime] = useState('');
@@ -122,6 +122,13 @@ export default function ReplayToolbar({
   const off = disabled || noBars;
   const canJumpToDaily = !!dailyTradingTime && bars?.length > 0 && range;
 
+  // Show only events at or before the current replay bar (no future spoiler)
+  const latestNews = useMemo(() => {
+    if (!currentBar || !newsEvents?.length) return null;
+    const past = newsEvents.filter((ev) => ev.utcSec <= currentBar.utc);
+    return past.length ? past[past.length - 1] : null;
+  }, [currentBar, newsEvents]);
+
   return (
     <div className="rp-bar" role="toolbar" aria-label="Replay controls">
       <div className="rp-group">
@@ -179,10 +186,28 @@ export default function ReplayToolbar({
         ))}
       </div>
 
+      {onSplitCount && (
+        <div className="rp-seg" role="group" aria-label="Split layout">
+          <button type="button" className={splitCount === 1 ? 'is-on' : ''} onClick={() => onSplitCount(1)} title="Single pane">1P</button>
+          <button type="button" className={splitCount === 2 ? 'is-on' : ''} onClick={() => onSplitCount(2)} title="2-Pane HTF + LTF"><Columns3 size={11} style={{ display: 'inline', marginRight: 2 }} />2P</button>
+          <button type="button" className={splitCount === 3 ? 'is-on' : ''} onClick={() => onSplitCount(3)} title="3-Pane Multi-TF">3P</button>
+        </div>
+      )}
+
       <IndicatorMenu
         enabledIndicators={indicators} onToggleIndicator={onToggleIndicator} onClearIndicators={onClearIndicators}
         interval={viewInterval} open={indicatorsOpen} onOpenChange={onIndicatorsOpenChange}
       />
+
+      {latestNews && (
+        <span
+          className={`rp-news-chip${latestNews.impact === 'High' ? ' is-high' : ''}`}
+          title={`${latestNews.currency} ${latestNews.title} (${latestNews.impact})`}
+        >
+          <CalendarClock size={12} />
+          <span>{latestNews.currency}: {latestNews.title.slice(0, 22)}{latestNews.title.length > 22 ? '…' : ''}</span>
+        </span>
+      )}
 
       <div className="rp-group rp-order-btns">
         <button type="button" className={`rp-buy${tool === 'rrLong' ? ' is-on' : ''}`} onClick={() => onArm(tool === 'rrLong' ? 'cursor' : 'rrLong')} disabled={off || !engine.writable} title="Click the chart to place a long position">Long</button>

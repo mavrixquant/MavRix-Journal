@@ -8,7 +8,7 @@ import {
   groupMemberAddSchema,
   groupMemberRoleSchema,
 } from '@mavrix/shared/validators';
-import { GEX_SYMBOLS, PAGE_STATUSES, PAGE_VISIBILITIES } from '@mavrix/shared';
+import { GEX_SYMBOLS, PAGE_STATUSES, PAGE_VISIBILITIES, adminPromoCreateSchema, adminPromoUpdateSchema } from '@mavrix/shared';
 import { requireAuth } from '../middleware/auth.js';
 import { requireAdmin, requireSuperadmin } from '../middleware/admin.js';
 import { HttpError } from '../middleware/error.js';
@@ -26,6 +26,7 @@ import * as bugCtrl from '../controllers/adminBugReports.controller.js';
 import * as marketDataCtrl from '../controllers/adminMarketData.controller.js';
 import * as releasesCtrl from '../controllers/adminReleases.controller.js';
 import * as newsCtrl from '../controllers/news.controller.js';
+import * as billingCtrl from '../controllers/billing.controller.js';
 
 export const adminRoutes = Router();
 
@@ -455,3 +456,13 @@ adminRoutes.post('/releases/:id/publish', writeLimiter, releasesCtrl.publish);
 adminRoutes.post('/releases/:id/rebroadcast', writeLimiter, releasesCtrl.rebroadcast);
 adminRoutes.post('/releases/:id/unpublish', writeLimiter, releasesCtrl.unpublish);
 adminRoutes.delete('/releases/:id', sensitive, releasesCtrl.remove);
+
+// ---------------------------------------------------------------------------
+// Billing & Promo Codes (Free-resource self-serve invite/promo + manual approval)
+// ---------------------------------------------------------------------------
+adminRoutes.get('/promos', billingCtrl.adminListPromos);
+adminRoutes.post('/promos', writeLimiter, validate(adminPromoCreateSchema), billingCtrl.adminCreatePromo);
+adminRoutes.patch('/promos/:id', writeLimiter, validate(adminPromoUpdateSchema), billingCtrl.adminUpdatePromo);
+adminRoutes.delete('/promos/:id', sensitive, billingCtrl.adminDeletePromo);
+adminRoutes.get('/billing/requests', billingCtrl.adminUpgradeRequests);
+adminRoutes.post('/billing/requests/:userId/approve', writeLimiter, billingCtrl.adminApproveUpgrade);

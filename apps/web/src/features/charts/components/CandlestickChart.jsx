@@ -95,6 +95,7 @@ const CandlestickChart = forwardRef(function CandlestickChart({
   sessionLevels = null,
   anchoredVwapTime = null,
   onAnchoredVwapChange = null,
+  onContextMenu = null,
 }, ref) {
   const containerRef = useRef(null);
   const chartRef = useRef(null);
@@ -112,6 +113,7 @@ const CandlestickChart = forwardRef(function CandlestickChart({
   const indexRef = useRef({ length: 0 });
   const draftRef = useRef(null);
   const dragRef = useRef(null);
+  const brushRef = useRef(null);
   const sltpDragRef = useRef(null);
   const firstTimeRef = useRef(null);
   const lastFitKeyRef = useRef(undefined);
@@ -123,7 +125,7 @@ const CandlestickChart = forwardRef(function CandlestickChart({
   propsRef.current = {
     tool, magnet, drawings, selectedId, drawColor, displayOffset, precision, trades, showTrades, showTradeLabels,
     onToolChange, onDrawingsChange, onSelect, onSelectTrade, onAtEdgeChange, interval, onOhlcChange, onSLTPChange,
-    showVpvr, showTpo, showKillzones, onAnchoredVwapChange,
+    showVpvr, showTpo, showKillzones, onAnchoredVwapChange, onContextMenu,
   };
 
   // Live preview of a drawing being edited in the settings dialog (committed on OK).
@@ -136,10 +138,15 @@ const CandlestickChart = forwardRef(function CandlestickChart({
     drawPrimRef.current = new DrawingsPrimitive(() => ({
       index: indexRef.current,
       offset: propsRef.current.displayOffset,
+      bars: rawBarsRef.current,
       // While dragging, preview the moved points without touching app state.
       drawings: (() => {
         let list = dragRef.current
-          ? propsRef.current.drawings.map((d) => (d.id === dragRef.current.id ? { ...d, pts: dragRef.current.pts } : d))
+          ? propsRef.current.drawings.map((d) => (
+            d.id === dragRef.current.id
+              ? { ...d, pts: dragRef.current.pts, ...(dragRef.current.strokePts ? { strokePts: dragRef.current.strokePts } : {}) }
+              : d
+          ))
           : propsRef.current.drawings;
         const pv = previewRef.current;
         if (pv) list = list.map((d) => (d.id === pv.id ? pv.drawing : d));
@@ -391,12 +398,15 @@ const CandlestickChart = forwardRef(function CandlestickChart({
           dr.pts = dr.orig.map((q, i) => (i === dr.index ? pt : { t: q.t, p: q.p }));
         }
       } else {
-        const logical = chart.timeScale().coordinateToLogical(p.x);
+        const logical = chart.timeScale().coordinateToLogical(p.point ? p.point.x : p.x);
         const price = s.coordinateToPrice(p.y);
         if (logical == null || price == null || dr.logical0 == null || dr.price0 == null) return;
         const dL = logical - dr.logical0, dP = price - dr.price0;
         const off = propsRef.current.displayOffset;
         dr.pts = dr.orig.map((q) => ({ t: Math.round(indexRef.current.toSec(q.idx + dL) - off), p: q.p + dP }));
+        if (dr.origStroke) {
+          dr.strokePts = dr.origStroke.map((q) => ({ t: Math.round(indexRef.current.toSec(q.idx + dL) - off), p: q.p + dP }));
+        }
       }
       drawPrimRef.current.redraw();
     };
@@ -414,7 +424,11 @@ const CandlestickChart = forwardRef(function CandlestickChart({
       chart.applyOptions({ handleScroll: true, handleScale: true });
       if (dr?.moved) {
         const { drawings: list, onDrawingsChange } = propsRef.current;
-        onDrawingsChange?.(list.map((v) => (v.id === dr.id ? { ...v, pts: dr.pts } : v)));
+        onDrawingsChange?.(list.map((v) => (
+          v.id === dr.id
+            ? { ...v, pts: dr.pts, ...(dr.strokePts ? { strokePts: dr.strokePts } : {}) }
+            : v
+        )));
       }
       // Keep the preview until React has committed the new points, then drop it.
       if (dragRafRef.current) cancelAnimationFrame(dragRafRef.current);
@@ -444,7 +458,61 @@ const CandlestickChart = forwardRef(function CandlestickChart({
       if (drag) tradePrimRef.current.endDragSLTP();
     };
 
+    const onBrushMove = (e) => {
+      const br = brushRef.current;
+      if (!br) return;
+      const p = local(e);
+      if (Math.hypot(p.x - br.lastX, p.y - br.lastY) < 4) return;
+      const pt = resolvePoint(p);
+      if (!pt) return;
+      br.lastX = p.x;
+      br.lastY = p.y;
+      br.pts.push(pt);
+      draftRef.current = { id: 'draft', type: 'brush', color: br.color, strokePts: br.pts };
+      drawPrimRef.current.redraw();
+    };
+
+    const onBrushEnd = () => {
+      const br = brushRef.current;
+      brushRef.current = null;
+      window.removeEventListener('pointermove', onBrushMove);
+      window.removeEventListener('pointerup', onBrushEnd);
+      window.removeEventListener('pointercancel', onBrushEnd);
+      setCur('');
+      chart.applyOptions({ handleScroll: true, handleScale: true });
+      draftRef.current = null;
+      if (br && br.pts.length >= 2) {
+        const d = {
+          id: newId(),
+          type: 'brush',
+          color: br.color,
+          pts: [br.pts[0], br.pts[br.pts.length - 1]],
+          strokePts: br.pts,
+        };
+        propsRef.current.onDrawingsChange?.([...propsRef.current.drawings, d]);
+        propsRef.current.onSelect?.(d.id);
+      }
+      drawPrimRef.current.redraw();
+    };
+
     const onDown = (e) => {
+      if (e.button === 0 && propsRef.current.tool === 'brush' && !brushRef.current) {
+        const p = local(e);
+        if (!inPane(p)) return;
+        const pt = resolvePoint(p);
+        if (!pt) return;
+        e.preventDefault();
+        e.stopPropagation();
+        brushRef.current = { pts: [pt], lastX: p.x, lastY: p.y, color: propsRef.current.drawColor };
+        draftRef.current = { id: 'draft', type: 'brush', color: propsRef.current.drawColor, strokePts: [pt] };
+        chart.applyOptions({ handleScroll: false, handleScale: false });
+        setCur('crosshair');
+        drawPrimRef.current.redraw();
+        window.addEventListener('pointermove', onBrushMove);
+        window.addEventListener('pointerup', onBrushEnd);
+        window.addEventListener('pointercancel', onBrushEnd);
+        return;
+      }
       if (e.button !== 0 || propsRef.current.tool !== 'cursor' || dragRef.current || sltpDragRef.current) return;
       const p = local(e);
       if (!inPane(p)) return;
@@ -495,7 +563,9 @@ const CandlestickChart = forwardRef(function CandlestickChart({
         id, mode, index, startX: p.x, startY: p.y, moved: false,
         logical0: chart.timeScale().coordinateToLogical(p.x), price0: s.coordinateToPrice(p.y),
         orig: d.pts?.map((q) => ({ idx: indexRef.current.toIdx(q.t + off), t: q.t, p: q.p })) || [],
+        origStroke: d.strokePts?.map((q) => ({ idx: indexRef.current.toIdx(q.t + off), t: q.t, p: q.p })) || null,
         pts: d.pts,
+        strokePts: d.strokePts || null,
       };
       chart.applyOptions({ handleScroll: false, handleScale: false });
       setCur('grabbing');
@@ -505,7 +575,7 @@ const CandlestickChart = forwardRef(function CandlestickChart({
     };
 
     const onHover = (e) => {
-      if (dragRef.current || sltpDragRef.current) return;
+      if (dragRef.current || sltpDragRef.current || brushRef.current) return;
       if (propsRef.current.tool !== 'cursor') { setCur(''); return; }
       const p = local(e);
       if (!inPane(p)) { setCur(''); return; }
@@ -525,14 +595,41 @@ const CandlestickChart = forwardRef(function CandlestickChart({
       propsRef.current.onSelect?.(id);
       setDlg({ kind: 'drawing', id });
     };
+    const onContext = (e) => {
+      if (!propsRef.current.onContextMenu) return;
+      const p = local(e);
+      if (!inPane(p)) return;
+      e.preventDefault();
+      const pt = resolvePoint(p);
+      if (!pt) return;
+      const hitId = drawPrimRef.current.hit(p.x, p.y, paneSize());
+      const hitDrawing = hitId ? propsRef.current.drawings.find((d) => d.id === hitId) : null;
+      const rrDrawing = hitDrawing?.type === 'rr'
+        ? hitDrawing
+        : propsRef.current.drawings.find((d) => d.id === propsRef.current.selectedId && d.type === 'rr') || null;
+      const logical = chart.timeScale().coordinateToLogical(p.x);
+      const listBars = rawBarsRef.current;
+      const barIdx = logical != null && listBars.length ? Math.max(0, Math.min(listBars.length - 1, Math.round(logical))) : null;
+      propsRef.current.onContextMenu({
+        clientX: e.clientX,
+        clientY: e.clientY,
+        localX: p.x,
+        localY: p.y,
+        price: pt.p,
+        timeSec: pt.t,
+        barTime: barIdx != null ? listBars[barIdx]?.time : null,
+        rrDrawing,
+      });
+    };
     // Legacy mouse/touch events fired after a handled pointerdown must not reach the chart.
-    const swallow = (e) => { if (dragRef.current || sltpDragRef.current) e.stopPropagation(); };
+    const swallow = (e) => { if (dragRef.current || sltpDragRef.current || brushRef.current) e.stopPropagation(); };
 
     el.addEventListener('pointerdown', onDown, true);
     el.addEventListener('mousedown', swallow, true);
     el.addEventListener('touchstart', swallow, true);
     el.addEventListener('pointermove', onHover);
     el.addEventListener('dblclick', onDbl);
+    el.addEventListener('contextmenu', onContext);
 
     chart.subscribeCrosshairMove(onMove);
     chart.subscribeClick(onClick);
@@ -547,13 +644,18 @@ const CandlestickChart = forwardRef(function CandlestickChart({
       el.removeEventListener('touchstart', swallow, true);
       el.removeEventListener('pointermove', onHover);
       el.removeEventListener('dblclick', onDbl);
+      el.removeEventListener('contextmenu', onContext);
       window.removeEventListener('pointermove', onDragMove);
       window.removeEventListener('pointerup', onDragEnd);
       window.removeEventListener('pointercancel', onDragEnd);
+      window.removeEventListener('pointermove', onBrushMove);
+      window.removeEventListener('pointerup', onBrushEnd);
+      window.removeEventListener('pointercancel', onBrushEnd);
       window.removeEventListener('pointermove', onSLTPDragMove);
       window.removeEventListener('pointerup', onSLTPDragEnd);
       window.removeEventListener('pointercancel', onSLTPDragEnd);
       dragRef.current = null;
+      brushRef.current = null;
       sltpDragRef.current = null;
       chartRef.current = mainRef.current = markersRef.current = null;
       try { drawPrimRef.current?.detached?.(); } catch { /* already gone */ }
@@ -1034,8 +1136,27 @@ const CandlestickChart = forwardRef(function CandlestickChart({
     }
   }, [chartType]);
 
+  const takeSnapshotDataUrl = useCallback(() => {
+    const chart = chartRef.current;
+    if (!chart) return null;
+    try {
+      const src = chart.takeScreenshot();
+      const out = document.createElement('canvas');
+      out.width = src.width;
+      out.height = src.height;
+      const ctx = out.getContext('2d');
+      ctx.fillStyle = '#060709';
+      ctx.fillRect(0, 0, out.width, out.height);
+      ctx.drawImage(src, 0, 0);
+      return out.toDataURL('image/png');
+    } catch {
+      return null;
+    }
+  }, []);
+
   useImperativeHandle(ref, () => ({
     screenshot,
+    takeSnapshotDataUrl,
     applyLiveTick,
     fit: () => chartRef.current?.timeScale().fitContent(),
     toRealtime: () => chartRef.current?.timeScale().scrollToRealTime(),
@@ -1043,7 +1164,7 @@ const CandlestickChart = forwardRef(function CandlestickChart({
     zoom: zoomBy,
     get chart() { return chartRef.current; },
     get main() { return mainRef.current; },
-  }), [screenshot, applyLiveTick, zoomBy]);
+  }), [screenshot, takeSnapshotDataUrl, applyLiveTick, zoomBy]);
 
   const empty = !bars || bars.length === 0;
   const showEmptyState = empty && !loading;
@@ -1059,7 +1180,14 @@ const CandlestickChart = forwardRef(function CandlestickChart({
     const off = displayOffset || 0;
     const ix = indexRef.current;
     const shift = (t) => Math.round(ix.toSec(ix.toIdx(t + off) + 8) - off);
-    const copy = { ...src, id: newId(), locked: false, pts: src.pts.map((q) => ({ ...q, t: shift(q.t) })) };
+    const copy = {
+      ...src,
+      id: newId(),
+      locked: false,
+      hidden: false,
+      pts: src.pts.map((q) => ({ ...q, t: shift(q.t) })),
+      ...(src.strokePts ? { strokePts: src.strokePts.map((q) => ({ ...q, t: shift(q.t) })) } : {}),
+    };
     onDrawingsChange?.([...drawings, copy]);
     onSelect?.(copy.id);
   };
