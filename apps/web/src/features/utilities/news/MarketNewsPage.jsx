@@ -12,7 +12,12 @@ import { toast } from 'sonner';
 
 import { usePageHeader } from '@/app/layout/PageHeaderProvider';
 import { useAuth } from '@/app/providers/AuthProvider';
-import { useMarketNews, useNewsStatus, useSyncMarketNews } from '@/shared/api/news';
+import {
+  useAdminNewsStatus,
+  useMarketNews,
+  useNewsStatus,
+  useSyncMarketNews,
+} from '@/shared/api/news';
 import EmptyState from '@/shared/components/EmptyState';
 import { useMavePageController } from '@/features/mave/lib/mavePageBridge';
 
@@ -134,6 +139,53 @@ const CSS = `
   .mn-stat-lab {
     font-size: calc(12px * var(--font-scale, 1));
     color: var(--ink-2);
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    flex-wrap: wrap;
+  }
+  .mn-cov-ok { color: var(--win); }
+  .mn-cov-warn { color: var(--amber); }
+  .mn-cov-bad { color: var(--loss); }
+  .mn-cov-btn {
+    border: 0;
+    background: transparent;
+    padding: 0;
+    font: inherit;
+    color: inherit;
+    cursor: pointer;
+    text-decoration: underline;
+    text-decoration-color: rgba(255,255,255,.18);
+    text-underline-offset: 2px;
+  }
+  .mn-cov-btn:hover { color: var(--ink-1); }
+
+  .mn-health-panel {
+    padding: 12px 18px;
+    border-top: 1px solid var(--line-soft);
+    background: rgba(0,0,0,.18);
+  }
+  .mn-health-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+    gap: 8px 18px;
+  }
+  .mn-health-item {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 10px;
+    font-size: calc(12px * var(--font-scale, 1));
+    color: var(--ink-2);
+    font-family: var(--font-mono, 'JetBrains Mono', ui-monospace, monospace);
+    padding: 4px 0;
+    border-bottom: 1px solid rgba(255,255,255,.04);
+  }
+  .mn-health-name {
+    color: var(--ink-1);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
   }
 
   .mn-toolbar {
@@ -390,6 +442,7 @@ export default function MarketNewsPage() {
   const [impact, setImpact] = useState('all');
   const [searchInput, setSearchInput] = useState('');
   const [debouncedQ, setDebouncedQ] = useState('');
+  const [showHealth, setShowHealth] = useState(false);
 
   useEffect(() => {
     const t = setTimeout(() => setDebouncedQ(searchInput.trim()), 250);
@@ -409,6 +462,7 @@ export default function MarketNewsPage() {
   });
 
   const statusQuery = useNewsStatus();
+  const adminStatusQuery = useAdminNewsStatus({ enabled: isAdmin && showHealth });
   const syncMutation = useSyncMarketNews();
 
   const items = useMemo(() => {
@@ -427,10 +481,20 @@ export default function MarketNewsPage() {
 
   const stats = statusQuery.data?.stats;
   const syncInfo = statusQuery.data?.sync;
+  const coverage = syncInfo?.coverage;
+  const feedHealth = adminStatusQuery.data?.sync?.feedHealth || [];
   const highImpact24h =
     stats?.highCount24h ??
     newsQuery.data?.pages?.[0]?.meta?.highImpact24h ??
     0;
+
+  const coverageClass = !coverage
+    ? ''
+    : coverage.activeSources === 0
+    ? 'mn-cov-bad'
+    : coverage.activeSources < coverage.totalSources
+    ? 'mn-cov-warn'
+    : 'mn-cov-ok';
 
   const hasFilters = category !== 'all' || impact !== 'all' || !!debouncedQ;
 
@@ -509,21 +573,75 @@ export default function MarketNewsPage() {
     <>
       <style>{CSS}</style>
       <div className="mn-root page-fade-in">
-        <div className="mn-card mn-stats">
-          <div className="mn-stat">
-            <span className="mn-stat-val">{stats?.totalCount ?? items.length}</span>
-            <span className="mn-stat-lab">Indexed Wire Headlines</span>
+        <div className="mn-card">
+          <div className="mn-stats">
+            <div className="mn-stat">
+              <span className="mn-stat-val">{stats?.totalCount ?? items.length}</span>
+              <span className="mn-stat-lab">Indexed Wire Headlines</span>
+            </div>
+            <div className="mn-stat">
+              <span className="mn-stat-val is-high">{highImpact24h}</span>
+              <span className="mn-stat-lab">High-Impact Alerts (24h)</span>
+            </div>
+            <div className="mn-stat">
+              <span className="mn-stat-val">
+                {formatRelativeTime(syncInfo?.lastSuccessAt || stats?.latestPublishedAt)}
+              </span>
+              <span className="mn-stat-lab">
+                <span>Last Wire Sync</span>
+                {coverage && (
+                  <>
+                    <span>·</span>
+                    {isAdmin ? (
+                      <button
+                        type="button"
+                        className={`mn-cov-btn ${coverageClass}`}
+                        onClick={() => setShowHealth((v) => !v)}
+                        aria-expanded={showHealth}
+                      >
+                        {coverage.activeSources}/{coverage.totalSources} sources active
+                      </button>
+                    ) : (
+                      <span className={coverageClass}>
+                        {coverage.activeSources}/{coverage.totalSources} sources active
+                      </span>
+                    )}
+                  </>
+                )}
+              </span>
+            </div>
           </div>
-          <div className="mn-stat">
-            <span className="mn-stat-val is-high">{highImpact24h}</span>
-            <span className="mn-stat-lab">High-Impact Alerts (24h)</span>
-          </div>
-          <div className="mn-stat">
-            <span className="mn-stat-val">
-              {formatRelativeTime(syncInfo?.lastSuccessAt || stats?.latestPublishedAt)}
-            </span>
-            <span className="mn-stat-lab">Last Wire Sync</span>
-          </div>
+
+          {isAdmin && showHealth && (
+            <div className="mn-health-panel" role="region" aria-label="Wire source status">
+              {adminStatusQuery.isLoading ? (
+                <span className="mn-stat-lab">Checking wire sources…</span>
+              ) : feedHealth.length === 0 ? (
+                <span className="mn-stat-lab">No sync diagnostics recorded yet. Run Sync Wire to probe all sources.</span>
+              ) : (
+                <div className="mn-health-grid">
+                  {feedHealth.map((f) => {
+                    const cls = f.ok ? 'mn-cov-ok' : f.skipped ? 'mn-cov-warn' : 'mn-cov-bad';
+                    const stateLabel = f.ok
+                      ? f.notModified
+                        ? '304 cached'
+                        : `${f.count} items`
+                      : f.skipped
+                      ? 'cooldown'
+                      : f.error || 'error';
+                    return (
+                      <div key={f.id} className="mn-health-item">
+                        <span className="mn-health-name">{f.source}</span>
+                        <span className={cls} title={f.lastOkAt ? `Last OK ${formatAbsTime(f.lastOkAt)}` : undefined}>
+                          {stateLabel}
+                        </span>
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
+          )}
         </div>
 
         <div className="mn-card">

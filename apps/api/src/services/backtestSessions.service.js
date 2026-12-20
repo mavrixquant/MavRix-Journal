@@ -429,6 +429,66 @@ function assertBrackets({ side, entryPrice, stopLoss, takeProfit }) {
   }
 }
 
+let warnedMissingIdempotencyColumn = false;
+
+function isMissingIdempotencyColumnError(err) {
+  if (!err || err.code !== 'P2022') return false;
+  const col = String(err.meta?.column || '');
+  const msg = String(err.message || '');
+  return col.includes('idempotencyKey') || msg.includes('idempotencyKey');
+}
+
+function warnMissingIdempotencyColumnOnce() {
+  if (warnedMissingIdempotencyColumn) return;
+  warnedMissingIdempotencyColumn = true;
+  console.warn(
+    '[backtest] backtest_trades.idempotencyKey column is missing in DB; continuing without idempotency persistence until migration runs.',
+  );
+}
+
+// Used only when PostgreSQL lacks backtest_trades.idempotencyKey so Prisma's
+// RETURNING clause does not re-trigger P2022.
+const TRADE_FALLBACK_SELECT_NO_IDEM = {
+  id: true,
+  sessionId: true,
+  tradeId: true,
+  symbol: true,
+  side: true,
+  entryTime: true,
+  entryPrice: true,
+  exitTime: true,
+  exitPrice: true,
+  quantity: true,
+  originalQuantity: true,
+  pnl: true,
+  realizedPartialPnl: true,
+  slPoints: true,
+  takeProfit: true,
+  stopLoss: true,
+  commission: true,
+  swapAccrued: true,
+  slippageCost: true,
+  breakevenR: true,
+  breakevenTriggered: true,
+  trailingStopPoints: true,
+  peakPrice: true,
+  legs: true,
+  simulationMeta: true,
+  exitReason: true,
+  orderType: true,
+  orderPrice: true,
+  filledAt: true,
+  strategyId: true,
+  strategy: { select: { id: true, name: true, color: true } },
+  notes: true,
+  createdAt: true,
+  updatedAt: true,
+};
+
+export function resetBacktestFallbackWarningsForTests() {
+  warnedMissingIdempotencyColumn = false;
+}
+
 export async function createTrade(userId, sessionId, data) {
   const session = await requireSession(userId, sessionId);
   assertWritable(session);
@@ -446,6 +506,32 @@ export async function createTrade(userId, sessionId, data) {
   const takeProfit = data.takeProfit ?? null;
   assertBrackets({ side: data.side, entryPrice: data.entryPrice, stopLoss, takeProfit });
 
+  // Check idempotency BEFORE the active-position guard so retried submissions
+  // return the original trade instead of failing with a 409 conflict.
+  let canUseIdempotencyColumn = true;
+  if (data.idempotencyKey) {
+    try {
+      const existing = await prisma.backtestTrade.findFirst({
+        where: { sessionId, idempotencyKey: data.idempotencyKey },
+        select: { id: true },
+      });
+      if (existing) {
+        const t = await prisma.backtestTrade.findUnique({
+          where: { id: existing.id },
+          include: { strategy: true },
+        });
+        return serializeTrade(t);
+      }
+    } catch (err) {
+      if (isMissingIdempotencyColumnError(err)) {
+        canUseIdempotencyColumn = false;
+        warnMissingIdempotencyColumnOnce();
+      } else {
+        throw err;
+      }
+    }
+  }
+
   const active = await prisma.backtestTrade.findFirst({
     where: { sessionId, symbol: data.symbol, exitTime: null },
     select: { orderType: true, filledAt: true },
@@ -462,62 +548,69 @@ export async function createTrade(userId, sessionId, data) {
   const orderType = data.orderType || 'market';
   const pendingOrder = orderType !== 'market';
 
-  if (data.idempotencyKey) {
-    const existing = await prisma.backtestTrade.findFirst({
-      where: { sessionId, idempotencyKey: data.idempotencyKey },
-      select: { id: true },
-    });
-    if (existing) {
-      const t = await prisma.backtestTrade.findUnique({
-        where: { id: existing.id },
-        include: { strategy: true },
-      });
-      return serializeTrade(t);
-    }
-  }
-
   const sim = session.simulationConfig && typeof session.simulationConfig === 'object' ? session.simulationConfig : {};
   const defaultComm = Number(sim.commissionPerUnit) > 0 ? +(Number(sim.commissionPerUnit) * data.quantity).toFixed(2) : null;
   const initComm = data.commission ?? defaultComm;
 
-  try {
-    const t = await prisma.backtestTrade.create({
-      data: {
-        sessionId,
-        tradeId: data.tradeId || `bt_${randomUUID()}`,
-        symbol: data.symbol,
-        side: data.side,
-        entryTime: new Date(data.entryTime),
-        entryPrice: data.entryPrice,
-        orderType,
-        orderPrice: pendingOrder ? data.entryPrice : null,
-        filledAt: pendingOrder ? null : new Date(data.entryTime),
-        quantity: data.quantity,
-        originalQuantity: data.quantity,
-        stopLoss,
-        takeProfit,
-        slPoints: slPointsFrom(data.entryPrice, stopLoss),
-        breakevenR: data.breakevenR ?? null,
-        trailingStopPoints: data.trailingStopPoints ?? null,
-        peakPrice: pendingOrder ? null : data.entryPrice,
-        commission: initComm,
-        legs: [
-          {
-            id: randomUUID(),
-            action: pendingOrder ? 'placed' : 'open',
-            qty: data.quantity,
-            price: data.entryPrice,
-            time: data.entryTime,
-            commission: initComm || 0,
-          },
-        ],
-        strategyId: data.strategyId ?? null,
-        notes: data.notes ?? '',
-        pnl: 0,
-        idempotencyKey: data.idempotencyKey ?? undefined,
+  const baseData = {
+    sessionId,
+    tradeId: data.tradeId || `bt_${randomUUID()}`,
+    symbol: data.symbol,
+    side: data.side,
+    entryTime: new Date(data.entryTime),
+    entryPrice: data.entryPrice,
+    orderType,
+    orderPrice: pendingOrder ? data.entryPrice : null,
+    filledAt: pendingOrder ? null : new Date(data.entryTime),
+    quantity: data.quantity,
+    originalQuantity: data.quantity,
+    stopLoss,
+    takeProfit,
+    slPoints: slPointsFrom(data.entryPrice, stopLoss),
+    breakevenR: data.breakevenR ?? null,
+    trailingStopPoints: data.trailingStopPoints ?? null,
+    peakPrice: pendingOrder ? null : data.entryPrice,
+    commission: initComm,
+    legs: [
+      {
+        id: randomUUID(),
+        action: pendingOrder ? 'placed' : 'open',
+        qty: data.quantity,
+        price: data.entryPrice,
+        time: data.entryTime,
+        commission: initComm || 0,
       },
-      include: { strategy: true },
-    });
+    ],
+    strategyId: data.strategyId ?? null,
+    notes: data.notes ?? '',
+    pnl: 0,
+  };
+
+  try {
+    let t;
+    if (canUseIdempotencyColumn) {
+      try {
+        t = await prisma.backtestTrade.create({
+          data: {
+            ...baseData,
+            idempotencyKey: data.idempotencyKey ?? undefined,
+          },
+          include: { strategy: true },
+        });
+      } catch (err) {
+        if (!isMissingIdempotencyColumnError(err)) throw err;
+        warnMissingIdempotencyColumnOnce();
+        t = await prisma.backtestTrade.create({
+          data: baseData,
+          select: TRADE_FALLBACK_SELECT_NO_IDEM,
+        });
+      }
+    } else {
+      t = await prisma.backtestTrade.create({
+        data: baseData,
+        select: TRADE_FALLBACK_SELECT_NO_IDEM,
+      });
+    }
     await prisma.backtestSession.update({ where: { id: sessionId }, data: { updatedAt: new Date() } });
     notify(userId);
     return serializeTrade(t);

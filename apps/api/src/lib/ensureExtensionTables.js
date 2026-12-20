@@ -228,6 +228,8 @@ export const EXTENSION_DDL_STATEMENTS = [
   `ALTER TABLE "backtest_trades" ADD COLUMN IF NOT EXISTS "peakPrice" DOUBLE PRECISION`,
   `ALTER TABLE "backtest_trades" ADD COLUMN IF NOT EXISTS "legs" JSONB NOT NULL DEFAULT '[]'::jsonb`,
   `ALTER TABLE "backtest_trades" ADD COLUMN IF NOT EXISTS "simulationMeta" JSONB NOT NULL DEFAULT '{}'::jsonb`,
+  `ALTER TABLE "backtest_trades" ADD COLUMN IF NOT EXISTS "idempotencyKey" TEXT`,
+  `CREATE UNIQUE INDEX IF NOT EXISTS "backtest_trades_idempotencyKey_key" ON "backtest_trades"("idempotencyKey")`,
 
   `CREATE TABLE IF NOT EXISTS "trade_execution_legs" (
     "id" TEXT NOT NULL,

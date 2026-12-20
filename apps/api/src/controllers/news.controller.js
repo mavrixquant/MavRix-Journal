@@ -42,6 +42,7 @@ export async function status(_req, res, next) {
         lastSuccessAt: sync.lastSuccessAt,
         lastCreated: sync.lastCreated,
         lastFetched: sync.lastFetched,
+        coverage: sync.coverage,
       },
     });
   } catch (e) {
@@ -64,7 +65,7 @@ export async function adminStatus(_req, res, next) {
 export async function syncNow(req, res, next) {
   try {
     const actor = await buildActor(req);
-    const result = await runNewsSyncOnce();
+    const result = await runNewsSyncOnce({ force: true });
     await writeAudit({
       actorId: actor.id,
       actorEmail: actor.email,
@@ -74,6 +75,8 @@ export async function syncNow(req, res, next) {
       metadata: {
         fetched: result?.fetched ?? 0,
         created: result?.created ?? 0,
+        activeSources: result?.coverage?.activeSources ?? 0,
+        totalSources: result?.coverage?.totalSources ?? 0,
       },
       req: actor.req,
     });

@@ -1,5 +1,5 @@
 import { prisma } from '../lib/prisma.js';
-import { sanitizeSafeHttpUrl } from '../lib/newsSync.js';
+import { sanitizeSafeHttpUrl, triggerNewsSeedIfEmpty } from '../lib/newsSync.js';
 
 function serializeNewsItem(row) {
   return {
@@ -72,6 +72,10 @@ export async function listMarketNews({
         },
       }),
     ]);
+
+    if (rows.length === 0 && Object.keys(where).length === 0) {
+      triggerNewsSeedIfEmpty();
+    }
   } catch (err) {
     if (err?.code !== 'P2021') throw err;
   }
@@ -109,6 +113,10 @@ export async function getNewsOverviewStats() {
         select: { publishedAt: true },
       }),
     ]);
+
+    if (totalCount === 0) {
+      triggerNewsSeedIfEmpty();
+    }
 
     return {
       totalCount,

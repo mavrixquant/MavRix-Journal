@@ -311,7 +311,12 @@ describe('updateTrade with fill validation', () => {
 });
 
 vi.mock('../lib/broadcaster.js', () => ({ broadcastToUser: vi.fn() }));
-const { scaleInTrade, partialCloseTrade } = await import('./backtestSessions.service.js');
+const {
+  createTrade,
+  scaleInTrade,
+  partialCloseTrade,
+  resetBacktestFallbackWarningsForTests,
+} = await import('./backtestSessions.service.js');
 
 describe('scaleInTrade & partialCloseTrade (Wave 1 replay mechanics)', () => {
   beforeEach(() => {
@@ -438,5 +443,169 @@ describe('scaleInTrade & partialCloseTrade (Wave 1 replay mechanics)', () => {
     expect(res.realizedPartialPnl).toBe(500);
     expect(res.legs).toHaveLength(2);
     expect(res.legs[1].action).toBe('partial_close');
+  });
+});
+
+describe('createTrade idempotencyKey & P2022 schema-drift fallback', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    resetBacktestFallbackWarningsForTests();
+    mockPrisma.backtestSession.findFirst.mockResolvedValue({
+      id: 's1',
+      userId: 'u1',
+      status: 'active',
+      type: 'standard',
+      instruments: ['NQ'],
+      simulationConfig: {},
+    });
+    mockPrisma.backtestSession.update.mockResolvedValue({});
+  });
+
+  const basePayload = {
+    symbol: 'NQ',
+    side: 'long',
+    entryTime: '2025-02-01T14:30:00Z',
+    entryPrice: 20000,
+    quantity: 1,
+    orderType: 'market',
+    idempotencyKey: 'idem-abc-123',
+  };
+
+  it('returns existing trade on duplicate idempotencyKey before checking open position', async () => {
+    mockPrisma.backtestTrade.findFirst.mockResolvedValueOnce({ id: 'existing-row' });
+    mockPrisma.backtestTrade.findUnique.mockResolvedValueOnce({
+      id: 'existing-row',
+      sessionId: 's1',
+      tradeId: 'bt_existing',
+      symbol: 'NQ',
+      side: 'long',
+      entryTime: new Date('2025-02-01T14:30:00Z'),
+      entryPrice: 20000,
+      exitTime: null,
+      exitPrice: null,
+      quantity: 1,
+      pnl: 0,
+      orderType: 'market',
+      filledAt: new Date('2025-02-01T14:30:00Z'),
+      strategy: null,
+      notes: '',
+      idempotencyKey: 'idem-abc-123',
+      createdAt: new Date(),
+      updatedAt: new Date(),
+    });
+
+    const out = await createTrade('u1', 's1', basePayload);
+    expect(out.id).toBe('existing-row');
+    expect(mockPrisma.backtestTrade.create).not.toHaveBeenCalled();
+  });
+
+  it('falls back safely without crashing when idempotencyKey column throws P2022 during lookup', async () => {
+    const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const p2022 = Object.assign(new Error('The column `backtest_trades.idempotencyKey` does not exist'), {
+      code: 'P2022',
+      meta: { column: 'backtest_trades.idempotencyKey' },
+    });
+
+    mockPrisma.backtestTrade.findFirst
+      .mockRejectedValueOnce(p2022) // idempotency lookup
+      .mockResolvedValueOnce(null); // active position lookup
+
+    mockPrisma.backtestTrade.create.mockImplementationOnce(async ({ data, select }) => {
+      expect(data.idempotencyKey).toBeUndefined();
+      expect(select).toBeDefined();
+      expect(select.idempotencyKey).toBeUndefined();
+      return {
+        id: 'created-row',
+        sessionId: data.sessionId,
+        tradeId: data.tradeId,
+        symbol: data.symbol,
+        side: data.side,
+        entryTime: data.entryTime,
+        entryPrice: data.entryPrice,
+        exitTime: null,
+        exitPrice: null,
+        quantity: data.quantity,
+        originalQuantity: data.originalQuantity,
+        pnl: 0,
+        realizedPartialPnl: 0,
+        swapAccrued: 0,
+        slippageCost: 0,
+        orderType: data.orderType,
+        filledAt: data.filledAt,
+        legs: data.legs,
+        strategy: null,
+        notes: '',
+        createdAt: new Date(),
+        updatedAt: new Date(),
+      };
+    });
+
+    const out = await createTrade('u1', 's1', basePayload);
+    expect(out.id).toBe('created-row');
+    expect(warnSpy).toHaveBeenCalledTimes(1);
+
+    // Second P2022 should not spam console.warn again
+    mockPrisma.backtestTrade.findFirst
+      .mockRejectedValueOnce(p2022)
+      .mockResolvedValueOnce(null);
+    mockPrisma.backtestTrade.create.mockResolvedValueOnce({
+      id: 'created-row-2',
+      sessionId: 's1',
+      tradeId: 'bt_2',
+      symbol: 'NQ',
+      side: 'long',
+      entryTime: new Date('2025-02-01T14:30:00Z'),
+      entryPrice: 20000,
+      exitTime: null,
+      exitPrice: null,
+      quantity: 1,
+      pnl: 0,
+      orderType: 'market',
+      filledAt: new Date('2025-02-01T14:30:00Z'),
+      strategy: null,
+      notes: '',
+      createdAt: new Date(),
+      updatedAt: new Date(),
+    });
+    await createTrade('u1', 's1', basePayload);
+    expect(warnSpy).toHaveBeenCalledTimes(1);
+    warnSpy.mockRestore();
+  });
+
+  it('falls back safely when create throws P2022 without prior idempotencyKey lookup', async () => {
+    const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const p2022 = Object.assign(new Error('The column `backtest_trades.idempotencyKey` does not exist'), {
+      code: 'P2022',
+      meta: { column: 'backtest_trades.idempotencyKey' },
+    });
+
+    mockPrisma.backtestTrade.findFirst.mockResolvedValueOnce(null); // active lookup
+    mockPrisma.backtestTrade.create
+      .mockRejectedValueOnce(p2022)
+      .mockResolvedValueOnce({
+        id: 'created-fallback',
+        sessionId: 's1',
+        tradeId: 'bt_fb',
+        symbol: 'NQ',
+        side: 'long',
+        entryTime: new Date('2025-02-01T14:30:00Z'),
+        entryPrice: 20000,
+        exitTime: null,
+        exitPrice: null,
+        quantity: 1,
+        pnl: 0,
+        orderType: 'market',
+        filledAt: new Date('2025-02-01T14:30:00Z'),
+        strategy: null,
+        notes: '',
+        createdAt: new Date(),
+        updatedAt: new Date(),
+      });
+
+    const out = await createTrade('u1', 's1', { ...basePayload, idempotencyKey: undefined });
+    expect(out.id).toBe('created-fallback');
+    expect(mockPrisma.backtestTrade.create).toHaveBeenCalledTimes(2);
+    expect(warnSpy).toHaveBeenCalledTimes(1);
+    warnSpy.mockRestore();
   });
 });
