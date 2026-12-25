@@ -9,8 +9,10 @@ const fmt = (n) =>
 export default function GexRegimeGuide({ symbol = 'NQ', summary = null }) {
   const [open, setOpen] = useState(false);
 
-  const spot = Number(summary?.scaledSpot);
-  const flip = Number(summary?.zeroGamma);
+  const spot = Number(summary?.scaledSpot ?? summary?.spot);
+  const hasFlip =
+    summary?.hasGammaFlip !== false && Number.isFinite(Number(summary?.zeroGamma));
+  const flip = hasFlip ? Number(summary.zeroGamma) : null;
   const callWall = Number(summary?.callWall);
   const putWall = Number(summary?.putWall);
   const em = Number(summary?.expectedMovePts);
@@ -24,23 +26,19 @@ export default function GexRegimeGuide({ symbol = 'NQ', summary = null }) {
         onClick={() => setOpen((v) => !v)}
         aria-expanded={open}
       >
-        <span style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}>
-          <BookOpen size={14} style={{ color: 'var(--accent)' }} />
-          <span className="gxp-title">How to Read &amp; Trade Today&apos;s {symbol} GEX Levels</span>
+        <span style={{ display: 'inline-flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+          <BookOpen size={14} className="gxp-icon-accent" />
+          <span className="gxp-title">How to read {symbol} dealer gamma</span>
           {summary && (
-            <span
-              className="gxp-regime-tag"
-              style={{
-                color: isPositive ? '#18D49E' : '#F45866',
-                borderColor: isPositive ? 'rgba(24,212,158,0.35)' : 'rgba(244,88,102,0.35)',
-                background: isPositive ? 'rgba(24,212,158,0.08)' : 'rgba(244,88,102,0.08)',
-              }}
-            >
-              {isPositive ? 'Positive Gamma Mode' : 'Negative Gamma Mode'}
-            </span>
+            <>
+              <span className="gxp-dot-sep">·</span>
+              <span style={{ fontSize: 12.5, fontWeight: 600, color: isPositive ? '#18D49E' : '#F45866' }}>
+                {isPositive ? 'Positive gamma' : 'Negative gamma'}
+              </span>
+            </>
           )}
         </span>
-        {open ? <ChevronUp size={15} /> : <ChevronDown size={15} />}
+        {open ? <ChevronUp size={15} className="gxp-muted" /> : <ChevronDown size={15} className="gxp-muted" />}
       </button>
 
       {open && (
@@ -48,52 +46,53 @@ export default function GexRegimeGuide({ symbol = 'NQ', summary = null }) {
           <div className="gxp-guide-grid">
             <div className="gxp-guide-item">
               <h4>
-                1. Current Regime:{' '}
+                Regime:{' '}
                 <span style={{ color: isPositive ? '#18D49E' : '#F45866' }}>
-                  {isPositive ? 'Above Zero-Gamma Flip (+GEX)' : 'Below Zero-Gamma Flip (-GEX)'}
+                  {hasFlip
+                    ? isPositive
+                      ? 'Above Zero-Gamma Flip'
+                      : 'Below Zero-Gamma Flip'
+                    : isPositive
+                      ? 'Net Long Gamma'
+                      : 'Net Short Gamma'}
                 </span>
               </h4>
               <p>
-                {Number.isFinite(spot) && Number.isFinite(flip) ? (
+                {hasFlip && Number.isFinite(spot) && flip != null ? (
                   isPositive ? (
                     <>
-                      <b>{symbol} ({fmt(spot)})</b> is trading above the{' '}
-                      <b style={{ color: '#E4B45A' }}>Zero-Gamma Flip ({fmt(flip)})</b>. Dealers
-                      are long gamma and tend to hedge by buying dips and selling rips — expect tighter
-                      ranges, mean-reversion fades off walls, and pinning.
+                      <b className="gxp-mono">{symbol} ({fmt(spot)})</b> sits above the aggregate{' '}
+                      <b className="gxp-mono" style={{ color: '#E4B45A' }}>Zero-Gamma Flip ({fmt(flip)})</b>.
+                      Dealers tend to buy dips and sell rallies to stay delta-neutral, favoring mean-reversion and pinning.
                     </>
                   ) : (
                     <>
-                      <b>{symbol} ({fmt(spot)})</b> is trading below the{' '}
-                      <b style={{ color: '#E4B45A' }}>Zero-Gamma Flip ({fmt(flip)})</b>. Dealers
-                      are short gamma and hedge in the direction of trend — breakouts accelerate and
-                      intraday volatility expands rapidly.
+                      <b className="gxp-mono">{symbol} ({fmt(spot)})</b> sits below the aggregate{' '}
+                      <b className="gxp-mono" style={{ color: '#E4B45A' }}>Zero-Gamma Flip ({fmt(flip)})</b>.
+                      Dealers hedge with the trend, amplifying breakouts and intraday volatility.
                     </>
                   )
                 ) : (
-                  'Spot relative to the Zero-Gamma Flip determines whether dealer hedging dampens volatility (positive gamma) or amplifies trend moves (negative gamma).'
+                  <>
+                    No aggregate zero-gamma crossing was found within ±12% of spot, so regime reflects the overall net dealer gamma sign ({isPositive ? 'dampening volatility' : 'amplifying volatility'}).
+                  </>
                 )}
               </p>
             </div>
 
             <div className="gxp-guide-item">
-              <h4>2. Call Wall ({fmt(callWall)}) &amp; Put Wall ({fmt(putWall)})</h4>
+              <h4>Call Wall ({fmt(callWall)}) &amp; Put Wall ({fmt(putWall)})</h4>
               <p>
-                The <b style={{ color: '#18D49E' }}>Call Wall</b> marks peak positive call gamma and
-                often acts as overhead magnet / profit-taking supply. The{' '}
-                <b style={{ color: '#F45866' }}>Put Wall</b> marks peak put gamma and acts as downside
-                cushion — a clean break below the Put Wall often triggers sharp liquidation.
+                Call Wall marks the strike with peak call gamma (overhead resistance / pin magnet). Put Wall marks peak put gamma. When Call Wall and Put Wall share a strike, check the major <b>+GEX</b> and <b>−GEX</b> net nodes for directional boundaries.
               </p>
             </div>
 
             <div className="gxp-guide-item">
               <h4>
-                3. 1D Expected Move ({Number.isFinite(em) && em > 0 ? `±${fmt(em)} pts` : 'ATM Straddle'}) &amp; Delayed Flow
+                1D Expected Move ({Number.isFinite(em) && em > 0 ? `±${fmt(em)}` : 'ATM straddle'}) &amp; Methodology
               </h4>
               <p>
-                Options market makers price a 1-standard-deviation daily swing using the nearest ATM
-                straddle. Use the <b>Delayed Options Flow</b> tab (~15m delayed CBOE chain) to confirm
-                whether fresh volume (<b>Vol/OI ≥ 1.5x</b>) is building at key Call/Put walls before taking trades.
+                Calculated using full-precision Black-Scholes gamma per 1% spot move (Calls = +GEX, Puts = −GEX) from standard OCC options contracts (~15m delayed CBOE feed). Confirm positioning with fresh <b>Vol/OI ≥ 1.5x</b> activity in the Flow tab.
               </p>
             </div>
           </div>

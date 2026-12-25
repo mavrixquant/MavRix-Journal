@@ -20,9 +20,9 @@ const fmtCount = (n) =>
 
 /**
  * Interactive SVG Spot-Centered Butterfly / Dual-Side Strike Chart.
- * Renders Net GEX, Call vs Put GEX, Dealer Delta Exposure (DEX), or Open Interest
- * across active option strikes with Zero-Gamma Flip, Call Wall, Put Wall,
- * 1D Expected Move band, What-If simulated Spot, and click-to-pin strike support.
+ * Uses piecewise-linear Y mapping anchored to actual strike row centers so
+ * Spot, Zero-Gamma Flip, Simulated Spot, and 1D Expected Move bands ALWAYS
+ * land accurately even when strikes have uneven spacing (e.g., 5pt near ATM, 25pt OTM).
  */
 export default function GexStrikeProfileChart({
   rows = [],
@@ -36,24 +36,35 @@ export default function GexStrikeProfileChart({
 }) {
   const [hoveredStrike, setHoveredStrike] = useState(null);
 
-  const spot = Number(summary?.scaledSpot ?? summary?.spotPrice ?? 0);
+  const spot = Number(summary?.scaledSpot ?? summary?.spot ?? 0);
   const simSpot = spot > 0 ? spot * (1 + whatIfPct / 100) : 0;
 
   const callWall = Number(bucketStats?.callWall ?? summary?.callWall) || null;
   const putWall = Number(bucketStats?.putWall ?? summary?.putWall) || null;
-  const zeroGamma = Number(bucketStats?.zeroGamma ?? summary?.zeroGamma) || null;
+  const hasFlip =
+    bucketStats?.hasFlip !== undefined
+      ? Boolean(bucketStats.hasFlip)
+      : summary?.hasGammaFlip !== false && Number.isFinite(Number(summary?.zeroGamma));
+  const rawFlip = bucketStats?.zeroGamma ?? summary?.zeroGamma;
+  const zeroGamma = hasFlip && Number.isFinite(Number(rawFlip)) ? Number(rawFlip) : null;
   const expectedMovePts = Number(summary?.expectedMovePts) || 0;
 
   const visibleRows = useMemo(() => {
     if (!Array.isArray(rows) || rows.length === 0) return [];
-    const sorted = [...rows].sort((a, b) => b.strike - a.strike); // highest price on top
+    const sorted = [...rows].sort((a, b) => b.strike - a.strike); // highest strike on top
     if (!spot || zoomPct >= 90) {
       return sorted.slice(0, 64);
     }
     const lo = spot * (1 - zoomPct / 100);
     const hi = spot * (1 + zoomPct / 100);
     const filtered = sorted.filter((r) => r.strike >= lo && r.strike <= hi);
-    return filtered.length >= 4 ? filtered : sorted.slice(0, 48);
+    if (filtered.length >= 6) return filtered;
+    // If too few rows inside narrow zoom, keep nearest rows around spot
+    const nearest = [...sorted]
+      .sort((a, b) => Math.abs(a.strike - spot) - Math.abs(b.strike - spot))
+      .slice(0, 24)
+      .sort((a, b) => b.strike - a.strike);
+    return nearest;
   }, [rows, spot, zoomPct]);
 
   const maxAbs = useMemo(() => {
@@ -68,106 +79,160 @@ export default function GexStrikeProfileChart({
     return m > 0 ? m : 1;
   }, [visibleRows, metric]);
 
-  const hoveredRow = useMemo(
-    () => visibleRows.find((r) => r.strike === hoveredStrike) || null,
-    [visibleRows, hoveredStrike]
-  );
+  const activeRow = useMemo(() => {
+    if (hoveredStrike != null) {
+      return visibleRows.find((r) => r.strike === hoveredStrike) || null;
+    }
+    if (selectedStrike != null) {
+      return visibleRows.find((r) => r.strike === selectedStrike) || null;
+    }
+    return null;
+  }, [visibleRows, hoveredStrike, selectedStrike]);
 
   if (visibleRows.length === 0) {
     return (
       <div className="gxp-empty-inline">
-        No strike activity inside this DTE / zoom filter. Widen zoom range or switch DTE scope to All.
+        No strikes available in this DTE scope. Try switching to All DTE or widening the zoom range.
       </div>
     );
   }
 
   const W = 780;
-  const PAD_L = 88;
-  const PAD_R = 112;
-  const PAD_T = 30;
-  const PAD_B = 26;
-  const ROW_H = visibleRows.length > 42 ? 15 : visibleRows.length > 26 ? 18 : 22;
+  const PAD_L = 94;
+  const PAD_R = 132;
+  const PAD_T = 28;
+  const PAD_B = 18;
+  const ROW_H = visibleRows.length > 42 ? 16 : visibleRows.length > 26 ? 19 : 22;
   const chartH = visibleRows.length * ROW_H;
   const H = PAD_T + chartH + PAD_B;
   const plotW = W - PAD_L - PAD_R;
   const centerX = PAD_L + plotW / 2;
   const halfW = plotW / 2 - 6;
 
-  // Map a price onto Y continuously across visibleRows
+  // Piecewise-linear Y mapping anchored to exact rendered strike row centers (visibleRows is descending)
   const topStrike = visibleRows[0].strike;
   const botStrike = visibleRows[visibleRows.length - 1].strike;
-  const strikeSpan = Math.max(topStrike - botStrike, 0.01);
   const priceToY = (p) => {
-    const frac = (topStrike - p) / strikeSpan;
-    return PAD_T + ROW_H / 2 + frac * Math.max(chartH - ROW_H, 1);
+    if (!Number.isFinite(p)) return null;
+    if (visibleRows.length === 1) return PAD_T + ROW_H / 2;
+    if (p >= topStrike) return PAD_T + ROW_H / 2;
+    if (p <= botStrike) return PAD_T + (visibleRows.length - 1) * ROW_H + ROW_H / 2;
+    for (let i = 0; i < visibleRows.length - 1; i++) {
+      const hi = visibleRows[i].strike;
+      const lo = visibleRows[i + 1].strike;
+      if (p <= hi && p >= lo) {
+        const span = hi - lo;
+        const frac = span > 0 ? (hi - p) / span : 0;
+        return PAD_T + (i + frac) * ROW_H + ROW_H / 2;
+      }
+    }
+    return null;
   };
 
   const spotY = spot > 0 && spot <= topStrike && spot >= botStrike ? priceToY(spot) : null;
+  const flipY = zeroGamma != null && zeroGamma <= topStrike && zeroGamma >= botStrike ? priceToY(zeroGamma) : null;
   const simY =
     whatIfPct !== 0 && simSpot > 0 && simSpot <= topStrike && simSpot >= botStrike
       ? priceToY(simSpot)
       : null;
-  const emUpperY =
-    expectedMovePts > 0 && spot > 0
-      ? Math.max(PAD_T, priceToY(Math.min(topStrike, spot + expectedMovePts)))
-      : null;
-  const emLowerY =
-    expectedMovePts > 0 && spot > 0
-      ? Math.min(PAD_T + chartH, priceToY(Math.max(botStrike, spot - expectedMovePts)))
-      : null;
+
+  // Prevent SPOT & FLIP margin badges from overlapping
+  let spotBadgeY = spotY;
+  let flipBadgeY = flipY;
+  if (spotBadgeY != null && flipBadgeY != null && Math.abs(spotBadgeY - flipBadgeY) < 20) {
+    if (spotBadgeY <= flipBadgeY) {
+      spotBadgeY = Math.max(PAD_T + 8, spotBadgeY - 9);
+      flipBadgeY = Math.min(PAD_T + chartH - 8, flipBadgeY + 9);
+    } else {
+      flipBadgeY = Math.max(PAD_T + 8, flipBadgeY - 9);
+      spotBadgeY = Math.min(PAD_T + chartH - 8, spotBadgeY + 9);
+    }
+  }
+
+  const emUpperY = expectedMovePts > 0 && spot > 0 ? priceToY(Math.min(topStrike, spot + expectedMovePts)) : null;
+  const emLowerY = expectedMovePts > 0 && spot > 0 ? priceToY(Math.max(botStrike, spot - expectedMovePts)) : null;
 
   const isDualSide = metric === 'callPutGex' || metric === 'oi';
   const leftLabel =
     metric === 'callPutGex'
-      ? 'Put GEX ($/1%)'
+      ? 'Put GEX'
       : metric === 'oi'
-        ? 'Put Open Int'
+        ? 'Put OI'
         : metric === 'netDex'
-          ? 'Negative DEX (-)'
-          : 'Negative GEX (Short Gamma)';
+          ? 'Negative DEX'
+          : 'Short gamma (-GEX)';
   const rightLabel =
     metric === 'callPutGex'
-      ? 'Call GEX ($/1%)'
+      ? 'Call GEX'
       : metric === 'oi'
-        ? 'Call Open Int'
+        ? 'Call OI'
         : metric === 'netDex'
-          ? 'Positive DEX (+)'
-          : 'Positive GEX (Long Gamma)';
+          ? 'Positive DEX'
+          : 'Long gamma (+GEX)';
 
   return (
-    <div style={{ position: 'relative' }}>
-      <div className="gxp-chart-legend">
-        <span className="gxp-leg-item">
-          <span className="gxp-leg-swatch" style={{ background: '#F45866' }} />
-          {leftLabel}
-        </span>
-        <span className="gxp-leg-item">
-          <span className="gxp-leg-swatch" style={{ background: '#18D49E' }} />
-          {rightLabel}
-        </span>
-        {zeroGamma && (
-          <span className="gxp-leg-item">
-            <span className="gxp-leg-swatch" style={{ background: '#E4B45A' }} />
-            Zero-Gamma Flip ({fmtPrice(zeroGamma)})
-          </span>
+    <div>
+      {/* Fixed-height inspection bar (never causes vertical layout shift on hover) */}
+      <div className="gxp-readout-bar" aria-live="polite">
+        {activeRow ? (
+          <div className="gxp-readout-left" style={{ flexWrap: 'wrap' }}>
+            <span className="gxp-mono" style={{ fontWeight: 700, color: '#EEF0F5' }}>
+              {fmtPrice(activeRow.strike)}
+            </span>
+            {spot > 0 && (
+              <span className="gxp-mono gxp-muted">
+                ({activeRow.strike >= spot ? '+' : ''}
+                {(activeRow.strike - spot).toFixed(1)} · {(((activeRow.strike - spot) / spot) * 100).toFixed(2)}%)
+              </span>
+            )}
+            <span className="gxp-dot-sep">·</span>
+            <span className="gxp-mono">
+              Net{' '}
+              <b style={{ color: activeRow.netGex >= 0 ? '#18D49E' : '#F45866' }}>
+                {fmtDollars(activeRow.netGex)}
+              </b>
+            </span>
+            <span className="gxp-dot-sep">·</span>
+            <span className="gxp-mono gxp-muted">
+              C {fmtDollars(activeRow.callGex)} / P {fmtDollars(-activeRow.putGex)}
+            </span>
+            <span className="gxp-dot-sep">·</span>
+            <span className="gxp-mono gxp-muted">
+              OI {fmtCount(activeRow.callOi)}C / {fmtCount(activeRow.putOi)}P
+            </span>
+            <span className="gxp-dot-sep">·</span>
+            <span className="gxp-mono gxp-muted">
+              Vol {fmtCount(activeRow.callVol)}C / {fmtCount(activeRow.putVol)}P
+            </span>
+          </div>
+        ) : (
+          <div className="gxp-readout-left">
+            <span className="gxp-leg-inline">
+              <i style={{ background: '#F45866' }} /> {leftLabel}
+            </span>
+            <span className="gxp-leg-inline">
+              <i style={{ background: '#18D49E' }} /> {rightLabel}
+            </span>
+            {zeroGamma != null && (
+              <span className="gxp-leg-inline">
+                <i style={{ background: '#E4B45A' }} /> Flip {fmtPrice(zeroGamma)}
+              </span>
+            )}
+            {expectedMovePts > 0 && (
+              <span className="gxp-leg-inline">
+                <i style={{ background: 'rgba(96,165,250,0.55)' }} /> 1D EM ±{fmtPrice(expectedMovePts)}
+              </span>
+            )}
+          </div>
         )}
-        {expectedMovePts > 0 && (
-          <span className="gxp-leg-item">
-            <span className="gxp-leg-swatch" style={{ background: 'rgba(77,166,255,0.45)' }} />
-            1D Expected Move (±{fmtPrice(expectedMovePts)})
-          </span>
-        )}
+        <div className="gxp-readout-right">
+          {!activeRow && <span className="gxp-muted">Hover or click any strike</span>}
+        </div>
       </div>
 
       <svg
         viewBox={`0 0 ${W} ${H}`}
-        style={{
-          display: 'block',
-          width: '100%',
-          height: 'auto',
-          fontFamily: 'var(--font-mono)',
-          fontVariantNumeric: 'tabular-nums',
-        }}
+        className="gxp-svg-chart"
         onMouseLeave={() => setHoveredStrike(null)}
         role="img"
         aria-label="Strike gamma profile chart"
@@ -179,8 +244,8 @@ export default function GexStrikeProfileChart({
             y={emUpperY}
             width={plotW}
             height={emLowerY - emUpperY}
-            fill="#4DA6FF"
-            opacity="0.075"
+            fill="#60A5FA"
+            opacity="0.065"
           />
         )}
 
@@ -188,32 +253,18 @@ export default function GexStrikeProfileChart({
         <line
           x1={centerX}
           x2={centerX}
-          y1={PAD_T - 6}
+          y1={PAD_T - 4}
           y2={PAD_T + chartH + 4}
           stroke="rgba(255,255,255,0.22)"
           strokeDasharray="2 3"
         />
 
-        {/* Top column headers */}
-        <text
-          x={centerX - 10}
-          y={16}
-          textAnchor="end"
-          fontSize="10"
-          fill="#F45866"
-          fontWeight="700"
-        >
-          ← {metric === 'oi' ? 'PUT OI' : metric === 'netDex' ? '-DEX' : 'PUT / -GEX'}
+        {/* Top column labels */}
+        <text x={centerX - 10} y={15} textAnchor="end" fontSize="9.5" fill="#F45866" fontWeight="600">
+          ← {metric === 'oi' ? 'Put OI' : metric === 'netDex' ? '−DEX' : 'Put / −GEX'}
         </text>
-        <text
-          x={centerX + 10}
-          y={16}
-          textAnchor="start"
-          fontSize="10"
-          fill="#18D49E"
-          fontWeight="700"
-        >
-          {metric === 'oi' ? 'CALL OI' : metric === 'netDex' ? '+DEX' : 'CALL / +GEX'} →
+        <text x={centerX + 10} y={15} textAnchor="start" fontSize="9.5" fill="#18D49E" fontWeight="600">
+          {metric === 'oi' ? 'Call OI' : metric === 'netDex' ? '+DEX' : 'Call / +GEX'} →
         </text>
 
         {/* Strike rows */}
@@ -225,13 +276,9 @@ export default function GexStrikeProfileChart({
           const isPinned = selectedStrike === row.strike;
           const isCallWall = callWall != null && Math.abs(row.strike - callWall) < 0.01;
           const isPutWall = putWall != null && Math.abs(row.strike - putWall) < 0.01;
-          const isFlipNearest =
-            zeroGamma != null &&
-            Math.abs(row.strike - zeroGamma) <=
-              Math.max(0.5, strikeSpan / Math.max(visibleRows.length, 1));
-
-          const showAxisLabel =
-            visibleRows.length <= 32 || idx % 2 === 0 || isHovered || isPinned || isCallWall || isPutWall;
+          const hideStrikeText =
+            (spotBadgeY != null && Math.abs(cy - spotBadgeY) < 12) ||
+            (flipBadgeY != null && Math.abs(cy - flipBadgeY) < 12);
 
           let leftW = 0;
           let rightW = 0;
@@ -247,13 +294,15 @@ export default function GexStrikeProfileChart({
             else leftW = w;
           }
 
-          const netVal = metric === 'netDex' ? row.netDex : row.netGex;
-          const rightText =
+          const valStr =
             metric === 'oi'
               ? `${fmtCount(row.callOi)} / ${fmtCount(row.putOi)}`
               : metric === 'callPutGex'
                 ? fmtDollars((row.callGex || 0) - (row.putGex || 0))
-                : fmtDollars(netVal);
+                : fmtDollars(metric === 'netDex' ? row.netDex : row.netGex);
+
+          const tagSuffix = isCallWall && isPutWall ? ' CW/PW' : isCallWall ? ' CW' : isPutWall ? ' PW' : '';
+          const showRowText = visibleRows.length <= 44 || idx % 2 === 0 || isHovered || isPinned || isCallWall || isPutWall;
 
           return (
             <g
@@ -268,121 +317,108 @@ export default function GexStrikeProfileChart({
                   y={y}
                   width={W - 4}
                   height={ROW_H}
-                  rx="4"
-                  fill={isPinned ? 'rgba(77,166,255,0.12)' : 'rgba(255,255,255,0.045)'}
-                  stroke={isPinned ? 'rgba(77,166,255,0.45)' : 'none'}
+                  rx="3"
+                  fill={isPinned ? 'rgba(96,165,250,0.11)' : 'rgba(255,255,255,0.045)'}
+                  stroke={isPinned ? 'rgba(96,165,250,0.38)' : 'none'}
                 />
               )}
 
-              <line
-                x1={PAD_L}
-                x2={W - PAD_R}
-                y1={cy}
-                y2={cy}
-                stroke="rgba(255,255,255,0.035)"
-              />
+              <line x1={PAD_L} x2={W - PAD_R} y1={cy} y2={cy} stroke="rgba(255,255,255,0.035)" />
 
-              {/* Strike price on left */}
-              {showAxisLabel && (
+              {/* Left strike axis */}
+              {!hideStrikeText && showRowText && (
                 <text
                   x={PAD_L - 8}
                   y={cy + 3.5}
                   textAnchor="end"
-                  fontSize={isCallWall || isPutWall || isPinned ? '11' : '10'}
+                  fontSize={isCallWall || isPutWall || isPinned ? '10.5' : '10'}
                   fontWeight={isCallWall || isPutWall || isPinned ? '700' : '500'}
                   fill={
                     isCallWall
                       ? '#18D49E'
                       : isPutWall
                         ? '#F45866'
-                        : isFlipNearest
-                          ? '#E4B45A'
-                          : isPinned
-                            ? '#EEF0F5'
-                            : '#949CAB'
+                        : isPinned
+                          ? '#EEF0F5'
+                          : '#949CAB'
                   }
                 >
                   {fmtPrice(row.strike)}
                 </text>
               )}
 
-              {/* Negative / Put bar (extending left) */}
+              {/* Left bar (Put / -GEX / -DEX) */}
               {leftW > 0 && (
                 <rect
                   x={centerX - leftW}
                   y={cy - barH / 2}
                   width={Math.max(2, leftW)}
                   height={barH}
-                  rx="2"
+                  rx="1.5"
                   fill={metric === 'netDex' ? '#E4B45A' : '#F45866'}
-                  opacity={isHovered || isPinned ? 0.95 : 0.78}
+                  opacity={isHovered || isPinned ? 0.96 : 0.78}
                 />
               )}
 
-              {/* Positive / Call bar (extending right) */}
+              {/* Right bar (Call / +GEX / +DEX) */}
               {rightW > 0 && (
                 <rect
                   x={centerX}
                   y={cy - barH / 2}
                   width={Math.max(2, rightW)}
                   height={barH}
-                  rx="2"
-                  fill={metric === 'netDex' ? '#4DA6FF' : '#18D49E'}
-                  opacity={isHovered || isPinned ? 0.95 : 0.82}
+                  rx="1.5"
+                  fill={metric === 'netDex' ? '#60A5FA' : '#18D49E'}
+                  opacity={isHovered || isPinned ? 0.96 : 0.82}
                 />
               )}
 
-              {/* Wall / Magnet tag or numeric value on right */}
-              <text
-                x={W - PAD_R + 8}
-                y={cy + 3.5}
-                textAnchor="start"
-                fontSize="10"
-                fontWeight={isCallWall || isPutWall ? '700' : '500'}
-                fill={isCallWall ? '#18D49E' : isPutWall ? '#F45866' : '#949CAB'}
-              >
-                {isCallWall ? `CALL WALL` : isPutWall ? `PUT WALL` : showAxisLabel ? rightText : ''}
-              </text>
+              {/* Right numeric value + concise wall marker (never hides actual $GEX!) */}
+              {showRowText && (
+                <text
+                  x={W - PAD_R + 8}
+                  y={cy + 3.5}
+                  textAnchor="start"
+                  fontSize="9.5"
+                  fontWeight={isCallWall || isPutWall || isPinned ? '700' : '500'}
+                  fill={
+                    isCallWall && isPutWall
+                      ? '#E4B45A'
+                      : isCallWall
+                        ? '#18D49E'
+                        : isPutWall
+                          ? '#F45866'
+                          : '#8E99AB'
+                  }
+                >
+                  {valStr}
+                  {tagSuffix}
+                </text>
+              )}
             </g>
           );
         })}
 
-        {/* Zero-Gamma Flip line */}
-        {zeroGamma && zeroGamma <= topStrike && zeroGamma >= botStrike && (
+        {/* Zero-Gamma Flip line & non-overlapping left-margin badge */}
+        {flipY != null && (
           <g pointerEvents="none">
             <line
               x1={PAD_L}
               x2={W - PAD_R}
-              y1={priceToY(zeroGamma)}
-              y2={priceToY(zeroGamma)}
+              y1={flipY}
+              y2={flipY}
               stroke="#E4B45A"
-              strokeWidth="1.5"
+              strokeWidth="1.4"
               strokeDasharray="5 3"
             />
-            <rect
-              x={centerX - 48}
-              y={priceToY(zeroGamma) - 9}
-              width="96"
-              height="18"
-              rx="4"
-              fill="#14161D"
-              stroke="#E4B45A"
-              strokeWidth="1"
-            />
-            <text
-              x={centerX}
-              y={priceToY(zeroGamma) + 3.5}
-              textAnchor="middle"
-              fontSize="9.5"
-              fontWeight="700"
-              fill="#E4B45A"
-            >
-              FLIP {fmtPrice(zeroGamma)}
+            <rect x={4} y={flipBadgeY - 8.5} width={PAD_L - 10} height="17" rx="3" fill="#2A2416" stroke="#E4B45A" strokeWidth="0.9" />
+            <text x={4 + (PAD_L - 10) / 2} y={flipBadgeY + 3.2} textAnchor="middle" fontSize="9" fontWeight="700" fill="#E4B45A">
+              Flip {fmtPrice(zeroGamma)}
             </text>
           </g>
         )}
 
-        {/* Spot horizontal reference */}
+        {/* Spot horizontal reference & left-margin badge */}
         {spotY != null && (
           <g pointerEvents="none">
             <line
@@ -391,26 +427,12 @@ export default function GexStrikeProfileChart({
               y1={spotY}
               y2={spotY}
               stroke="#EEF0F5"
-              strokeWidth="1.5"
+              strokeWidth="1.4"
               strokeDasharray="3 3"
             />
-            <rect
-              x={4}
-              y={spotY - 9}
-              width={PAD_L - 10}
-              height="18"
-              rx="4"
-              fill="#EEF0F5"
-            />
-            <text
-              x={4 + (PAD_L - 10) / 2}
-              y={spotY + 3.5}
-              textAnchor="middle"
-              fontSize="9.5"
-              fontWeight="700"
-              fill="#07080B"
-            >
-              SPOT {fmtPrice(spot)}
+            <rect x={4} y={spotBadgeY - 8.5} width={PAD_L - 10} height="17" rx="3" fill="#EEF0F5" />
+            <text x={4 + (PAD_L - 10) / 2} y={spotBadgeY + 3.2} textAnchor="middle" fontSize="9" fontWeight="700" fill="#0F1116">
+              Spot {fmtPrice(spot)}
             </text>
           </g>
         )}
@@ -418,65 +440,14 @@ export default function GexStrikeProfileChart({
         {/* What-If Simulated Spot marker */}
         {simY != null && (
           <g pointerEvents="none">
-            <line
-              x1={PAD_L}
-              x2={W - PAD_R}
-              y1={simY}
-              y2={simY}
-              stroke="#A78BFA"
-              strokeWidth="1.75"
-            />
-            <rect
-              x={W - PAD_R + 6}
-              y={simY - 9}
-              width={PAD_R - 12}
-              height="18"
-              rx="4"
-              fill="#A78BFA"
-            />
-            <text
-              x={W - PAD_R + 6 + (PAD_R - 12) / 2}
-              y={simY + 3.5}
-              textAnchor="middle"
-              fontSize="9.5"
-              fontWeight="700"
-              fill="#07080B"
-            >
-              SIM {fmtPrice(simSpot)}
+            <line x1={PAD_L} x2={W - PAD_R} y1={simY} y2={simY} stroke="#60A5FA" strokeWidth="1.6" />
+            <rect x={W - PAD_R + 6} y={simY - 8.5} width={PAD_R - 12} height="17" rx="3" fill="#60A5FA" />
+            <text x={W - PAD_R + 6 + (PAD_R - 12) / 2} y={simY + 3.2} textAnchor="middle" fontSize="9" fontWeight="700" fill="#0F1116">
+              Sim {fmtPrice(simSpot)}
             </text>
           </g>
         )}
       </svg>
-
-      {/* Interactive strike inspection bar */}
-      {hoveredRow && (
-        <div className="gxp-hover-bar">
-          <span>
-            <b>Strike {fmtPrice(hoveredRow.strike)}</b>
-            {spot > 0 && (
-              <span className="gxp-muted">
-                {' '}({hoveredRow.strike >= spot ? '+' : ''}{(hoveredRow.strike - spot).toFixed(1)} pts ·{' '}
-                {(((hoveredRow.strike - spot) / spot) * 100).toFixed(2)}%)
-              </span>
-            )}
-          </span>
-          <span>
-            Net GEX: <b style={{ color: hoveredRow.netGex >= 0 ? '#18D49E' : '#F45866' }}>{fmtDollars(hoveredRow.netGex)}</b>
-          </span>
-          <span>
-            Call/Put GEX: <b>{fmtDollars(hoveredRow.callGex)}</b> / <b style={{ color: '#F45866' }}>{fmtDollars(-hoveredRow.putGex)}</b>
-          </span>
-          <span>
-            Net DEX: <b style={{ color: '#4DA6FF' }}>{fmtDollars(hoveredRow.netDex)}</b>
-          </span>
-          <span>
-            OI (C/P): <b>{fmtCount(hoveredRow.callOi)}</b> / <b>{fmtCount(hoveredRow.putOi)}</b>
-          </span>
-          <span>
-            Vol (C/P): <b>{fmtCount(hoveredRow.callVol)}</b> / <b>{fmtCount(hoveredRow.putVol)}</b>
-          </span>
-        </div>
-      )}
     </div>
   );
 }

@@ -298,6 +298,23 @@ export async function upsertAutoGexDay({
       return { action: 'skipped_manual', symbol, date };
     }
 
+    // Never overwrite a healthy snapshot with a degenerate/zero-OI chain
+    const incomingOi =
+      (Number(summary?.totalCallOi) || 0) + (Number(summary?.totalPutOi) || 0);
+    const incomingStrikes = Number(summary?.activeStrikes) || 0;
+    const isDegenerate =
+      !Array.isArray(levels) ||
+      levels.length < 2 ||
+      (summary != null && (incomingOi <= 0 || incomingStrikes < 3));
+    if (existing && isDegenerate) {
+      return {
+        action: 'skipped_degenerate',
+        symbol,
+        date,
+        reason: 'Incoming options chain had zero OI or too few strikes; kept existing snapshot',
+      };
+    }
+
     const blCount = levels.filter((l) => l.type === 'BL').length;
     const gexCount = levels.filter((l) => l.type === 'GEX').length;
     const otherCount = levels.length - blCount - gexCount;
@@ -460,10 +477,17 @@ export async function syncCboeGexNow({
             flowSignals: computed.flowSignals,
             prismaClient,
           });
+          const warnings = computed.summary?.dataQuality?.warnings || [];
+          if (warnings.length > 0) {
+            console.warn(`[cboe-gex] ${target.targetSymbol} quality notice: ${warnings.join(' | ')}`);
+          }
+
           results.push({
             ...saved,
             provider: computed.sourceProvider,
             contractsScanned: computed.summary?.contractsScanned || 0,
+            qualityStatus: computed.summary?.dataQuality?.status || 'ok',
+            warnings,
           });
         } catch (err) {
           results.push({

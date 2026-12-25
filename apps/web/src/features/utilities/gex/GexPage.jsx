@@ -1,34 +1,22 @@
 import {
   useEffect,
-  useLayoutEffect,
   useState,
   useCallback,
   useMemo,
   useRef,
 } from 'react';
-import { useNavigate, useSearchParams } from 'react-router-dom';
+import { useSearchParams } from 'react-router-dom';
 import {
-  Activity,
-  ArrowDownToLine,
-  ArrowUpToLine,
-  CalendarDays,
+  AlertTriangle,
   ChevronLeft,
   ChevronRight,
   Clipboard,
   ClipboardCheck,
-  Clock,
-  Copy,
-  Database,
+  Download,
   ExternalLink,
-  Flame,
-  Layers,
-  LineChart,
-  Lock,
-  MoveVertical,
   RefreshCw,
   RotateCcw,
   Search,
-  SlidersHorizontal,
   Terminal,
 } from 'lucide-react';
 import { toast } from 'sonner';
@@ -47,6 +35,7 @@ import EmptyState from '@/shared/components/EmptyState';
 import { getScrollBehavior } from '@/shared/appearance/appearance';
 import GexLevelChart from './components/GexLevelChart';
 import GexStrikeProfileChart from './components/GexStrikeProfileChart';
+import GexFlipCurveChart from './components/GexFlipCurveChart';
 import GexFlowAndSkewView from './components/GexFlowAndSkewView';
 import GexRegimeGuide from './components/GexRegimeGuide';
 import {
@@ -62,8 +51,21 @@ import {
 /* ------------------------------------------------------------------ */
 
 function parseIso(iso) {
-  const [y, m, d] = iso.split('-').map(Number);
-  return new Date(y, m - 1, d);
+  const [y, m, d] = String(iso || '').split('-').map(Number);
+  return new Date(y, (m || 1) - 1, d || 1);
+}
+
+function nyTodayIso() {
+  const parts = new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'America/New_York',
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+  }).formatToParts(new Date());
+  const y = parts.find((p) => p.type === 'year')?.value;
+  const m = parts.find((p) => p.type === 'month')?.value;
+  const d = parts.find((p) => p.type === 'day')?.value;
+  return `${y}-${m}-${d}`;
 }
 
 function formatDateLong(iso) {
@@ -82,7 +84,6 @@ function dateParts(iso) {
     wd: d.toLocaleDateString('en-US', { weekday: 'short' }),
     day: d.getDate(),
     mon: d.toLocaleDateString('en-US', { month: 'short' }),
-    yr: d.getFullYear(),
   };
 }
 
@@ -100,700 +101,652 @@ function formatRelativeAgo(iso, nowMs) {
 function formatCountdown(iso, nowMs) {
   if (!iso) return null;
   const sec = Math.max(0, Math.floor((new Date(iso).getTime() - nowMs) / 1000));
-  if (sec <= 0) return 'due now';
-  const m = Math.floor(sec / 60);
-  const s = sec % 60;
-  return `${m}m ${String(s).padStart(2, '0')}s`;
+  if (sec <= 0) return 'due';
+  const min = Math.floor(sec / 60);
+  const rem = sec % 60;
+  return min > 0 ? `in ${min}m ${rem}s` : `in ${rem}s`;
 }
 
-function formatChainTimeET(iso) {
-  if (!iso) return null;
-  const d = new Date(iso);
-  if (Number.isNaN(d.getTime())) return null;
-  return d.toLocaleTimeString('en-US', {
-    timeZone: 'America/New_York',
-    hour: '2-digit',
-    minute: '2-digit',
-    hour12: false,
-  }) + ' ET';
-}
-
-function parseConverted(str) {
-  if (!str) return [];
-  return str
-    .split(';')
-    .map((s) => s.trim())
-    .filter(Boolean)
-    .map((s, i) => {
-      const [type = '', price = '', ...rest] = s.split('|');
-      return {
-        id: i,
-        type: type.trim().toUpperCase(),
-        priceRaw: price.trim(),
-        price: parseFloat(price),
-        label: rest.join('|').trim(),
-      };
-    })
-    .filter((l) => !Number.isNaN(l.price));
-}
-
-function classify(type) {
-  if (type === 'BL') return 'bl';
-  if (type.includes('GEX')) return 'gex';
-  return 'other';
-}
-
-const KIND_META = {
-  bl: { label: 'BL / Key', color: '#E4B45A' },
-  gex: { label: 'GEX Wall', color: '#4DA6FF' },
-  other: { label: 'Other', color: '#949CAB' },
-};
-
-const fmt = (n) =>
-  Number.isFinite(n)
-    ? n.toLocaleString('en-US', { maximumFractionDigits: 2 })
+function fmtPrice(p) {
+  return Number.isFinite(Number(p))
+    ? Number(p).toLocaleString('en-US', { minimumFractionDigits: 0, maximumFractionDigits: 2 })
     : '—';
+}
 
-const fmtDollars = (n) => {
-  if (!Number.isFinite(n)) return '—';
-  const abs = Math.abs(n);
-  const sign = n < 0 ? '-' : '+';
+function fmtDollars(n) {
+  if (!Number.isFinite(Number(n))) return '—';
+  const num = Number(n);
+  const abs = Math.abs(num);
+  const sign = num < 0 ? '-' : '+';
   if (abs >= 1e9) return `${sign}$${(abs / 1e9).toFixed(2)}B`;
   if (abs >= 1e6) return `${sign}$${(abs / 1e6).toFixed(1)}M`;
   if (abs >= 1e3) return `${sign}$${(abs / 1e3).toFixed(0)}K`;
   return `${sign}$${Math.round(abs)}`;
-};
+}
 
-/* ------------------------------------------------------------------ */
-/* Styles (Single-elevation dark slate + tabular mono metrics)         */
-/* ------------------------------------------------------------------ */
+function fmtCount(n) {
+  return Number.isFinite(Number(n)) ? Math.round(Number(n)).toLocaleString('en-US') : '0';
+}
+
+function parseConverted(converted) {
+  if (!converted) return [];
+  return String(converted)
+    .split(';')
+    .map((entry) => entry.trim())
+    .filter(Boolean)
+    .map((entry) => {
+      const parts = entry.split('|');
+      if (parts.length < 3) return null;
+      const type = parts[0].trim();
+      const priceRaw = parts[1].trim();
+      const label = parts.slice(2).join('|').trim();
+      const price = Number(priceRaw.replace(/,/g, ''));
+      if (!Number.isFinite(price)) return null;
+      return { type, price, priceRaw, label };
+    })
+    .filter(Boolean);
+}
+
+function classify(type) {
+  const t = String(type || '').toUpperCase();
+  if (t === 'BL') return 'bl';
+  if (t === 'GEX') return 'gex';
+  return 'other';
+}
+
+function normalizeSymbol(raw, allowed = GEX_SYMBOLS) {
+  const up = String(raw || '').trim().toUpperCase();
+  if (up && GEX_SYMBOLS.includes(up)) return up;
+  if (allowed.includes(DEFAULT_GEX_SYMBOL)) return DEFAULT_GEX_SYMBOL;
+  return allowed[0] || DEFAULT_GEX_SYMBOL;
+}
 
 const CSS = `
   .gxp-root {
-    --line: rgba(255,255,255,.085);
-    --line-soft: rgba(255,255,255,.05);
-    --ink-1: #EEF0F5;
-    --ink-2: #949CAB;
-    --ink-3: #5B6474;
-    --panel: #101217;
-    --mono: 'JetBrains Mono', ui-monospace, monospace;
-
-    width: 100%;
-    margin: 0 auto;
-    box-sizing: border-box;
+    --gxp-surface: #0F1116;
+    --gxp-surface-2: #141720;
+    --gxp-border: rgba(255, 255, 255, 0.08);
+    --gxp-border-strong: rgba(255, 255, 255, 0.14);
+    --gxp-text: #EEF0F5;
+    --gxp-text2: #9AA4B4;
+    --gxp-muted: #6C7687;
+    --gxp-pos: #18D49E;
+    --gxp-neg: #F45866;
+    --gxp-gold: #E4B45A;
+    --gxp-info: #60A5FA;
     display: flex;
     flex-direction: column;
-    gap: 14px;
-    color: var(--ink-1);
-    font-family: var(--font-sans, 'Plus Jakarta Sans', system-ui, sans-serif);
-    -webkit-font-smoothing: antialiased;
+    gap: 16px;
+    padding-bottom: 28px;
+    color: var(--gxp-text);
   }
-  .gxp-root *, .gxp-root *::before, .gxp-root *::after { box-sizing: border-box; }
-  .gxp-mono { font-family: var(--mono); font-variant-numeric: tabular-nums; }
-  .gxp-muted { color: var(--ink-3); }
+  .gxp-mono { font-family: var(--font-mono); font-variant-numeric: tabular-nums; }
+  .gxp-muted { color: var(--gxp-muted); }
+  .gxp-pos { color: var(--gxp-pos); }
+  .gxp-neg { color: var(--gxp-neg); }
+  .gxp-icon-accent { color: var(--gxp-info); flex-shrink: 0; }
+  .gxp-dot-sep { color: rgba(255,255,255,0.22); margin: 0 2px; }
+  .gxp-stack { display: flex; flex-direction: column; gap: 16px; }
+  .gxp-stack-sm { display: flex; flex-direction: column; gap: 14px; }
 
+  /* Focus accessibility */
+  .gxp-root button:focus-visible,
+  .gxp-root input:focus-visible,
+  .gxp-root select:focus-visible {
+    outline: 2px solid rgba(96,165,250,0.65);
+    outline-offset: 2px;
+  }
+
+  /* Panels — single-elevation neutral dark */
   .gxp-panel {
-    border-radius: 12px;
-    background: var(--panel);
-    border: 1px solid var(--line);
+    background: var(--gxp-surface);
+    border: 1px solid var(--gxp-border);
+    border-radius: 10px;
     overflow: hidden;
   }
-
-  /* Command & Freshness Top Bar */
-  .gxp-top-wrap {
-    display: flex;
-    flex-direction: column;
-    gap: 10px;
-  }
-  .gxp-bar {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 10px;
-    flex-wrap: wrap;
-  }
-  .gxp-symbar {
-    flex: 1 1 auto;
-    display: flex;
-    flex-wrap: wrap;
-    gap: 6px;
-    padding: 5px;
-    border-radius: 12px;
-    background: #0B0D12;
-    border: 1px solid var(--line);
-  }
-  .gxp-sym {
-    display: inline-flex;
-    align-items: center;
-    gap: 8px;
-    padding: 8px 13px;
-    border-radius: 8px;
-    border: 1px solid transparent;
-    background: transparent;
-    color: var(--ink-2);
-    font-family: var(--mono);
-    cursor: pointer;
-    white-space: nowrap;
-    transition: background .16s, border-color .16s, color .16s;
-  }
-  .gxp-sym:hover:not(.is-active) { color: var(--ink-1); background: rgba(255,255,255,.04); }
-  .gxp-sym.is-active {
-    background: color-mix(in srgb, var(--sym-color) 14%, transparent);
-    border-color: color-mix(in srgb, var(--sym-color) 45%, transparent);
-    color: #fff;
-  }
-  .gxp-sym-dot {
-    width: 9px; height: 9px; border-radius: 2px; flex-shrink: 0;
-    background: var(--sym-color);
-  }
-  .gxp-sym-code { font-weight: 700; font-size: 13px; letter-spacing: .03em; }
-  .gxp-sym-count { font-size: 10px; color: var(--ink-3); font-weight: 600; }
-  .gxp-sym.is-active .gxp-sym-count { color: rgba(255,255,255,.65); }
-
-  .gxp-actions-cluster {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    flex-wrap: wrap;
-  }
-
-  .gxp-action-btn {
-    display: inline-flex; align-items: center; gap: 7px;
-    height: 38px; padding: 0 14px; border-radius: 10px;
-    border: 1px solid var(--line);
-    background: #101217; color: var(--ink-1);
-    font-family: var(--mono); font-size: 11px; font-weight: 600;
-    cursor: pointer; text-decoration: none; white-space: nowrap;
-    transition: border-color .16s, background .16s, color .16s;
-  }
-  .gxp-action-btn:hover:not(:disabled) {
-    border-color: rgba(255,255,255,.22);
-    background: rgba(255,255,255,.05);
-  }
-  .gxp-action-btn:disabled { opacity: .55; cursor: not-allowed; }
-  .gxp-action-btn.is-primary {
-    background: linear-gradient(135deg, var(--accent), var(--accent-2));
-    color: #060709; border-color: transparent; font-weight: 700;
-  }
-  .gxp-action-btn.is-primary:hover:not(:disabled) { filter: brightness(1.07); }
-
-  /* Freshness strip */
-  .gxp-fresh-bar {
-    display: flex;
-    align-items: center;
-    gap: 16px;
-    flex-wrap: wrap;
-    padding: 9px 14px;
-    border-radius: 10px;
-    background: #0C0E13;
-    border: 1px solid var(--line-soft);
-    font-family: var(--mono);
-    font-size: 11px;
-    color: var(--ink-2);
-  }
-  .gxp-fresh-item {
-    display: inline-flex;
-    align-items: center;
-    gap: 6px;
-    white-space: nowrap;
-  }
-  .gxp-fresh-item b { color: var(--ink-1); font-weight: 700; }
-  .gxp-fresh-sep { color: var(--ink-3); }
-
-  /* History Strip */
-  .gxp-history-wrap {
-    display: flex;
-    align-items: center;
-    gap: 10px;
-    padding: 8px 10px;
-    flex-wrap: wrap;
-  }
-  .gxp-nav {
-    display: inline-flex; align-items: center; gap: 4px;
-    padding: 3px; border-radius: 9px;
-    background: #090B0F; border: 1px solid var(--line-soft);
-    flex-shrink: 0;
-  }
-  .gxp-nav-btn {
-    width: 30px; height: 30px;
-    display: inline-flex; align-items: center; justify-content: center;
-    border-radius: 7px; border: 1px solid transparent;
-    background: transparent; color: var(--ink-2); cursor: pointer;
-    transition: background .15s, color .15s;
-  }
-  .gxp-nav-btn:hover:not(:disabled) { color: var(--accent); background: rgba(255,255,255,.05); }
-  .gxp-nav-btn:disabled { opacity: .3; cursor: default; }
-  .gxp-nav-pos {
-    padding: 0 8px; text-align: center;
-    font-family: var(--mono); font-size: 10.5px; color: var(--ink-3);
-    white-space: nowrap;
-  }
-  .gxp-nav-pos b { color: var(--ink-1); }
-
-  .gxp-date-jump {
-    height: 36px; padding: 0 10px;
-    border-radius: 8px; border: 1px solid var(--line);
-    background: #090B0F; color: var(--ink-1);
-    font-family: var(--mono); font-size: 11px;
-    color-scheme: dark; outline: none; flex-shrink: 0;
-  }
-  .gxp-date-jump:focus { border-color: var(--accent); }
-
-  .gxp-strip {
-    flex: 1 1 320px;
-    display: flex;
-    gap: 6px;
-    overflow-x: auto;
-    scrollbar-width: thin;
-    scrollbar-color: rgba(255,255,255,.1) transparent;
-    padding: 2px 0;
-  }
-  .gxp-chip {
-    flex: 0 0 auto;
-    min-width: 116px;
-    padding: 7px 10px;
-    border-radius: 9px;
-    border: 1px solid var(--line-soft);
-    background: rgba(255,255,255,.02);
-    color: var(--ink-2);
-    cursor: pointer; text-align: left;
-    display: flex; flex-direction: column; gap: 2px;
-    transition: border-color .15s, background .15s, color .15s;
-  }
-  .gxp-chip:hover { color: var(--ink-1); background: rgba(255,255,255,.045); }
-  .gxp-chip.is-active {
-    color: var(--accent);
-    border-color: color-mix(in srgb, var(--accent) 50%, transparent);
-    background: color-mix(in srgb, var(--accent) 10%, transparent);
-  }
-  .gxp-chip-top {
-    display: flex; align-items: center; justify-content: space-between; gap: 6px;
-    font-family: var(--mono); font-size: 10px; color: var(--ink-3);
-  }
-  .gxp-chip-date {
-    font-family: var(--mono); font-size: 13px; font-weight: 700; color: var(--ink-1);
-    font-variant-numeric: tabular-nums;
-  }
-  .gxp-chip.is-active .gxp-chip-date { color: var(--accent); }
-  .gxp-chip-sub {
-    font-family: var(--mono); font-size: 10px; color: var(--ink-3);
-    font-variant-numeric: tabular-nums;
-  }
-
-  /* Summary KPI Strip (5 columns, single elevation) */
-  .gxp-stats {
-    display: grid;
-    grid-template-columns: repeat(5, minmax(0, 1fr));
-    gap: 10px;
-  }
-  .gxp-stat {
-    padding: 13px 14px;
-    display: flex; flex-direction: column; gap: 5px;
-    border-color: color-mix(in srgb, var(--stat-color, var(--accent)) 22%, var(--line));
-  }
-  .gxp-stat-top {
-    display: flex; align-items: center; justify-content: space-between; gap: 6px;
-    font-family: var(--mono); font-size: 10px; font-weight: 700;
-    letter-spacing: .08em; text-transform: uppercase; color: var(--ink-3);
-  }
-  .gxp-stat-top svg { color: var(--stat-color, var(--accent)); }
-  .gxp-stat-val {
-    font-family: var(--mono); font-size: 19px; font-weight: 700;
-    letter-spacing: -.02em; color: var(--ink-1); line-height: 1.15;
-    font-variant-numeric: tabular-nums;
-  }
-  .gxp-stat-sub {
-    font-family: var(--mono); font-size: 10.5px; color: var(--ink-2);
-    line-height: 1.4; font-variant-numeric: tabular-nums;
-  }
-
-  /* View Tabs */
-  .gxp-view-tabs {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 12px;
-    flex-wrap: wrap;
-    border-bottom: 1px solid var(--line);
-    padding-bottom: 2px;
-  }
-  .gxp-tab-list { display: flex; gap: 4px; flex-wrap: wrap; }
-  .gxp-tab {
-    display: inline-flex; align-items: center; gap: 7px;
-    padding: 10px 14px;
-    border: 0; border-bottom: 2px solid transparent;
-    background: transparent; color: var(--ink-2);
-    font-family: var(--mono); font-size: 11.5px; font-weight: 700;
-    cursor: pointer; white-space: nowrap;
-    transition: color .15s, border-color .15s;
-  }
-  .gxp-tab:hover { color: var(--ink-1); }
-  .gxp-tab.is-active { color: var(--accent); border-bottom-color: var(--accent); }
-  .gxp-tab-badge {
-    padding: 1px 6px; border-radius: 5px;
-    background: rgba(255,255,255,.07); font-size: 10px; color: var(--ink-1);
-  }
-
-  /* Interactive Chart Controls Bar */
-  .gxp-controls-bar {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 12px;
-    flex-wrap: wrap;
-    padding: 10px 14px;
-    border-bottom: 1px solid var(--line-soft);
-    background: rgba(0,0,0,.22);
-  }
-  .gxp-ctrl-group {
-    display: flex; align-items: center; gap: 6px; flex-wrap: wrap;
-  }
-  .gxp-ctrl-label {
-    font-family: var(--mono); font-size: 10px; font-weight: 700;
-    letter-spacing: .08em; text-transform: uppercase; color: var(--ink-3);
-    margin-right: 2px;
-  }
-
-  .gxp-whatif {
-    display: flex; align-items: center; gap: 10px; flex-wrap: wrap;
-    padding: 9px 14px;
-    border-bottom: 1px solid var(--line-soft);
-    background: rgba(167,139,250,.05);
-    font-family: var(--mono); font-size: 11px;
-  }
-  .gxp-whatif input[type="range"] {
-    width: 170px; accent-color: #A78BFA; cursor: pointer;
-  }
-
-  /* Main Split Grid */
-  .gxp-grid {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) 365px;
-    gap: 14px;
-    align-items: start;
-  }
-  .gxp-col { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
-
   .gxp-head {
-    padding: 12px 16px;
-    border-bottom: 1px solid var(--line-soft);
-    display: flex; align-items: center; gap: 8px; flex-wrap: wrap;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+    padding: 11px 14px;
+    border-bottom: 1px solid var(--gxp-border);
   }
-  .gxp-title { font-size: 13px; font-weight: 700; color: var(--ink-1); }
-  .gxp-pill {
-    display: inline-flex; align-items: center; gap: 5px;
-    padding: 2px 8px; border-radius: 5px; border: 1px solid;
-    font-family: var(--mono); font-size: 10px; font-weight: 700;
-    text-transform: uppercase;
+  .gxp-title {
+    margin: 0;
+    font-size: 13.5px;
+    font-weight: 600;
+    color: var(--gxp-text);
+    letter-spacing: -0.01em;
   }
   .gxp-head-sub {
+    font-size: 12px;
+    color: var(--gxp-muted);
     margin-left: auto;
-    font-family: var(--mono); font-size: 10.5px; font-weight: 600;
-    color: var(--ink-2);
   }
-  .gxp-body { padding: 12px 14px 16px; }
+  .gxp-body { padding: 14px; }
 
-  .gxp-chart-legend {
-    display: flex; flex-wrap: wrap; gap: 6px 14px;
-    margin-bottom: 8px;
-    font-family: var(--mono); font-size: 10.5px; color: var(--ink-2);
+  /* Top toolbar */
+  .gxp-topbar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
   }
-  .gxp-leg-item { display: inline-flex; align-items: center; gap: 6px; }
-  .gxp-leg-swatch { width: 10px; height: 10px; border-radius: 2px; display: inline-block; }
-
-  .gxp-hover-bar {
-    margin-top: 10px;
-    padding: 8px 12px;
-    border-radius: 8px;
-    background: #090B0F;
-    border: 1px solid var(--line);
-    display: flex; flex-wrap: wrap; gap: 8px 16px;
-    font-family: var(--mono); font-size: 11px; color: var(--ink-2);
+  .gxp-symbols {
+    display: flex;
+    align-items: center;
+    gap: 2px;
+    overflow-x: auto;
+    padding-bottom: 2px;
+    scrollbar-width: none;
   }
-  .gxp-hover-bar b { color: var(--ink-1); }
-
-  /* Ladder */
-  .gxp-ladder {
-    position: sticky; top: 14px;
-    display: flex; flex-direction: column;
-    max-height: calc(100vh - 28px);
-  }
-  .gxp-filters {
-    padding: 10px 12px;
-    display: flex; flex-direction: column; gap: 8px;
-    border-bottom: 1px solid var(--line-soft);
-  }
-  .gxp-search {
-    display: flex; align-items: center; gap: 8px;
-    padding: 0 10px; height: 33px;
-    border-radius: 8px; border: 1px solid var(--line);
-    background: #090B0F; color: var(--ink-3);
-  }
-  .gxp-search:focus-within { border-color: var(--accent); color: var(--accent); }
-  .gxp-search input {
-    flex: 1; min-width: 0; background: transparent; border: 0; outline: 0;
-    color: var(--ink-1); font-family: var(--mono); font-size: 11.5px;
-  }
-  .gxp-seg { display: flex; gap: 5px; flex-wrap: wrap; }
-  .gxp-seg-btn {
-    display: inline-flex; align-items: center; gap: 5px;
-    padding: 4px 9px; border-radius: 6px;
-    border: 1px solid var(--line); background: transparent;
-    color: var(--ink-2); cursor: pointer;
-    font-family: var(--mono); font-size: 10px; font-weight: 700;
-    letter-spacing: .04em; text-transform: uppercase;
+  .gxp-symbols::-webkit-scrollbar { display: none; }
+  .gxp-sym-btn {
+    min-height: 36px;
+    padding: 0 11px;
+    border: 1px solid transparent;
+    border-radius: 7px;
+    background: transparent;
+    color: var(--gxp-text2);
+    font-size: 12.5px;
+    font-weight: 600;
+    cursor: pointer;
     white-space: nowrap;
-    transition: background .14s, border-color .14s, color .14s;
+    transition: color 0.14s, background 0.14s, border-color 0.14s;
   }
-  .gxp-seg-btn:hover { color: var(--ink-1); background: rgba(255,255,255,.04); }
-  .gxp-seg-btn.is-active {
-    color: var(--k, var(--accent));
-    border-color: color-mix(in srgb, var(--k, var(--accent)) 55%, transparent);
-    background: color-mix(in srgb, var(--k, var(--accent)) 13%, transparent);
+  .gxp-sym-btn:hover { color: var(--gxp-text); background: rgba(255,255,255,0.04); }
+  .gxp-sym-btn.is-active {
+    color: var(--gxp-text);
+    background: var(--gxp-surface-2);
+    border-color: var(--gxp-border-strong);
   }
-  .gxp-seg-btn i { font-style: normal; opacity: .7; }
+  .gxp-top-actions {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+  }
+  .gxp-meta-line {
+    font-size: 12px;
+    color: var(--gxp-muted);
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 4px 8px;
+  }
 
-  .gxp-rows {
-    flex: 1 1 auto; min-height: 0; overflow-y: auto;
-    padding: 6px; display: flex; flex-direction: column; gap: 2px;
-    max-height: 540px;
+  /* Buttons */
+  .gxp-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    min-height: 34px;
+    padding: 0 11px;
+    border-radius: 7px;
+    border: 1px solid var(--gxp-border-strong);
+    background: var(--gxp-surface-2);
+    color: var(--gxp-text);
+    font-size: 12px;
+    font-weight: 500;
+    cursor: pointer;
+    transition: background 0.14s, border-color 0.14s;
   }
-  .gxp-row {
-    display: grid; grid-template-columns: 8px 1fr auto 26px; align-items: center; gap: 9px;
-    padding: 7px 9px; border-radius: 7px; border: 1px solid transparent;
-    cursor: pointer; transition: background .13s, border-color .13s;
+  .gxp-btn:hover:not(:disabled) {
+    background: rgba(255,255,255,0.07);
+    border-color: rgba(255,255,255,0.22);
   }
-  .gxp-row:hover { background: rgba(255,255,255,.04); }
-  .gxp-row.is-pinned {
-    background: rgba(77,166,255,.1);
-    border-color: rgba(77,166,255,.35);
+  .gxp-btn:disabled { opacity: 0.5; cursor: not-allowed; }
+  .gxp-btn-icon { width: 34px; padding: 0; justify-content: center; }
+  .gxp-text-btn {
+    background: none;
+    border: none;
+    color: var(--gxp-info);
+    font-size: 12px;
+    font-weight: 500;
+    cursor: pointer;
+    padding: 4px 6px;
   }
-  .gxp-row-dot { width: 8px; height: 8px; border-radius: 2px; background: var(--k); }
-  .gxp-row-price {
-    font-family: var(--mono); font-size: 12.5px; font-weight: 700;
-    color: var(--ink-1); font-variant-numeric: tabular-nums;
-  }
-  .gxp-row-type {
-    display: block; font-family: var(--mono); font-size: 9.5px;
-    font-weight: 700; color: var(--k); margin-top: 1px;
-  }
-  .gxp-row-label {
-    font-family: var(--mono); font-size: 10.5px; color: var(--ink-2);
-    max-width: 135px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: right;
-  }
-  .gxp-row-copy {
-    width: 24px; height: 24px; display: inline-flex; align-items: center; justify-content: center;
-    border-radius: 6px; border: 1px solid transparent; background: transparent;
-    color: var(--ink-3); cursor: pointer;
-  }
-  .gxp-row-copy:hover { color: var(--accent); background: rgba(255,255,255,.06); }
+  .gxp-text-btn:hover { text-decoration: underline; }
+  .gxp-spin { animation: gxp-rot 0.9s linear infinite; }
+  @keyframes gxp-rot { to { transform: rotate(360deg); } }
+  @media (prefers-reduced-motion: reduce) { .gxp-spin { animation: none; } }
 
-  /* Flow & Skew Tab */
+  /* Quality / notice banner */
+  .gxp-notice {
+    display: flex;
+    align-items: flex-start;
+    gap: 10px;
+    padding: 10px 14px;
+    border-radius: 8px;
+    border: 1px solid rgba(228,180,90,0.28);
+    background: rgba(228,180,90,0.06);
+    font-size: 12.5px;
+    line-height: 1.45;
+    color: #E8D5A8;
+  }
+  .gxp-error-box {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 10px;
+    padding: 20px;
+    border-radius: 10px;
+    border: 1px solid rgba(244,88,102,0.3);
+    background: rgba(244,88,102,0.06);
+    color: var(--gxp-text);
+    font-size: 13px;
+  }
+
+  /* Date strip */
+  .gxp-date-row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .gxp-date-strip {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    overflow-x: auto;
+    flex: 1;
+    padding: 2px 0;
+    scrollbar-width: none;
+  }
+  .gxp-date-strip::-webkit-scrollbar { display: none; }
+  .gxp-date-chip {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    min-width: 56px;
+    min-height: 46px;
+    padding: 4px 8px;
+    border-radius: 7px;
+    border: 1px solid var(--gxp-border);
+    background: var(--gxp-surface);
+    color: var(--gxp-text2);
+    cursor: pointer;
+    flex-shrink: 0;
+    transition: border-color 0.14s, color 0.14s, background 0.14s;
+  }
+  .gxp-date-chip:hover { border-color: var(--gxp-border-strong); color: var(--gxp-text); }
+  .gxp-date-chip.is-active {
+    border-color: rgba(96,165,250,0.55);
+    background: rgba(96,165,250,0.1);
+    color: var(--gxp-text);
+  }
+  .gxp-date-chip span:first-child { font-size: 10px; color: var(--gxp-muted); }
+  .gxp-date-chip b { font-size: 12.5px; font-weight: 600; font-family: var(--font-mono); }
+  .gxp-date-input {
+    min-height: 34px;
+    padding: 0 8px;
+    border-radius: 7px;
+    border: 1px solid var(--gxp-border);
+    background: var(--gxp-surface);
+    color: var(--gxp-text);
+    font-size: 12px;
+    font-family: var(--font-mono);
+  }
+
+  /* KPI strip — calm single elevation, neutral hairlines */
+  .gxp-kpi-grid {
+    display: grid;
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+    border: 1px solid var(--gxp-border);
+    border-radius: 10px;
+    background: var(--gxp-surface);
+    overflow: hidden;
+  }
+  @media (max-width: 1180px) { .gxp-kpi-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+  @media (max-width: 600px) { .gxp-kpi-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+  .gxp-kpi {
+    padding: 13px 14px;
+    border-right: 1px solid var(--gxp-border);
+    border-bottom: 1px solid var(--gxp-border);
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    min-width: 0;
+  }
+  .gxp-kpi-label { font-size: 11.5px; color: var(--gxp-muted); font-weight: 500; }
+  .gxp-kpi-val {
+    font-family: var(--font-mono);
+    font-variant-numeric: tabular-nums;
+    font-size: 19px;
+    font-weight: 600;
+    color: var(--gxp-text);
+    letter-spacing: -0.02em;
+    line-height: 1.2;
+  }
+  .gxp-kpi-sub { font-size: 11.5px; color: var(--gxp-text2); font-family: var(--font-mono); }
+
+  /* Tabs */
+  .gxp-tabs {
+    display: flex;
+    align-items: center;
+    gap: 20px;
+    border-bottom: 1px solid var(--gxp-border);
+    overflow-x: auto;
+  }
+  .gxp-tab {
+    position: relative;
+    min-height: 40px;
+    padding: 0 2px;
+    background: none;
+    border: none;
+    color: var(--gxp-text2);
+    font-size: 13px;
+    font-weight: 500;
+    cursor: pointer;
+    white-space: nowrap;
+  }
+  .gxp-tab:hover { color: var(--gxp-text); }
+  .gxp-tab.is-active { color: var(--gxp-text); font-weight: 600; }
+  .gxp-tab.is-active::after {
+    content: '';
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: -1px;
+    height: 2px;
+    background: var(--gxp-info);
+  }
+
+  /* Segmented controls */
+  .gxp-seg {
+    display: inline-flex;
+    align-items: center;
+    border: 1px solid var(--gxp-border);
+    border-radius: 7px;
+    background: var(--gxp-surface-2);
+    padding: 2px;
+    gap: 1px;
+  }
+  .gxp-seg-btn {
+    min-height: 28px;
+    padding: 0 9px;
+    border: none;
+    border-radius: 5px;
+    background: transparent;
+    color: var(--gxp-text2);
+    font-size: 12px;
+    font-weight: 500;
+    cursor: pointer;
+    white-space: nowrap;
+  }
+  .gxp-seg-btn:hover { color: var(--gxp-text); }
+  .gxp-seg-btn.is-active { background: rgba(255,255,255,0.1); color: var(--gxp-text); font-weight: 600; }
+
+  /* Controls row inside profile */
+  .gxp-controls {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 10px 14px;
+    padding: 10px 14px;
+    border-bottom: 1px solid var(--gxp-border);
+  }
+  .gxp-whatif {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin-left: auto;
+    font-size: 12px;
+    color: var(--gxp-text2);
+  }
+  @media (max-width: 900px) { .gxp-whatif { margin-left: 0; width: 100%; } }
+  .gxp-whatif input[type="range"] { width: 120px; accent-color: var(--gxp-info); cursor: pointer; }
+
+  /* Main 2-col layout */
+  .gxp-main-grid {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 330px;
+    gap: 16px;
+    align-items: start;
+  }
+  @media (max-width: 1120px) {
+    .gxp-main-grid { grid-template-columns: 1fr; }
+  }
+
+  /* Chart helpers */
+  .gxp-svg-chart {
+    display: block;
+    width: 100%;
+    height: auto;
+    font-family: var(--font-mono);
+    font-variant-numeric: tabular-nums;
+  }
+  .gxp-readout-bar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px 14px;
+    min-height: 28px;
+    padding: 0 2px 8px;
+    font-size: 11.5px;
+    color: var(--gxp-text2);
+  }
+  .gxp-readout-left { display: flex; align-items: center; gap: 6px; min-width: 0; }
+  .gxp-readout-right { flex-shrink: 0; font-size: 11.5px; }
+  .gxp-readout-key { color: var(--gxp-muted); font-weight: 500; }
+  .gxp-leg-inline { display: inline-flex; align-items: center; gap: 5px; font-size: 11.5px; color: var(--gxp-text2); }
+  .gxp-leg-inline i { display: inline-block; width: 8px; height: 8px; border-radius: 2px; }
+
+  /* Right sidebar ladder */
+  .gxp-ladder-list {
+    max-height: 580px;
+    overflow-y: auto;
+  }
+  .gxp-ladder-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    padding: 7px 14px;
+    border-bottom: 1px solid rgba(255,255,255,0.045);
+    font-size: 12px;
+    cursor: pointer;
+    transition: background 0.12s;
+  }
+  .gxp-ladder-row:hover { background: rgba(255,255,255,0.035); }
+  .gxp-ladder-row.is-pinned { background: rgba(96,165,250,0.1); }
+  .gxp-ladder-row:last-child { border-bottom: none; }
+
+  /* Search input */
+  .gxp-search {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    min-height: 32px;
+    padding: 0 9px;
+    border-radius: 7px;
+    border: 1px solid var(--gxp-border);
+    background: var(--gxp-surface-2);
+    color: var(--gxp-muted);
+    min-width: 170px;
+  }
+  .gxp-search input {
+    background: none;
+    border: none;
+    color: var(--gxp-text);
+    font-size: 12px;
+    width: 100%;
+    outline: none;
+  }
+
+  /* Flow & Skew view */
   .gxp-flow-top {
-    display: grid; grid-template-columns: 1fr 1fr; gap: 14px;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.35fr);
+    gap: 16px;
   }
+  @media (max-width: 980px) { .gxp-flow-top { grid-template-columns: 1fr; } }
   .gxp-bar-caption {
-    display: flex; justify-content: space-between; align-items: center;
-    font-family: var(--mono); font-size: 11px; color: var(--ink-2); margin-bottom: 5px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 8px;
+    font-size: 12px;
+    color: var(--gxp-text2);
+    margin-bottom: 5px;
   }
   .gxp-mix {
-    display: flex; border-radius: 4px; overflow: hidden;
-    background: rgba(255,255,255,.06); gap: 2px;
+    display: flex;
+    height: 7px;
+    border-radius: 4px;
+    overflow: hidden;
+    background: rgba(255,255,255,0.05);
   }
-  .gxp-mix > span { display: block; height: 100%; }
   .gxp-flow-mini-grid {
-    display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px;
-    padding-top: 8px; border-top: 1px solid var(--line-soft);
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 10px;
+    padding-top: 8px;
+    border-top: 1px solid var(--gxp-border);
   }
-  .gxp-mini-k {
-    display: block; font-family: var(--mono); font-size: 9.5px;
-    text-transform: uppercase; color: var(--ink-3);
-  }
-  .gxp-mini-v {
-    display: block; font-family: var(--mono); font-size: 14px;
-    font-weight: 700; color: var(--ink-1); margin-top: 2px;
-  }
+  .gxp-mini-k { display: block; font-size: 11px; color: var(--gxp-muted); margin-bottom: 2px; }
+  .gxp-mini-v { font-family: var(--font-mono); font-size: 14px; font-weight: 600; color: var(--gxp-text); }
   .gxp-flow-toolbar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
     padding: 10px 14px;
-    border-bottom: 1px solid var(--line-soft);
-    display: flex; align-items: center; gap: 10px; flex-wrap: wrap;
+    border-bottom: 1px solid var(--gxp-border);
   }
-
+  .gxp-table-wrap { overflow-x: auto; }
   .gxp-table {
-    width: 100%; border-collapse: collapse;
-    font-size: 11.5px; font-variant-numeric: tabular-nums;
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 12px;
   }
   .gxp-table th {
-    padding: 9px 12px; text-align: left;
-    font-family: var(--mono); font-size: 10px; font-weight: 700;
-    letter-spacing: .07em; text-transform: uppercase; color: var(--ink-3);
-    background: rgba(0,0,0,.22); border-bottom: 1px solid var(--line);
+    text-align: left;
+    padding: 9px 12px;
+    font-size: 11px;
+    font-weight: 500;
+    color: var(--gxp-muted);
+    border-bottom: 1px solid var(--gxp-border);
+    white-space: nowrap;
+  }
+  .gxp-table td {
+    padding: 9px 12px;
+    border-bottom: 1px solid rgba(255,255,255,0.045);
     white-space: nowrap;
   }
   .gxp-table th.right, .gxp-table td.right { text-align: right; }
-  .gxp-table td {
-    padding: 9px 12px; border-bottom: 1px solid var(--line-soft);
-    color: var(--ink-1); white-space: nowrap;
-  }
-  .gxp-tr-click { cursor: pointer; transition: background .12s; }
-  .gxp-tr-click:hover { background: rgba(255,255,255,.04); }
-  .gxp-side-badge {
-    display: inline-flex; align-items: center; gap: 3px;
-    padding: 2px 7px; border-radius: 5px; border: 1px solid;
-    font-family: var(--mono); font-size: 10px; font-weight: 700;
-  }
-  .gxp-bucket-tag {
-    padding: 2px 6px; border-radius: 4px;
-    background: rgba(255,255,255,.06);
-    font-family: var(--mono); font-size: 10px; color: var(--ink-2);
+  .gxp-tr-click { cursor: pointer; }
+  .gxp-tr-click:hover td { background: rgba(255,255,255,0.03); }
+  .gxp-inline-side { display: inline-flex; align-items: center; gap: 3px; font-weight: 600; }
+
+  /* Export / TV string */
+  .gxp-pre {
+    margin: 0;
+    padding: 12px;
+    border-radius: 7px;
+    border: 1px solid var(--gxp-border);
+    background: #0A0C10;
+    font-family: var(--font-mono);
+    font-size: 11.5px;
+    color: var(--gxp-text2);
+    white-space: pre-wrap;
+    word-break: break-word;
+    max-height: 220px;
+    overflow-y: auto;
   }
 
-  /* Regime Guide */
+  /* Regime guide */
   .gxp-guide-toggle {
-    width: 100%; padding: 12px 16px; border: 0; background: transparent;
-    color: var(--ink-1); display: flex; align-items: center; justify-content: space-between;
-    cursor: pointer; text-align: left;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    width: 100%;
+    padding: 11px 14px;
+    background: none;
+    border: none;
+    color: var(--gxp-text);
+    cursor: pointer;
+    text-align: left;
   }
-  .gxp-guide-toggle:hover { background: rgba(255,255,255,.025); }
-  .gxp-regime-tag {
-    padding: 2px 8px; border-radius: 5px; border: 1px solid;
-    font-family: var(--mono); font-size: 10px; font-weight: 700;
-  }
-  .gxp-guide-body {
-    padding: 0 16px 16px; border-top: 1px solid var(--line-soft);
-  }
+  .gxp-guide-body { padding: 14px; border-top: 1px solid var(--gxp-border); }
   .gxp-guide-grid {
-    display: grid; grid-template-columns: repeat(3, minmax(0, 1fr));
-    gap: 14px; padding-top: 14px;
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 16px;
   }
-  .gxp-guide-item h4 {
-    margin: 0 0 6px; font-size: 12.5px; font-weight: 700; color: var(--ink-1);
-  }
-  .gxp-guide-item p {
-    margin: 0; font-size: 12px; line-height: 1.55; color: var(--ink-2);
-  }
+  @media (max-width: 900px) { .gxp-guide-grid { grid-template-columns: 1fr; } }
+  .gxp-guide-item h4 { margin: 0 0 6px; font-size: 12.5px; font-weight: 600; color: var(--gxp-text); }
+  .gxp-guide-item p { margin: 0; font-size: 12.5px; line-height: 1.5; color: var(--gxp-text2); }
 
-  /* Export & Code Box */
-  .gxp-str-actions { margin-left: auto; display: flex; gap: 6px; flex-wrap: wrap; }
-  .gxp-btn {
-    display: inline-flex; align-items: center; gap: 6px;
-    padding: 6px 11px; border-radius: 8px;
-    border: 1px solid var(--line); background: rgba(255,255,255,.03);
-    color: var(--ink-2); cursor: pointer;
-    font-family: var(--mono); font-size: 10.5px; font-weight: 600;
-    white-space: nowrap; transition: border-color .15s, color .15s, background .15s;
-  }
-  .gxp-btn:hover { color: var(--accent); border-color: var(--accent); }
-  .gxp-btn.is-copied { color: #18D49E; border-color: rgba(24,212,158,.4); }
-  .gxp-btn.is-primary {
-    color: #060709; font-weight: 700;
-    background: linear-gradient(135deg, var(--accent), var(--accent-2));
-    border-color: transparent;
-  }
-  .gxp-code {
-    margin: 0; padding: 12px 14px; max-height: 220px; overflow-y: auto;
-    border-radius: 9px; border: 1px solid var(--line-soft); background: #08090D;
-    font-family: var(--mono); font-size: 11.5px; line-height: 1.65;
-    color: var(--ink-1); white-space: pre-wrap; word-break: break-all;
-  }
-
-  .gxp-empty-inline, .gxp-loading {
-    padding: 36px 18px; text-align: center;
-    font-family: var(--mono); font-size: 12px; color: var(--ink-3);
-  }
-  .gxp-spin { animation: gxpSpin 1s linear infinite; }
-  @keyframes gxpSpin { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
-
-  /* Responsive */
-  @media (max-width: 1200px) {
-    .gxp-stats { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-    .gxp-grid { grid-template-columns: 1fr; }
-    .gxp-ladder { position: static; max-height: none; }
-    .gxp-rows { max-height: 360px; }
-    .gxp-flow-top { grid-template-columns: 1fr; }
-    .gxp-guide-grid { grid-template-columns: 1fr; }
-  }
-  @media (max-width: 720px) {
-    .gxp-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  }
-  @media (max-width: 480px) {
-    .gxp-stats { grid-template-columns: 1fr; }
-  }
-
-  :root[data-motion="reduced"] .gxp-spin { animation: none !important; }
-  :root[data-motion="reduced"] .gxp-root * { transition: none !important; }
-  @media (prefers-reduced-motion: reduce) {
-    .gxp-spin { animation: none !important; }
-    .gxp-root * { transition: none !important; }
+  .gxp-empty-inline {
+    padding: 32px 16px;
+    text-align: center;
+    font-size: 12.5px;
+    color: var(--gxp-muted);
   }
 `;
 
-/* ------------------------------------------------------------------ */
-/* Page Component                                                      */
-/* ------------------------------------------------------------------ */
-
 export default function GexPage() {
-  const navigate = useNavigate();
   const [searchParams] = useSearchParams();
-  const activeChipRef = useRef(null);
-
-  const [symbol, setSymbol] = useState(DEFAULT_GEX_SYMBOL);
-  const [selectedDate, setSelectedDate] = useState(null);
-  const [activeTab, setActiveTab] = useState('profile'); // 'profile' | 'flow' | 'export'
-  const [dteBucket, setDteBucket] = useState('all'); // 'all' | 'zeroDte' | 'weekly' | 'monthly'
-  const [metric, setMetric] = useState('netGex'); // 'netGex' | 'callPutGex' | 'netDex' | 'oi'
-  const [zoomPct, setZoomPct] = useState(5); // 3 | 5 | 10 | 100
-  const [whatIfPct, setWhatIfPct] = useState(0); // -3 .. +3
-  const [pinnedStrike, setPinnedStrike] = useState(null);
-  const [ladderMode, setLadderMode] = useState('levels'); // 'levels' | 'strikes'
-  const [kind, setKind] = useState('all');
-  const [query, setQuery] = useState('');
-  const [copied, setCopied] = useState(null);
-  const [nowMs, setNowMs] = useState(() => Date.now());
-  const [localCooldownMap, setLocalCooldownMap] = useState({});
-
-  // Tick every 1s for smooth refresh cooldown & next auto-sync timer
-  useEffect(() => {
-    const id = setInterval(() => setNowMs(Date.now()), 1000);
-    return () => clearInterval(id);
-  }, []);
-
-  // Deep-link support (?symbol=ES&date=2026-12-10)
-  useLayoutEffect(() => {
-    const s = searchParams.get('symbol')?.toUpperCase();
-    const d = searchParams.get('date');
-    if (s && GEX_SYMBOLS.includes(s)) setSymbol(s);
-    if (d) setSelectedDate(d);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
-
   const { data: gexStatus } = useGexStatus();
   const refreshMut = useRefreshGex();
 
   const availableSymbols = useMemo(() => {
-    const enabled =
-      Array.isArray(gexStatus?.enabledSymbols) && gexStatus.enabledSymbols.length > 0
-        ? gexStatus.enabledSymbols
-        : DEFAULT_GEX_SYMBOLS_ENABLED;
-    if (!enabled.includes(symbol) && GEX_SYMBOLS.includes(symbol)) {
-      return [...enabled, symbol];
+    const list = gexStatus?.enabledSymbols;
+    if (Array.isArray(list) && list.length > 0) {
+      return list.filter((s) => GEX_SYMBOLS.includes(s));
     }
-    return enabled;
-  }, [gexStatus?.enabledSymbols, symbol]);
+    return DEFAULT_GEX_SYMBOLS_ENABLED;
+  }, [gexStatus?.enabledSymbols]);
 
   useGexPrefetch(availableSymbols);
 
-  const { data: days = [], isLoading: daysLoading } = useGexDays(symbol);
-  const { data: day, isLoading: dayLoading } = useGexDay(selectedDate, symbol);
+  const initialSym = normalizeSymbol(searchParams.get('symbol'), availableSymbols);
+  const initialDate = searchParams.get('date');
 
-  const meta = useMemo(
-    () => GEX_SYMBOL_META[symbol] || GEX_SYMBOL_META.NQ,
-    [symbol]
-  );
+  const [symbol, setSymbol] = useState(initialSym);
+  const [selectedDate, setSelectedDate] = useState(initialDate || null);
+  const [activeTab, setActiveTab] = useState('profile'); // 'profile' | 'flow' | 'export'
+  const [dteBucket, setDteBucket] = useState('all'); // 'all' | 'zeroDte' | 'weekly' | 'monthly'
+  const [metric, setMetric] = useState('netGex'); // 'netGex' | 'callPutGex' | 'netDex' | 'oi'
+  const [zoomPct, setZoomPct] = useState(5);
+  const [whatIfPct, setWhatIfPct] = useState(0);
+  const [ladderMode, setLadderMode] = useState('strikes'); // 'strikes' | 'levels'
+  const [kind, setKind] = useState('all');
+  const [query, setQuery] = useState('');
+  const [pinnedStrike, setPinnedStrike] = useState(null);
+  const [copied, setCopied] = useState(null);
+  const [localCooldownMap, setLocalCooldownMap] = useState({});
+  const [nowMs, setNowMs] = useState(() => Date.now());
 
-  // Sync cooldown countdown from server when status updates
+  const activeChipRef = useRef(null);
+  const meta = GEX_SYMBOL_META[symbol] || GEX_SYMBOL_META[DEFAULT_GEX_SYMBOL];
+
   useEffect(() => {
-    const rem = gexStatus?.cooldownRemainingBySymbol?.[symbol];
+    const t = setInterval(() => setNowMs(Date.now()), 1000);
+    return () => clearInterval(t);
+  }, []);
+
+  const {
+    data: days = [],
+    isLoading: daysLoading,
+    isError: daysError,
+    error: daysErrObj,
+    refetch: refetchDays,
+  } = useGexDays(symbol);
+
+  const {
+    data: day = null,
+    isLoading: dayLoading,
+    isError: dayError,
+    error: dayErrObj,
+    refetch: refetchDay,
+  } = useGexDay(selectedDate, symbol);
+
+  useEffect(() => {
+    const rem = Number(gexStatus?.cooldownRemainingBySymbol?.[symbol] || 0);
     if (rem > 0) {
       setLocalCooldownMap((prev) => ({
         ...prev,
@@ -808,7 +761,6 @@ export default function GexPage() {
     return rem > 0 ? rem : 0;
   }, [localCooldownMap, symbol, nowMs]);
 
-  // Auto-select latest archived date when switching symbol or when list updates
   useEffect(() => {
     if (days.length === 0) {
       if (selectedDate !== null) setSelectedDate(null);
@@ -851,7 +803,7 @@ export default function GexPage() {
       }));
       if (res?.synced) {
         if (res.date) setSelectedDate(res.date);
-        toast.success(`Refreshed ${symbol} delayed options analytics`);
+        toast.success(`Refreshed ${symbol} options chain`);
       } else {
         toast.info(`${symbol} recently synced — cooldown ${sec}s remaining`);
       }
@@ -860,7 +812,7 @@ export default function GexPage() {
     }
   }, [refreshMut, cooldownRemainingSec, symbol]);
 
-  // Day navigation
+  // Day navigation (chronological: ArrowLeft = older, ArrowRight = newer)
   const idx = days.findIndex((d) => d.date === selectedDate);
   const hasNewer = idx > 0;
   const hasOlder = idx >= 0 && idx < days.length - 1;
@@ -876,9 +828,9 @@ export default function GexPage() {
   useEffect(() => {
     const onKey = (e) => {
       const tag = e.target?.tagName;
-      if (tag === 'INPUT' || tag === 'TEXTAREA' || e.metaKey || e.ctrlKey || e.altKey) return;
-      if (e.key === 'ArrowLeft') goNewer();
-      if (e.key === 'ArrowRight') goOlder();
+      if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || e.metaKey || e.ctrlKey || e.altKey) return;
+      if (e.key === 'ArrowLeft') goOlder();
+      if (e.key === 'ArrowRight') goNewer();
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
@@ -888,28 +840,29 @@ export default function GexPage() {
     (iso) => {
       if (!iso) return;
       const found = days.find((d) => d.date === iso);
-      if (found) {
-        setSelectedDate(found.date);
-      } else {
-        toast.info(`No archived snapshot for ${symbol} on ${iso}`);
-      }
+      if (found) setSelectedDate(found.date);
+      else toast.info(`No snapshot for ${symbol} on ${iso}`);
     },
     [days, symbol]
   );
 
-  // Parsed levels + enriched analytics
+  // Derived data
   const levels = useMemo(
     () => parseConverted(day?.converted).map((l) => ({ ...l, kind: classify(l.type) })),
     [day]
   );
-
   const summary = day?.summary || null;
+  const dataQuality = summary?.dataQuality || null;
   const analyticsBuckets = day?.analytics?.buckets || null;
   const bucketRows = useMemo(
     () => analyticsBuckets?.[dteBucket] || analyticsBuckets?.all || [],
     [analyticsBuckets, dteBucket]
   );
   const activeBucketStats = day?.analytics?.bucketStats?.[dteBucket] || null;
+  const gexCurve = useMemo(
+    () => (Array.isArray(day?.analytics?.gexCurve) ? day.analytics.gexCurve : []),
+    [day]
+  );
   const flowSignals = useMemo(
     () => (Array.isArray(day?.flowSignals) ? day.flowSignals : []),
     [day]
@@ -921,13 +874,29 @@ export default function GexPage() {
 
   const hasEnrichedProfile = Array.isArray(bucketRows) && bucketRows.length > 0;
 
-  const counts = useMemo(() => {
-    const c = { all: levels.length, bl: 0, gex: 0, other: 0 };
-    levels.forEach((l) => {
-      c[l.kind] += 1;
-    });
-    return c;
-  }, [levels]);
+  // Scope-aware headline metrics
+  const baseSpot = Number(summary?.scaledSpot ?? day?.spotPrice ?? 0);
+  const simSpot = baseSpot > 0 ? baseSpot * (1 + whatIfPct / 100) : 0;
+  const displaySpot = whatIfPct !== 0 && simSpot > 0 ? simSpot : baseSpot;
+  const activeHasFlip =
+    activeBucketStats?.hasFlip !== undefined
+      ? Boolean(activeBucketStats.hasFlip)
+      : summary?.hasGammaFlip !== false && Number.isFinite(Number(summary?.zeroGamma));
+  const rawFlip = activeBucketStats?.zeroGamma ?? summary?.zeroGamma;
+  const flipPrice = activeHasFlip && Number.isFinite(Number(rawFlip)) ? Number(rawFlip) : null;
+  const callWallPrice = Number(activeBucketStats?.callWall ?? summary?.callWall ?? 0) || null;
+  const putWallPrice = Number(activeBucketStats?.putWall ?? summary?.putWall ?? 0) || null;
+  const activeNetGex = activeBucketStats?.netGexTotal ?? summary?.netGexTotal ?? 0;
+  const activeCallOi = activeBucketStats?.totalCallOi ?? summary?.totalCallOi ?? 0;
+  const activePutOi = activeBucketStats?.totalPutOi ?? summary?.totalPutOi ?? 0;
+  const activeCallVol = activeBucketStats?.totalCallVol ?? summary?.totalCallVol ?? 0;
+  const activePutVol = activeBucketStats?.totalPutVol ?? summary?.totalPutVol ?? 0;
+  const activePcOi = activeCallOi > 0 ? (activePutOi / activeCallOi).toFixed(2) : null;
+
+  const isPositiveGamma =
+    flipPrice != null && displaySpot > 0
+      ? displaySpot >= flipPrice
+      : Number(activeNetGex) >= 0;
 
   const filteredLevels = useMemo(() => {
     const q = query.trim().toLowerCase();
@@ -950,18 +919,6 @@ export default function GexPage() {
       .filter((r) => !q || String(r.strike).includes(q));
   }, [bucketRows, query]);
 
-  // What-If Spot Simulation derived readout
-  const baseSpot = Number(summary?.scaledSpot ?? day?.spotPrice ?? 0);
-  const simSpot = baseSpot > 0 ? baseSpot * (1 + whatIfPct / 100) : 0;
-  const flipPrice = Number(activeBucketStats?.zeroGamma ?? summary?.zeroGamma ?? 0);
-  const callWallPrice = Number(activeBucketStats?.callWall ?? summary?.callWall ?? 0);
-  const putWallPrice = Number(activeBucketStats?.putWall ?? summary?.putWall ?? 0);
-  const displaySpot = whatIfPct !== 0 && simSpot > 0 ? simSpot : baseSpot;
-  const isPositiveGamma =
-    displaySpot > 0 && flipPrice > 0
-      ? displaySpot >= flipPrice
-      : summary?.regime !== 'negative_gamma';
-
   const copyText = useCallback(async (text, key, msg) => {
     try {
       await navigator.clipboard.writeText(text);
@@ -975,13 +932,51 @@ export default function GexPage() {
 
   const handleCopyWalls = useCallback(() => {
     const core = levels.filter(
-      (l) =>
-        /Zero Gamma|Call Wall|Put Wall|Gamma Magnet/i.test(l.label) || l.kind === 'bl'
+      (l) => /Zero Gamma|Call Wall|Put Wall|Gamma Magnet|Put Support/i.test(l.label) || l.kind === 'bl'
     );
     const list = core.length > 0 ? core : levels.slice(0, 6);
     const str = list.map((l) => `${l.type}|${l.priceRaw}|${l.label}`).join(';');
-    copyText(str, 'walls', `Copied ${list.length} key levels`);
+    copyText(str, 'walls', `Copied ${list.length} TradingView levels`);
   }, [levels, copyText]);
+
+  const handleCopyBriefing = useCallback(() => {
+    const lines = [
+      `${symbol} GEX Summary (${selectedDate || '—'})`,
+      `Spot: ${fmtPrice(baseSpot)} · Regime: ${isPositiveGamma ? 'Positive Gamma' : 'Negative Gamma'}`,
+      `Zero-Gamma Flip: ${flipPrice != null ? fmtPrice(flipPrice) : 'No crossing in ±12%'}`,
+      `Call Wall: ${fmtPrice(callWallPrice)} · Put Wall: ${fmtPrice(putWallPrice)}`,
+      `Net GEX: ${fmtDollars(activeNetGex)} · P/C OI: ${activePcOi ?? '—'}x`,
+      summary?.expectedMovePts
+        ? `1D Expected Move: ±${fmtPrice(summary.expectedMovePts)} (${summary.expectedMovePct}%)`
+        : null,
+      summary?.maxPain
+        ? `Front Max Pain: ${fmtPrice(summary.maxPain)}${summary.maxPainExpiry ? ` (${summary.maxPainExpiry})` : ''}`
+        : null,
+    ].filter(Boolean);
+    copyText(lines.join('\n'), 'briefing', `Copied ${symbol} desk briefing`);
+  }, [symbol, selectedDate, baseSpot, isPositiveGamma, flipPrice, callWallPrice, putWallPrice, activeNetGex, activePcOi, summary, copyText]);
+
+  const handleExportCsv = useCallback(() => {
+    if (!bucketRows.length) return;
+    const header = ['strike', 'netGex', 'callGex', 'putGex', 'netDex', 'callOi', 'putOi', 'callVol', 'putVol'];
+    const csv = [
+      header.join(','),
+      ...bucketRows
+        .slice()
+        .sort((a, b) => b.strike - a.strike)
+        .map((r) => header.map((k) => r[k] ?? 0).join(',')),
+    ].join('\n');
+    const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `${symbol}-gex-${dteBucket}-${selectedDate || 'latest'}.csv`;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    URL.revokeObjectURL(url);
+    toast.success(`Exported ${bucketRows.length} strikes to CSV`);
+  }, [bucketRows, symbol, dteBucket, selectedDate]);
 
   const handleJumpToStrike = useCallback((strike) => {
     setPinnedStrike(strike);
@@ -989,12 +984,28 @@ export default function GexPage() {
     setZoomPct(10);
   }, []);
 
+  // Notice banners for honesty/data trust
+  const qualityNotices = useMemo(() => {
+    const list = [];
+    const today = nyTodayIso();
+    if (selectedDate && selectedDate !== today) {
+      list.push(`Viewing archived session ${selectedDate} (latest New York date is ${today}).`);
+    }
+    if (day?.sourceProvider === 'yahoo_options') {
+      list.push('Loaded from Yahoo options fallback (reduced contract depth vs CBOE).');
+    }
+    if (Array.isArray(dataQuality?.warnings)) {
+      for (const w of dataQuality.warnings) list.push(w);
+    }
+    return list;
+  }, [selectedDate, day?.sourceProvider, dataQuality?.warnings]);
+
   usePageHeader({
-    title: 'GEX & Delayed Options Analytics',
+    title: 'GEX & Options Positioning',
     subtitle:
       days.length === 0
-        ? `${meta.fullName} · Automated CBOE 15m delayed feed`
-        : `${symbol} · ${days.length} archived ${days.length === 1 ? 'day' : 'days'} · Free CBOE Delayed Analytics`,
+        ? `${meta.fullName} · Automated CBOE delayed chain`
+        : `${symbol} · ${days.length} archived ${days.length === 1 ? 'session' : 'sessions'} · Free CBOE 15m delayed`,
   });
 
   useMavePageController('gex', {
@@ -1009,10 +1020,10 @@ export default function GexPage() {
       metric,
       ladderMode,
       spotPrice: displaySpot || null,
-      zeroGamma: flipPrice || null,
-      callWall: callWallPrice || null,
-      putWall: putWallPrice || null,
-      regime: summary?.regime || null,
+      zeroGamma: flipPrice,
+      callWall: callWallPrice,
+      putWall: putWallPrice,
+      regime: isPositiveGamma ? 'positive_gamma' : 'negative_gamma',
       cooldownRemainingSec,
     }),
     actions: {
@@ -1038,9 +1049,7 @@ export default function GexPage() {
         const raw = String(bucket || '').trim().toLowerCase();
         const map = { all: 'all', zerodte: 'zeroDte', '0dte': 'zeroDte', weekly: 'weekly', monthly: 'monthly' };
         const mapped = map[raw];
-        if (!mapped) {
-          return { ok: false, error: 'bucket must be all, zeroDte, weekly, or monthly.' };
-        }
+        if (!mapped) return { ok: false, error: 'bucket must be all, zeroDte, weekly, or monthly.' };
         setDteBucket(mapped);
         return { ok: true, summary: `Filtered GEX strikes to ${mapped}` };
       },
@@ -1048,9 +1057,7 @@ export default function GexPage() {
         const raw = String(nextMetric || '').trim().toLowerCase();
         const map = { netgex: 'netGex', callputgex: 'callPutGex', netdex: 'netDex', oi: 'oi' };
         const mapped = map[raw];
-        if (!mapped) {
-          return { ok: false, error: 'metric must be netGex, callPutGex, netDex, or oi.' };
-        }
+        if (!mapped) return { ok: false, error: 'metric must be netGex, callPutGex, netDex, or oi.' };
         setMetric(mapped);
         return { ok: true, summary: `Set GEX chart metric to ${mapped}` };
       },
@@ -1058,9 +1065,7 @@ export default function GexPage() {
         const iso = String(date || '').trim();
         if (!iso) return { ok: false, error: 'date (YYYY-MM-DD) is required.' };
         const found = days.find((d) => d.date === iso);
-        if (!found) {
-          return { ok: false, error: `No archived snapshot for ${symbol} on ${iso}.` };
-        }
+        if (!found) return { ok: false, error: `No archived snapshot for ${symbol} on ${iso}.` };
         setSelectedDate(found.date);
         return { ok: true, summary: `Selected ${symbol} GEX snapshot for ${found.date}` };
       },
@@ -1079,474 +1084,401 @@ export default function GexPage() {
     },
   });
 
-  if (daysLoading && !day) return <PageSkeleton />;
+  if (daysLoading && !day && !daysError) return <PageSkeleton />;
 
-  const sourceLabel =
-    day?.isLocked
-      ? 'Admin Locked Snapshot'
-      : day?.sourceProvider === 'yahoo_options'
-        ? 'Yahoo Options Fallback'
-        : day?.sourceType === 'manual'
-          ? 'Curated Levels'
-          : 'CBOE 15m Delayed';
+  const sourceLabel = day?.isLocked
+    ? 'Admin locked'
+    : day?.sourceProvider === 'yahoo_options'
+      ? 'Yahoo fallback'
+      : day?.sourceType === 'manual'
+        ? 'Curated levels'
+        : 'CBOE 15m delayed';
 
   const nextAutoText = gexStatus?.enabled
     ? gexStatus?.marketHoursOnly && !gexStatus?.isUsMarketHoursNow
-      ? 'Paused (Off-Hours)'
-      : formatCountdown(gexStatus?.nextSyncAt, nowMs) || `Every ${gexStatus?.intervalMinutes || 15}m`
-    : 'Scheduler Paused';
+      ? 'Auto sync paused off-hours'
+      : `Next sync ${formatCountdown(gexStatus?.nextSyncAt, nowMs) || `every ${gexStatus?.intervalMinutes || 15}m`}`
+    : 'Auto sync paused';
+
+  const dteLabel =
+    dteBucket === 'zeroDte'
+      ? '0DTE'
+      : dteBucket === 'weekly'
+        ? 'Weekly'
+        : dteBucket === 'monthly'
+          ? 'Monthly'
+          : 'All DTE';
 
   return (
     <>
       <style>{CSS}</style>
-      <div className="gxp-root page-fade-in">
-        {/* ============ TOP COMMAND & FRESHNESS BAR ============ */}
-        <div className="gxp-top-wrap">
-          <div className="gxp-bar">
-            <div className="gxp-symbar" role="tablist" aria-label="Select instrument">
-              {availableSymbols.map((sym) => {
-                const m = GEX_SYMBOL_META[sym] || { label: sym, color: '#4DA6FF', fullName: sym };
-                const active = symbol === sym;
-                const storedCount = gexStatus?.storedBySymbol?.[sym]?.count ?? null;
-                return (
-                  <button
-                    key={sym}
-                    type="button"
-                    role="tab"
-                    aria-selected={active}
-                    className={`gxp-sym${active ? ' is-active' : ''}`}
-                    style={{ '--sym-color': m.color }}
-                    onClick={() => handleSymbolChange(sym)}
-                    title={m.fullName}
-                  >
-                    <span className="gxp-sym-dot" aria-hidden />
-                    <span className="gxp-sym-code">{m.label}</span>
-                    {storedCount != null && (
-                      <span className="gxp-sym-count">{storedCount}d</span>
-                    )}
-                  </button>
-                );
-              })}
-            </div>
-
-            <div className="gxp-actions-cluster">
+      <div className="gxp-root">
+        {/* Top bar: symbols + actions */}
+        <div className="gxp-topbar">
+          <nav className="gxp-symbols" aria-label="GEX symbols">
+            {availableSymbols.map((s) => (
               <button
+                key={s}
                 type="button"
-                className="gxp-action-btn is-primary"
-                onClick={handleRefresh}
-                disabled={refreshMut.isPending || cooldownRemainingSec > 0}
-                title="Pull latest free delayed options chain & recompute GEX"
+                className={`gxp-sym-btn${symbol === s ? ' is-active' : ''}`}
+                onClick={() => handleSymbolChange(s)}
               >
-                <RefreshCw
-                  size={13}
-                  className={refreshMut.isPending ? 'gxp-spin' : ''}
-                />
-                {refreshMut.isPending
-                  ? 'Refreshing…'
-                  : cooldownRemainingSec > 0
-                    ? `Cooldown ${cooldownRemainingSec}s`
-                    : 'Refresh Data'}
+                {s}
               </button>
+            ))}
+          </nav>
 
-              <button
-                type="button"
-                className="gxp-action-btn"
-                onClick={() => navigate(`/utilities/chart?symbol=${encodeURIComponent(symbol)}`)}
-                title="Open symbol on interactive price chart with GEX overlay"
-              >
-                <LineChart size={13} />
-                Open Chart
-              </button>
-
-              <a
-                href={GEX_TRADINGVIEW_URL}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="gxp-action-btn"
-                title="Open MavRix GEX Pine Script on TradingView"
-              >
-                <ExternalLink size={13} />
-                TradingView
-              </a>
-            </div>
-          </div>
-
-          {/* Live Data Freshness & Storage Telemetry */}
-          <div className="gxp-fresh-bar">
-            <span className="gxp-fresh-item">
-              <Database size={12} style={{ color: 'var(--accent)' }} />
-              Source: <b>{sourceLabel}</b>
-            </span>
-            <span className="gxp-fresh-sep">·</span>
-            <span className="gxp-fresh-item">
-              <Clock size={12} style={{ color: '#4DA6FF' }} />
-              Chain Snapshot: <b>{formatChainTimeET(day?.chainTimestamp) || (day ? day.date : '—')}</b>
-            </span>
-            <span className="gxp-fresh-sep">·</span>
-            <span className="gxp-fresh-item">
-              Synced: <b>{formatRelativeAgo(day?.uploadedAt || gexStatus?.lastSuccessAt, nowMs)}</b>
-            </span>
-            <span className="gxp-fresh-sep">·</span>
-            <span className="gxp-fresh-item">
-              Next Auto-Sync: <b>{nextAutoText}</b>
-            </span>
-            <span className="gxp-fresh-sep">·</span>
-            <span className="gxp-fresh-item">
-              Archive: <b>{days.length} {days.length === 1 ? 'day' : 'days'} stored</b>
-            </span>
-            {day?.isLocked && (
-              <>
-                <span className="gxp-fresh-sep">·</span>
-                <span className="gxp-fresh-item" style={{ color: '#E4B45A' }}>
-                  <Lock size={11} /> Locked by Admin
-                </span>
-              </>
-            )}
+          <div className="gxp-top-actions">
+            <button
+              type="button"
+              className="gxp-btn"
+              onClick={handleCopyBriefing}
+              disabled={!day}
+            >
+              {copied === 'briefing' ? <ClipboardCheck size={13} /> : <Clipboard size={13} />}
+              Briefing
+            </button>
+            <button
+              type="button"
+              className="gxp-btn"
+              onClick={handleCopyWalls}
+              disabled={!levels.length}
+            >
+              {copied === 'walls' ? <ClipboardCheck size={13} /> : <Terminal size={13} />}
+              TV levels
+            </button>
+            <button
+              type="button"
+              className="gxp-btn"
+              onClick={handleRefresh}
+              disabled={refreshMut.isPending || cooldownRemainingSec > 0}
+              title={cooldownRemainingSec > 0 ? `Cooldown ${cooldownRemainingSec}s` : `Refresh ${symbol} chain`}
+            >
+              <RefreshCw size={13} className={refreshMut.isPending ? 'gxp-spin' : ''} />
+              {refreshMut.isPending
+                ? 'Syncing…'
+                : cooldownRemainingSec > 0
+                  ? `${cooldownRemainingSec}s`
+                  : 'Refresh'}
+            </button>
           </div>
         </div>
 
-        {/* ============ EMPTY STATE ============ */}
-        {days.length === 0 ? (
+        {/* Quiet inline metadata (no boxed pills) */}
+        <div className="gxp-meta-line">
+          <span>{meta.fullName}</span>
+          <span className="gxp-dot-sep">·</span>
+          <span>{sourceLabel}</span>
+          {day?.chainTimestamp && (
+            <>
+              <span className="gxp-dot-sep">·</span>
+              <span>Chain {formatRelativeAgo(day.chainTimestamp, nowMs)}</span>
+            </>
+          )}
+          {summary?.futuresSpot != null && summary?.spot != null && (
+            <>
+              <span className="gxp-dot-sep">·</span>
+              <span className="gxp-mono">
+                Basis {((summary.scaleRatio - 1) * 100 >= 0 ? '+' : '')}
+                {((summary.scaleRatio - 1) * 100).toFixed(2)}%
+              </span>
+            </>
+          )}
+          <span className="gxp-dot-sep">·</span>
+          <span>{nextAutoText}</span>
+        </div>
+
+        {/* Error states (never masquerade as empty) */}
+        {daysError && (
+          <div className="gxp-error-box" role="alert">
+            <div>
+              <strong>Unable to load {symbol} GEX archive.</strong>{' '}
+              <span className="gxp-muted">{daysErrObj?.message || 'Request failed.'}</span>
+            </div>
+            <button type="button" className="gxp-btn" onClick={() => refetchDays()}>
+              Retry
+            </button>
+          </div>
+        )}
+
+        {!daysError && days.length === 0 && (
           <EmptyState
-            size="lg"
-            icon={CalendarDays}
-            eyebrow={`No ${symbol} snapshots stored`}
-            title={`No ${meta.fullName} options data archived yet`}
-            description={`Click Refresh Data above to fetch today's free ~15m delayed options chain for ${symbol} and compute Call Wall, Put Wall, Flip, and Unusual Flow.`}
+            title={`No ${symbol} GEX snapshots yet`}
+            description={`Click Refresh to pull the latest free CBOE delayed options chain for ${symbol}.`}
+            actionLabel={refreshMut.isPending ? 'Syncing…' : `Sync ${symbol} now`}
+            onAction={handleRefresh}
           />
-        ) : (
+        )}
+
+        {!daysError && days.length > 0 && (
           <>
-            {/* ============ STORED HISTORY TIMELINE ============ */}
-            <div className="gxp-panel gxp-history-wrap">
-              <div className="gxp-nav" aria-label="History stepping">
-                <button
-                  type="button"
-                  className="gxp-nav-btn"
-                  onClick={goNewer}
-                  disabled={!hasNewer}
-                  title="Newer day (←)"
-                >
-                  <ChevronLeft size={15} />
-                </button>
-                <div className="gxp-nav-pos">
-                  <b>{idx >= 0 ? idx + 1 : '–'}</b> / {days.length}{' '}
-                  <span>{idx === 0 ? 'Latest' : 'Archive'}</span>
-                </div>
-                <button
-                  type="button"
-                  className="gxp-nav-btn"
-                  onClick={goOlder}
-                  disabled={!hasOlder}
-                  title="Older day (→)"
-                >
-                  <ChevronRight size={15} />
-                </button>
-              </div>
+            {/* Session date strip */}
+            <div className="gxp-date-row">
+              <button
+                type="button"
+                className="gxp-btn gxp-btn-icon"
+                onClick={goOlder}
+                disabled={!hasOlder}
+                aria-label="Older session (Left arrow)"
+                title="Older session (←)"
+              >
+                <ChevronLeft size={15} />
+              </button>
 
-              <input
-                type="date"
-                className="gxp-date-jump"
-                value={selectedDate || ''}
-                max={days[0]?.date || undefined}
-                min={days[days.length - 1]?.date || undefined}
-                onChange={(e) => handleDateJump(e.target.value)}
-                aria-label="Jump to archived date"
-                title="Jump to specific archived date"
-              />
-
-              <div className="gxp-strip" role="listbox" aria-label="Stored trading days">
-                {days.map((d) => {
-                  const active = d.date === selectedDate;
+              <div className="gxp-date-strip" role="tablist" aria-label="Archived GEX sessions">
+                {days.slice(0, 30).map((d) => {
                   const p = dateParts(d.date);
-                  const reg = d.summary?.regime;
+                  const active = d.date === selectedDate;
                   return (
                     <button
-                      key={`${d.symbol}:${d.date}`}
+                      key={d.date}
                       ref={active ? activeChipRef : null}
                       type="button"
-                      role="option"
+                      role="tab"
                       aria-selected={active}
-                      className={`gxp-chip${active ? ' is-active' : ''}`}
+                      className={`gxp-date-chip${active ? ' is-active' : ''}`}
                       onClick={() => setSelectedDate(d.date)}
+                      title={formatDateLong(d.date)}
                     >
-                      <span className="gxp-chip-top">
-                        <span>{p.wd}</span>
-                        {reg && (
-                          <span style={{ color: reg === 'positive_gamma' ? '#18D49E' : '#F45866', fontWeight: 700 }}>
-                            {reg === 'positive_gamma' ? '+GEX' : '-GEX'}
-                          </span>
-                        )}
-                      </span>
-                      <span className="gxp-chip-date">
-                        {p.mon} {p.day} <small style={{ fontSize: 10, opacity: 0.65 }}>{String(p.yr).slice(2)}</small>
-                      </span>
-                      <span className="gxp-chip-sub">
-                        {d.summary?.scaledSpot
-                          ? `Spot ${fmt(d.summary.scaledSpot)}`
-                          : `${d.levelCount} levels`}
-                      </span>
+                      <span>{p.wd}</span>
+                      <b>{p.mon} {p.day}</b>
                     </button>
                   );
                 })}
               </div>
+
+              <button
+                type="button"
+                className="gxp-btn gxp-btn-icon"
+                onClick={goNewer}
+                disabled={!hasNewer}
+                aria-label="Newer session (Right arrow)"
+                title="Newer session (→)"
+              >
+                <ChevronRight size={15} />
+              </button>
+
+              <input
+                type="date"
+                className="gxp-date-input"
+                value={selectedDate || ''}
+                onChange={(e) => handleDateJump(e.target.value)}
+                aria-label="Jump to archived date"
+              />
             </div>
 
-            {dayLoading || !day ? (
-              <div className="gxp-panel gxp-loading">Loading {symbol} options analytics…</div>
-            ) : (
+            {dayError && (
+              <div className="gxp-error-box" role="alert">
+                <div>
+                  <strong>Unable to load snapshot for {selectedDate}.</strong>{' '}
+                  <span className="gxp-muted">{dayErrObj?.message || 'Request failed.'}</span>
+                </div>
+                <button type="button" className="gxp-btn" onClick={() => refetchDay()}>
+                  Retry
+                </button>
+              </div>
+            )}
+
+            {/* Honest data-quality / staleness notice */}
+            {!dayError && qualityNotices.length > 0 && (
+              <div className="gxp-notice" role="status">
+                <AlertTriangle size={15} style={{ flexShrink: 0, marginTop: 2, color: '#E4B45A' }} />
+                <div>
+                  {qualityNotices.map((n, i) => (
+                    <div key={i}>{n}</div>
+                  ))}
+                </div>
+              </div>
+            )}
+
+            {dayLoading && !day ? (
+              <PageSkeleton />
+            ) : !day ? null : (
               <>
-                {/* ============ REGIME & KEY METRICS STRIP ============ */}
-                <div className="gxp-stats">
-                  <div className="gxp-panel gxp-stat" style={{ '--stat-color': meta.color }}>
-                    <div className="gxp-stat-top">
-                      <span>{whatIfPct !== 0 ? 'Simulated Spot' : 'Spot & Basis'}</span>
-                      <Activity size={13} />
-                    </div>
-                    <div className="gxp-stat-val">{fmt(displaySpot)}</div>
-                    <div className="gxp-stat-sub">
-                      {day.futuresSpot && day.spotPrice
-                        ? `${meta.cboeTicker} ${fmt(day.spotPrice)} · Scale ${Number(day.scaleRatio || 1).toFixed(4)}x`
-                        : `${formatDateLong(day.date)}`}
-                    </div>
+                {/* Clean single-elevation KPI strip */}
+                <section className="gxp-kpi-grid" aria-label="Key gamma metrics">
+                  <div className="gxp-kpi">
+                    <span className="gxp-kpi-label">{whatIfPct !== 0 ? 'Simulated spot' : 'Spot'}</span>
+                    <span className="gxp-kpi-val">{fmtPrice(displaySpot)}</span>
+                    <span className="gxp-kpi-sub" style={{ color: isPositiveGamma ? 'var(--gxp-pos)' : 'var(--gxp-neg)' }}>
+                      {isPositiveGamma ? '+GEX regime' : '−GEX regime'}
+                    </span>
                   </div>
 
-                  <div
-                    className="gxp-panel gxp-stat"
-                    style={{ '--stat-color': isPositiveGamma ? '#18D49E' : '#F45866' }}
-                  >
-                    <div className="gxp-stat-top">
-                      <span>Gamma Regime</span>
-                      <span style={{ color: isPositiveGamma ? '#18D49E' : '#F45866' }}>
-                        {isPositiveGamma ? '+GAMMA' : '-GAMMA'}
-                      </span>
-                    </div>
-                    <div className="gxp-stat-val" style={{ color: '#E4B45A' }}>
-                      Flip {fmt(flipPrice)}
-                    </div>
-                    <div className="gxp-stat-sub">
-                      {displaySpot > 0 && flipPrice > 0
-                        ? `${displaySpot >= flipPrice ? '+' : ''}${(displaySpot - flipPrice).toFixed(1)} pts (${(((displaySpot - flipPrice) / flipPrice) * 100).toFixed(2)}%)`
-                        : isPositiveGamma
-                          ? 'Mean reversion bias'
-                          : 'Volatility expansion bias'}
-                    </div>
+                  <div className="gxp-kpi">
+                    <span className="gxp-kpi-label">Zero-gamma flip ({dteLabel})</span>
+                    <span className="gxp-kpi-val" style={{ color: flipPrice != null ? 'var(--gxp-gold)' : 'var(--gxp-muted)' }}>
+                      {flipPrice != null ? fmtPrice(flipPrice) : 'None'}
+                    </span>
+                    <span className="gxp-kpi-sub">
+                      {flipPrice != null && baseSpot > 0
+                        ? `${displaySpot >= flipPrice ? '+' : ''}${(displaySpot - flipPrice).toFixed(1)} pts`
+                        : 'No crossing ±12%'}
+                    </span>
                   </div>
 
-                  <div className="gxp-panel gxp-stat" style={{ '--stat-color': '#18D49E' }}>
-                    <div className="gxp-stat-top">
-                      <span>Call Wall / Put Wall</span>
-                      <ArrowUpToLine size={13} />
-                    </div>
-                    <div className="gxp-stat-val">
-                      <span style={{ color: '#18D49E' }}>{fmt(callWallPrice)}</span>
-                      <span style={{ color: 'var(--ink-3)', margin: '0 5px', fontSize: 14 }}>/</span>
-                      <span style={{ color: '#F45866' }}>{fmt(putWallPrice)}</span>
-                    </div>
-                    <div className="gxp-stat-sub">
-                      {displaySpot > 0 && callWallPrice > 0 && putWallPrice > 0
-                        ? `+${(callWallPrice - displaySpot).toFixed(0)} up · ${(putWallPrice - displaySpot).toFixed(0)} down`
-                        : `${day.blCount} BL · ${day.gexCount} GEX levels`}
-                    </div>
+                  <div className="gxp-kpi">
+                    <span className="gxp-kpi-label">Call wall ({dteLabel})</span>
+                    <span className="gxp-kpi-val" style={{ color: 'var(--gxp-pos)' }}>
+                      {fmtPrice(callWallPrice)}
+                    </span>
+                    <span className="gxp-kpi-sub">
+                      {activeBucketStats?.majorPosGex != null && activeBucketStats.majorPosGex !== callWallPrice
+                        ? `Top +Net ${fmtPrice(activeBucketStats.majorPosGex)}`
+                        : 'Peak call gamma'}
+                    </span>
                   </div>
 
-                  <div className="gxp-panel gxp-stat" style={{ '--stat-color': '#4DA6FF' }}>
-                    <div className="gxp-stat-top">
-                      <span>1D Expected Move</span>
-                      <MoveVertical size={13} />
-                    </div>
-                    <div className="gxp-stat-val">
-                      {summary?.expectedMovePts ? `±${fmt(summary.expectedMovePts)}` : '—'}
-                    </div>
-                    <div className="gxp-stat-sub">
-                      {summary?.expectedMovePct ? `±${summary.expectedMovePct}%` : 'ATM Straddle'}
-                      {summary?.maxPain ? ` · Max Pain ${fmt(summary.maxPain)}` : ''}
-                    </div>
+                  <div className="gxp-kpi">
+                    <span className="gxp-kpi-label">Put wall ({dteLabel})</span>
+                    <span className="gxp-kpi-val" style={{ color: 'var(--gxp-neg)' }}>
+                      {fmtPrice(putWallPrice)}
+                    </span>
+                    <span className="gxp-kpi-sub">
+                      {activeBucketStats?.majorNegGex != null && activeBucketStats.majorNegGex !== putWallPrice
+                        ? `Top −Net ${fmtPrice(activeBucketStats.majorNegGex)}`
+                        : 'Peak put gamma'}
+                    </span>
                   </div>
 
-                  <div className="gxp-panel gxp-stat" style={{ '--stat-color': '#A78BFA' }}>
-                    <div className="gxp-stat-top">
-                      <span>Net GEX &amp; P/C</span>
-                      <ArrowDownToLine size={13} />
-                    </div>
-                    <div
-                      className="gxp-stat-val"
-                      style={{
-                        color:
-                          (activeBucketStats?.netGexTotal ?? summary?.netGexTotal ?? 0) >= 0
-                            ? '#18D49E'
-                            : '#F45866',
-                      }}
+                  <div className="gxp-kpi">
+                    <span className="gxp-kpi-label">Net GEX ({dteLabel})</span>
+                    <span className="gxp-kpi-val" style={{ color: activeNetGex >= 0 ? 'var(--gxp-pos)' : 'var(--gxp-neg)' }}>
+                      {fmtDollars(activeNetGex)}
+                    </span>
+                    <span className="gxp-kpi-sub">
+                      P/C OI {activePcOi ? `${activePcOi}x` : '—'}
+                    </span>
+                  </div>
+
+                  <div className="gxp-kpi">
+                    <span className="gxp-kpi-label">1D EM &amp; Max pain</span>
+                    <span className="gxp-kpi-val">
+                      {summary?.expectedMovePts ? `±${fmtPrice(summary.expectedMovePts)}` : '—'}
+                    </span>
+                    <span className="gxp-kpi-sub">
+                      {summary?.expectedMovePct ? `${summary.expectedMovePct}%` : '—'}
+                      {summary?.maxPain ? ` · MP ${fmtPrice(summary.maxPain)}` : ''}
+                    </span>
+                  </div>
+                </section>
+
+                {/* Primary tabs */}
+                <div className="gxp-tabs" role="tablist" aria-label="GEX workspace views">
+                  {[
+                    ['profile', 'Gamma Profile & Levels'],
+                    ['flow', `Options Flow & Skew${flowSignals.length ? ` (${flowSignals.length})` : ''}`],
+                    ['export', 'TradingView & Export'],
+                  ].map(([id, label]) => (
+                    <button
+                      key={id}
+                      type="button"
+                      role="tab"
+                      aria-selected={activeTab === id}
+                      className={`gxp-tab${activeTab === id ? ' is-active' : ''}`}
+                      onClick={() => setActiveTab(id)}
                     >
-                      {fmtDollars(activeBucketStats?.netGexTotal ?? summary?.netGexTotal)}
-                    </div>
-                    <div className="gxp-stat-sub">
-                      {summary
-                        ? `P/C Vol ${summary.putCallVolRatio}x · OI ${summary.putCallOiRatio}x`
-                        : `${day.levelCount} exported levels`}
-                    </div>
-                  </div>
+                      {label}
+                    </button>
+                  ))}
                 </div>
 
-                {/* ============ WORKSPACE TABS ============ */}
-                <div className="gxp-view-tabs">
-                  <div className="gxp-tab-list" role="tablist">
-                    <button
-                      type="button"
-                      role="tab"
-                      aria-selected={activeTab === 'profile'}
-                      className={`gxp-tab${activeTab === 'profile' ? ' is-active' : ''}`}
-                      onClick={() => setActiveTab('profile')}
-                    >
-                      <Layers size={14} />
-                      Gamma Profile &amp; Strike Ladder
-                    </button>
-                    <button
-                      type="button"
-                      role="tab"
-                      aria-selected={activeTab === 'flow'}
-                      className={`gxp-tab${activeTab === 'flow' ? ' is-active' : ''}`}
-                      onClick={() => setActiveTab('flow')}
-                    >
-                      <Flame size={14} />
-                      Delayed Options Flow &amp; IV Skew
-                      <span className="gxp-tab-badge">{flowSignals.length}</span>
-                    </button>
-                    <button
-                      type="button"
-                      role="tab"
-                      aria-selected={activeTab === 'export'}
-                      className={`gxp-tab${activeTab === 'export' ? ' is-active' : ''}`}
-                      onClick={() => setActiveTab('export')}
-                    >
-                      <Terminal size={14} />
-                      TradingView &amp; Pine Export
-                    </button>
-                  </div>
-                </div>
-
-                {/* ============ TAB 1: GAMMA PROFILE & STRIKE LADDER ============ */}
                 {activeTab === 'profile' && (
-                  <>
-                    <div className="gxp-grid">
-                      <div className="gxp-col">
+                  <div className="gxp-stack">
+                    <div className="gxp-main-grid">
+                      {/* Left column: Strike profile + Flip curve */}
+                      <div className="gxp-stack">
                         <section className="gxp-panel">
                           <div className="gxp-head">
-                            <Layers size={14} style={{ color: 'var(--accent)' }} />
-                            <span className="gxp-title">
-                              {hasEnrichedProfile
-                                ? `Spot-Centered Options Exposure (${symbol})`
-                                : `Level Ladder Chart (${symbol})`}
-                            </span>
-                            <span className="gxp-pill" style={{ color: meta.color, borderColor: `${meta.color}55`, background: `${meta.color}15` }}>
-                              {meta.label}
-                            </span>
+                            <h2 className="gxp-title">{symbol} Strike Exposure ({dteLabel})</h2>
                             <span className="gxp-head-sub">
-                              {hasEnrichedProfile
-                                ? `${bucketRows.length} strikes · Click bar to pin`
-                                : `${day.levelCount} levels`}
+                              {summary?.maxPainExpiry
+                                ? `Front MP ${fmtPrice(summary.maxPain)} (${summary.maxPainExpiry})`
+                                : formatDateLong(selectedDate)}
                             </span>
                           </div>
 
-                          {hasEnrichedProfile && (
-                            <>
-                              <div className="gxp-controls-bar">
-                                <div className="gxp-ctrl-group">
-                                  <span className="gxp-ctrl-label">DTE</span>
-                                  {[
-                                    ['all', 'All'],
-                                    ['zeroDte', '0DTE'],
-                                    ['weekly', 'Weekly'],
-                                    ['monthly', 'Monthly'],
-                                  ].map(([k, lbl]) => (
-                                    <button
-                                      key={k}
-                                      type="button"
-                                      className={`gxp-seg-btn${dteBucket === k ? ' is-active' : ''}`}
-                                      onClick={() => setDteBucket(k)}
-                                    >
-                                      {lbl}
-                                    </button>
-                                  ))}
-                                </div>
+                          <div className="gxp-controls">
+                            <div className="gxp-seg" role="group" aria-label="Expiration scope">
+                              {[
+                                ['all', 'All DTE'],
+                                ['zeroDte', '0DTE'],
+                                ['weekly', 'Weekly'],
+                                ['monthly', 'Monthly'],
+                              ].map(([k, lbl]) => (
+                                <button
+                                  key={k}
+                                  type="button"
+                                  className={`gxp-seg-btn${dteBucket === k ? ' is-active' : ''}`}
+                                  onClick={() => setDteBucket(k)}
+                                >
+                                  {lbl}
+                                </button>
+                              ))}
+                            </div>
 
-                                <div className="gxp-ctrl-group">
-                                  <span className="gxp-ctrl-label">Metric</span>
-                                  {[
-                                    ['netGex', 'Net GEX'],
-                                    ['callPutGex', 'Call vs Put'],
-                                    ['netDex', 'Delta (DEX)'],
-                                    ['oi', 'Open Int'],
-                                  ].map(([k, lbl]) => (
-                                    <button
-                                      key={k}
-                                      type="button"
-                                      className={`gxp-seg-btn${metric === k ? ' is-active' : ''}`}
-                                      onClick={() => setMetric(k)}
-                                    >
-                                      {lbl}
-                                    </button>
-                                  ))}
-                                </div>
+                            <div className="gxp-seg" role="group" aria-label="Exposure metric">
+                              {[
+                                ['netGex', 'Net GEX'],
+                                ['callPutGex', 'Call/Put'],
+                                ['netDex', 'Net DEX'],
+                                ['oi', 'OI'],
+                              ].map(([k, lbl]) => (
+                                <button
+                                  key={k}
+                                  type="button"
+                                  className={`gxp-seg-btn${metric === k ? ' is-active' : ''}`}
+                                  onClick={() => setMetric(k)}
+                                >
+                                  {lbl}
+                                </button>
+                              ))}
+                            </div>
 
-                                <div className="gxp-ctrl-group">
-                                  <span className="gxp-ctrl-label">Zoom</span>
-                                  {[
-                                    [3, '±3%'],
-                                    [5, '±5%'],
-                                    [10, '±10%'],
-                                    [100, 'Full'],
-                                  ].map(([val, lbl]) => (
-                                    <button
-                                      key={val}
-                                      type="button"
-                                      className={`gxp-seg-btn${zoomPct === val ? ' is-active' : ''}`}
-                                      onClick={() => setZoomPct(val)}
-                                    >
-                                      {lbl}
-                                    </button>
-                                  ))}
-                                </div>
-                              </div>
+                            <div className="gxp-seg" role="group" aria-label="Strike zoom range">
+                              {[
+                                [3, '±3%'],
+                                [5, '±5%'],
+                                [10, '±10%'],
+                                [100, 'Full'],
+                              ].map(([v, lbl]) => (
+                                <button
+                                  key={v}
+                                  type="button"
+                                  className={`gxp-seg-btn${zoomPct === v ? ' is-active' : ''}`}
+                                  onClick={() => setZoomPct(v)}
+                                >
+                                  {lbl}
+                                </button>
+                              ))}
+                            </div>
 
-                              {/* What-If Spot Price Simulator */}
-                              {baseSpot > 0 && (
-                                <div className="gxp-whatif">
-                                  <SlidersHorizontal size={13} style={{ color: '#A78BFA' }} />
-                                  <span>What-If Spot Move:</span>
-                                  <input
-                                    type="range"
-                                    min="-3"
-                                    max="3"
-                                    step="0.25"
-                                    value={whatIfPct}
-                                    onChange={(e) => setWhatIfPct(Number(e.target.value))}
-                                    aria-label="Simulate spot price percentage move"
-                                  />
-                                  <b style={{ color: whatIfPct === 0 ? 'var(--ink-2)' : '#A78BFA' }}>
-                                    {whatIfPct >= 0 ? `+${whatIfPct.toFixed(2)}%` : `${whatIfPct.toFixed(2)}%`} ({fmt(simSpot)})
-                                  </b>
-                                  {whatIfPct !== 0 && (
-                                    <>
-                                      <span className="gxp-muted">
-                                        → Regime:{' '}
-                                        <b style={{ color: isPositiveGamma ? '#18D49E' : '#F45866' }}>
-                                          {isPositiveGamma ? '+GAMMA' : '-GAMMA'}
-                                        </b>
-                                      </span>
-                                      <button
-                                        type="button"
-                                        className="gxp-btn"
-                                        style={{ padding: '2px 8px', fontSize: 10 }}
-                                        onClick={() => setWhatIfPct(0)}
-                                      >
-                                        <RotateCcw size={10} /> Reset
-                                      </button>
-                                    </>
-                                  )}
-                                </div>
+                            <div className="gxp-whatif">
+                              <label htmlFor="gxp-sim-slider">What-If</label>
+                              <input
+                                id="gxp-sim-slider"
+                                type="range"
+                                min="-6"
+                                max="6"
+                                step="0.25"
+                                value={whatIfPct}
+                                onChange={(e) => setWhatIfPct(Number(e.target.value))}
+                              />
+                              <span className="gxp-mono" style={{ minWidth: 46 }}>
+                                {whatIfPct > 0 ? '+' : ''}{whatIfPct.toFixed(1)}%
+                              </span>
+                              {whatIfPct !== 0 && (
+                                <button
+                                  type="button"
+                                  className="gxp-text-btn"
+                                  onClick={() => setWhatIfPct(0)}
+                                  title="Reset spot simulation"
+                                >
+                                  <RotateCcw size={12} />
+                                </button>
                               )}
-                            </>
-                          )}
+                            </div>
+                          </div>
 
                           <div className="gxp-body">
                             {hasEnrichedProfile ? (
@@ -1558,239 +1490,234 @@ export default function GexPage() {
                                 zoomPct={zoomPct}
                                 whatIfPct={whatIfPct}
                                 selectedStrike={pinnedStrike}
-                                onSelectStrike={(s) =>
-                                  setPinnedStrike((prev) => (prev === s ? null : s))
-                                }
+                                onSelectStrike={(s) => setPinnedStrike((prev) => (prev === s ? null : s))}
                               />
                             ) : (
-                              <GexLevelChart levels={day.levels} />
+                              <GexLevelChart levels={levels} />
                             )}
                           </div>
                         </section>
 
-                        <GexRegimeGuide symbol={symbol} summary={summary} />
+                        {/* Aggregate Zero-Gamma Flip Curve */}
+                        {gexCurve.length >= 4 && (
+                          <section className="gxp-panel">
+                            <div className="gxp-head">
+                              <h2 className="gxp-title">Aggregate Zero-Gamma Curve</h2>
+                              <span className="gxp-head-sub">
+                                Total dealer Net GEX vs hypothetical spot (±12%)
+                              </span>
+                            </div>
+                            <div className="gxp-body">
+                              <GexFlipCurveChart
+                                curve={gexCurve}
+                                spot={baseSpot || null}
+                                zeroGamma={summary?.zeroGamma ?? null}
+                                hasGammaFlip={summary?.hasGammaFlip !== false && Number.isFinite(Number(summary?.zeroGamma))}
+                                whatIfPct={whatIfPct}
+                              />
+                            </div>
+                          </section>
+                        )}
                       </div>
 
-                      {/* Right Column: Synchronized Level & Strike Ladder */}
-                      <aside className="gxp-panel gxp-ladder">
+                      {/* Right column: clean scrollable strike/level ladder */}
+                      <aside className="gxp-panel" aria-label="Strike and level ladder">
                         <div className="gxp-head">
-                          <span className="gxp-title">Price Ladder</span>
-                          <span className="gxp-head-sub">
-                            {ladderMode === 'levels'
-                              ? `${filteredLevels.length}/${levels.length}`
-                              : `${filteredStrikeRows.length} strikes`}
-                          </span>
+                          <h2 className="gxp-title">Ladder</h2>
+                          <div className="gxp-seg" style={{ marginLeft: 'auto' }}>
+                            <button
+                              type="button"
+                              className={`gxp-seg-btn${ladderMode === 'strikes' ? ' is-active' : ''}`}
+                              onClick={() => setLadderMode('strikes')}
+                            >
+                              Strikes
+                            </button>
+                            <button
+                              type="button"
+                              className={`gxp-seg-btn${ladderMode === 'levels' ? ' is-active' : ''}`}
+                              onClick={() => setLadderMode('levels')}
+                            >
+                              Levels
+                            </button>
+                          </div>
                         </div>
 
-                        <div className="gxp-filters">
-                          {hasEnrichedProfile && (
-                            <div className="gxp-seg">
-                              <button
-                                type="button"
-                                className={`gxp-seg-btn${ladderMode === 'levels' ? ' is-active' : ''}`}
-                                onClick={() => setLadderMode('levels')}
-                              >
-                                Key Walls &amp; BL ({levels.length})
-                              </button>
-                              <button
-                                type="button"
-                                className={`gxp-seg-btn${ladderMode === 'strikes' ? ' is-active' : ''}`}
-                                onClick={() => setLadderMode('strikes')}
-                              >
-                                All Strikes ({bucketRows.length})
-                              </button>
-                            </div>
-                          )}
-
-                          <label className="gxp-search">
+                        <div className="gxp-controls" style={{ padding: '8px 12px', gap: 8 }}>
+                          <label className="gxp-search" style={{ width: '100%' }}>
                             <Search size={13} />
                             <input
                               type="text"
                               value={query}
                               onChange={(e) => setQuery(e.target.value)}
-                              placeholder="Search price or label…"
-                              aria-label="Search ladder"
+                              placeholder={ladderMode === 'strikes' ? 'Filter strike…' : 'Filter price or label…'}
+                              aria-label="Filter ladder"
                             />
                           </label>
-
                           {ladderMode === 'levels' && (
-                            <div className="gxp-seg" role="group" aria-label="Filter level types">
-                              {[
-                                ['all', 'All', 'var(--accent)'],
-                                ['bl', 'BL', KIND_META.bl.color],
-                                ['gex', 'GEX', KIND_META.gex.color],
-                              ].map(([key, label, color]) => (
+                            <div className="gxp-seg" style={{ width: '100%', justifyContent: 'space-between' }}>
+                              {['all', 'bl', 'gex'].map((k) => (
                                 <button
-                                  key={key}
+                                  key={k}
                                   type="button"
-                                  className={`gxp-seg-btn${kind === key ? ' is-active' : ''}`}
-                                  style={{ '--k': color }}
-                                  onClick={() => setKind(key)}
+                                  className={`gxp-seg-btn${kind === k ? ' is-active' : ''}`}
+                                  style={{ flex: 1 }}
+                                  onClick={() => setKind(k)}
                                 >
-                                  {label} <i>{counts[key]}</i>
+                                  {k === 'all' ? 'All' : k.toUpperCase()}
                                 </button>
                               ))}
                             </div>
                           )}
                         </div>
 
-                        <div className="gxp-rows">
-                          {ladderMode === 'levels' ? (
-                            filteredLevels.length === 0 ? (
-                              <div className="gxp-empty-inline">No levels match filter.</div>
+                        <div className="gxp-ladder-list">
+                          {ladderMode === 'strikes' ? (
+                            filteredStrikeRows.length === 0 ? (
+                              <div className="gxp-empty-inline">No strikes match filter.</div>
                             ) : (
-                              filteredLevels.map((l) => {
-                                const pinned = pinnedStrike != null && Math.abs(l.price - pinnedStrike) < 0.01;
+                              filteredStrikeRows.map((r) => {
+                                const isPinned = pinnedStrike === r.strike;
                                 return (
                                   <div
-                                    key={l.id}
-                                    className={`gxp-row${pinned ? ' is-pinned' : ''}`}
-                                    style={{ '--k': KIND_META[l.kind].color }}
-                                    onClick={() => setPinnedStrike(pinned ? null : l.price)}
+                                    key={r.strike}
+                                    className={`gxp-ladder-row${isPinned ? ' is-pinned' : ''}`}
+                                    onClick={() => setPinnedStrike((p) => (p === r.strike ? null : r.strike))}
+                                    role="button"
+                                    tabIndex={0}
+                                    onKeyDown={(e) => {
+                                      if (e.key === 'Enter' || e.key === ' ') {
+                                        e.preventDefault();
+                                        setPinnedStrike((p) => (p === r.strike ? null : r.strike));
+                                      }
+                                    }}
                                   >
-                                    <span className="gxp-row-dot" aria-hidden />
-                                    <span>
-                                      <span className="gxp-row-price">{fmt(l.price)}</span>
-                                      <span className="gxp-row-type">{l.type}</span>
+                                    <span className="gxp-mono" style={{ fontWeight: 600 }}>
+                                      {fmtPrice(r.strike)}
                                     </span>
-                                    <span className="gxp-row-label" title={l.label}>
-                                      {l.label}
+                                    <span className="gxp-mono gxp-muted" style={{ fontSize: 11 }}>
+                                      {fmtCount(r.callOi)}C / {fmtCount(r.putOi)}P
                                     </span>
-                                    <button
-                                      type="button"
-                                      className="gxp-row-copy"
-                                      title="Copy price"
-                                      onClick={(e) => {
-                                        e.stopPropagation();
-                                        copyText(l.priceRaw, null, `Copied ${l.priceRaw}`);
+                                    <span
+                                      className="gxp-mono"
+                                      style={{
+                                        fontWeight: 600,
+                                        color: r.netGex >= 0 ? 'var(--gxp-pos)' : 'var(--gxp-neg)',
                                       }}
                                     >
-                                      <Copy size={12} />
-                                    </button>
+                                      {fmtDollars(r.netGex)}
+                                    </span>
                                   </div>
                                 );
                               })
                             )
-                          ) : filteredStrikeRows.length === 0 ? (
-                            <div className="gxp-empty-inline">No strikes match filter.</div>
+                          ) : filteredLevels.length === 0 ? (
+                            <div className="gxp-empty-inline">No levels match filter.</div>
                           ) : (
-                            filteredStrikeRows.map((r) => {
-                              const pinned = pinnedStrike === r.strike;
-                              const color = r.netGex >= 0 ? '#18D49E' : '#F45866';
-                              return (
-                                <div
-                                  key={r.strike}
-                                  className={`gxp-row${pinned ? ' is-pinned' : ''}`}
-                                  style={{ '--k': color }}
-                                  onClick={() => setPinnedStrike(pinned ? null : r.strike)}
-                                >
-                                  <span className="gxp-row-dot" aria-hidden />
-                                  <span>
-                                    <span className="gxp-row-price">{fmt(r.strike)}</span>
-                                    <span className="gxp-row-type">
-                                      OI {(r.callOi + r.putOi).toLocaleString('en-US')}
-                                    </span>
-                                  </span>
-                                  <span className="gxp-row-label" style={{ color }}>
-                                    {fmtDollars(r.netGex)}
-                                  </span>
-                                  <button
-                                    type="button"
-                                    className="gxp-row-copy"
-                                    title="Copy strike"
-                                    onClick={(e) => {
-                                      e.stopPropagation();
-                                      copyText(String(r.strike), null, `Copied ${r.strike}`);
-                                    }}
-                                  >
-                                    <Copy size={12} />
-                                  </button>
-                                </div>
-                              );
-                            })
+                            filteredLevels.map((l, i) => (
+                              <div key={`${l.type}-${l.priceRaw}-${i}`} className="gxp-ladder-row">
+                                <span className="gxp-mono" style={{ fontWeight: 600 }}>
+                                  {fmtPrice(l.price)}
+                                </span>
+                                <span className="gxp-muted" style={{ flex: 1, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', marginLeft: 8 }}>
+                                  {l.label}
+                                </span>
+                                <span className="gxp-mono" style={{ fontSize: 11, color: l.kind === 'bl' ? 'var(--gxp-gold)' : 'var(--gxp-info)' }}>
+                                  {l.type}
+                                </span>
+                              </div>
+                            ))
                           )}
                         </div>
                       </aside>
                     </div>
-                  </>
+
+                    {/* Bucket volume/OI footnote */}
+                    {hasEnrichedProfile && (
+                      <div className="gxp-meta-line" style={{ paddingLeft: 2 }}>
+                        <span>{dteLabel} totals:</span>
+                        <span className="gxp-mono">{fmtCount(activeCallOi)} call OI</span>
+                        <span className="gxp-dot-sep">·</span>
+                        <span className="gxp-mono">{fmtCount(activePutOi)} put OI</span>
+                        <span className="gxp-dot-sep">·</span>
+                        <span className="gxp-mono">{fmtCount(activeCallVol)} call vol</span>
+                        <span className="gxp-dot-sep">·</span>
+                        <span className="gxp-mono">{fmtCount(activePutVol)} put vol</span>
+                        {summary?.allDteMaxPain != null && summary.allDteMaxPain !== summary.maxPain && (
+                          <>
+                            <span className="gxp-dot-sep">·</span>
+                            <span className="gxp-mono">All-DTE MP {fmtPrice(summary.allDteMaxPain)}</span>
+                          </>
+                        )}
+                      </div>
+                    )}
+
+                    <GexRegimeGuide symbol={symbol} summary={summary} />
+                  </div>
                 )}
 
-                {/* ============ TAB 2: DELAYED OPTIONS FLOW & IV SKEW ============ */}
                 {activeTab === 'flow' && (
                   <GexFlowAndSkewView
                     flowSignals={flowSignals}
                     summary={summary}
                     ivSkew={ivSkew}
-                    sourceProvider={day.sourceProvider}
+                    sourceProvider={day?.sourceProvider || 'cboe_delayed'}
                     onJumpToStrike={handleJumpToStrike}
                   />
                 )}
 
-                {/* ============ TAB 3: TRADINGVIEW & PINE EXPORT ============ */}
                 {activeTab === 'export' && (
-                  <section className="gxp-panel">
-                    <div className="gxp-head">
-                      <Terminal size={14} style={{ color: 'var(--accent)' }} />
-                      <span className="gxp-title">
-                        TradingView MavRix GEX Export ({symbol} · {day.date})
-                      </span>
-                      <div className="gxp-str-actions">
-                        <button
-                          type="button"
-                          className={`gxp-btn${copied === 'walls' ? ' is-copied' : ''}`}
-                          onClick={handleCopyWalls}
-                        >
-                          {copied === 'walls' ? (
-                            <><ClipboardCheck size={12} /> Copied Walls</>
-                          ) : (
-                            <><Copy size={12} /> Copy Key Walls &amp; Flip</>
-                          )}
-                        </button>
-                        <button
-                          type="button"
-                          className={`gxp-btn is-primary${copied === 'all' ? ' is-copied' : ''}`}
-                          onClick={() =>
-                            copyText(day.converted, 'all', 'Full TradingView string copied')
-                          }
-                        >
-                          {copied === 'all' ? (
-                            <><ClipboardCheck size={12} /> Copied All</>
-                          ) : (
-                            <><Clipboard size={12} /> Copy All ({day.levelCount})</>
-                          )}
-                        </button>
+                  <div className="gxp-stack">
+                    <section className="gxp-panel">
+                      <div className="gxp-head">
+                        <h2 className="gxp-title">Key Level Map</h2>
+                        <span className="gxp-head-sub">{levels.length} levels</span>
                       </div>
-                    </div>
+                      <div className="gxp-body">
+                        <GexLevelChart levels={levels} />
+                      </div>
+                    </section>
 
-                    <div className="gxp-body" style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
-                      <pre className="gxp-code">{day.converted}</pre>
-
-                      <div className="gxp-guide-grid" style={{ paddingTop: 0 }}>
-                        <div className="gxp-guide-item">
-                          <h4>1. Open MavRix GEX Script</h4>
-                          <p>
-                            Open your chart on TradingView (or click the <b>TradingView</b> button in
-                            the top bar to add the MavRix GEX Pine Script to favorites).
-                          </p>
-                        </div>
-                        <div className="gxp-guide-item">
-                          <h4>2. Paste Into Levels Input</h4>
-                          <p>
-                            Click <b>Copy All</b> above, open the indicator Settings dialog in
-                            TradingView, and paste directly into the <code>TYPE|PRICE|LABEL;</code>{' '}
-                            input field.
-                          </p>
-                        </div>
-                        <div className="gxp-guide-item">
-                          <h4>3. Or View Built-In</h4>
-                          <p>
-                            Use the <b>Open Chart</b> button at the top of this page to plot these{' '}
-                            {symbol} GEX levels directly on MavRix&apos;s interactive chart canvas.
-                          </p>
+                    <section className="gxp-panel">
+                      <div className="gxp-head">
+                        <h2 className="gxp-title">Export &amp; TradingView String</h2>
+                        <div style={{ marginLeft: 'auto', display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+                          <button
+                            type="button"
+                            className="gxp-btn"
+                            onClick={handleExportCsv}
+                            disabled={!bucketRows.length}
+                          >
+                            <Download size={13} />
+                            CSV ({dteLabel})
+                          </button>
+                          <button
+                            type="button"
+                            className="gxp-btn"
+                            onClick={() => copyText(day?.converted || '', 'full', 'Copied TradingView string')}
+                            disabled={!day?.converted}
+                          >
+                            {copied === 'full' ? <ClipboardCheck size={13} /> : <Clipboard size={13} />}
+                            Copy all
+                          </button>
+                          {GEX_TRADINGVIEW_URL && (
+                            <a
+                              href={GEX_TRADINGVIEW_URL}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="gxp-btn"
+                              style={{ textDecoration: 'none' }}
+                            >
+                              <ExternalLink size={13} />
+                              TradingView
+                            </a>
+                          )}
                         </div>
                       </div>
-                    </div>
-                  </section>
+                      <div className="gxp-body">
+                        <pre className="gxp-pre">{day?.converted || 'No level string available.'}</pre>
+                      </div>
+                    </section>
+                  </div>
                 )}
               </>
             )}
