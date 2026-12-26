@@ -35,6 +35,9 @@ const createShareSchema = z
     snapshotOnly: z.boolean().optional(),
     mentorEnabled: z.boolean().optional().default(false),
     includeHeatmap: z.boolean().optional().default(true),
+    includeCalendar: z.boolean().optional().default(true),
+    includeEquityCurve: z.boolean().optional().default(true),
+    includeBreakdowns: z.boolean().optional().default(true),
     expiresInDays: z.number().int().min(1).max(365).nullable().optional(),
     title: z.string().trim().max(80).default(''),
   })

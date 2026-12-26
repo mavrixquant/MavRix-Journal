@@ -210,6 +210,9 @@ function resolveOptions(opts = {}) {
   const includeTrades =
     shareType === 'trades' ? true : shareType === 'trade' ? false : Boolean(opts.includeTrades);
   const includeNotes = Boolean(opts.includeNotes);
+  const includeCalendar = opts.includeCalendar !== false;
+  const includeEquityCurve = opts.includeEquityCurve !== false;
+  const includeBreakdowns = opts.includeBreakdowns !== false;
   const snapshotOnly =
     opts.snapshotOnly !== undefined
       ? Boolean(opts.snapshotOnly)
@@ -227,6 +230,9 @@ function resolveOptions(opts = {}) {
     showAccountName,
     includeTrades,
     includeNotes,
+    includeCalendar,
+    includeEquityCurve,
+    includeBreakdowns,
     snapshotOnly,
     title,
     accountId,
@@ -263,6 +269,9 @@ export async function getPreviewReport(userId, opts = {}) {
     showAccountName: cfg.showAccountName,
     includeTrades: cfg.includeTrades,
     includeNotes: cfg.includeNotes,
+    includeCalendar: cfg.includeCalendar,
+    includeEquityCurve: cfg.includeEquityCurve,
+    includeBreakdowns: cfg.includeBreakdowns,
     snapshotOnly: cfg.snapshotOnly,
     title: cfg.title,
   });
@@ -279,8 +288,68 @@ export async function getPreviewReport(userId, opts = {}) {
   };
 }
 
+const TEARSHEET_COLUMNS = ['verifiedSeal', 'mentorEnabled', 'includeHeatmap', 'expiresAt'];
+let warnedMissingTearSheetColumns = false;
+
+function isMissingTearSheetColumnError(err) {
+  if (!err || err.code !== 'P2022') return false;
+  const col = String(err.meta?.column || '');
+  const msg = String(err.message || '');
+  return TEARSHEET_COLUMNS.some((name) => col.includes(name) || msg.includes(name));
+}
+
+function warnMissingTearSheetColumnsOnce() {
+  if (warnedMissingTearSheetColumns) return;
+  warnedMissingTearSheetColumns = true;
+  console.warn(
+    '[reports] shared_reports tear-sheet columns (verifiedSeal/mentorEnabled/includeHeatmap/expiresAt) are missing in DB; continuing with legacy schema until migration runs.'
+  );
+}
+
+// Used only when PostgreSQL lacks the newer shared_reports tear-sheet columns so
+// Prisma's SELECT/RETURNING clause does not re-trigger P2022.
+const LEGACY_SHARE_SELECT = {
+  id: true,
+  token: true,
+  userId: true,
+  accountId: true,
+  title: true,
+  shareType: true,
+  period: true,
+  dateFrom: true,
+  dateTo: true,
+  tradeIds: true,
+  hideAmounts: true,
+  showAccountName: true,
+  includeTrades: true,
+  includeNotes: true,
+  snapshotOnly: true,
+  snapshot: true,
+  viewCount: true,
+  revokedAt: true,
+  createdAt: true,
+  updatedAt: true,
+  account: { select: { id: true, name: true, type: true } },
+};
+
+const LEGACY_PUBLIC_SHARE_SELECT = {
+  ...LEGACY_SHARE_SELECT,
+  account: true,
+  user: {
+    select: {
+      id: true,
+      firstName: true,
+      lastName: true,
+      username: true,
+      photoUrl: true,
+      isBanned: true,
+    },
+  },
+};
+
 function serializeShareRow(row) {
   const tradeIds = Array.isArray(row.tradeIds) ? row.tradeIds : [];
+  const snapTear = row.snapshot?.tearSheet || {};
   return {
     id: row.id,
     token: row.token,
@@ -300,9 +369,9 @@ function serializeShareRow(row) {
     includeTrades: !!row.includeTrades,
     includeNotes: !!row.includeNotes,
     snapshotOnly: !!row.snapshotOnly,
-    verifiedSeal: !!row.verifiedSeal,
-    mentorEnabled: !!row.mentorEnabled,
-    includeHeatmap: row.includeHeatmap !== false,
+    verifiedSeal: row.verifiedSeal !== undefined ? !!row.verifiedSeal : !!snapTear.verifiedSeal,
+    mentorEnabled: row.mentorEnabled !== undefined ? !!row.mentorEnabled : !!snapTear.mentorEnabled,
+    includeHeatmap: row.includeHeatmap !== undefined ? row.includeHeatmap !== false : true,
     expiresAt: row.expiresAt || null,
     viewCount: row.viewCount ?? 0,
     createdAt: row.createdAt,
@@ -349,6 +418,9 @@ export async function createShareLink(userId, opts = {}) {
     showAccountName: cfg.showAccountName,
     includeTrades: cfg.includeTrades,
     includeNotes: cfg.includeNotes,
+    includeCalendar: cfg.includeCalendar,
+    includeEquityCurve: cfg.includeEquityCurve,
+    includeBreakdowns: cfg.includeBreakdowns,
     snapshotOnly: cfg.snapshotOnly,
     title: cfg.title,
   });
@@ -373,32 +445,46 @@ export async function createShareLink(userId, opts = {}) {
 
   const token = crypto.randomBytes(24).toString('base64url');
 
-  const created = await prisma.sharedReport.create({
-    data: {
-      token,
-      userId,
-      accountId: account ? account.id : null,
-      shareType: cfg.shareType,
-      title: report.meta.title,
-      period: cfg.period,
-      dateFrom: cfg.dateFrom,
-      dateTo: cfg.dateTo,
-      tradeIds: effectiveTradeIds,
-      hideAmounts: cfg.hideAmounts,
-      showAccountName: cfg.showAccountName,
-      includeTrades: cfg.includeTrades,
-      includeNotes: cfg.includeNotes,
-      snapshotOnly: cfg.snapshotOnly,
-      verifiedSeal: extra.verifiedSeal,
-      mentorEnabled,
-      includeHeatmap,
-      expiresAt,
-      snapshot: enrichedReport,
-    },
-    include: {
-      account: { select: { id: true, name: true, type: true } },
-    },
-  });
+  const baseData = {
+    token,
+    userId,
+    accountId: account ? account.id : null,
+    shareType: cfg.shareType,
+    title: report.meta.title,
+    period: cfg.period,
+    dateFrom: cfg.dateFrom,
+    dateTo: cfg.dateTo,
+    tradeIds: effectiveTradeIds,
+    hideAmounts: cfg.hideAmounts,
+    showAccountName: cfg.showAccountName,
+    includeTrades: cfg.includeTrades,
+    includeNotes: cfg.includeNotes,
+    snapshotOnly: cfg.snapshotOnly,
+    snapshot: enrichedReport,
+  };
+
+  let created;
+  try {
+    created = await prisma.sharedReport.create({
+      data: {
+        ...baseData,
+        verifiedSeal: extra.verifiedSeal,
+        mentorEnabled,
+        includeHeatmap,
+        expiresAt,
+      },
+      include: {
+        account: { select: { id: true, name: true, type: true } },
+      },
+    });
+  } catch (err) {
+    if (!isMissingTearSheetColumnError(err)) throw err;
+    warnMissingTearSheetColumnsOnce();
+    created = await prisma.sharedReport.create({
+      data: baseData,
+      select: LEGACY_SHARE_SELECT,
+    });
+  }
 
   return {
     share: serializeShareRow(created),
@@ -407,14 +493,26 @@ export async function createShareLink(userId, opts = {}) {
 }
 
 export async function listUserShares(userId) {
-  const rows = await prisma.sharedReport.findMany({
-    where: { userId, revokedAt: null },
-    include: {
-      account: { select: { id: true, name: true, type: true } },
-    },
-    orderBy: { createdAt: 'desc' },
-    take: 30,
-  });
+  let rows;
+  try {
+    rows = await prisma.sharedReport.findMany({
+      where: { userId, revokedAt: null },
+      include: {
+        account: { select: { id: true, name: true, type: true } },
+      },
+      orderBy: { createdAt: 'desc' },
+      take: 30,
+    });
+  } catch (err) {
+    if (!isMissingTearSheetColumnError(err)) throw err;
+    warnMissingTearSheetColumnsOnce();
+    rows = await prisma.sharedReport.findMany({
+      where: { userId, revokedAt: null },
+      select: LEGACY_SHARE_SELECT,
+      orderBy: { createdAt: 'desc' },
+      take: 30,
+    });
+  }
   return rows.map(serializeShareRow);
 }
 
@@ -430,6 +528,7 @@ export async function revokeShareLink(userId, shareId) {
     await prisma.sharedReport.update({
       where: { id: shareId },
       data: { revokedAt: new Date() },
+      select: { id: true },
     });
   }
   return { ok: true, id: shareId };
@@ -454,22 +553,32 @@ export async function getPublicReportByToken(token) {
     throw new HttpError(404, 'Report card not found');
   }
 
-  const record = await prisma.sharedReport.findUnique({
-    where: { token },
-    include: {
-      user: {
-        select: {
-          id: true,
-          firstName: true,
-          lastName: true,
-          username: true,
-          photoUrl: true,
-          isBanned: true,
+  let record;
+  try {
+    record = await prisma.sharedReport.findUnique({
+      where: { token },
+      include: {
+        user: {
+          select: {
+            id: true,
+            firstName: true,
+            lastName: true,
+            username: true,
+            photoUrl: true,
+            isBanned: true,
+          },
         },
+        account: true,
       },
-      account: true,
-    },
-  });
+    });
+  } catch (err) {
+    if (!isMissingTearSheetColumnError(err)) throw err;
+    warnMissingTearSheetColumnsOnce();
+    record = await prisma.sharedReport.findUnique({
+      where: { token },
+      select: LEGACY_PUBLIC_SHARE_SELECT,
+    });
+  }
 
   if (!record || record.revokedAt || !record.user || record.user.isBanned) {
     throw new HttpError(404, 'Report card not found or link has been revoked');
@@ -553,9 +662,30 @@ export async function getPublicReportByToken(token) {
           showAccountName: record.showAccountName,
           includeTrades: Boolean(record.includeTrades),
           includeNotes: Boolean(record.includeNotes),
+          includeCalendar: record.snapshot?.meta?.includeCalendar !== false,
+          includeEquityCurve: record.snapshot?.meta?.includeEquityCurve !== false,
+          includeBreakdowns: record.snapshot?.meta?.includeBreakdowns !== false,
           snapshotOnly: Boolean(record.snapshotOnly),
           title: record.title,
         });
+        const liveExtra = computeMonthlyHeatmapAndVerified(trades, Boolean(record.hideAmounts));
+        const showLiveHeatmap =
+          record.includeHeatmap !== undefined
+            ? record.includeHeatmap !== false
+            : Boolean(record.snapshot?.tearSheet?.monthlyHeatmap?.length);
+        report = {
+          ...report,
+          tearSheet: {
+            verifiedSeal: liveExtra.verifiedSeal,
+            brokerSyncedCount: liveExtra.brokerSyncedCount,
+            totalCount: liveExtra.totalCount,
+            monthlyHeatmap: showLiveHeatmap ? liveExtra.monthlyHeatmap : [],
+            mentorEnabled:
+              record.mentorEnabled !== undefined
+                ? Boolean(record.mentorEnabled)
+                : Boolean(record.snapshot?.tearSheet?.mentorEnabled),
+          },
+        };
       }
     } catch {
       report = null;
@@ -577,19 +707,25 @@ export async function getPublicReportByToken(token) {
     })
     .catch(() => {});
 
+  const snapTear = record.snapshot?.tearSheet || {};
+  const verifiedSeal =
+    record.verifiedSeal !== undefined ? Boolean(record.verifiedSeal) : Boolean(snapTear.verifiedSeal);
+  const mentorEnabled =
+    record.mentorEnabled !== undefined ? Boolean(record.mentorEnabled) : Boolean(snapTear.mentorEnabled);
+
   return {
     report: {
       ...report,
       tearSheet: report.tearSheet || {
-        verifiedSeal: Boolean(record.verifiedSeal),
-        mentorEnabled: Boolean(record.mentorEnabled),
+        verifiedSeal,
+        mentorEnabled,
         monthlyHeatmap: [],
       },
       share: {
         token: record.token,
         shareType,
-        verifiedSeal: Boolean(record.verifiedSeal),
-        mentorEnabled: Boolean(record.mentorEnabled),
+        verifiedSeal,
+        mentorEnabled,
         expiresAt: record.expiresAt || null,
         createdAt: record.createdAt,
         viewCount: (record.viewCount ?? 0) + 1,
@@ -610,16 +746,31 @@ export async function getPublicTearSheetByHandle(rawHandle) {
   });
   if (!user || user.isBanned) throw new HttpError(404, 'Tearsheet not found');
 
-  const latestShare = await prisma.sharedReport.findFirst({
-    where: {
-      userId: user.id,
-      revokedAt: null,
-      shareType: 'performance',
-      OR: [{ expiresAt: null }, { expiresAt: { gt: new Date() } }],
-    },
-    orderBy: [{ verifiedSeal: 'desc' }, { createdAt: 'desc' }],
-    select: { token: true },
-  });
+  let latestShare;
+  try {
+    latestShare = await prisma.sharedReport.findFirst({
+      where: {
+        userId: user.id,
+        revokedAt: null,
+        shareType: 'performance',
+        OR: [{ expiresAt: null }, { expiresAt: { gt: new Date() } }],
+      },
+      orderBy: [{ verifiedSeal: 'desc' }, { createdAt: 'desc' }],
+      select: { token: true },
+    });
+  } catch (err) {
+    if (!isMissingTearSheetColumnError(err)) throw err;
+    warnMissingTearSheetColumnsOnce();
+    latestShare = await prisma.sharedReport.findFirst({
+      where: {
+        userId: user.id,
+        revokedAt: null,
+        shareType: 'performance',
+      },
+      orderBy: [{ createdAt: 'desc' }],
+      select: { token: true },
+    });
+  }
 
   if (!latestShare) {
     throw new HttpError(404, 'No active public tearsheet published for this handle');
@@ -634,10 +785,20 @@ export async function listPublicReportAnnotations(token) {
   if (typeof token !== 'string' || !TOKEN_RE.test(token)) {
     throw new HttpError(404, 'Report not found');
   }
-  const report = await prisma.sharedReport.findUnique({
-    where: { token },
-    select: { id: true, revokedAt: true, expiresAt: true, mentorEnabled: true },
-  });
+  let report;
+  try {
+    report = await prisma.sharedReport.findUnique({
+      where: { token },
+      select: { id: true, revokedAt: true, expiresAt: true, mentorEnabled: true },
+    });
+  } catch (err) {
+    if (!isMissingTearSheetColumnError(err)) throw err;
+    warnMissingTearSheetColumnsOnce();
+    report = await prisma.sharedReport.findUnique({
+      where: { token },
+      select: { id: true, revokedAt: true },
+    });
+  }
   if (!report || report.revokedAt || (report.expiresAt && new Date(report.expiresAt) < new Date())) {
     throw new HttpError(404, 'Report not found or expired');
   }
@@ -655,10 +816,20 @@ export async function createPublicReportAnnotation(token, payload) {
   if (typeof token !== 'string' || !TOKEN_RE.test(token)) {
     throw new HttpError(404, 'Report not found');
   }
-  const report = await prisma.sharedReport.findUnique({
-    where: { token },
-    select: { id: true, userId: true, revokedAt: true, expiresAt: true, mentorEnabled: true },
-  });
+  let report;
+  try {
+    report = await prisma.sharedReport.findUnique({
+      where: { token },
+      select: { id: true, userId: true, revokedAt: true, expiresAt: true, mentorEnabled: true },
+    });
+  } catch (err) {
+    if (!isMissingTearSheetColumnError(err)) throw err;
+    warnMissingTearSheetColumnsOnce();
+    report = await prisma.sharedReport.findUnique({
+      where: { token },
+      select: { id: true, userId: true, revokedAt: true },
+    });
+  }
   if (!report || report.revokedAt || (report.expiresAt && new Date(report.expiresAt) < new Date())) {
     throw new HttpError(404, 'Report not found or expired');
   }

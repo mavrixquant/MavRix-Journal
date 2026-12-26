@@ -29,6 +29,16 @@ const SESSION_RANGES = [
   { name: 'After Hours', start: 960, end: 1080 },
 ];
 
+const WEEKDAY_NAMES = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+const MAX_DAILY_CALENDAR_DAYS = 730;
+
+function weekdayOfIso(iso) {
+  if (!ISO_DATE_RE.test(iso)) return null;
+  const [y, m, d] = iso.split('-').map(Number);
+  const dt = new Date(Date.UTC(y, m - 1, d));
+  return Number.isNaN(dt.getTime()) ? null : dt.getUTCDay();
+}
+
 export function sanitizeReportPhotoUrl(url) {
   if (typeof url !== 'string') return null;
   const trimmed = url.trim();
@@ -300,6 +310,9 @@ export function buildReportCardPayload({
   showAccountName = true,
   includeTrades = false,
   includeNotes = false,
+  includeCalendar = true,
+  includeEquityCurve = true,
+  includeBreakdowns = true,
   snapshotOnly = false,
   title = '',
   now = new Date(),
@@ -387,6 +400,9 @@ export function buildReportCardPayload({
 
   const equityRaw = [];
   const monthMap = new Map();
+  const dayMap = new Map();
+  const strategyMap = new Map();
+  const weekdayMap = new Map();
   const symbolMap = new Map();
   const sessionMap = new Map();
   const form = [];
@@ -469,6 +485,56 @@ export function buildReportCardPayload({
     if (net > 0) ssRow.wins += 1;
     ssRow.net += net;
 
+    if (!dayMap.has(dateStr)) {
+      dayMap.set(dateStr, {
+        date: dateStr,
+        trades: 0,
+        wins: 0,
+        losses: 0,
+        breakeven: 0,
+        net: 0,
+        symbols: new Set(),
+      });
+    }
+    const dRow = dayMap.get(dateStr);
+    dRow.trades += 1;
+    if (net > 0) dRow.wins += 1;
+    else if (net < 0) dRow.losses += 1;
+    else dRow.breakeven += 1;
+    dRow.net += net;
+    if (sym && sym !== 'UNSPECIFIED') dRow.symbols.add(sym);
+
+    const stratLabel =
+      typeof t.strategy?.name === 'string' && t.strategy.name.trim()
+        ? t.strategy.name.trim()
+        : typeof t.strategyName === 'string' && t.strategyName.trim()
+          ? t.strategyName.trim()
+          : 'Untagged';
+    if (!strategyMap.has(stratLabel)) {
+      strategyMap.set(stratLabel, { strategy: stratLabel, trades: 0, wins: 0, net: 0 });
+    }
+    const stRow = strategyMap.get(stratLabel);
+    stRow.trades += 1;
+    if (net > 0) stRow.wins += 1;
+    stRow.net += net;
+
+    const wd = weekdayOfIso(dateStr);
+    if (wd !== null) {
+      if (!weekdayMap.has(wd)) {
+        weekdayMap.set(wd, {
+          index: wd,
+          day: WEEKDAY_NAMES[wd],
+          trades: 0,
+          wins: 0,
+          net: 0,
+        });
+      }
+      const wRow = weekdayMap.get(wd);
+      wRow.trades += 1;
+      if (net > 0) wRow.wins += 1;
+      wRow.net += net;
+    }
+
     if (rawTradeRows) {
       rawTradeRows.push(
         buildSanitizedTradeRow(t, {
@@ -550,6 +616,49 @@ export function buildReportCardPayload({
       netPct: baseCap > 0 ? +((s.net / baseCap) * 100).toFixed(2) : null,
     }));
 
+  const dailyReturns = [...dayMap.values()]
+    .sort((a, b) => a.date.localeCompare(b.date))
+    .slice(-MAX_DAILY_CALENDAR_DAYS)
+    .map((d) => ({
+      date: d.date,
+      trades: d.trades,
+      wins: d.wins,
+      losses: d.losses,
+      breakeven: d.breakeven,
+      winRate: d.trades ? +((d.wins / d.trades) * 100).toFixed(1) : 0,
+      netPnl: hideAmounts ? null : +d.net.toFixed(2),
+      netPct: baseCap > 0 ? +((d.net / baseCap) * 100).toFixed(2) : null,
+      symbols: [...d.symbols].slice(0, 5),
+    }));
+
+  const strategyBreakdown = [...strategyMap.values()]
+    .sort((a, b) => b.net - a.net || b.trades - a.trades)
+    .slice(0, 6)
+    .map((s) => ({
+      strategy: s.strategy,
+      trades: s.trades,
+      wins: s.wins,
+      winRate: s.trades ? +((s.wins / s.trades) * 100).toFixed(1) : 0,
+      netPnl: hideAmounts ? null : +s.net.toFixed(2),
+      netPct: baseCap > 0 ? +((s.net / baseCap) * 100).toFixed(2) : null,
+    }));
+
+  const weekdayOrder = [1, 2, 3, 4, 5, 6, 0];
+  const dayOfWeekBreakdown = weekdayOrder
+    .filter((idx) => weekdayMap.has(idx))
+    .map((idx) => {
+      const w = weekdayMap.get(idx);
+      return {
+        index: w.index,
+        day: w.day,
+        trades: w.trades,
+        wins: w.wins,
+        winRate: w.trades ? +((w.wins / w.trades) * 100).toFixed(1) : 0,
+        netPnl: hideAmounts ? null : +w.net.toFixed(2),
+        netPct: baseCap > 0 ? +((w.net / baseCap) * 100).toFixed(2) : null,
+      };
+    });
+
   const cleanTitle = typeof title === 'string' ? title.trim().slice(0, 80) : '';
   const defaultTitle =
     safeShareType === 'trade'
@@ -597,6 +706,9 @@ export function buildReportCardPayload({
       showAccountName: !!showAccountName,
       includeTrades: effectiveIncludeTrades,
       includeNotes: !!includeNotes,
+      includeCalendar: includeCalendar !== false,
+      includeEquityCurve: includeEquityCurve !== false,
+      includeBreakdowns: includeBreakdowns !== false,
       snapshotOnly: !!snapshotOnly,
       totalTradesIncluded: includedTrades.length,
       tradesTruncated: Boolean(effectiveIncludeTrades && filtered.length > MAX_PUBLIC_TRADES),
@@ -639,9 +751,12 @@ export function buildReportCardPayload({
     },
     singleTrade: singleTradeRow,
     equityCurve: downsampleCurve(equityRaw),
+    dailyReturns,
     monthlyReturns,
     topSymbols,
+    strategyBreakdown,
     sessionBreakdown,
+    dayOfWeekBreakdown,
     recentForm: form.slice(-14),
     trades: includedTrades,
   };

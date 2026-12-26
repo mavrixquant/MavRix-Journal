@@ -26,6 +26,9 @@ export async function getReportPreview(params = {}) {
   if (params.showAccountName === false) sp.set('showAccountName', 'false');
   if (params.includeTrades) sp.set('includeTrades', 'true');
   if (params.includeNotes) sp.set('includeNotes', 'true');
+  if (params.includeCalendar === false) sp.set('includeCalendar', 'false');
+  if (params.includeEquityCurve === false) sp.set('includeEquityCurve', 'false');
+  if (params.includeBreakdowns === false) sp.set('includeBreakdowns', 'false');
   if (params.snapshotOnly !== undefined) sp.set('snapshotOnly', String(Boolean(params.snapshotOnly)));
   if (params.title) sp.set('title', params.title);
   const qs = sp.toString();

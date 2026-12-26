@@ -1,5 +1,16 @@
 import { useMemo, useState } from 'react';
-import { ShieldCheck, Lock, TrendingUp, Activity, Award, Clock, FileText } from 'lucide-react';
+import {
+  ShieldCheck,
+  Lock,
+  TrendingUp,
+  Activity,
+  Award,
+  Clock,
+  FileText,
+  Download,
+} from 'lucide-react';
+import ShareCalendar from './ShareCalendar';
+import { exportReportTradesCsv } from './reportExport';
 import './ReportCardView.css';
 
 function fmtMoney(val, currency = 'USD', { signed = true } = {}) {
@@ -205,7 +216,13 @@ function EquityCurveSvg({ points = [], hideAmounts = false, currency = 'USD' }) 
   );
 }
 
-function TradesTakenSection({ trades = [], hideAmounts = false, currency = 'USD', truncated = false }) {
+function TradesTakenSection({
+  report,
+  trades = [],
+  hideAmounts = false,
+  currency = 'USD',
+  truncated = false,
+}) {
   const [filter, setFilter] = useState('ALL');
   const [newestFirst, setNewestFirst] = useState(true);
 
@@ -215,7 +232,7 @@ function TradesTakenSection({ trades = [], hideAmounts = false, currency = 'USD'
   }, [trades, filter, newestFirst]);
 
   return (
-    <section className="rc-panel" aria-label="All Trades Taken">
+    <section id="rc-section-trades" className="rc-panel" aria-label="All Trades Taken">
       <div className="rc-panel-head" style={{ flexWrap: 'wrap' }}>
         <div>
           <h2 className="rc-panel-title">All Trades Taken</h2>
@@ -247,6 +264,16 @@ function TradesTakenSection({ trades = [], hideAmounts = false, currency = 'USD'
           >
             {newestFirst ? 'Newest First' : 'Oldest First'}
           </button>
+          {trades.length > 0 && (
+            <button
+              type="button"
+              className="rc-filter-btn inline-flex items-center gap-1"
+              onClick={() => exportReportTradesCsv(report)}
+            >
+              <Download size={12} aria-hidden="true" />
+              CSV
+            </button>
+          )}
         </div>
       </div>
 
@@ -525,6 +552,16 @@ export default function ReportCardView({ report }) {
   const isSingleTrade = meta.shareType === 'trade' && Boolean(report.singleTrade);
   const singleTrade = report.singleTrade;
 
+  const showEquityCurve = meta.includeEquityCurve !== false;
+  const showCalendar = meta.includeCalendar !== false;
+  const showBreakdowns = meta.includeBreakdowns !== false;
+  const hasTradesSection = Boolean(meta.includeTrades || (report.trades && report.trades.length > 0));
+  const hasCalendarData =
+    (Array.isArray(report.dailyReturns) && report.dailyReturns.length > 0) ||
+    (Array.isArray(report.trades) && report.trades.length > 0);
+  const hasStrategyBreakdown = Array.isArray(report.strategyBreakdown) && report.strategyBreakdown.length > 0;
+  const hasWeekdayBreakdown = Array.isArray(report.dayOfWeekBreakdown) && report.dayOfWeekBreakdown.length > 0;
+
   const pfLabel = m.isInfinitePF
     ? '∞'
     : m.profitFactor != null
@@ -553,6 +590,32 @@ export default function ReportCardView({ report }) {
     1,
     ...(report.sessionBreakdown || []).map((s) => s.trades || 0)
   );
+
+  const maxStrategyAbs = Math.max(
+    1,
+    ...(report.strategyBreakdown || []).map((s) => Math.abs(hideAmounts ? (s.netPct ?? s.winRate ?? 1) : (s.netPnl ?? 1)))
+  );
+
+  const maxWeekdayAbs = Math.max(
+    1,
+    ...(report.dayOfWeekBreakdown || []).map((d) => Math.abs(hideAmounts ? (d.netPct ?? d.winRate ?? 1) : (d.netPnl ?? 1)))
+  );
+
+  const jumpTo = (id) => {
+    const el = document.getElementById(id);
+    if (el && typeof el.scrollIntoView === 'function') {
+      el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
+  };
+
+  const navSections = !isSingleTrade
+    ? [
+        { id: 'rc-section-overview', label: 'Overview', show: true },
+        { id: 'rc-section-calendar', label: 'Calendar', show: showCalendar && hasCalendarData },
+        { id: 'rc-section-breakdowns', label: 'Breakdowns', show: showBreakdowns },
+        { id: 'rc-section-trades', label: `Trades (${(report.trades || []).length})`, show: hasTradesSection },
+      ].filter((s) => s.show)
+    : [];
 
   return (
     <article className="rc-card" aria-label={`Report card for ${displayName}`}>
@@ -664,6 +727,22 @@ export default function ReportCardView({ report }) {
         )}
       </header>
 
+      {/* Section Jump Nav */}
+      {navSections.length > 1 && (
+        <nav className="rc-jump-nav no-print" aria-label="Report sections">
+          {navSections.map((sec) => (
+            <button
+              key={sec.id}
+              type="button"
+              className="rc-jump-btn"
+              onClick={() => jumpTo(sec.id)}
+            >
+              {sec.label}
+            </button>
+          ))}
+        </nav>
+      )}
+
       {isSingleTrade ? (
         <SingleTradeCardBody
           trade={singleTrade}
@@ -674,7 +753,7 @@ export default function ReportCardView({ report }) {
       ) : (
         <>
           {/* Primary KPI Strip */}
-          <section className="rc-kpi-grid" aria-label="Key Performance Metrics">
+          <section id="rc-section-overview" className="rc-kpi-grid" aria-label="Key Performance Metrics">
             <div className="rc-kpi">
               <div className="rc-kpi-head">
                 <span className="rc-kpi-label">
@@ -737,178 +816,272 @@ export default function ReportCardView({ report }) {
           </section>
 
           {/* Interactive Equity Curve + Execution Breakdown */}
-          <section className="rc-mid-grid">
-            <div className="rc-panel">
-              <div className="rc-panel-head">
-                <h2 className="rc-panel-title">Cumulative Equity Curve</h2>
-                <span className="rc-panel-note">
-                  {report.equityCurve?.length
-                    ? `${m.tradeCount ?? report.equityCurve.length} trades · ${hideAmounts ? 'Return %' : currency}`
-                    : 'No equity points'}
-                </span>
-              </div>
-              <EquityCurveSvg
-                points={report.equityCurve || []}
-                hideAmounts={hideAmounts}
-                currency={currency}
-              />
-            </div>
-
-            <div className="rc-panel">
-              <div className="rc-panel-head">
-                <h2 className="rc-panel-title">Execution Snapshot</h2>
-                <span className="rc-panel-note">Last {(report.recentForm || []).length} trades</span>
+          {showEquityCurve && (
+            <section className="rc-mid-grid">
+              <div className="rc-panel">
+                <div className="rc-panel-head">
+                  <h2 className="rc-panel-title">Cumulative Equity Curve</h2>
+                  <span className="rc-panel-note">
+                    {report.equityCurve?.length
+                      ? `${m.tradeCount ?? report.equityCurve.length} trades · ${hideAmounts ? 'Return %' : currency}`
+                      : 'No equity points'}
+                  </span>
+                </div>
+                <EquityCurveSvg
+                  points={report.equityCurve || []}
+                  hideAmounts={hideAmounts}
+                  currency={currency}
+                />
               </div>
 
-              <div className="rc-form-row" aria-label="Recent Trade Outcomes">
-                {(report.recentForm || []).length > 0 ? (
-                  report.recentForm.map((res, idx) => (
-                    <span
-                      key={idx}
-                      className={`rc-form-tile ${res === 'W' ? 'is-w' : res === 'L' ? 'is-l' : 'is-b'}`}
-                      title={res === 'W' ? 'Win' : res === 'L' ? 'Loss' : 'Breakeven'}
-                    >
-                      {res}
+              <div className="rc-panel">
+                <div className="rc-panel-head">
+                  <h2 className="rc-panel-title">Execution Snapshot</h2>
+                  <span className="rc-panel-note">Last {(report.recentForm || []).length} trades</span>
+                </div>
+
+                <div className="rc-form-row" aria-label="Recent Trade Outcomes">
+                  {(report.recentForm || []).length > 0 ? (
+                    report.recentForm.map((res, idx) => (
+                      <span
+                        key={idx}
+                        className={`rc-form-tile ${res === 'W' ? 'is-w' : res === 'L' ? 'is-l' : 'is-b'}`}
+                        title={res === 'W' ? 'Win' : res === 'L' ? 'Loss' : 'Breakeven'}
+                      >
+                        {res}
+                      </span>
+                    ))
+                  ) : (
+                    <span className="rc-panel-note">No recent trade markers</span>
+                  )}
+                </div>
+
+                <div className="rc-stat-list">
+                  <div className="rc-stat-row">
+                    <span className="rc-stat-key">Expectancy / Trade</span>
+                    <span className={`rc-stat-val ${(hideAmounts ? (m.expectancyPct ?? 0) : (m.expectancy ?? 0)) >= 0 ? 'is-win' : 'is-loss'}`}>
+                      {hideAmounts ? fmtPct(m.expectancyPct) : fmtMoney(m.expectancy, currency)}
                     </span>
-                  ))
-                ) : (
-                  <span className="rc-panel-note">No recent trade markers</span>
-                )}
+                  </div>
+                  <div className="rc-stat-row">
+                    <span className="rc-stat-key">Average Win / Loss</span>
+                    <span className="rc-stat-val">
+                      {hideAmounts
+                        ? `Payoff ${payoffLabel}`
+                        : `${fmtMoney(m.avgWin, currency)} / ${fmtMoney(m.avgLoss, currency)}`}
+                    </span>
+                  </div>
+                  <div className="rc-stat-row">
+                    <span className="rc-stat-key">Best / Worst Trade</span>
+                    <span className="rc-stat-val">
+                      {hideAmounts
+                        ? `${m.bestWinStreak ?? 0}W / ${m.worstLossStreak ?? 0}L streaks`
+                        : `${fmtMoney(m.bestTradePnl, currency)} / ${fmtMoney(m.worstTradePnl, currency)}`}
+                    </span>
+                  </div>
+                  <div className="rc-stat-row">
+                    <span className="rc-stat-key">Execution Discipline Score</span>
+                    <span className="rc-stat-val">
+                      {m.avgExecutionScore != null ? `${m.avgExecutionScore} / 5.0` : 'Unrated'}
+                    </span>
+                  </div>
+                </div>
               </div>
+            </section>
+          )}
 
-              <div className="rc-stat-list">
-                <div className="rc-stat-row">
-                  <span className="rc-stat-key">Expectancy / Trade</span>
-                  <span className={`rc-stat-val ${(hideAmounts ? (m.expectancyPct ?? 0) : (m.expectancy ?? 0)) >= 0 ? 'is-win' : 'is-loss'}`}>
-                    {hideAmounts ? fmtPct(m.expectancyPct) : fmtMoney(m.expectancy, currency)}
-                  </span>
-                </div>
-                <div className="rc-stat-row">
-                  <span className="rc-stat-key">Average Win / Loss</span>
-                  <span className="rc-stat-val">
-                    {hideAmounts
-                      ? `Payoff ${payoffLabel}`
-                      : `${fmtMoney(m.avgWin, currency)} / ${fmtMoney(m.avgLoss, currency)}`}
-                  </span>
-                </div>
-                <div className="rc-stat-row">
-                  <span className="rc-stat-key">Best / Worst Trade</span>
-                  <span className="rc-stat-val">
-                    {hideAmounts
-                      ? `${m.bestWinStreak ?? 0}W / ${m.worstLossStreak ?? 0}L streaks`
-                      : `${fmtMoney(m.bestTradePnl, currency)} / ${fmtMoney(m.worstTradePnl, currency)}`}
-                  </span>
-                </div>
-                <div className="rc-stat-row">
-                  <span className="rc-stat-key">Execution Discipline Score</span>
-                  <span className="rc-stat-val">
-                    {m.avgExecutionScore != null ? `${m.avgExecutionScore} / 5.0` : 'Unrated'}
-                  </span>
-                </div>
-              </div>
-            </div>
-          </section>
+          {/* Trading P&L Calendar */}
+          {showCalendar && hasCalendarData && (
+            <ShareCalendar
+              dailyReturns={report.dailyReturns || []}
+              trades={report.trades || []}
+              hideAmounts={hideAmounts}
+              currency={currency}
+            />
+          )}
 
-          {/* Bottom Breakdown */}
-          <section className="rc-bottom-grid">
-            <div className="rc-panel">
-              <div className="rc-panel-head">
-                <h2 className="rc-panel-title">Monthly Returns</h2>
-                <span className="rc-panel-note">Last {(report.monthlyReturns || []).length} mos</span>
-              </div>
-              <div className="rc-bar-list">
-                {(report.monthlyReturns || []).slice(-6).map((mo) => {
-                  const val = hideAmounts ? mo.netPct : mo.netPnl;
-                  const positive = (val ?? mo.winRate - 50) >= 0;
-                  return (
-                    <div key={mo.month} className="rc-stat-row">
-                      <span className="rc-stat-key">
-                        {fmtMonthLabel(mo.month)} · {mo.trades}T ({mo.winRate}%)
-                      </span>
-                      <span className={`rc-stat-val ${positive ? 'is-win' : 'is-loss'}`}>
-                        {hideAmounts ? fmtPct(mo.netPct) : fmtMoney(mo.netPnl, currency)}
-                      </span>
-                    </div>
-                  );
-                })}
-                {(!report.monthlyReturns || report.monthlyReturns.length === 0) && (
-                  <span className="rc-panel-note">No monthly breakdown available.</span>
-                )}
-              </div>
-            </div>
-
-            <div className="rc-panel">
-              <div className="rc-panel-head">
-                <h2 className="rc-panel-title">Top Instruments</h2>
-                <span className="rc-panel-note">By net edge</span>
-              </div>
-              <div className="rc-bar-list">
-                {(report.topSymbols || []).map((sym) => {
-                  const val = hideAmounts ? (sym.netPct ?? sym.winRate) : (sym.netPnl ?? 0);
-                  const positive = hideAmounts && sym.netPct == null ? sym.winRate >= 50 : val >= 0;
-                  const widthPct = Math.min(100, Math.max(8, (Math.abs(val) / maxSymbolAbs) * 100));
-                  return (
-                    <div key={sym.symbol} className="rc-bar-item">
-                      <div className="rc-bar-top">
-                        <span className="rc-bar-name">
-                          {sym.symbol} <span className="rc-panel-note">({sym.trades}T)</span>
-                        </span>
-                        <span className="rc-bar-metrics">
-                          <span className="rc-panel-note">{sym.winRate}%</span>
-                          <span style={{ color: positive ? '#18D49E' : '#F45866' }}>
-                            {hideAmounts ? fmtPct(sym.netPct) : fmtMoney(sym.netPnl, currency)}
+          {/* Breakdowns Grid */}
+          {showBreakdowns && (
+            <div id="rc-section-breakdowns" className="rc-breakdowns-wrap">
+              <section className="rc-bottom-grid">
+                <div className="rc-panel">
+                  <div className="rc-panel-head">
+                    <h2 className="rc-panel-title">Monthly Returns</h2>
+                    <span className="rc-panel-note">Last {(report.monthlyReturns || []).length} mos</span>
+                  </div>
+                  <div className="rc-bar-list">
+                    {(report.monthlyReturns || []).slice(-6).map((mo) => {
+                      const val = hideAmounts ? mo.netPct : mo.netPnl;
+                      const positive = (val ?? mo.winRate - 50) >= 0;
+                      return (
+                        <div key={mo.month} className="rc-stat-row">
+                          <span className="rc-stat-key">
+                            {fmtMonthLabel(mo.month)} · {mo.trades}T ({mo.winRate}%)
                           </span>
-                        </span>
-                      </div>
-                      <div className="rc-bar-track">
-                        <div
-                          className={`rc-bar-fill ${positive ? 'is-win' : 'is-loss'}`}
-                          style={{ width: `${widthPct}%` }}
-                        />
-                      </div>
-                    </div>
-                  );
-                })}
-                {(!report.topSymbols || report.topSymbols.length === 0) && (
-                  <span className="rc-panel-note">No instrument data yet.</span>
-                )}
-              </div>
-            </div>
-
-            <div className="rc-panel">
-              <div className="rc-panel-head">
-                <h2 className="rc-panel-title">Session Performance</h2>
-                <span className="rc-panel-note">NY Time</span>
-              </div>
-              <div className="rc-bar-list">
-                {(report.sessionBreakdown || []).slice(0, 5).map((sess) => {
-                  const widthPct = Math.min(100, Math.max(8, (sess.trades / maxSessionTrades) * 100));
-                  const positive = hideAmounts ? (sess.netPct ?? sess.winRate - 50) >= 0 : (sess.netPnl ?? 0) >= 0;
-                  return (
-                    <div key={sess.session} className="rc-bar-item">
-                      <div className="rc-bar-top">
-                        <span className="rc-bar-name">
-                          {sess.session} <span className="rc-panel-note">({sess.trades}T)</span>
-                        </span>
-                        <span className="rc-bar-metrics">
-                          <span className="rc-panel-note">{sess.winRate}%</span>
-                          <span style={{ color: positive ? '#18D49E' : '#F45866' }}>
-                            {hideAmounts ? fmtPct(sess.netPct) : fmtMoney(sess.netPnl, currency)}
+                          <span className={`rc-stat-val ${positive ? 'is-win' : 'is-loss'}`}>
+                            {hideAmounts ? fmtPct(mo.netPct) : fmtMoney(mo.netPnl, currency)}
                           </span>
-                        </span>
+                        </div>
+                      );
+                    })}
+                    {(!report.monthlyReturns || report.monthlyReturns.length === 0) && (
+                      <span className="rc-panel-note">No monthly breakdown available.</span>
+                    )}
+                  </div>
+                </div>
+
+                <div className="rc-panel">
+                  <div className="rc-panel-head">
+                    <h2 className="rc-panel-title">Top Instruments</h2>
+                    <span className="rc-panel-note">By net edge</span>
+                  </div>
+                  <div className="rc-bar-list">
+                    {(report.topSymbols || []).map((sym) => {
+                      const val = hideAmounts ? (sym.netPct ?? sym.winRate) : (sym.netPnl ?? 0);
+                      const positive = hideAmounts && sym.netPct == null ? sym.winRate >= 50 : val >= 0;
+                      const widthPct = Math.min(100, Math.max(8, (Math.abs(val) / maxSymbolAbs) * 100));
+                      return (
+                        <div key={sym.symbol} className="rc-bar-item">
+                          <div className="rc-bar-top">
+                            <span className="rc-bar-name">
+                              {sym.symbol} <span className="rc-panel-note">({sym.trades}T)</span>
+                            </span>
+                            <span className="rc-bar-metrics">
+                              <span className="rc-panel-note">{sym.winRate}%</span>
+                              <span style={{ color: positive ? '#18D49E' : '#F45866' }}>
+                                {hideAmounts ? fmtPct(sym.netPct) : fmtMoney(sym.netPnl, currency)}
+                              </span>
+                            </span>
+                          </div>
+                          <div className="rc-bar-track">
+                            <div
+                              className={`rc-bar-fill ${positive ? 'is-win' : 'is-loss'}`}
+                              style={{ width: `${widthPct}%` }}
+                            />
+                          </div>
+                        </div>
+                      );
+                    })}
+                    {(!report.topSymbols || report.topSymbols.length === 0) && (
+                      <span className="rc-panel-note">No instrument data yet.</span>
+                    )}
+                  </div>
+                </div>
+
+                <div className="rc-panel">
+                  <div className="rc-panel-head">
+                    <h2 className="rc-panel-title">Session Performance</h2>
+                    <span className="rc-panel-note">NY Time</span>
+                  </div>
+                  <div className="rc-bar-list">
+                    {(report.sessionBreakdown || []).slice(0, 5).map((sess) => {
+                      const widthPct = Math.min(100, Math.max(8, (sess.trades / maxSessionTrades) * 100));
+                      const positive = hideAmounts ? (sess.netPct ?? sess.winRate - 50) >= 0 : (sess.netPnl ?? 0) >= 0;
+                      return (
+                        <div key={sess.session} className="rc-bar-item">
+                          <div className="rc-bar-top">
+                            <span className="rc-bar-name">
+                              {sess.session} <span className="rc-panel-note">({sess.trades}T)</span>
+                            </span>
+                            <span className="rc-bar-metrics">
+                              <span className="rc-panel-note">{sess.winRate}%</span>
+                              <span style={{ color: positive ? '#18D49E' : '#F45866' }}>
+                                {hideAmounts ? fmtPct(sess.netPct) : fmtMoney(sess.netPnl, currency)}
+                              </span>
+                            </span>
+                          </div>
+                          <div className="rc-bar-track">
+                            <div className="rc-bar-fill is-accent" style={{ width: `${widthPct}%` }} />
+                          </div>
+                        </div>
+                      );
+                    })}
+                    {(!report.sessionBreakdown || report.sessionBreakdown.length === 0) && (
+                      <span className="rc-panel-note">No session timestamps available.</span>
+                    )}
+                  </div>
+                </div>
+              </section>
+
+              {(hasStrategyBreakdown || hasWeekdayBreakdown) && (
+                <section className="rc-single-grid">
+                  {hasStrategyBreakdown && (
+                    <div className="rc-panel">
+                      <div className="rc-panel-head">
+                        <h2 className="rc-panel-title">Top Playbooks</h2>
+                        <span className="rc-panel-note">By setup</span>
                       </div>
-                      <div className="rc-bar-track">
-                        <div className="rc-bar-fill is-accent" style={{ width: `${widthPct}%` }} />
+                      <div className="rc-bar-list">
+                        {report.strategyBreakdown.map((st) => {
+                          const val = hideAmounts ? (st.netPct ?? st.winRate) : (st.netPnl ?? 0);
+                          const positive = hideAmounts && st.netPct == null ? st.winRate >= 50 : val >= 0;
+                          const widthPct = Math.min(100, Math.max(8, (Math.abs(val) / maxStrategyAbs) * 100));
+                          return (
+                            <div key={st.strategy} className="rc-bar-item">
+                              <div className="rc-bar-top">
+                                <span className="rc-bar-name">
+                                  {st.strategy} <span className="rc-panel-note">({st.trades}T)</span>
+                                </span>
+                                <span className="rc-bar-metrics">
+                                  <span className="rc-panel-note">{st.winRate}%</span>
+                                  <span style={{ color: positive ? '#18D49E' : '#F45866' }}>
+                                    {hideAmounts ? fmtPct(st.netPct) : fmtMoney(st.netPnl, currency)}
+                                  </span>
+                                </span>
+                              </div>
+                              <div className="rc-bar-track">
+                                <div
+                                  className={`rc-bar-fill ${positive ? 'is-win' : 'is-loss'}`}
+                                  style={{ width: `${widthPct}%` }}
+                                />
+                              </div>
+                            </div>
+                          );
+                        })}
                       </div>
                     </div>
-                  );
-                })}
-                {(!report.sessionBreakdown || report.sessionBreakdown.length === 0) && (
-                  <span className="rc-panel-note">No session timestamps available.</span>
-                )}
-              </div>
+                  )}
+
+                  {hasWeekdayBreakdown && (
+                    <div className="rc-panel">
+                      <div className="rc-panel-head">
+                        <h2 className="rc-panel-title">Day of Week Edge</h2>
+                        <span className="rc-panel-note">Consistency</span>
+                      </div>
+                      <div className="rc-bar-list">
+                        {report.dayOfWeekBreakdown.map((d) => {
+                          const val = hideAmounts ? (d.netPct ?? d.winRate) : (d.netPnl ?? 0);
+                          const positive = hideAmounts && d.netPct == null ? d.winRate >= 50 : val >= 0;
+                          const widthPct = Math.min(100, Math.max(8, (Math.abs(val) / maxWeekdayAbs) * 100));
+                          return (
+                            <div key={d.day} className="rc-bar-item">
+                              <div className="rc-bar-top">
+                                <span className="rc-bar-name">
+                                  {d.day} <span className="rc-panel-note">({d.trades}T)</span>
+                                </span>
+                                <span className="rc-bar-metrics">
+                                  <span className="rc-panel-note">{d.winRate}%</span>
+                                  <span style={{ color: positive ? '#18D49E' : '#F45866' }}>
+                                    {hideAmounts ? fmtPct(d.netPct) : fmtMoney(d.netPnl, currency)}
+                                  </span>
+                                </span>
+                              </div>
+                              <div className="rc-bar-track">
+                                <div
+                                  className={`rc-bar-fill ${positive ? 'is-win' : 'is-loss'}`}
+                                  style={{ width: `${widthPct}%` }}
+                                />
+                              </div>
+                            </div>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  )}
+                </section>
+              )}
             </div>
-          </section>
+          )}
 
           {Array.isArray(report?.tearSheet?.monthlyHeatmap) && report.tearSheet.monthlyHeatmap.length > 0 && (
             <section className="rc-panel" aria-label="Monthly Return Heatmap">
@@ -941,8 +1114,9 @@ export default function ReportCardView({ report }) {
             </section>
           )}
 
-          {(meta.includeTrades || (report.trades && report.trades.length > 0)) && (
+          {hasTradesSection && (
             <TradesTakenSection
+              report={report}
               trades={report.trades || []}
               hideAmounts={hideAmounts}
               currency={currency}

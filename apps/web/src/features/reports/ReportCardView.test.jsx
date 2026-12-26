@@ -361,4 +361,77 @@ describe('ReportCardView & PublicReportCardPage', () => {
     expect(screen.getByText('ORB Reclaim')).toBeInTheDocument();
     expect(screen.getByText('Clean retest hold above VWAP.')).toBeInTheDocument();
   });
+
+  it('renders the interactive Trading P&L Calendar, drills down on day click, and respects hideAmounts', () => {
+    const calendarReport = {
+      ...SAMPLE_REPORT,
+      meta: { ...SAMPLE_REPORT.meta, includeCalendar: true, includeTrades: true },
+      dailyReturns: [
+        {
+          date: '2026-03-03',
+          trades: 2,
+          wins: 2,
+          losses: 0,
+          breakeven: 0,
+          winRate: 100,
+          netPnl: 1250,
+          netPct: 1.25,
+          symbols: ['NQ'],
+        },
+        {
+          date: '2026-03-04',
+          trades: 1,
+          wins: 0,
+          losses: 1,
+          breakeven: 0,
+          winRate: 0,
+          netPnl: -300,
+          netPct: -0.3,
+          symbols: ['ES'],
+        },
+      ],
+      trades: [
+        {
+          index: 1,
+          date: '2026-03-03',
+          entryTime: '09:35',
+          symbol: 'NQ',
+          direction: 'Long',
+          strategyName: 'ORB Reclaim',
+          outcome: 'W',
+          netPnl: 1250,
+          netPct: 1.25,
+        },
+      ],
+    };
+
+    const { rerender } = render(<ReportCardView report={calendarReport} />);
+
+    expect(screen.getByRole('heading', { level: 2, name: 'Trading P&L Calendar' })).toBeInTheDocument();
+    const dayBtn = screen.getByRole('button', { name: /Mar 3, 2026/i });
+    fireEvent.click(dayBtn);
+    expect(screen.getByRole('region', { name: /Details for 2026-03-03/i })).toBeInTheDocument();
+
+    rerender(
+      <ReportCardView
+        report={{
+          ...calendarReport,
+          meta: { ...calendarReport.meta, hideAmounts: true },
+          dailyReturns: calendarReport.dailyReturns.map((d) => ({ ...d, netPnl: null })),
+        }}
+      />
+    );
+    expect(screen.queryByText(/\+\$1,250\.00/)).not.toBeInTheDocument();
+    expect(screen.getAllByText(/\+1\.25%/).length).toBeGreaterThanOrEqual(1);
+
+    rerender(
+      <ReportCardView
+        report={{
+          ...calendarReport,
+          meta: { ...calendarReport.meta, includeCalendar: false },
+        }}
+      />
+    );
+    expect(screen.queryByRole('heading', { level: 2, name: 'Trading P&L Calendar' })).not.toBeInTheDocument();
+  });
 });

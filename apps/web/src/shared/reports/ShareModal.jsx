@@ -12,6 +12,10 @@ import {
   X,
   ListChecks,
   Download,
+  Monitor,
+  Smartphone,
+  Globe,
+  ShieldCheck,
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { buildReportCardPayload } from '@mavrix/shared';
@@ -26,6 +30,11 @@ import { useTrades } from '@/shared/api/trades';
 import PeriodRangePicker, { formatRangeButtonLabel } from './PeriodRangePicker';
 import TradePickerPanel from './TradePickerPanel';
 import ReportCardView from './ReportCardView';
+import {
+  exportPrivacyPngCard,
+  exportReportTradesCsv,
+  buildSocialShareText,
+} from './reportExport';
 import './ReportCardView.css';
 
 const PERIODS = [
@@ -60,115 +69,6 @@ function defaultTitleFor(shareType, pickedTrades) {
 }
 
 const EMPTY_LIST = Object.freeze([]);
-
-function exportPrivacyPngCard(report) {
-  if (!report || typeof document === 'undefined') return false;
-  const m = report.metrics || {};
-  const trader = report.trader || {};
-  const meta = report.meta || {};
-  const curve = report.equityCurve || [];
-
-  const canvas = document.createElement('canvas');
-  canvas.width = 1200;
-  canvas.height = 630;
-  const ctx = canvas.getContext('2d');
-  if (!ctx) return false;
-
-  // Obsidian background
-  ctx.fillStyle = '#07080B';
-  ctx.fillRect(0, 0, 1200, 630);
-  ctx.strokeStyle = 'rgba(228, 180, 90, 0.32)';
-  ctx.lineWidth = 2;
-  ctx.strokeRect(20, 20, 1160, 590);
-
-  // Header
-  ctx.fillStyle = '#E4B45A';
-  ctx.font = 'bold 16px ui-monospace, SFMono-Regular, monospace';
-  const seal = report?.tearSheet?.verifiedSeal || report?.share?.verifiedSeal
-    ? 'MAVRIX JOURNAL · BROKER-VERIFIED PRIVACY CARD (ZERO USD)'
-    : 'MAVRIX JOURNAL · PRIVACY PERFORMANCE CARD (ZERO USD)';
-  ctx.fillText(seal, 56, 68);
-
-  ctx.fillStyle = '#F2F4F8';
-  ctx.font = 'bold 38px system-ui, -apple-system, sans-serif';
-  ctx.fillText(trader.displayName || 'Trader', 56, 118);
-
-  ctx.fillStyle = '#9098A9';
-  ctx.font = '18px ui-monospace, SFMono-Regular, monospace';
-  ctx.fillText(
-    `${trader.username ? `@${trader.username} · ` : ''}${meta.periodLabel || 'All Time'} · ${m.tradeCount ?? 0} Trades`,
-    56,
-    150
-  );
-
-  // KPI cards (Zero USD: % and ratios only)
-  const netPct = m.netPct != null ? `${Number(m.netPct) >= 0 ? '+' : ''}${Number(m.netPct).toFixed(2)}%` : `${Number(m.winRate ?? 0).toFixed(1)}% WR`;
-  const pf = m.isInfinitePF ? '∞' : m.profitFactor != null ? Number(m.profitFactor).toFixed(2) : '—';
-  const expPct = m.expectancyPct != null ? `${Number(m.expectancyPct) >= 0 ? '+' : ''}${Number(m.expectancyPct).toFixed(2)}%` : `${m.payoffRatio != null ? Number(m.payoffRatio).toFixed(2) : '—'}x`;
-  const ddPct = m.maxDrawdownPct != null ? `${Number(m.maxDrawdownPct).toFixed(2)}%` : '0.00%';
-
-  const kpis = [
-    { label: 'NET RETURN %', value: netPct, color: (m.netPct ?? 0) >= 0 ? '#18D49E' : '#F45866' },
-    { label: 'WIN RATE', value: `${Number(m.winRate ?? 0).toFixed(1)}%`, color: '#4DA6FF' },
-    { label: 'PROFIT FACTOR', value: pf, color: '#E4B45A' },
-    { label: 'EXPECTANCY / DD%', value: `${expPct} / ${ddPct}`, color: '#F2F4F8' },
-  ];
-
-  kpis.forEach((k, idx) => {
-    const x = 56 + idx * 275;
-    ctx.fillStyle = '#101217';
-    ctx.fillRect(x, 185, 255, 108);
-    ctx.strokeStyle = 'rgba(255,255,255,0.08)';
-    ctx.strokeRect(x, 185, 255, 108);
-    ctx.fillStyle = '#9098A9';
-    ctx.font = 'bold 12px ui-monospace, SFMono-Regular, monospace';
-    ctx.fillText(k.label, x + 18, 215);
-    ctx.fillStyle = k.color;
-    ctx.font = 'bold 28px ui-monospace, SFMono-Regular, monospace';
-    ctx.fillText(k.value, x + 18, 260);
-  });
-
-  // Normalized % Equity Curve
-  ctx.fillStyle = '#101217';
-  ctx.fillRect(56, 318, 1088, 240);
-  ctx.strokeStyle = 'rgba(255,255,255,0.08)';
-  ctx.strokeRect(56, 318, 1088, 240);
-
-  if (curve.length > 1) {
-    const vals = curve.map((p, i) => (Number.isFinite(Number(p.pct)) ? Number(p.pct) : i));
-    const minV = Math.min(0, ...vals);
-    const maxV = Math.max(0, ...vals);
-    const span = maxV - minV || 1;
-    const isUp = vals[vals.length - 1] >= 0;
-
-    ctx.beginPath();
-    vals.forEach((v, i) => {
-      const px = 86 + (i / (vals.length - 1)) * 1028;
-      const py = 528 - ((v - minV) / span) * 175;
-      if (i === 0) ctx.moveTo(px, py);
-      else ctx.lineTo(px, py);
-    });
-    ctx.strokeStyle = isUp ? '#18D49E' : '#F45866';
-    ctx.lineWidth = 3.5;
-    ctx.stroke();
-  } else {
-    ctx.fillStyle = '#9098A9';
-    ctx.font = '16px ui-monospace, SFMono-Regular, monospace';
-    ctx.fillText('Normalized Return % Equity Curve', 420, 442);
-  }
-
-  ctx.fillStyle = '#596173';
-  ctx.font = '13px ui-monospace, SFMono-Regular, monospace';
-  ctx.fillText('mavrix.trade · Privacy Mode Export (No USD Figures)', 56, 588);
-
-  const link = document.createElement('a');
-  link.download = `mavrix-privacy-card-${Date.now().toString(36)}.png`;
-  link.href = canvas.toDataURL('image/png');
-  document.body.appendChild(link);
-  link.click();
-  link.remove();
-  return true;
-}
 
 export default function ShareModal({
   isOpen,
@@ -209,7 +109,8 @@ export default function ShareModal({
     '';
 
   const [tab, setTab] = useState('create'); // 'create' | 'links'
-  const [modeChoice, setModeChoice] = useState(initialIsPick ? 'pick' : 'performance'); // 'performance' | 'pick'
+  const [previewDevice, setPreviewDevice] = useState('desktop'); // 'desktop' | 'mobile'
+  const [modeChoice, setModeChoice] = useState(initialIsPick ? 'pick' : 'performance');
   const [selectedTradeIds, setSelectedTradeIds] = useState(initialPickIds);
   const [pickerAccountId, setPickerAccountId] = useState(defaultPickerAccountId);
   const [pickerOpen, setPickerOpen] = useState(initialIsPick && initialPickIds.length === 0);
@@ -222,6 +123,9 @@ export default function ShareModal({
   const [showAccountName, setShowAccountName] = useState(true);
   const [includeTrades, setIncludeTrades] = useState(false);
   const [includeNotes, setIncludeNotes] = useState(false);
+  const [includeCalendar, setIncludeCalendar] = useState(true);
+  const [includeEquityCurve, setIncludeEquityCurve] = useState(true);
+  const [includeBreakdowns, setIncludeBreakdowns] = useState(true);
   const [includeHeatmap, setIncludeHeatmap] = useState(true);
   const [mentorEnabled, setMentorEnabled] = useState(false);
   const [expiresInDays, setExpiresInDays] = useState('');
@@ -270,6 +174,7 @@ export default function ShareModal({
     linkModeEditedRef.current = false;
 
     setTab('create');
+    setPreviewDevice('desktop');
     setModeChoice(isPick ? 'pick' : 'performance');
     setSelectedTradeIds(nextIds);
     setPickerAccountId(
@@ -288,6 +193,10 @@ export default function ShareModal({
     setShowAccountName(true);
     setIncludeTrades(nextShareType === 'trades');
     setIncludeNotes(false);
+    setIncludeCalendar(true);
+    setIncludeEquityCurve(true);
+    setIncludeBreakdowns(true);
+    setIncludeHeatmap(true);
     setSnapshotOnly(isPick);
     setTitle(defaultTitleFor(nextShareType, nextPickedObjs));
     setCopiedId(null);
@@ -349,8 +258,7 @@ export default function ShareModal({
 
     if (!pickerAccountId || pickerAccountId === account?.id) {
       if (trades.length > 0) return trades;
-      const fallback = [...enrichedPassed.values()];
-      return fallback;
+      return [...enrichedPassed.values()];
     }
 
     return EMPTY_LIST;
@@ -406,6 +314,13 @@ export default function ShareModal({
   const effectiveAccountId =
     effectiveShareType === 'performance' && scope === 'selected' ? account?.id || null : null;
 
+  const resolvedIncludeTrades =
+    effectiveShareType === 'trades'
+      ? true
+      : effectiveShareType === 'trade'
+        ? false
+        : includeTrades;
+
   const previewParams = useMemo(
     () => ({
       accountId: effectiveAccountId || undefined,
@@ -420,13 +335,11 @@ export default function ShareModal({
       tradeIds: activeTradeIds,
       hideAmounts,
       showAccountName,
-      includeTrades:
-        effectiveShareType === 'trades'
-          ? true
-          : effectiveShareType === 'trade'
-            ? false
-            : includeTrades,
+      includeTrades: resolvedIncludeTrades,
       includeNotes,
+      includeCalendar,
+      includeEquityCurve,
+      includeBreakdowns,
       snapshotOnly,
       title,
     }),
@@ -439,8 +352,11 @@ export default function ShareModal({
       activeTradeIds,
       hideAmounts,
       showAccountName,
-      includeTrades,
+      resolvedIncludeTrades,
       includeNotes,
+      includeCalendar,
+      includeEquityCurve,
+      includeBreakdowns,
       snapshotOnly,
       title,
     ]
@@ -494,13 +410,11 @@ export default function ShareModal({
       tradeIds: activeTradeIds,
       hideAmounts,
       showAccountName,
-      includeTrades:
-        effectiveShareType === 'trades'
-          ? true
-          : effectiveShareType === 'trade'
-            ? false
-            : includeTrades,
+      includeTrades: resolvedIncludeTrades,
       includeNotes,
+      includeCalendar,
+      includeEquityCurve,
+      includeBreakdowns,
       snapshotOnly,
       title,
     });
@@ -521,8 +435,11 @@ export default function ShareModal({
     activeTradeIds,
     hideAmounts,
     showAccountName,
-    includeTrades,
+    resolvedIncludeTrades,
     includeNotes,
+    includeCalendar,
+    includeEquityCurve,
+    includeBreakdowns,
     snapshotOnly,
     title,
   ]);
@@ -553,6 +470,30 @@ export default function ShareModal({
     }
   };
 
+  const copySocialPost = async (shareRow) => {
+    const url = `${shareOrigin}/share/${shareRow.token}`;
+    const text = buildSocialShareText(
+      {
+        meta: {
+          title: shareRow.title,
+          shareType: shareRow.shareType,
+          periodLabel:
+            shareRow.period === 'custom'
+              ? formatRangeButtonLabel(shareRow.dateFrom, shareRow.dateTo)
+              : PERIOD_BADGE_LABELS[shareRow.period] || shareRow.period,
+        },
+        metrics: {},
+      },
+      url
+    );
+    try {
+      await navigator.clipboard.writeText(text);
+      toast.success('Share message & link copied');
+    } catch {
+      toast.info(url);
+    }
+  };
+
   const handleCreateAndCopy = async () => {
     if (modeChoice === 'pick' && activeTradeIds.length === 0) {
       toast.error('Select at least 1 trade to create a share link');
@@ -572,13 +513,11 @@ export default function ShareModal({
         tradeIds: activeTradeIds,
         hideAmounts,
         showAccountName,
-        includeTrades:
-          effectiveShareType === 'trades'
-            ? true
-            : effectiveShareType === 'trade'
-              ? false
-              : includeTrades,
+        includeTrades: resolvedIncludeTrades,
         includeNotes,
+        includeCalendar,
+        includeEquityCurve,
+        includeBreakdowns,
         includeHeatmap,
         mentorEnabled: isPro ? mentorEnabled : false,
         expiresInDays: expiresInDays ? Number(expiresInDays) : null,
@@ -611,9 +550,41 @@ export default function ShareModal({
           : 'Share Selected Trades'
         : 'Share Performance Report';
 
-  const cardOptions =
+  const privacyOptions = [
+    {
+      id: 'hideAmounts',
+      label: 'Hide dollar amounts',
+      description: 'Show return % and ratios without dollar P&L',
+      checked: hideAmounts,
+      onChange: setHideAmounts,
+    },
+    {
+      id: 'showAccountName',
+      label: 'Display account name',
+      description: 'Show portfolio name instead of account type',
+      checked: showAccountName,
+      onChange: setShowAccountName,
+    },
+    {
+      id: 'mentorEnabled',
+      label: `Mentor annotations ${!isPro ? '(Pro)' : ''}`,
+      description: 'Allow coaches with the link to leave feedback',
+      checked: mentorEnabled,
+      disabled: !isPro,
+      onChange: setMentorEnabled,
+    },
+  ];
+
+  const sectionOptions =
     effectiveShareType === 'performance'
       ? [
+          {
+            id: 'includeCalendar',
+            label: 'Trading P&L calendar',
+            description: 'Interactive monthly calendar with daily totals',
+            checked: includeCalendar,
+            onChange: setIncludeCalendar,
+          },
           {
             id: 'includeTrades',
             label: 'Include all trades taken',
@@ -622,68 +593,63 @@ export default function ShareModal({
             onChange: setIncludeTrades,
           },
           {
-            id: 'hideAmounts',
-            label: 'Hide dollar amounts',
-            description: 'Share return % and ratios without P&L figures',
-            checked: hideAmounts,
-            onChange: setHideAmounts,
+            id: 'includeEquityCurve',
+            label: 'Equity curve & snapshot',
+            description: 'Show cumulative curve and execution stats',
+            checked: includeEquityCurve,
+            onChange: setIncludeEquityCurve,
+          },
+          {
+            id: 'includeBreakdowns',
+            label: 'Playbook, symbol & weekday edge',
+            description: 'Monthly, instrument, session, playbook & weekday',
+            checked: includeBreakdowns,
+            onChange: setIncludeBreakdowns,
           },
           {
             id: 'includeHeatmap',
             label: 'Monthly return heatmap',
-            description: 'Show verified monthly breakdown tiles on tearsheet',
+            description: 'Verified monthly tile grid on tearsheet',
             checked: includeHeatmap,
             onChange: setIncludeHeatmap,
           },
-          {
-            id: 'mentorEnabled',
-            label: `Mentor annotations ${!isPro ? '(Pro)' : ''}`,
-            description: 'Allow coaches with the link to leave feedback notes',
-            checked: mentorEnabled,
-            disabled: !isPro,
-            onChange: setMentorEnabled,
-          },
-          {
-            id: 'showAccountName',
-            label: 'Display account name',
-            description: 'Show portfolio name instead of generic account type',
-            checked: showAccountName,
-            onChange: setShowAccountName,
-          },
         ]
-      : [
-          {
-            id: 'hideAmounts',
-            label: 'Hide dollar amounts',
-            description: 'Show R-multiples and return % without dollar P&L',
-            checked: hideAmounts,
-            onChange: setHideAmounts,
-          },
-          {
-            id: 'showAccountName',
-            label: 'Display account name',
-            description: 'Show portfolio name instead of generic account type',
-            checked: showAccountName,
-            onChange: setShowAccountName,
-          },
-          {
-            id: 'includeNotes',
-            label: 'Include trade notes',
-            description: 'Attach written trade notes to the shared view',
-            checked: includeNotes,
-            onChange: setIncludeNotes,
-          },
-          {
-            id: 'mentorEnabled',
-            label: `Mentor annotations ${!isPro ? '(Pro)' : ''}`,
-            description: 'Allow coaches with the link to leave feedback notes',
-            checked: mentorEnabled,
-            disabled: !isPro,
-            onChange: setMentorEnabled,
-          },
-        ];
+      : effectiveShareType === 'trades'
+        ? [
+            {
+              id: 'includeCalendar',
+              label: 'Trading P&L calendar',
+              description: 'Interactive monthly calendar for selected trades',
+              checked: includeCalendar,
+              onChange: setIncludeCalendar,
+            },
+            {
+              id: 'includeNotes',
+              label: 'Include trade notes',
+              description: 'Attach written trade notes to shared trades',
+              checked: includeNotes,
+              onChange: setIncludeNotes,
+            },
+            {
+              id: 'includeBreakdowns',
+              label: 'Playbook, symbol & weekday edge',
+              description: 'Include instrument, session & playbook breakdowns',
+              checked: includeBreakdowns,
+              onChange: setIncludeBreakdowns,
+            },
+          ]
+        : [
+            {
+              id: 'includeNotes',
+              label: 'Include trade notes',
+              description: 'Attach written trade notes to the shared view',
+              checked: includeNotes,
+              onChange: setIncludeNotes,
+            },
+          ];
 
   const isPickEmpty = modeChoice === 'pick' && activeTradeIds.length === 0;
+  const hasPreviewTrades = Boolean(activeReport?.trades?.length > 0);
 
   return (
     <Portal>
@@ -696,12 +662,18 @@ export default function ShareModal({
           if (e.target === e.currentTarget) onClose?.();
         }}
       >
-        <div className="rc-modal">
+        <div className="rc-modal rc-modal-studio">
           <div className="rc-modal-head no-print">
             <div className="min-w-0">
-              <h2 className="rc-modal-title">{modalTitle}</h2>
+              <div className="flex flex-wrap items-center gap-2">
+                <h2 className="rc-modal-title">{modalTitle}</h2>
+                <span className="rc-tag-badge is-verified">
+                  <Globe size={11} aria-hidden="true" />
+                  No Login Required
+                </span>
+              </div>
               <p className="rc-modal-sub">
-                Create a verified public link anyone can view without logging in.
+                Customize exactly what appears on your public link — anyone with the link can view it instantly.
               </p>
             </div>
 
@@ -737,164 +709,267 @@ export default function ShareModal({
             </div>
           </div>
 
-          <div className="rc-modal-body">
+          <div className="rc-modal-body rc-modal-body-studio">
             {tab === 'create' ? (
-              <div className="rc-shell" style={{ maxWidth: '100%' }}>
-                <section className="rc-studio-bar no-print" aria-label="Share Configuration">
-                  <div className="rc-controls-row">
-                    <div className="rc-controls-inputs">
-                      <div className="rc-control-group">
-                        <span className="rc-control-label">Share Mode</span>
-                        <div className="rc-seg" role="group" aria-label="Share Mode">
-                          <button
-                            type="button"
-                            className={`rc-seg-btn${modeChoice === 'performance' ? ' is-active' : ''}`}
-                            aria-pressed={modeChoice === 'performance'}
-                            onClick={() => handleModeChoiceChange('performance')}
-                          >
-                            Performance Report
-                          </button>
-                          <button
-                            type="button"
-                            className={`rc-seg-btn${modeChoice === 'pick' ? ' is-active' : ''}`}
-                            aria-pressed={modeChoice === 'pick'}
-                            onClick={() => handleModeChoiceChange('pick')}
-                          >
-                            {selectedTradeIds.length > 0
-                              ? `Pick Trades (${selectedTradeIds.length})`
-                              : 'Pick Trades'}
-                          </button>
-                        </div>
-                      </div>
-
-                      {modeChoice === 'performance' && (
-                        <>
-                          <div className="rc-control-group">
-                            <span className="rc-control-label">Account Scope</span>
-                            <div className="rc-seg" role="group" aria-label="Account Scope">
-                              <button
-                                type="button"
-                                className={`rc-seg-btn${scope === 'selected' ? ' is-active' : ''}`}
-                                aria-pressed={scope === 'selected'}
-                                onClick={() => setScope('selected')}
-                              >
-                                {account ? account.name : 'Current Account'}
-                              </button>
-                              <button
-                                type="button"
-                                className={`rc-seg-btn${scope === 'all' ? ' is-active' : ''}`}
-                                aria-pressed={scope === 'all'}
-                                onClick={() => setScope('all')}
-                              >
-                                All Live &amp; Demo
-                              </button>
-                            </div>
-                          </div>
-
-                          <div className="rc-control-group">
-                            <span className="rc-control-label">Period</span>
-                            <div className="rc-seg" role="group" aria-label="Period">
-                              {PERIODS.map((p) => (
-                                <button
-                                  key={p.id}
-                                  type="button"
-                                  className={`rc-seg-btn${period === p.id ? ' is-active' : ''}`}
-                                  aria-pressed={period === p.id}
-                                  onClick={() => setPeriod(p.id)}
-                                >
-                                  {p.label}
-                                </button>
-                              ))}
-                              <PeriodRangePicker
-                                active={period === 'custom'}
-                                dateFrom={dateFrom}
-                                dateTo={dateTo}
-                                onApply={(f, t) => {
-                                  setDateFrom(f || '');
-                                  setDateTo(t || '');
-                                  setPeriod('custom');
-                                }}
-                                onClear={() => {
-                                  setDateFrom('');
-                                  setDateTo('');
-                                  setPeriod('all');
-                                }}
-                              />
-                            </div>
-                          </div>
-                        </>
-                      )}
-
-                      <div className="rc-control-group">
-                        <span className="rc-control-label">Link Mode</span>
-                        <div className="rc-seg" role="group" aria-label="Link Mode">
-                          <button
-                            type="button"
-                            className={`rc-seg-btn${snapshotOnly ? ' is-active' : ''}`}
-                            aria-pressed={snapshotOnly}
-                            onClick={() => {
-                              linkModeEditedRef.current = true;
-                              setSnapshotOnly(true);
-                            }}
-                            title="Lock numbers as of today so future edits do not alter this link"
-                          >
-                            Frozen Snapshot
-                          </button>
-                          <button
-                            type="button"
-                            className={`rc-seg-btn${!snapshotOnly ? ' is-active' : ''}`}
-                            aria-pressed={!snapshotOnly}
-                            onClick={() => {
-                              linkModeEditedRef.current = true;
-                              setSnapshotOnly(false);
-                            }}
-                            title="Reflect future trade updates automatically"
-                          >
-                            Live Sync
-                          </button>
-                        </div>
-                      </div>
-
-                      <div className="rc-control-group">
-                        <label htmlFor="rc-modal-title-input" className="rc-control-label">
-                          Card Label
-                        </label>
-                        <input
-                          id="rc-modal-title-input"
-                          type="text"
-                          maxLength={80}
-                          value={title}
-                          onChange={(e) => {
-                            const val = e.target.value;
-                            titleEditedRef.current = val.trim().length > 0;
-                            setTitle(val);
-                          }}
-                          placeholder="Trading Report Card"
-                          className="rc-text-input"
-                        />
-                      </div>
-                      <div className="rc-control-group">
-                        <label htmlFor="rc-modal-expiry" className="rc-control-label">
-                          Link Expiry
-                        </label>
-                        <select
-                          id="rc-modal-expiry"
-                          value={expiresInDays}
-                          onChange={(e) => setExpiresInDays(e.target.value)}
-                          className="rc-text-input"
+              <div className="rc-studio-layout">
+                {/* Left Settings Inspector */}
+                <aside className="rc-studio-inspector no-print" aria-label="Share Configuration">
+                  <div className="rc-inspector-scroll">
+                    <div className="rc-inspector-section">
+                      <span className="rc-control-label">What to Share</span>
+                      <div className="rc-seg w-full" role="group" aria-label="Share Mode">
+                        <button
+                          type="button"
+                          className={`rc-seg-btn flex-1 justify-center${modeChoice === 'performance' ? ' is-active' : ''}`}
+                          aria-pressed={modeChoice === 'performance'}
+                          onClick={() => handleModeChoiceChange('performance')}
                         >
-                          <option value="">Permanent</option>
-                          <option value="7">7 Days</option>
-                          <option value="30">30 Days</option>
-                          <option value="90">90 Days</option>
-                        </select>
+                          Performance Report
+                        </button>
+                        <button
+                          type="button"
+                          className={`rc-seg-btn flex-1 justify-center${modeChoice === 'pick' ? ' is-active' : ''}`}
+                          aria-pressed={modeChoice === 'pick'}
+                          onClick={() => handleModeChoiceChange('pick')}
+                        >
+                          {selectedTradeIds.length > 0
+                            ? `Pick Trades (${selectedTradeIds.length})`
+                            : 'Pick Trades'}
+                        </button>
                       </div>
                     </div>
 
-                    <div className="rc-controls-actions">
+                    {modeChoice === 'pick' && (
+                      <TradePickerPanel
+                        isOpenList={pickerOpen}
+                        onToggleList={() => setPickerOpen((v) => !v)}
+                        selectedIds={selectedTradeIds}
+                        onChangeSelectedIds={setSelectedTradeIds}
+                        accounts={liveAccounts}
+                        activeAccountId={pickerAccountId}
+                        onChangeAccountId={setPickerAccountId}
+                        trades={pickerTrades}
+                        tradesLoading={pickerTradesLoading}
+                        currency={activePickerAccount?.currency || 'USD'}
+                      />
+                    )}
+
+                    {modeChoice === 'performance' && (
+                      <div className="rc-inspector-section">
+                        <span className="rc-control-label">Account Scope</span>
+                        <div className="rc-seg w-full" role="group" aria-label="Account Scope">
+                          <button
+                            type="button"
+                            className={`rc-seg-btn flex-1 justify-center truncate${scope === 'selected' ? ' is-active' : ''}`}
+                            aria-pressed={scope === 'selected'}
+                            onClick={() => setScope('selected')}
+                          >
+                            {account ? account.name : 'Current Account'}
+                          </button>
+                          <button
+                            type="button"
+                            className={`rc-seg-btn flex-1 justify-center${scope === 'all' ? ' is-active' : ''}`}
+                            aria-pressed={scope === 'all'}
+                            onClick={() => setScope('all')}
+                          >
+                            All Live &amp; Demo
+                          </button>
+                        </div>
+
+                        <span className="rc-control-label mt-2">Time Period</span>
+                        <div className="rc-seg w-full" role="group" aria-label="Period">
+                          {PERIODS.map((p) => (
+                            <button
+                              key={p.id}
+                              type="button"
+                              className={`rc-seg-btn flex-1 justify-center${period === p.id ? ' is-active' : ''}`}
+                              aria-pressed={period === p.id}
+                              onClick={() => setPeriod(p.id)}
+                            >
+                              {p.label}
+                            </button>
+                          ))}
+                          <PeriodRangePicker
+                            active={period === 'custom'}
+                            dateFrom={dateFrom}
+                            dateTo={dateTo}
+                            onApply={(f, t) => {
+                              setDateFrom(f || '');
+                              setDateTo(t || '');
+                              setPeriod('custom');
+                            }}
+                            onClear={() => {
+                              setDateFrom('');
+                              setDateTo('');
+                              setPeriod('all');
+                            }}
+                          />
+                        </div>
+                      </div>
+                    )}
+
+                    <div className="rc-inspector-section">
+                      <label htmlFor="rc-modal-title-input" className="rc-control-label">
+                        Card Label
+                      </label>
+                      <input
+                        id="rc-modal-title-input"
+                        type="text"
+                        maxLength={80}
+                        value={title}
+                        onChange={(e) => {
+                          const val = e.target.value;
+                          titleEditedRef.current = val.trim().length > 0;
+                          setTitle(val);
+                        }}
+                        placeholder="Trading Report Card"
+                        className="rc-text-input w-full min-w-0"
+                      />
+
+                      <div className="mt-2 grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+                        <div className="rc-control-group">
+                          <span className="rc-control-label">Link Mode</span>
+                          <div className="rc-seg w-full" role="group" aria-label="Link Mode">
+                            <button
+                              type="button"
+                              className={`rc-seg-btn flex-1 justify-center px-2${snapshotOnly ? ' is-active' : ''}`}
+                              aria-pressed={snapshotOnly}
+                              onClick={() => {
+                                linkModeEditedRef.current = true;
+                                setSnapshotOnly(true);
+                              }}
+                              title="Lock numbers as of today so future edits do not alter this link"
+                            >
+                              Frozen
+                            </button>
+                            <button
+                              type="button"
+                              className={`rc-seg-btn flex-1 justify-center px-2${!snapshotOnly ? ' is-active' : ''}`}
+                              aria-pressed={!snapshotOnly}
+                              onClick={() => {
+                                linkModeEditedRef.current = true;
+                                setSnapshotOnly(false);
+                              }}
+                              title="Reflect future trade updates automatically"
+                            >
+                              Live Sync
+                            </button>
+                          </div>
+                        </div>
+
+                        <div className="rc-control-group">
+                          <label htmlFor="rc-modal-expiry" className="rc-control-label">
+                            Link Expiry
+                          </label>
+                          <select
+                            id="rc-modal-expiry"
+                            value={expiresInDays}
+                            onChange={(e) => setExpiresInDays(e.target.value)}
+                            className="rc-text-input w-full min-w-0"
+                          >
+                            <option value="">Permanent</option>
+                            <option value="7">7 Days</option>
+                            <option value="30">30 Days</option>
+                            <option value="90">90 Days</option>
+                          </select>
+                        </div>
+                      </div>
+                    </div>
+
+                    <div className="rc-inspector-section">
+                      <span className="rc-control-label">Sections to Include</span>
+                      <div className="rc-options-stack" role="group" aria-label="Sections included">
+                        {sectionOptions.map((opt) => (
+                          <label
+                            key={opt.id}
+                            className={`rc-opt-card${opt.checked ? ' is-checked' : ''}${opt.disabled ? ' opacity-50' : ''}`}
+                          >
+                            <input
+                              type="checkbox"
+                              checked={opt.checked}
+                              disabled={opt.disabled}
+                              onChange={(e) => opt.onChange(e.target.checked)}
+                              className="rc-opt-input"
+                            />
+                            <span className="rc-opt-box" aria-hidden="true">
+                              {opt.checked && <Check size={12} strokeWidth={3} />}
+                            </span>
+                            <span className="rc-opt-copy">
+                              <span className="rc-opt-title">{opt.label}</span>
+                              <span className="rc-opt-desc">{opt.description}</span>
+                            </span>
+                          </label>
+                        ))}
+                      </div>
+                    </div>
+
+                    <div className="rc-inspector-section">
+                      <span className="rc-control-label">Privacy &amp; Access</span>
+                      <div className="rc-options-stack" role="group" aria-label="Share visibility options">
+                        {privacyOptions.map((opt) => (
+                          <label
+                            key={opt.id}
+                            className={`rc-opt-card${opt.checked ? ' is-checked' : ''}${opt.disabled ? ' opacity-50' : ''}`}
+                          >
+                            <input
+                              type="checkbox"
+                              checked={opt.checked}
+                              disabled={opt.disabled}
+                              onChange={(e) => opt.onChange(e.target.checked)}
+                              className="rc-opt-input"
+                            />
+                            <span className="rc-opt-box" aria-hidden="true">
+                              {opt.checked && <Check size={12} strokeWidth={3} />}
+                            </span>
+                            <span className="rc-opt-copy">
+                              <span className="rc-opt-title">{opt.label}</span>
+                              <span className="rc-opt-desc">{opt.description}</span>
+                            </span>
+                          </label>
+                        ))}
+                      </div>
+                    </div>
+
+                    {user?.username && (
+                      <div className="rc-profile-url-box">
+                        <div className="min-w-0">
+                          <span className="rc-control-label">Permanent Profile Link</span>
+                          <code className="block truncate font-mono text-[11px] text-[#E4B45A]">
+                            {shareOrigin}/u/{user.username}/tear-sheet
+                          </code>
+                        </div>
+                        <button
+                          type="button"
+                          className="rc-mini-btn shrink-0"
+                          onClick={async () => {
+                            try {
+                              await navigator.clipboard.writeText(`${shareOrigin}/u/${user.username}/tear-sheet`);
+                              toast.success('Profile tearsheet URL copied');
+                            } catch {}
+                          }}
+                        >
+                          <Copy size={12} />
+                          Copy
+                        </button>
+                      </div>
+                    )}
+                  </div>
+
+                  {/* Sticky Action Footer */}
+                  <div className="rc-inspector-footer">
+                    <button
+                      type="button"
+                      className="rc-action-btn is-primary w-full"
+                      disabled={createShare.isPending || isPickEmpty}
+                      onClick={handleCreateAndCopy}
+                    >
+                      <Share2 size={15} />
+                      <span>{createShare.isPending ? 'Creating...' : 'Create & Copy Link'}</span>
+                    </button>
+                    <div className="grid grid-cols-3 gap-2">
                       <button
                         type="button"
-                        className="rc-action-btn"
+                        className="rc-mini-btn justify-center"
                         disabled={isPickEmpty || !activeReport}
                         onClick={() => {
                           if (exportPrivacyPngCard(activeReport)) {
@@ -904,123 +979,93 @@ export default function ShareModal({
                           }
                         }}
                       >
-                        <Download size={15} />
-                        <span>Privacy PNG</span>
+                        <Download size={13} />
+                        <span>PNG</span>
                       </button>
                       <button
                         type="button"
-                        className="rc-action-btn"
+                        className="rc-mini-btn justify-center"
+                        disabled={isPickEmpty || !hasPreviewTrades}
+                        onClick={() => exportReportTradesCsv(activeReport)}
+                      >
+                        <Download size={13} />
+                        <span>CSV</span>
+                      </button>
+                      <button
+                        type="button"
+                        className="rc-mini-btn justify-center"
                         disabled={isPickEmpty}
                         onClick={() => window.print()}
                       >
-                        <Printer size={15} />
-                        <span>Print / PDF</span>
+                        <Printer size={13} />
+                        <span>PDF</span>
+                      </button>
+                    </div>
+                  </div>
+                </aside>
+
+                {/* Right Live Preview Stage */}
+                <section className="rc-studio-preview" aria-label="Live Public Preview">
+                  <div className="rc-preview-bar no-print">
+                    <div className="flex items-center gap-2 text-xs text-[#9098A9]">
+                      <ShieldCheck size={14} color="#18D49E" aria-hidden="true" />
+                      <span className="font-semibold text-[#E2E7F0]">Live Public Preview</span>
+                      <span className="hidden sm:inline">· Viewable without login</span>
+                    </div>
+
+                    <div className="rc-seg" role="group" aria-label="Preview device width">
+                      <button
+                        type="button"
+                        className={`rc-seg-btn${previewDevice === 'desktop' ? ' is-active' : ''}`}
+                        onClick={() => setPreviewDevice('desktop')}
+                        aria-label="Desktop preview"
+                      >
+                        <Monitor size={13} />
+                        <span>Desktop</span>
                       </button>
                       <button
                         type="button"
-                        className="rc-action-btn is-primary"
-                        disabled={createShare.isPending || isPickEmpty}
-                        onClick={handleCreateAndCopy}
+                        className={`rc-seg-btn${previewDevice === 'mobile' ? ' is-active' : ''}`}
+                        onClick={() => setPreviewDevice('mobile')}
+                        aria-label="Mobile preview"
                       >
-                        <Share2 size={15} />
-                        <span>{createShare.isPending ? 'Creating...' : 'Create & Copy Link'}</span>
+                        <Smartphone size={13} />
+                        <span>Mobile</span>
                       </button>
                     </div>
                   </div>
 
-                  {user?.username && (
-                    <div className="mt-2 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-white/[0.06] bg-black/30 px-3 py-1.5 text-[11px] text-[#9098A9]">
-                      <span>
-                        Public Tearsheet Profile URL:{' '}
-                        <code className="font-mono text-[#E4B45A]">
-                          {shareOrigin}/u/{user.username}/tear-sheet
-                        </code>
-                      </span>
-                      <button
-                        type="button"
-                        className="font-mono text-[10.5px] font-semibold text-[#C7CEDB] hover:text-white"
-                        onClick={async () => {
-                          try {
-                            await navigator.clipboard.writeText(`${shareOrigin}/u/${user.username}/tear-sheet`);
-                            toast.success('Profile tearsheet URL copied');
-                          } catch {}
-                        }}
-                      >
-                        Copy Profile URL
-                      </button>
-                    </div>
-                  )}
-
-                  {modeChoice === 'pick' && (
-                    <TradePickerPanel
-                      isOpenList={pickerOpen}
-                      onToggleList={() => setPickerOpen((v) => !v)}
-                      selectedIds={selectedTradeIds}
-                      onChangeSelectedIds={setSelectedTradeIds}
-                      accounts={liveAccounts}
-                      activeAccountId={pickerAccountId}
-                      onChangeAccountId={setPickerAccountId}
-                      trades={pickerTrades}
-                      tradesLoading={pickerTradesLoading}
-                      currency={activePickerAccount?.currency || 'USD'}
-                    />
-                  )}
-
-                  <div className="rc-options-divider" />
-
-                  <div className="rc-options-grid" role="group" aria-label="Share visibility options">
-                    {cardOptions.map((opt) => (
-                      <label
-                        key={opt.id}
-                        className={`rc-opt-card${opt.checked ? ' is-checked' : ''}${opt.disabled ? ' opacity-50' : ''}`}
-                      >
-                        <input
-                          type="checkbox"
-                          checked={opt.checked}
-                          disabled={opt.disabled}
-                          onChange={(e) => opt.onChange(e.target.checked)}
-                          className="rc-opt-input"
-                        />
-                        <span className="rc-opt-box" aria-hidden="true">
-                          {opt.checked && <Check size={12} strokeWidth={3} />}
-                        </span>
-                        <span className="rc-opt-copy">
-                          <span className="rc-opt-title">{opt.label}</span>
-                          <span className="rc-opt-desc">{opt.description}</span>
-                        </span>
-                      </label>
-                    ))}
-                  </div>
-                </section>
-
-                {isPickEmpty ? (
-                  <div className="rc-empty-preview">
-                    <ListChecks size={26} color="var(--accent, #E4B45A)" aria-hidden="true" />
-                    <h3 className="text-base font-semibold text-[#F2F4F8]">
-                      Select trades to preview your card
-                    </h3>
-                    <p className="max-w-md text-xs text-[#9098A9]">
-                      Select 1 trade for a breakdown card, or select 2 or more trades for a
-                      multi-trade performance report.
-                    </p>
-                    {latestPickerTrade && (
-                      <button
-                        type="button"
-                        className="rc-mini-btn mt-1"
-                        onClick={() => setSelectedTradeIds([latestPickerTrade.id])}
-                      >
-                        Select latest trade ({String(latestPickerTrade.symbol || 'Trade').toUpperCase()})
-                      </button>
+                  <div className={`rc-preview-canvas${previewDevice === 'mobile' ? ' is-mobile' : ''}`}>
+                    {isPickEmpty ? (
+                      <div className="rc-empty-preview">
+                        <ListChecks size={26} color="var(--accent, #E4B45A)" aria-hidden="true" />
+                        <h3 className="text-base font-semibold text-[#F2F4F8]">
+                          Select trades to preview your card
+                        </h3>
+                        <p className="max-w-md text-xs text-[#9098A9]">
+                          Select 1 trade for a breakdown card, or select 2 or more trades for a
+                          multi-trade performance report.
+                        </p>
+                        {latestPickerTrade && (
+                          <button
+                            type="button"
+                            className="rc-mini-btn mt-1"
+                            onClick={() => setSelectedTradeIds([latestPickerTrade.id])}
+                          >
+                            Select latest trade ({String(latestPickerTrade.symbol || 'Trade').toUpperCase()})
+                          </button>
+                        )}
+                      </div>
+                    ) : previewLoading && !activeReport ? (
+                      <div className="rc-card" aria-busy="true">
+                        <div className="h-24 w-full animate-pulse rounded-xl bg-white/[0.05]" />
+                        <div className="h-28 w-full animate-pulse rounded-xl bg-white/[0.04]" />
+                      </div>
+                    ) : (
+                      <ReportCardView report={activeReport} />
                     )}
                   </div>
-                ) : previewLoading && !activeReport ? (
-                  <div className="rc-card" aria-busy="true">
-                    <div className="h-24 w-full animate-pulse rounded-xl bg-white/[0.05]" />
-                    <div className="h-28 w-full animate-pulse rounded-xl bg-white/[0.04]" />
-                  </div>
-                ) : (
-                  <ReportCardView report={activeReport} />
-                )}
+                </section>
               </div>
             ) : (
               <section className="rc-studio-bar" aria-label="Active Public Links">
@@ -1037,9 +1082,13 @@ export default function ShareModal({
                 {sharesLoading ? (
                   <span className="rc-panel-note">Loading shared links...</span>
                 ) : shares.length === 0 ? (
-                  <span className="rc-panel-note">
-                    No public links yet. Switch to Create &amp; Preview to generate one.
-                  </span>
+                  <div className="rc-empty-preview py-10">
+                    <Link2 size={22} color="var(--accent, #E4B45A)" aria-hidden="true" />
+                    <p className="text-sm font-semibold text-[#F2F4F8]">No public links yet</p>
+                    <p className="text-xs text-[#9098A9]">
+                      Switch to Create &amp; Preview to generate a verified share link.
+                    </p>
+                  </div>
                 ) : (
                   <div className="rc-share-list">
                     {shares.map((s) => {
@@ -1068,6 +1117,11 @@ export default function ShareModal({
                               {s.hideAmounts && (
                                 <span className="rc-tag-badge is-privacy">Hidden $</span>
                               )}
+                              {s.expiresAt && (
+                                <span className="rc-tag-badge">
+                                  Exp {new Date(s.expiresAt).toLocaleDateString()}
+                                </span>
+                              )}
                               <span className="rc-panel-note inline-flex items-center gap-1">
                                 <Eye size={12} /> {s.viewCount ?? 0} views
                               </span>
@@ -1089,6 +1143,15 @@ export default function ShareModal({
                                 <Copy size={13} />
                               )}
                               <span>{copiedId === s.id ? 'Copied' : 'Copy'}</span>
+                            </button>
+                            <button
+                              type="button"
+                              className="rc-mini-btn"
+                              onClick={() => copySocialPost(s)}
+                              title="Copy share message with link"
+                            >
+                              <Share2 size={13} />
+                              <span>Post</span>
                             </button>
                             <Link
                               to={`/share/${s.token}`}

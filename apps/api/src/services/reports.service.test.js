@@ -21,6 +21,7 @@ const mockPrisma = {
   },
   sharedReport: {
     create: vi.fn(),
+    findFirst: vi.fn(),
     findMany: vi.fn(),
     findUnique: vi.fn(),
     update: vi.fn(),
@@ -34,8 +35,10 @@ vi.mock('../lib/prisma.js', () => ({
 const {
   buildReportCardPayload,
   createShareLink,
+  listUserShares,
   revokeShareLink,
   getPublicReportByToken,
+  getPublicTearSheetByHandle,
 } = await import('./reports.service.js');
 
 const SAMPLE_USER = {
@@ -463,6 +466,146 @@ describe('reports.service', () => {
       expect(mockPrisma.trade.findMany).not.toHaveBeenCalled();
       expect(out.report.metrics.netPnl).toBe(1190);
       expect(out.report.share.shareType).toBe('trade');
+    });
+  });
+
+  describe('shared_reports P2022 tear-sheet column fallback', () => {
+    const p2022 = () =>
+      Object.assign(new Error('The column verifiedSeal does not exist in the current database.'), {
+        code: 'P2022',
+        meta: { column: 'shared_reports.verifiedSeal' },
+      });
+
+    it('creates a share link cleanly without verifiedSeal when DB throws P2022', async () => {
+      mockPrisma.user.findUnique.mockResolvedValue(SAMPLE_USER);
+      mockPrisma.account.findFirst.mockResolvedValue(SAMPLE_ACCOUNT);
+      mockPrisma.trade.findMany.mockResolvedValue(SAMPLE_TRADES);
+
+      mockPrisma.sharedReport.create
+        .mockRejectedValueOnce(p2022())
+        .mockImplementationOnce(async ({ data, select }) => {
+          expect(data.verifiedSeal).toBeUndefined();
+          expect(data.mentorEnabled).toBeUndefined();
+          expect(data.includeHeatmap).toBeUndefined();
+          expect(data.expiresAt).toBeUndefined();
+          expect(select.verifiedSeal).toBeUndefined();
+          return {
+            id: 'share-legacy',
+            ...data,
+            viewCount: 0,
+            createdAt: new Date('2026-03-10T12:00:00Z'),
+            updatedAt: new Date('2026-03-10T12:00:00Z'),
+            account: { id: SAMPLE_ACCOUNT.id, name: SAMPLE_ACCOUNT.name, type: SAMPLE_ACCOUNT.type },
+          };
+        });
+
+      const res = await createShareLink('user-1', {
+        accountId: 'acc-1',
+        period: 'all',
+        title: 'Legacy Fallback Share',
+      });
+
+      expect(res.share.id).toBe('share-legacy');
+      expect(mockPrisma.sharedReport.create).toHaveBeenCalledTimes(2);
+    });
+
+    it('lists shares, fetches public token, and resolves handle cleanly when DB throws P2022', async () => {
+      const token = 'LegacyPublicToken1234567890abcdef';
+      const snap = {
+        ...buildReportCardPayload({
+          user: SAMPLE_USER,
+          account: SAMPLE_ACCOUNT,
+          trades: SAMPLE_TRADES,
+          snapshotOnly: true,
+        }),
+        tearSheet: { verifiedSeal: true, mentorEnabled: true, monthlyHeatmap: [] },
+      };
+
+      const legacyRow = {
+        id: 'share-legacy-2',
+        token,
+        userId: 'user-1',
+        accountId: 'acc-1',
+        shareType: 'performance',
+        title: 'Legacy Tearsheet',
+        period: 'all',
+        tradeIds: [],
+        hideAmounts: false,
+        showAccountName: true,
+        includeTrades: false,
+        includeNotes: false,
+        snapshotOnly: true,
+        snapshot: snap,
+        viewCount: 2,
+        revokedAt: null,
+        createdAt: new Date('2026-03-10T12:00:00Z'),
+        updatedAt: new Date('2026-03-10T12:00:00Z'),
+        account: SAMPLE_ACCOUNT,
+        user: SAMPLE_USER,
+      };
+
+      mockPrisma.sharedReport.findMany
+        .mockRejectedValueOnce(p2022())
+        .mockResolvedValueOnce([legacyRow]);
+
+      const listed = await listUserShares('user-1');
+      expect(listed).toHaveLength(1);
+      expect(listed[0].verifiedSeal).toBe(true);
+
+      mockPrisma.user.findUnique.mockResolvedValue({ id: 'user-1', isBanned: false });
+      mockPrisma.sharedReport.findFirst
+        .mockRejectedValueOnce(p2022())
+        .mockResolvedValueOnce({ token });
+      mockPrisma.sharedReport.findUnique
+        .mockRejectedValueOnce(p2022())
+        .mockResolvedValueOnce(legacyRow);
+      mockPrisma.sharedReport.update.mockResolvedValue({ id: legacyRow.id });
+
+      const out = await getPublicTearSheetByHandle('amercer');
+      expect(out.report.share.token).toBe(token);
+      expect(out.report.share.verifiedSeal).toBe(true);
+      expect(out.report.share.mentorEnabled).toBe(true);
+
+      mockPrisma.sharedReport.findUnique.mockResolvedValueOnce(legacyRow);
+      const direct = await getPublicReportByToken(token);
+      expect(direct.report.share.token).toBe(token);
+    });
+  });
+
+  describe('calendar and edge breakdowns', () => {
+    it('computes dailyReturns, strategyBreakdown, and dayOfWeekBreakdown and redacts dollar amounts when hideAmounts=true', () => {
+      const visible = buildReportCardPayload({
+        user: SAMPLE_USER,
+        account: SAMPLE_ACCOUNT,
+        trades: SAMPLE_TRADES,
+        includeCalendar: true,
+        includeEquityCurve: true,
+        includeBreakdowns: true,
+        hideAmounts: false,
+      });
+
+      expect(visible.meta.includeCalendar).toBe(true);
+      expect(visible.meta.includeEquityCurve).toBe(true);
+      expect(visible.meta.includeBreakdowns).toBe(true);
+      expect(visible.dailyReturns.length).toBeGreaterThan(0);
+      expect(visible.dailyReturns.every((d) => typeof d.netPnl === 'number')).toBe(true);
+      expect(visible.strategyBreakdown.length).toBeGreaterThan(0);
+      expect(visible.dayOfWeekBreakdown.length).toBeGreaterThan(0);
+
+      const redacted = buildReportCardPayload({
+        user: SAMPLE_USER,
+        account: SAMPLE_ACCOUNT,
+        trades: SAMPLE_TRADES,
+        includeCalendar: true,
+        includeEquityCurve: false,
+        includeBreakdowns: true,
+        hideAmounts: true,
+      });
+
+      expect(redacted.meta.includeEquityCurve).toBe(false);
+      expect(redacted.dailyReturns.every((d) => d.netPnl === null)).toBe(true);
+      expect(redacted.strategyBreakdown.every((s) => s.netPnl === null)).toBe(true);
+      expect(redacted.dayOfWeekBreakdown.every((d) => d.netPnl === null)).toBe(true);
     });
   });
 });

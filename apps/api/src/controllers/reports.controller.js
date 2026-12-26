@@ -13,6 +13,9 @@ export async function preview(req, res, next) {
       showAccountName,
       includeTrades,
       includeNotes,
+      includeCalendar,
+      includeEquityCurve,
+      includeBreakdowns,
       snapshotOnly,
       title,
     } = req.query;
@@ -33,6 +36,9 @@ export async function preview(req, res, next) {
       showAccountName: showAccountName !== 'false' && showAccountName !== '0',
       includeTrades: includeTrades === 'true' || includeTrades === '1',
       includeNotes: includeNotes === 'true' || includeNotes === '1',
+      includeCalendar: includeCalendar !== 'false' && includeCalendar !== '0',
+      includeEquityCurve: includeEquityCurve !== 'false' && includeEquityCurve !== '0',
+      includeBreakdowns: includeBreakdowns !== 'false' && includeBreakdowns !== '0',
       snapshotOnly:
         snapshotOnly === 'true' || snapshotOnly === '1'
           ? true

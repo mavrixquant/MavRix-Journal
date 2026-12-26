@@ -231,6 +231,18 @@ export const EXTENSION_DDL_STATEMENTS = [
   `ALTER TABLE "backtest_trades" ADD COLUMN IF NOT EXISTS "idempotencyKey" TEXT`,
   `CREATE UNIQUE INDEX IF NOT EXISTS "backtest_trades_idempotencyKey_key" ON "backtest_trades"("idempotencyKey")`,
 
+  `ALTER TABLE "shared_reports" ADD COLUMN IF NOT EXISTS "shareType" TEXT NOT NULL DEFAULT 'performance'`,
+  `ALTER TABLE "shared_reports" ADD COLUMN IF NOT EXISTS "dateFrom" TEXT`,
+  `ALTER TABLE "shared_reports" ADD COLUMN IF NOT EXISTS "dateTo" TEXT`,
+  `ALTER TABLE "shared_reports" ADD COLUMN IF NOT EXISTS "tradeIds" TEXT[] NOT NULL DEFAULT ARRAY[]::TEXT[]`,
+  `ALTER TABLE "shared_reports" ADD COLUMN IF NOT EXISTS "includeTrades" BOOLEAN NOT NULL DEFAULT false`,
+  `ALTER TABLE "shared_reports" ADD COLUMN IF NOT EXISTS "includeNotes" BOOLEAN NOT NULL DEFAULT false`,
+  `ALTER TABLE "shared_reports" ADD COLUMN IF NOT EXISTS "snapshotOnly" BOOLEAN NOT NULL DEFAULT false`,
+  `ALTER TABLE "shared_reports" ADD COLUMN IF NOT EXISTS "verifiedSeal" BOOLEAN NOT NULL DEFAULT false`,
+  `ALTER TABLE "shared_reports" ADD COLUMN IF NOT EXISTS "mentorEnabled" BOOLEAN NOT NULL DEFAULT false`,
+  `ALTER TABLE "shared_reports" ADD COLUMN IF NOT EXISTS "includeHeatmap" BOOLEAN NOT NULL DEFAULT true`,
+  `ALTER TABLE "shared_reports" ADD COLUMN IF NOT EXISTS "expiresAt" TIMESTAMP(3)`,
+
   `CREATE TABLE IF NOT EXISTS "trade_execution_legs" (
     "id" TEXT NOT NULL,
     "tradeId" TEXT NOT NULL,

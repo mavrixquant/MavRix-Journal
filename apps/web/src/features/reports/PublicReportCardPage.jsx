@@ -1,6 +1,16 @@
 import { useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
-import { Check, Copy, Printer, ArrowLeft, ShieldAlert, MessageSquarePlus } from 'lucide-react';
+import {
+  Check,
+  Copy,
+  Printer,
+  ArrowLeft,
+  ShieldAlert,
+  MessageSquarePlus,
+  Download,
+  Eye,
+  Share2,
+} from 'lucide-react';
 import { toast } from 'sonner';
 import {
   usePublicReportCard,
@@ -9,6 +19,11 @@ import {
   useCreatePublicAnnotation,
 } from '@/shared/api/reports';
 import ReportCardView from '@/shared/reports/ReportCardView';
+import {
+  exportPrivacyPngCard,
+  exportReportTradesCsv,
+  buildSocialShareText,
+} from '@/shared/reports/reportExport';
 import '@/shared/reports/ReportCardView.css';
 
 function PublicReportSkeleton() {
@@ -45,6 +60,7 @@ export default function PublicReportCardPage() {
 
   const resolvedToken = report?.share?.token || token || '';
   const mentorEnabled = Boolean(report?.share?.mentorEnabled || report?.tearSheet?.mentorEnabled);
+  const hasTrades = Boolean(Array.isArray(report?.trades) && report.trades.length > 0);
 
   const { data: annotationsData } = usePublicAnnotations(resolvedToken, {
     enabled: Boolean(resolvedToken && mentorEnabled),
@@ -71,6 +87,15 @@ export default function PublicReportCardPage() {
       setTimeout(() => setCopied(false), 1800);
     } catch {
       toast.error('Unable to copy link');
+    }
+  };
+
+  const handleCopySummary = async () => {
+    try {
+      await navigator.clipboard.writeText(buildSocialShareText(report, window.location.href));
+      toast.success('Summary & link copied for sharing');
+    } catch {
+      toast.error('Unable to copy summary');
     }
   };
 
@@ -125,6 +150,34 @@ export default function PublicReportCardPage() {
                 {copied ? <Check size={15} color="#18D49E" /> : <Copy size={15} />}
                 <span>{copied ? 'Copied' : 'Copy link'}</span>
               </button>
+              <button type="button" className="rc-action-btn" onClick={handleCopySummary}>
+                <Share2 size={15} />
+                <span>Share Post</span>
+              </button>
+              <button
+                type="button"
+                className="rc-action-btn"
+                onClick={() => {
+                  if (exportPrivacyPngCard(report)) {
+                    toast.success('Privacy PNG downloaded');
+                  } else {
+                    toast.error('Could not render PNG card');
+                  }
+                }}
+              >
+                <Download size={15} />
+                <span>PNG</span>
+              </button>
+              {hasTrades && (
+                <button
+                  type="button"
+                  className="rc-action-btn"
+                  onClick={() => exportReportTradesCsv(report)}
+                >
+                  <Download size={15} />
+                  <span>CSV</span>
+                </button>
+              )}
               <button
                 type="button"
                 className="rc-action-btn"
@@ -179,7 +232,29 @@ export default function PublicReportCardPage() {
             </div>
           </div>
         ) : (
-          <div className="space-y-6">
+          <div className="space-y-5">
+            {report.share && (
+              <div className="rc-public-meta-strip no-print">
+                <span className="inline-flex items-center gap-1.5">
+                  <Eye size={13} aria-hidden="true" />
+                  {report.share.viewCount ?? 1} views
+                </span>
+                <span>
+                  {report.meta?.snapshotOnly ? 'Frozen Snapshot' : 'Live Sync Link'}
+                </span>
+                {report.share.expiresAt && (
+                  <span>
+                    Expires {new Date(report.share.expiresAt).toLocaleDateString()}
+                  </span>
+                )}
+                {report.share.createdAt && (
+                  <span>
+                    Shared {new Date(report.share.createdAt).toLocaleDateString()}
+                  </span>
+                )}
+              </div>
+            )}
+
             <ReportCardView report={report} />
 
             {mentorEnabled && (
@@ -189,11 +264,13 @@ export default function PublicReportCardPage() {
                     <MessageSquarePlus size={16} color="#E4B45A" />
                     <h2 className="rc-panel-title">Mentor &amp; Review Annotations</h2>
                   </div>
-                  <span className="rc-panel-note">{annotations.length} note{annotations.length === 1 ? '' : 's'}</span>
+                  <span className="rc-panel-note">
+                    {annotations.length} note{annotations.length === 1 ? '' : 's'}
+                  </span>
                 </div>
 
                 {annotations.length > 0 && (
-                  <div className="mb-4 space-y-2">
+                  <div className="mb-3 space-y-2">
                     {annotations.map((ann) => (
                       <div key={ann.id} className="rounded-lg border border-white/[0.07] bg-[#0B0D12] p-3">
                         <div className="flex items-center justify-between text-xs">
