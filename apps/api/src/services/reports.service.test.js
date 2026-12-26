@@ -25,6 +25,7 @@ const mockPrisma = {
     findMany: vi.fn(),
     findUnique: vi.fn(),
     update: vi.fn(),
+    delete: vi.fn(),
   },
 };
 
@@ -326,10 +327,26 @@ describe('reports.service', () => {
       mockPrisma.sharedReport.findUnique.mockResolvedValue({
         id: 'share-1',
         userId: 'other-user',
-        revokedAt: null,
       });
 
       await expect(revokeShareLink('user-1', 'share-1')).rejects.toMatchObject({ status: 404 });
+      expect(mockPrisma.sharedReport.delete).not.toHaveBeenCalled();
+    });
+
+    it('hard-deletes the shared_reports row when owner revokes a link', async () => {
+      mockPrisma.sharedReport.findUnique.mockResolvedValue({
+        id: 'share-1',
+        userId: 'user-1',
+      });
+      mockPrisma.sharedReport.delete.mockResolvedValue({ id: 'share-1' });
+
+      const out = await revokeShareLink('user-1', 'share-1');
+      expect(out).toEqual({ ok: true, id: 'share-1' });
+      expect(mockPrisma.sharedReport.delete).toHaveBeenCalledWith({
+        where: { id: 'share-1' },
+        select: { id: true },
+      });
+      expect(mockPrisma.sharedReport.update).not.toHaveBeenCalled();
     });
 
     it('rejects multi-trade share creation when selected trades do not belong to user', async () => {

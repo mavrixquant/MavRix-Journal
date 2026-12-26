@@ -519,18 +519,15 @@ export async function listUserShares(userId) {
 export async function revokeShareLink(userId, shareId) {
   const existing = await prisma.sharedReport.findUnique({
     where: { id: shareId },
-    select: { id: true, userId: true, revokedAt: true },
+    select: { id: true, userId: true },
   });
   if (!existing || existing.userId !== userId) {
     throw new HttpError(404, 'Share link not found');
   }
-  if (!existing.revokedAt) {
-    await prisma.sharedReport.update({
-      where: { id: shareId },
-      data: { revokedAt: new Date() },
-      select: { id: true },
-    });
-  }
+  await prisma.sharedReport.delete({
+    where: { id: shareId },
+    select: { id: true },
+  });
   return { ok: true, id: shareId };
 }
 
