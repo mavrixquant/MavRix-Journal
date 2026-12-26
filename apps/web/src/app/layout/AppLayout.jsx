@@ -1,4 +1,4 @@
-import { useState, useEffect, useMemo, Suspense } from 'react';
+import { useState, useEffect, useMemo, useCallback, Suspense } from 'react';
 import { Link, Outlet, useLocation } from 'react-router-dom';
 import { BellRing, BookOpen, Calculator, ClipboardList } from 'lucide-react';
 
@@ -18,6 +18,7 @@ import { PageHeaderProvider } from './PageHeaderProvider';
 import BugReportModal from '@/features/bug-report/BugReportModal';
 import NotificationsSidebar from '@/app/layout/Notifications/NotificationsSidebar';
 import ChangelogModal from '@/features/changelog/ChangelogModal';
+import OnboardingTour from '@/features/onboarding/OnboardingTour';
 import { useSystemStatus } from '@/shared/api/systemStatus';
 import { usePageAccess } from '@/app/providers/usePageAccess';
 import TraderQuickToolsModal from '@/shared/components/TraderQuickToolsModal';
@@ -142,6 +143,13 @@ export default function AppLayout() {
   const handleLogout = async () => {
     await logout();
   };
+
+  const handleTourOpenChange = useCallback((open) => {
+    if (open) {
+      setCollapsed(true);
+      setMobileOpen(false);
+    }
+  }, []);
 
   const handleMaveOpenModal = (tool, args = {}) => {
     switch (tool) {
@@ -323,6 +331,8 @@ export default function AppLayout() {
           <MobileFieldCompanion accountId={accountId} />
 
           <ChangelogModal />
+
+          <OnboardingTour onOpenChange={handleTourOpenChange} />
 
           <MaveOverlay
             onOpenModal={handleMaveOpenModal}

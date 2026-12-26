@@ -54,7 +54,7 @@ export function SidebarContent({
         )}
       </div>
 
-      <nav className="sb-nav">
+      <nav className="sb-nav" data-tour="sidebar-nav">
         {SIDEBAR_GROUPS.map((group) =>
           collapsed ? (
             <CollapsedGroupTile

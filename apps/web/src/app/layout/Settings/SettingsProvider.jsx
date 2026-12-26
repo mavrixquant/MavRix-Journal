@@ -39,6 +39,9 @@ export const DEFAULT_SETTINGS = Object.freeze({
     dailyTradingTime: null,
     lastAcknowledgedChangelogVersion: null,
     lastAcknowledgedChangelogAt: null,
+    onboardingCompletedAt: null,
+    onboardingVersion: 0,
+    completedPageTours: {},
   },
   notifications: {
     broadcastBanner: true,

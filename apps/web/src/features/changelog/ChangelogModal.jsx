@@ -152,6 +152,7 @@ export default function ChangelogModal() {
   //   • deleting the newest release (nothing new) → does NOT auto-open
   useEffect(() => {
     if (!user || !latest || !hydrated) return;
+    if (!settings.preferences?.onboardingCompletedAt) return;
     if (hasSeenRelease(latest, acknowledgedVersion, acknowledgedAt)) return;
 
     try {
@@ -159,7 +160,7 @@ export default function ChangelogModal() {
     } catch {}
 
     if (!isOpen) openLatest();
-  }, [user, latest, acknowledgedVersion, acknowledgedAt, hydrated, isOpen, openLatest]);
+  }, [user, latest, settings.preferences?.onboardingCompletedAt, acknowledgedVersion, acknowledgedAt, hydrated, isOpen, openLatest]);
 
   // ---- Acknowledge -------------------------------------------------------
   // Stores the release version AND its publishedAt as the "seen at" marker.

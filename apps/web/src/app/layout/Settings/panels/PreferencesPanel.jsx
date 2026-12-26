@@ -1,9 +1,11 @@
 
 import { useMemo, useState } from 'react';
-import { Check, ChevronDown, Globe, Search } from 'lucide-react';
+import { Check, ChevronDown, Compass, Globe, RotateCcw, Search } from 'lucide-react';
 import { Command } from 'cmdk';
 
 import { useSettings } from '../SettingsProvider';
+import { useSettingsModal } from '../SettingsModalContext';
+import { START_TOUR_EVENT } from '@/features/onboarding/OnboardingTour';
 import {
   getAllTimezones,
   getTimezoneOffsetString,
@@ -145,6 +147,8 @@ function TimezonePicker({ value, onChange }) {
 
 export default function PreferencesPanel() {
   const { settings, update } = useSettings();
+  const { closeSettings } = useSettingsModal();
+  const [pageToursReset, setPageToursReset] = useState(false);
   const p = settings.preferences;
 
   const isAutoTz = !p.timezone || p.timezone === 'auto';
@@ -171,6 +175,60 @@ export default function PreferencesPanel() {
             options={LANDING}
             onChange={(v) => update('preferences', { defaultLanding: v })}
           />
+        </div>
+        <div className="settings-options-row">
+          <div className="settings-options-text">
+            <span className="settings-options-label">Workspace walkthrough</span>
+            <span className="settings-options-desc">
+              Replay the quick interactive tour of your workspace shell.
+            </span>
+          </div>
+          <button
+            type="button"
+            className="settings-btn"
+            onClick={() => {
+              closeSettings();
+              window.dispatchEvent(
+                new CustomEvent(START_TOUR_EVENT, { detail: { scope: 'workspace' } })
+              );
+            }}
+          >
+            <Compass size={12} />
+            Replay tour
+          </button>
+        </div>
+        <div className="settings-options-row">
+          <div className="settings-options-text">
+            <span className="settings-options-label">Per-page tours</span>
+            <span className="settings-options-desc">
+              Clear saved progress so live pages show their intro walkthrough again on your next visit.
+            </span>
+          </div>
+          <button
+            type="button"
+            className="settings-btn"
+            onClick={() => {
+              update('preferences', { completedPageTours: {} });
+              try {
+                const toRemove = [];
+                for (let i = 0; i < window.sessionStorage.length; i += 1) {
+                  const key = window.sessionStorage.key(i);
+                  if (key && key.startsWith('mavrix:tour:dismissed:')) {
+                    toRemove.push(key);
+                  }
+                }
+                for (const key of toRemove) {
+                  window.sessionStorage.removeItem(key);
+                }
+              } catch {
+              }
+              setPageToursReset(true);
+              window.setTimeout(() => setPageToursReset(false), 2000);
+            }}
+          >
+            {pageToursReset ? <Check size={12} /> : <RotateCcw size={12} />}
+            {pageToursReset ? 'Tours reset' : 'Reset page tours'}
+          </button>
         </div>
       </section>
 

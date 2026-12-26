@@ -11,7 +11,9 @@ import {
   Calculator,
   Timer,
   Sparkles,
+  HelpCircle,
 } from 'lucide-react';
+import { START_TOUR_EVENT } from '@/features/onboarding/OnboardingTour';
 
 import { useAuth } from '@/app/providers/AuthProvider';
 import { useAppContext } from '@/app/providers/AppProvider';
@@ -166,7 +168,7 @@ export default function HeaderBar({
         <PageTitleBlock />
 
         {showAccountSelect && (
-          <div className="hb-account-root">
+          <div className="hb-account-root" data-tour="account-select">
             <AccountSelect
               accounts={accountOptions}
               value={accountId}
@@ -176,11 +178,11 @@ export default function HeaderBar({
         )}
       </div>
 
-      <div className="hb-center">
+      <div className="hb-center" data-tour="global-search">
         <GlobalSearch />
       </div>
       {(onQuickSizerClick || onCooldownClick || onAlertsClick) && (
-          <div className="hb-desk-dock" role="group" aria-label="Trader quick desk tools">
+          <div className="hb-desk-dock" data-tour="desk-dock" role="group" aria-label="Trader quick desk tools">
             {onQuickSizerClick && (
               <HBTooltip label="Quick Position Sizer (Alt+S)">
                 <button
@@ -259,10 +261,18 @@ export default function HeaderBar({
           badge={notifUnread}
         />
 
+        <span data-tour="header-settings" style={{ display: 'inline-flex', alignItems: 'center' }}>
+          <IconButton
+            icon={<Settings size={16} />}
+            label="Settings"
+            onClick={onSettingsClick}
+          />
+        </span>
+
         <IconButton
-          icon={<Settings size={16} />}
-          label="Settings"
-          onClick={onSettingsClick}
+          icon={<HelpCircle size={16} />}
+          label="Page walkthrough"
+          onClick={() => window.dispatchEvent(new CustomEvent(START_TOUR_EVENT, { detail: { scope: 'page' } }))}
         />
 
         <IconButton
