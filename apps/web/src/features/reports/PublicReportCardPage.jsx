@@ -126,7 +126,7 @@ export default function PublicReportCardPage() {
     <div className="rc-public-page">
       <header className="rc-public-topbar no-print">
         <Link to="/" className="rc-brand-lockup">
-          <span className="rc-brand-mark">M</span>
+          <img src="/pwa-192x192.png" alt="MavRix" className="rc-brand-mark" />
           <div className="flex flex-col">
             <span className="text-sm font-bold tracking-tight text-[#F2F4F8]">
               MavRix Journal

@@ -1504,17 +1504,12 @@
 }
 
 .rc-brand-mark {
-  width: 30px;
-  height: 30px;
-  border-radius: 8px;
-  background: linear-gradient(135deg, var(--accent, #E4B45A), color-mix(in srgb, var(--accent, #E4B45A) 55%, #7A5410));
-  color: #090A0D;
-  font-family: var(--font-display);
-  font-weight: 800;
-  font-size: 16px;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 9999px;
+  object-fit: cover;
+  display: block;
+  flex-shrink: 0;
 }
 
 /* ── All Trades Taken Ledger ── */
